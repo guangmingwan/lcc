@@ -3,9 +3,9 @@
 void _call(void* base)
 {
     --base;
-    memcpy((addr)&base + 4, (addr)&base - 5, 3);    //±£»¤±¾º¯ÊıBPÕ»
-    memcpy((addr)&base - 5, (addr)&base, 3);        //ĞŞ¸Äreturn·µ»ØµØÖ·
-    _PUSH((addr)&base - 5, (addr)&base + 4, 3);     //½«Ô­±¾º¯ÊıBPÕ»ÖØĞÂÑ¹Õ»
+    memcpy((addr)&base + 4, (addr)&base - 5, 3);    //ä¿æŠ¤æœ¬å‡½æ•°BPæ ˆ
+    memcpy((addr)&base - 5, (addr)&base, 3);        //ä¿®æ”¹returnè¿”å›åœ°å€
+    _PUSH((addr)&base - 5, (addr)&base + 4, 3);     //å°†åŸæœ¬å‡½æ•°BPæ ˆé‡æ–°å‹æ ˆ
 }
 
 __PFUNC void func0(addr str, int n)
