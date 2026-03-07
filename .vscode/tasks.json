@@ -1,0 +1,31 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build debug",
+            "type": "shell",
+            "command": "make debug",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "workingDirectory": "${workspaceFolder}",
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "compile test file",
+            "type": "shell",
+            "command": "./lc_debug ${input:testFile} -o ${input:testFile}.lav",
+            "group": "test",
+            "workingDirectory": "${workspaceFolder}",
+            "problemMatcher": []
+        }
+    ],
+    "inputs": [
+        {
+            "id": "testFile",
+            "type": "promptString",
+            "description": "输入测试文件路径 (如：test/多任务.txt)"
+        }
+    ]
+}

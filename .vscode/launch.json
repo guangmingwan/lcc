@@ -1,0 +1,66 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "调试 - 多任务.txt",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/lc_debug",
+            "args": [
+                "${workspaceFolder}/test/多任务.txt",
+                "-o",
+                "${workspaceFolder}/test/多任务.lav"
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "build debug",
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "启用美化打印",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "设置断点在 main",
+                    "text": "-break-insert main",
+                    "ignoreFailures": true
+                }
+            ],
+            "stopAtEntry": false,
+            "externalConsole": false,
+            "internalConsoleOptions": "openOnSessionStart"
+        },
+        {
+            "name": "调试 - 选择测试文件",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/lc_debug",
+            "args": [
+                "${input:testFile}",
+                "-o",
+                "${input:testFile}.lav"
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "build debug",
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "启用美化打印",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ],
+            "stopAtEntry": false,
+            "externalConsole": false,
+            "internalConsoleOptions": "openOnSessionStart"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "testFile",
+            "type": "promptString",
+            "description": "输入测试文件路径 (如：/home/netwan/myprojects/Lc-linux/test/多任务.txt)",
+            "default": "${workspaceFolder}/test/多任务.txt"
+        }
+    ]
+}

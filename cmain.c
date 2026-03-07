@@ -1,4 +1,4 @@
-﻿#include <stdio.h>
+#include <stdio.h>
 #include "code.h"
 
 int debug;
@@ -815,10 +815,10 @@ getchar();*/
     	strcpy(CppName,SrcName);
     	for (i=name_len-1;i>=0;i--) {
     		if (CppName[i]=='.') {
-    			strcpy(CppName+i,".out");
+    			strcpy(CppName+i,".i");
     			break;
     		} else if (CppName[i]=='\\' || CppName[i]=='/' || CppName[i]==':' || i==0) {
-    			strcat(CppName,".out");
+    			strcat(CppName,".i");
     			break;
     		}
     	}
@@ -828,29 +828,71 @@ getchar();*/
         if (exe_path[0] != 0 && (find = strrchr(exe_path, '/')))
         {
             *find = 0;
-			//todo check cpp is exists
-			char cpp_path[512];
-			sprintf(cpp_path, "%s/cpp", exe_path);
-			printf("checking %s\n",cpp_path);
-			//
-			if (access(cpp_path, F_OK) == 0)
+			// 使用 which 命令查找 cpp 预处理器
+			char cpp_cmd[512];
+			FILE* cpp_check = popen("which cpp", "r");
+			if (cpp_check != NULL)
 			{
-				sprintf(cmd, "%s/cpp \"%s\" -o \"%s\" -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1",exe_path, SrcName, CppName);
-				printf("executing: %s\n", cmd);
-				if (system(cmd) != 0)
+				if (fgets(cpp_cmd, sizeof(cpp_cmd), cpp_check) != NULL)
 				{
+					// 移除换行符
+					size_t len = strlen(cpp_cmd);
+					if (len > 0 && cpp_cmd[len-1] == '\n')
+					{
+						cpp_cmd[len-1] = '\0';
+					}
+					printf("Found cpp at: %s\n", cpp_cmd);
+					// 先生成到临时文件
+					char temp_cpp_name[512];
+					sprintf(temp_cpp_name, "%s.tmp", CppName);
+					sprintf(cmd, 
+						"%s \"%s\" -std=c89 -traditional -C -nostdinc -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"",
+						cpp_cmd, 
+						SrcName, 
+						temp_cpp_name);
+    
+					printf("C Preprocessor: %s\n", cmd);
+					int error_no = system(cmd);
+					if (error_no != 0)
+					{
+						printf("Exec Failed, error code: %d\n", error_no);
+						// remove(temp_cpp_name);  // 调试：暂时屏蔽删除预处理文件
+						CppName[0] = 0;
+					}
+					else
+					{
+						// 如果需要 sed 处理，再对临时文件进行处理
+						// GCC 的 cpp 输出格式是 # 0 "file" 或 # 行号 "file"
+						// 需要转换为 #line 格式，并过滤掉 <built-in> 和 <command-line>
+						sprintf(cmd,
+							"sed -E '/^# [0-9]+ \"<built-in>\"/d; /^# [0-9]+ \"<command-line>\"/d; s/^# 0 \"/#line 1 \"/g; s/^# ([1-9][0-9]*) \"/#line \\1 \"/g; s/\" [0-9]+$/\"/g' < '%s' > '%s'",
+							temp_cpp_name,
+							CppName);
+						error_no = system(cmd);
+						remove(temp_cpp_name); // 删除临时文件
+						if (error_no != 0)
+						{
+							printf("Sed processing failed, error code: %d\n", error_no);
+							CppName[0] = 0;
+						}
+					}
+				}
+				else
+				{
+					printf("Warning: GNU/CPP C Preprocessor not found\n");
 					CppName[0] = 0;
 				}
+				pclose(cpp_check);
 			}
 			else
 			{
+				printf("Warning: failed to run 'which cpp' command\n");
 				CppName[0] = 0;
 			}
-
-	        
-	    }
+        }
 	}
 	//
+	printf("C Compile: %s\n", CppName[0] ? CppName : SrcName);
 	fp=fopen(CppName[0] ? CppName : SrcName, "rb");
 	if (fp==NULL) {
 		printf("错误：无法打开输入文件 %s\n",SrcName);

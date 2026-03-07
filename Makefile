@@ -79,12 +79,12 @@ help:
 # 测试目标
 TEST_DIR = test
 TEST_FILES = $(wildcard $(TEST_DIR)/*.txt)
-TEST_OUTPUT = $(TEST_FILES:.txt=.out)
+TEST_OUTPUT = $(TEST_FILES:.txt=.lav)
 
 test: $(TARGET) $(TEST_OUTPUT)
 	@echo "All tests compiled successfully"
 
-$(TEST_DIR)/%.out: $(TEST_DIR)/%.txt $(TARGET)
+$(TEST_DIR)/%.lav: $(TEST_DIR)/%.txt $(TARGET)
 	./$(TARGET) $< -o $@
 	@echo "Compiled: $<"
 
