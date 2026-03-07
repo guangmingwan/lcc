@@ -1,9 +1,33 @@
 #include "platform.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 #include "code.h"
+
+// ANSI 颜色代码
+#define COLOR_RESET     "\033[0m"
+#define COLOR_RED       "\033[31m"
+#define COLOR_YELLOW    "\033[33m"
+#define COLOR_GREEN     "\033[32m"
 
 extern char CppName[MAX_PATH];
 extern int have_err;
+
+// 是否启用颜色输出
+static int use_color = 0;
+
+// 初始化颜色设置（检测终端是否支持颜色）
+static void init_color()
+{
+    static int initialized = 0;
+    if (!initialized) {
+        char *term = getenv("TERM");
+        // 当 TERM 不是 dumb 且输出到终端时启用颜色
+        use_color = (term && strcmp(term, "dumb") != 0 && isatty(1));
+        initialized = 1;
+    }
+}
 
 static char *e[]={
     //0
@@ -80,28 +104,31 @@ void ex_serror(int error,int line, char *fname, int fline)
 void serror(int error,int line)
 {
 #endif
+    init_color();
 	if (line>0)
-		printf("%s:%d: 错误:%s\n",getIncName(),line,e[error]);
+		printf("%s:%d: " COLOR_RED "错误" COLOR_RESET ":%s\n",getIncName(),line,e[error]);
 	else
-		printf("错误:%s\n",e[error]);
+		printf(COLOR_RED "错误" COLOR_RESET ":%s\n",e[error]);
 	have_err++;
 	cexit();
 }
 
 void serrors(int error,int line,char *name)
 {
+    init_color();
 	if (line>0)
-		printf("%s:%d: 错误:%s\"%s\"\n",getIncName(),line,e[error],name);
+		printf("%s:%d: " COLOR_RED "错误" COLOR_RESET ":%s\"%s\"\n",getIncName(),line,e[error],name);
 	else
-		printf("错误:%s\"%s\"\n",e[error],name);
+		printf(COLOR_RED "错误" COLOR_RESET ":%s\"%s\"\n",e[error],name);
 	have_err++;
 	cexit();
 }
 
 void swarning(int error,int line)
 {
+    init_color();
 	if (line>0)
-		printf("%s:%d: 警告:%s\n",getIncName(),line,e[error]);
+		printf("%s:%d: " COLOR_YELLOW "警告" COLOR_RESET ":%s\n",getIncName(),line,e[error]);
 	else
-		printf("警告:%s\n",e[error]);
+		printf(COLOR_YELLOW "警告" COLOR_RESET ":%s\n",e[error]);
 }
