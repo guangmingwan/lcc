@@ -49,7 +49,6 @@ void disp_stack()
     printf("\n&a=%d", a);
 }
 
-
 void test(int x, int y, ...)
 {
     int n;
@@ -58,17 +57,16 @@ void test(int x, int y, ...)
     printf("\nx:%d,y:%d\n", x, y);
     for (n = 0; n < 3; n++)
     {
-        printf("%d,", va_arg(ap,int));
+        printf("%d,", va_arg(ap, int));
     }
-    va_end(ap); 
+    va_end(ap);
 }
 
 void main()
 {
     SetScreen(1);
     disp_stack();
-    test(4, 3, 123,456,-1);
+    test(4, 3, 123, 456, -1);
     disp_stack();
     getchar();
 }
-

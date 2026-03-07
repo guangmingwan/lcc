@@ -86,7 +86,7 @@ test: $(TARGET) $(TEST_OUTPUT)
 	@echo "All tests compiled successfully"
 
 $(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
-	./$(TARGET) $< -o $@
+	./$(TARGET) $< -o $@ -a
 	@echo "Compiled: $<"
 
 # LAV 字节码解释器

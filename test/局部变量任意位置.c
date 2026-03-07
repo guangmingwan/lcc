@@ -3,9 +3,6 @@
 //   默认模式（C89 风格）: lc test/局部变量任意位置.c -o test/局部变量任意位置.lav
 //   混合声明模式 (C99)  : lc test/局部变量任意位置.c -o test/局部变量任意位置.lav -a
 
-int printf();
-int memset();
-
 int main()
 {
     printf("=== 测试局部变量任意位置定义 ===\n");
@@ -17,6 +14,7 @@ int main()
     // 情况 2: 在语句之后定义变量（需要 -a 参数）
     int b = 2;
     printf("b = %d\n", b);
+    
     
     b = b + 1;
     int c = 3;  // 在赋值语句后定义

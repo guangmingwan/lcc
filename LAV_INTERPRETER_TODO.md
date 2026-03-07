@@ -27,13 +27,14 @@
 ### 3. 数据加载指令
 - [x] CONCHAR - 1 字节常量加载
 - [x] CONINT - 2 字节常量加载
-- [x] CONLONG - 4 字节常量加载
+- [x] CONLONG - 4 字节常量加载 (含存储编码处理)
 - [x] GCHAR - 全局 char 加载
 - [x] GINT - 全局 int 加载
 - [x] GLONG - 全局 long 加载
 - [x] LVCHAR - 局部 char 加载
 - [x] LVINT - 局部 int 加载
 - [x] LVLONG - 局部 long 加载
+- [x] LGCHAR, LGINT, LGLONG - 局部变量地址加载
 
 ### 4. 算术运算
 - [x] TK_ADD - 加法
@@ -77,14 +78,22 @@
 
 ### 10. 系统调用
 - [x] TK_PUTCHAR - 输出字符
-- [x] TK_PRINTF - 格式化输出 (支持 %d, %x, %c, %s)
+- [x] TK_PRINTF - 格式化输出 (支持 %d, %x, %X, %c, %s, %ld, %lx)
 - [x] TK_ABS - 绝对值
 - [x] TK_RAND - 随机数
 - [x] TK_SRAND - 设置随机种子
 - [x] TK_GETMS - 获取毫秒时间
 - [x] TK_EXIT0 - 带退出码退出
 
-### 11. 构建系统
+### 11. 变量存储
+- [x] TK_LET - 变量赋值 (RamBits=16，无操作数，从栈获取编码)
+- [x] CONLONG 存储编码处理 (0x820000=LVINT, 0x810000=LVCHAR, 0x840000=LVLONG)
+- [x] 局部变量存储
+
+### 12. 字符串处理
+- [x] CONSTRING - 字符串常量加载 (压入代码段中的字符串地址)
+
+### 13. 构建系统
 - [x] Makefile 目标 `make interpreter`
 - [x] 独立编译 lav_interpreter.c
 
@@ -94,16 +103,10 @@
 
 ### 高优先级 🔴
 
-- [x] **变量存储指令**
-  - [x] CONLONG 高位编码存储 (局部变量 0x820000/0x810000/0x840000)
-  - [x] CONLONG 高位编码存储 (全局变量 0x20000/0x10000/0x40000)
-  - [x] TK_LET 指令 (0x35) - 基本实现完成，编码规则需进一步验证
+- [ ] **全局变量存储指令**
   - [ ] VCHAR - 全局 char 存储
   - [ ] VINT - 全局 int 存储
   - [ ] VLONG - 全局 long 存储
-  - [ ] LVCHAR+store - 局部 char 存储
-  - [ ] LVINT+store - 局部 int 存储
-  - [ ] LVLONG+store - 局部 long 存储
 
 - [ ] **指针操作指令**
   - [ ] TK_PTR - 指针解引用
@@ -119,7 +122,6 @@
   - [ ] TK_LcI - long 转 int
 
 - [ ] **字符串处理**
-  - [ ] CONSTRING - 字符串常量加载
   - [ ] TK_STRCPY - 字符串复制
   - [ ] TK_STRLEN - 字符串长度
 
@@ -180,17 +182,13 @@
    - 当前实现假设 3 字节地址
    - 应根据 RamBits 动态调整 (16 位=2 字节，32 位=3 字节)
 
-2. **变量存储指令未实现**
-   - 无法执行赋值操作
-   - 需要实现 V* 系列存储指令
+2. **复杂表达式测试失败**
+   - 解释器测试程序部分测试输出不正确
+   - 可能与局部变量偏移量计算有关
 
-3. **字符串常量处理**
-   - CONSTRING 数据嵌入在代码段中
-   - 需要正确跳过字符串数据
-
-4. **重定位支持**
-   - 全局变量地址重定位
-   - 函数调用地址填充
+3. **未实现的系统调用**
+   - 部分系统调用 ID 未实现
+   - 需要完善系统调用表
 
 ---
 
@@ -201,10 +199,10 @@
 make interpreter
 
 # 编译 LavaX 程序
-./lc test/定义测试.c -o test/定义测试.lav
+./lc test/hello.c -o test/hello.lav
 
 # 运行解释器
-./lav_interpreter test/定义测试.lav
+./lav_interpreter test/hello.lav
 ```
 
 ---
@@ -215,8 +213,9 @@ make interpreter
 lav_interpreter.c    - 解释器主程序
 Makefile            - 构建脚本 (interpreter 目标)
 test/               - 测试文件目录
+  hello.c           - 简单 hello world 测试
+  simple.c          - 最简单测试
   解释器测试.c       - 解释器功能测试
-  定义测试.c         - 基础定义测试
 ```
 
 ---

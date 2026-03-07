@@ -12,21 +12,19 @@
 
 /* 字节码定义 (从 code.h/comm.h 复制) */
 enum {
-    /* 常量加载指令 (0x01-0x0F) */
+    /* 常量加载和变量指令 (0x01-0x10) */
     CONCHAR=1, CONINT, CONLONG,         /* 1, 2, 3 */
     VCHAR, VINT, VLONG,                 /* 4, 5, 6 - 变量存储 */
     GCHAR, GINT, GLONG,                 /* 7, 8, 9 - 全局变量加载 */
-    ACHAR=10, AINT, ALONG,              /* 10, 11, 12 - 地址加载 */
-    CONSTRING=13,                       /* 13 - 字符串常量 */
+    ACHAR, AINT, ALONG,                 /* 10, 11, 12 - 地址加载 */
+    CONSTRING,                          /* 13 - 字符串常量 */
+    LVCHAR, LVINT, LVLONG,              /* 14, 15, 16 - 局部变量加载 */
+    LGCHAR, LGINT, LGLONG,              /* 17, 18, 19 - 局部变量地址 */
+    LACHAR, LAINT, LALONG,              /* 20, 21, 22 */
+    OFFSET, LOFFSET, LLONG,             /* 23, 24, 25 */
+    TK_TEXT, TK_GRAPH,                  /* 26, 27 - 临时使用 */
     TK_sub=28, TK_inc, TK_dec,          /* 28, 29, 30 */
     TK_INC, TK_DEC,                     /* 31, 32 */
-    
-    /* 局部变量指令 (0x10-0x1F) */
-    LVCHAR=16, LVINT, LVLONG,           /* 16, 17, 18 - 局部变量加载 */
-    LGCHAR, LGINT, LGLONG,              /* 19, 20, 21 - 局部变量地址 */
-    LACHAR, LAINT, LALONG,              /* 22, 23, 24 */
-    OFFSET, LOFFSET, LLONG,             /* 25, 26, 27 */
-    TK_TEXT, TK_GRAPH,                  /* 28, 29 - 临时使用 */
     
     /* 算术/逻辑运算 (0x21-0x38) */
     TK_ADD=33, TK_SUB=34,               /* 33, 34 */
@@ -53,6 +51,7 @@ enum {
     
     /* 类型转换 */
     TK_IcF, TK_FcI,                     /* 207, 208 */
+    TK_LcC, TK_LcI,                     /* 209, 210 - long 转 char/int */
     
     /* 特殊指令 */
     TK_PASS=240, TK_VOID, TK_DEBUG, TK_FUNCID,  /* 240, 241, 242, 243 */
@@ -92,7 +91,7 @@ typedef struct {
     int32_t ip;             /* 指令指针 */
     uint8_t *data;          /* 数据段 (全局变量) */
     size_t data_size;
-    int32_t *local_vars;    /* 局部变量 */
+    uint8_t *local_vars;    /* 局部变量 (字节寻址) */
     size_t local_vars_size;
     int exit_code;          /* 程序退出码 */
     int running;            /* 运行状态 */
@@ -175,12 +174,13 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
     int32_t result = 0;
     int i;
     
-    /* 根据函数 ID 获取参数个数 (简化版本) */
+    /* 根据函数 ID 获取参数个数 */
+    /* 注意：-1 表示变参函数（如 printf） */
     int param_count = 0;
     switch (func_id) {
         case TK_PUTCHAR: param_count = 1; break;
         case TK_GETCHAR: param_count = 0; break;
-        case TK_PRINTF: param_count = 1; break;  /* 简化：只支持%d */
+        case TK_PRINTF: param_count = -1; break;  /* 变参函数 */
         case TK_ABS: param_count = 1; break;
         case TK_RAND: param_count = 0; break;
         case TK_SRAND: param_count = 1; break;
@@ -192,9 +192,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             return 0;
     }
     
-    /* 从栈中获取参数 (逆序) */
-    for (i = param_count - 1; i >= 0; i--) {
-        args[i] = stack_pop(interp);
+    /* 对于非变参函数，从栈中获取参数 */
+    if (param_count > 0) {
+        for (i = param_count - 1; i >= 0; i--) {
+            args[i] = stack_pop(interp);
+        }
     }
     
     /* 执行系统调用 */
@@ -208,32 +210,95 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             result = getchar();
             break;
         case TK_PRINTF:
-            /* 简化版本：支持从代码段读取字符串 */
-            /* 格式：[TK_PRINTF] [参数个数] [保留] */
+            /* 变参处理：
+             * 栈格式（从底到顶）: [格式字符串地址] [参数值1] [参数值2] ... [参数个数]
+             * 栈顶是参数个数（由 CONCHAR 压入）
+             * 参数个数包含格式字符串本身
+             */
             {
-                /* 从代码段获取参数个数 - 需要调用者传递 ip */
-                /* 这里简化处理：直接从栈中获取参数 */
-                /* 栈中：字符串地址 */
-                const char *fmt = (const char*)(interp->code + stack_pop(interp));
+                /* 先弹出参数个数 */
+                int param_count = stack_pop(interp);
+                int extra_params = param_count - 1;  /* 除了格式字符串外的参数 */
+                int32_t params[10];
+                int32_t fmt_addr;
+                const char *fmt;
+                int param_idx = 0;
                 
+                /* 先收集额外参数值（栈顶是最后一个参数） */
+                for (int i = 0; i < extra_params && i < 10; i++) {
+                    params[i] = stack_pop(interp);
+                }
+                
+                /* 最后弹出格式字符串地址 */
+                fmt_addr = stack_pop(interp);
+                fmt = (const char*)(interp->code + fmt_addr);
+                
+                /* 解析格式字符串并输出 */
                 while (*fmt) {
                     if (*fmt == '%') {
                         fmt++;
                         switch (*fmt) {
                             case 'd':
+                                /* 使用预先收集的参数 */
+                                if (param_idx < extra_params) {
+                                    printf("%d", params[param_idx++]);
+                                }
+                                fmt++;
+                                break;
                             case 'x':
+                                if (param_idx < extra_params) {
+                                    printf("%x", params[param_idx++]);
+                                }
+                                fmt++;
+                                break;
                             case 'X':
+                                if (param_idx < extra_params) {
+                                    printf("%X", params[param_idx++]);
+                                }
+                                fmt++;
+                                break;
                             case 'c':
+                                if (param_idx < extra_params) {
+                                    putchar(params[param_idx++]);
+                                }
+                                fmt++;
+                                break;
                             case 's':
+                                if (param_idx < extra_params) {
+                                    int32_t str_addr = params[param_idx++];
+                                    const char *str = (const char*)(interp->code + str_addr);
+                                    fputs(str, stdout);
+                                }
+                                fmt++;
+                                break;
                             case '%':
-                                putchar(*fmt++);
+                                putchar('%');
+                                fmt++;
+                                break;
+                            case 'l':
+                                /* %ld, %lx 等 */
+                                fmt++;
+                                if (*fmt == 'd') {
+                                    if (param_idx < extra_params) {
+                                        printf("%ld", (long)params[param_idx++]);
+                                    }
+                                    fmt++;
+                                } else if (*fmt == 'x') {
+                                    if (param_idx < extra_params) {
+                                        printf("%lx", (long)params[param_idx++]);
+                                    }
+                                    fmt++;
+                                } else {
+                                    putchar('l');
+                                }
                                 break;
                             default:
                                 putchar('%');
                                 break;
                         }
                     } else {
-                        putchar(*fmt++);
+                        putchar(*fmt);
+                        fmt++;
                     }
                 }
                 fflush(stdout);
@@ -320,44 +385,11 @@ int execute_instruction(Interpreter *interp) {
         case CONLONG:
             READ_OPERAND32();
             /* 检查是否有存储编码 (高位标志) */
+            /* 编译器生成的顺序：CONLONG(编码) -> CONCHAR(值) -> TK_LET */
+            /* 所以这里只是将编码值压栈，由 TK_LET 来执行实际存储 */
             /* 0x820000 = LVINT 存储，0x810000 = LVCHAR 存储，0x840000 = LVLONG 存储 */
             /* 0x20000 = VINT 存储，0x10000 = VCHAR 存储，0x40000 = VLONG 存储 */
-            if (operand & 0x800000) {
-                /* 局部变量存储：从栈弹出一个值并存储 */
-                int var_type = (operand >> 16) & 0xFF;
-                int var_offset = operand & 0xFFFF;
-                a = stack_pop(interp);
-                switch (var_type) {
-                    case 0x81:  /* LVCHAR */
-                        interp->local_vars[var_offset / 4] = (int8_t)a;
-                        break;
-                    case 0x82:  /* LVINT */
-                        interp->local_vars[var_offset / 4] = (int16_t)a;
-                        break;
-                    case 0x84:  /* LVLONG */
-                        interp->local_vars[var_offset / 4] = a;
-                        break;
-                }
-            } else if (operand & 0x70000) {
-                /* 全局变量存储 */
-                int var_type = (operand >> 16) & 0xFF;
-                int var_addr = operand & 0xFFFF;
-                a = stack_pop(interp);
-                switch (var_type) {
-                    case 0x10:  /* VCHAR */
-                        data_write(interp, var_addr, a, TYPE_CHAR);
-                        break;
-                    case 0x20:  /* VINT */
-                        data_write(interp, var_addr, a, TYPE_INT);
-                        break;
-                    case 0x40:  /* VLONG */
-                        data_write(interp, var_addr, a, TYPE_LONG);
-                        break;
-                }
-            } else {
-                /* 普通常量加载 */
-                stack_push(interp, operand);
-            }
+            stack_push(interp, operand);
             break;
 
         /* 变量存储指令 - 从栈顶弹出值存储到全局变量 */
@@ -387,34 +419,85 @@ int execute_instruction(Interpreter *interp) {
         /* 全局变量加载 */
         case GCHAR:
             READ_OPERAND();
+            fprintf(stderr, "DEBUG GCHAR: addr=%04X, sp=%d\n", operand, interp->sp);
             stack_push(interp, data_read(interp, operand, TYPE_CHAR));
             break;
         case GINT:
             READ_OPERAND();
-            stack_push(interp, data_read(interp, operand, TYPE_INT));
+            /* 如果栈顶有值且操作数为 0，可能是指针解引用 */
+            if (interp->sp > 0 && operand == 0) {
+                /* 从栈顶获取地址 */
+                int32_t addr = stack_pop(interp);
+                if (addr < 0x2000) {
+                    /* 局部变量地址 - 使用字节偏移读取 int */
+                    int16_t val = interp->local_vars[addr] | (interp->local_vars[addr+1] << 8);
+                    stack_push(interp, val);
+                } else {
+                    /* 全局变量地址 */
+                    stack_push(interp, data_read(interp, addr, TYPE_INT));
+                }
+            } else {
+                stack_push(interp, data_read(interp, operand, TYPE_INT));
+            }
             break;
         case GLONG:
             READ_OPERAND();
             stack_push(interp, data_read(interp, operand, TYPE_LONG));
             break;
             
-        /* 局部变量加载 (相对于 BP) */
+        /* 局部变量加载 (相对于 BP) - 使用字节偏移 */
         case LVCHAR:
             READ_OPERAND();
-            stack_push(interp, interp->local_vars[operand / 4]);
+            stack_push(interp, (int8_t)interp->local_vars[operand]);
             break;
         case LVINT:
+            READ_OPERAND();
+            stack_push(interp, (int16_t)(interp->local_vars[operand] | (interp->local_vars[operand+1] << 8)));
+            break;
         case LVLONG:
             READ_OPERAND();
-            stack_push(interp, interp->local_vars[operand / 4]);
+            stack_push(interp, interp->local_vars[operand] | 
+                                 (interp->local_vars[operand+1] << 8) |
+                                 (interp->local_vars[operand+2] << 16) |
+                                 (interp->local_vars[operand+3] << 24));
             break;
 
-        /* 局部变量存储指令 */
-        case 0x13:  /* LVCHAR+store - 局部 char 存储 */
-        case 0x14:  /* LVINT+store - 局部 int 存储 */
-        case 0x15:  /* LVLONG+store - 局部 long 存储 */
+        /* 局部变量地址加载 (用于指针操作) */
+        case LGCHAR:
+        case LGINT:
+        case LGLONG:
             READ_OPERAND();
-            interp->local_vars[operand / 4] = stack_pop(interp);
+            /* 压入局部变量的地址（偏移） */
+            stack_push(interp, operand);
+            break;
+
+        /* 地址加载指令 */
+        case LACHAR:
+        case LAINT:
+        case LALONG:
+            READ_OPERAND();
+            stack_push(interp, operand);
+            break;
+
+        /* 偏移量计算指令 (用于指针运算) */
+        case OFFSET:
+            READ_OPERAND();
+            /* 将偏移量加到栈顶地址 */
+            a = stack_pop(interp);
+            stack_push(interp, a + operand);
+            break;
+        case LOFFSET:
+            READ_OPERAND();
+            /* 将偏移量加到栈顶地址，结果作为 long 地址 */
+            a = stack_pop(interp);
+            stack_push(interp, a + operand);
+            break;
+        case LLONG:
+            /* LLONG 用于加载地址偏移，用于指针操作
+             * 操作数就是偏移值，直接压栈
+             */
+            READ_OPERAND();
+            stack_push(interp, operand);
             break;
 
         /* 自增自减指令 */
@@ -538,36 +621,65 @@ int execute_instruction(Interpreter *interp) {
             break;
 
         /* TK_LET: 变量赋值指令 (RamBits=16) */
-        /* 后跟 2 字节操作数 = 变量地址 */
+        /* 栈格式：[存储编码] [要存储的值] */
+        /* 存储编码：0x8x0000 = 局部变量, 0x0x0000 = 全局变量 */
+        /* 注意：TK_LET 没有操作数！ */
         case TK_LET:
-            operand = code[ip] | (code[ip+1] << 8);
-            ip += 2;
+            /* 从栈中取出要存储的值和编码 */
             a = stack_pop(interp);  /* 要存储的值 */
+            b = stack_pop(interp);  /* 存储编码 */
             
-            /* 根据地址范围判断是全局还是局部变量 */
-            /* VAR_START_ADDR = 0x2000, 局部变量偏移通常 < 0x1000 */
-            if (operand >= 0x2000) {
-                /* 全局变量地址 (>= 0x2000) */
-                data_write(interp, operand, a, TYPE_INT);
-            } else {
-                /* 局部变量偏移 (< 0x2000) */
-                /* 注意：operand 可能是编码值，需要解码 */
-                /* 尝试直接使用作为偏移 */
-                if (operand < 0x100) {
-                    /* 合理的局部变量偏移 */
-                    interp->local_vars[operand / 4] = a;
-                } else {
-                    /* 可能是编码值，高字节是类型，低字节是偏移 */
-                    int var_type = (operand >> 8) & 0xFF;
-                    int var_offset = operand & 0xFF;
-                    if (var_type == 0x0d) {
-                        /* 0x0dxx 可能是 LVINT 编码 */
-                        interp->local_vars[var_offset / 4] = a;
-                    } else {
-                        /* 默认处理 */
-                        interp->local_vars[operand / 4] = a;
-                    }
+            /* 根据编码执行存储 */
+            if (b & 0x800000) {
+                /* 局部变量存储 - 使用字节偏移 */
+                int var_type = (b >> 16) & 0xFF;
+                int var_offset = b & 0xFFFF;
+                switch (var_type) {
+                    case 0x81:  /* LVCHAR */
+                        interp->local_vars[var_offset] = (int8_t)a;
+                        break;
+                    case 0x82:  /* LVINT */
+                        interp->local_vars[var_offset] = a & 0xFF;
+                        interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
+                        break;
+                    case 0x84:  /* LVLONG */
+                        interp->local_vars[var_offset] = a & 0xFF;
+                        interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
+                        interp->local_vars[var_offset+2] = (a >> 16) & 0xFF;
+                        interp->local_vars[var_offset+3] = (a >> 24) & 0xFF;
+                        break;
+                    default:
+                        /* 未知类型，按 long 存储 */
+                        interp->local_vars[var_offset] = a & 0xFF;
+                        interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
+                        interp->local_vars[var_offset+2] = (a >> 16) & 0xFF;
+                        interp->local_vars[var_offset+3] = (a >> 24) & 0xFF;
+                        break;
                 }
+            } else if (b & 0x70000) {
+                /* 全局变量存储 */
+                int var_type = (b >> 16) & 0xFF;
+                int var_addr = b & 0xFFFF;
+                switch (var_type) {
+                    case 0x01:  /* VCHAR */
+                        data_write(interp, var_addr, a, TYPE_CHAR);
+                        break;
+                    case 0x02:  /* VINT */
+                        data_write(interp, var_addr, a, TYPE_INT);
+                        break;
+                    case 0x04:  /* VLONG */
+                        data_write(interp, var_addr, a, TYPE_LONG);
+                        break;
+                    default:
+                        data_write(interp, var_addr, a, TYPE_INT);
+                        break;
+                }
+            } else if (operand >= 0x2000) {
+                /* 简单全局变量地址（从操作数获取） */
+                data_write(interp, operand, a, TYPE_INT);
+            } else if (operand < 0x1000) {
+                /* 简单局部变量偏移（从操作数获取） */
+                interp->local_vars[operand / 4] = a;
             }
             break;
 
@@ -667,6 +779,16 @@ int execute_instruction(Interpreter *interp) {
         case TK_FcI:
             a = stack_pop(interp);
             stack_push(interp, a);
+            break;
+        case TK_LcC:
+            /* long 转 char */
+            a = stack_pop(interp);
+            stack_push(interp, (int8_t)a);
+            break;
+        case TK_LcI:
+            /* long 转 int */
+            a = stack_pop(interp);
+            stack_push(interp, (int16_t)a);
             break;
             
         /* 特殊操作码 */
@@ -830,9 +952,9 @@ int interpreter_init(Interpreter *interp, const char *filename) {
         return -1;
     }
     
-    /* 分配局部变量空间 */
+    /* 分配局部变量空间 (字节寻址) */
     interp->local_vars_size = 0x1000;
-    interp->local_vars = (int32_t*)calloc(1, interp->local_vars_size * sizeof(int32_t));
+    interp->local_vars = (uint8_t*)calloc(1, interp->local_vars_size);
     if (!interp->local_vars) {
         fprintf(stderr, "错误：局部变量内存分配失败\n");
         free(interp->code);
