@@ -831,9 +831,12 @@ getchar();*/
 			//todo check cpp is exists
 			char cpp_path[512];
 			sprintf(cpp_path, "%s/cpp", exe_path);
-			if (access(cpp_path, 0) != 0)
+			printf("checking %s\n",cpp_path);
+			//
+			if (access(cpp_path, F_OK) == 0)
 			{
 				sprintf(cmd, "%s/cpp \"%s\" -o \"%s\" -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1",exe_path, SrcName, CppName);
+				printf("executing: %s\n", cmd);
 				if (system(cmd) != 0)
 				{
 					CppName[0] = 0;

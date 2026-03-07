@@ -74,5 +74,18 @@ help:
 	@echo "  install  - 安装到 /usr/local/bin"
 	@echo "  uninstall- 从 /usr/local/bin 卸载"
 	@echo "  help     - 显示此帮助信息"
+	@echo "  test     - 编译 test 目录中的测试文件"
 
-.PHONY: all debug clean install uninstall help
+# 测试目标
+TEST_DIR = test
+TEST_FILES = $(wildcard $(TEST_DIR)/*.txt)
+TEST_OUTPUT = $(TEST_FILES:.txt=.out)
+
+test: $(TARGET) $(TEST_OUTPUT)
+	@echo "All tests compiled successfully"
+
+$(TEST_DIR)/%.out: $(TEST_DIR)/%.txt $(TARGET)
+	./$(TARGET) $< -o $@
+	@echo "Compiled: $<"
+
+.PHONY: all debug clean install uninstall help test
