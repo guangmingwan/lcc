@@ -75,6 +75,7 @@ help:
 	@echo "  uninstall- 从 /usr/local/bin 卸载"
 	@echo "  help     - 显示此帮助信息"
 	@echo "  test     - 编译 test 目录中的测试文件"
+	@echo "  interpreter - 编译 LAV 字节码解释器"
 
 # 测试目标
 TEST_DIR = test
@@ -88,4 +89,14 @@ $(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
 	./$(TARGET) $< -o $@
 	@echo "Compiled: $<"
 
-.PHONY: all debug clean install uninstall help test
+# LAV 字节码解释器
+INTERPRETER = lav_interpreter
+INTERPRETER_SRC = lav_interpreter.c
+
+interpreter: $(INTERPRETER)
+	@echo "Build complete: $(INTERPRETER)"
+
+$(INTERPRETER): $(INTERPRETER_SRC)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
+
+.PHONY: all debug clean install uninstall help test interpreter

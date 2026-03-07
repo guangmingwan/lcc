@@ -1,8 +1,6 @@
 // 测试案例：三目运算符的 #define 宏
 // 演示使用三目运算符定义宏的各种场景
 
-int printf();
-
 // 基础三目宏
 #define MAX(a, b)   ((a) > (b) ? (a) : (b))
 #define MIN(a, b)   ((a) < (b) ? (a) : (b))
