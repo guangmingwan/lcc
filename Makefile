@@ -78,13 +78,13 @@ help:
 
 # 测试目标
 TEST_DIR = test
-TEST_FILES = $(wildcard $(TEST_DIR)/*.txt)
-TEST_OUTPUT = $(TEST_FILES:.txt=.lav)
+TEST_FILES = $(wildcard $(TEST_DIR)/*.c)
+TEST_OUTPUT = $(TEST_FILES:.c=.lav)
 
 test: $(TARGET) $(TEST_OUTPUT)
 	@echo "All tests compiled successfully"
 
-$(TEST_DIR)/%.lav: $(TEST_DIR)/%.txt $(TARGET)
+$(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
 	./$(TARGET) $< -o $@
 	@echo "Compiled: $<"
 
