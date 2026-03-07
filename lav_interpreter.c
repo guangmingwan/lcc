@@ -42,20 +42,24 @@ enum {
     TK_ADDBP, TK_SUBBP, TK_EXIT,        /* 62, 63, 64 */
     TK_PRESET, TK_GBUF, TK_SECRET, TK_LOADALL,  /* 65, 66, 67, 68 */
     
-    /* 快速运算指令 (0xC0-0xCF) */
-    TK_QADD=192, TK_QSUB, TK_QMUL, TK_QDIV,  /* 192, 193, 194, 195 */
-    TK_QMOD, TK_QLSHIFT, TK_QRSHIFT,    /* 196, 197, 198 */
-    TK_QEQU, TK_QNEQ, TK_QGREAT,        /* 199, 200, 201 */
-    TK_QLESS, TK_QGE, TK_QLE,           /* 202, 203, 204 */
-    TK_IPTR, TK_LPTR,                   /* 205, 206 */
+    /* 快速运算指令 (0x45-0x53) - 与 comm.h 保持一致 */
+    TK_QADD=69, TK_QSUB, TK_QMUL, TK_QDIV,  /* 69, 70, 71, 72 */
+    TK_QMOD, TK_QLSHIFT, TK_QRSHIFT,    /* 73, 74, 75 */
+    TK_QEQU, TK_QNEQ, TK_QGREAT,        /* 76, 77, 78 */
+    TK_QLESS, TK_QGE, TK_QLE,           /* 79, 80, 81 */
+    TK_IPTR=82, TK_LPTR,                /* 82, 83 */
     
-    /* 类型转换 */
-    TK_IcF, TK_FcI,                     /* 207, 208 */
-    TK_LcC, TK_LcI,                     /* 209, 210 - long 转 char/int */
+    /* 类型转换和浮点运算 (与 comm.h 一致) */
+    TK_IcF=84, TK_FcI,                  /* 84, 85 */
+    TK_ADDff, TK_ADDf, TK_ADD0f, TK_SUBff, TK_SUBf, TK_SUB0f,  /* 86-91 */
+    TK_MULff, TK_MULf, TK_MUL0f, TK_DIVff, TK_DIVf, TK_DIV0f, TK_subf,  /* 92-98 */
+    TK_LSf, TK_GTf, TK_EQLf, TK_NEQf, TK_LEQf, TK_GEQf, TK_f0,  /* 99-105 */
+    TK_CIPTR, TK_CLPTR, TK_LcC, TK_LcI, /* 106, 107, 108, 109 */
     
     /* 特殊指令 */
-    TK_PASS=240, TK_VOID, TK_DEBUG, TK_FUNCID,  /* 240, 241, 242, 243 */
-    TK_LETX, TK_AX, TK_IDX,             /* 244, 245, 246 */
+    TK_LETX=110, TK_AX, TK_IDX,         /* 110, 111, 112 */
+    TK_PASS, TK_VOID,                   /* 113, 114 */
+    TK_DEBUG, TK_FUNCID,                /* 115, 116 */
 
     /* 系统函数 (0x80-0xFF) */
     TK_PUTCHAR=128, TK_GETCHAR, TK_PRINTF, TK_STRCPY, TK_STRLEN,
@@ -74,11 +78,8 @@ enum {
 /* RamBits 全局变量 */
 int RamBits = 16;  /* 默认 16 位 */
 
-/* TK_QADD 等额外操作码定义 */
-#ifndef TK_QADD
-#define TK_QADD 192
-#define TK_QSUB 193
-#endif
+/* 保存最后弹出的值（用于 TK_JMPE/TK_JMPN） */
+static int32_t last_popped_value = 0;
 
 /* 解释器状态 */
 typedef struct {
@@ -622,65 +623,65 @@ int execute_instruction(Interpreter *interp) {
 
         /* TK_LET: 变量赋值指令 (RamBits=16) */
         /* 栈格式：[存储编码] [要存储的值] */
-        /* 存储编码：0x8x0000 = 局部变量, 0x0x0000 = 全局变量 */
-        /* 注意：TK_LET 没有操作数！ */
+        /* 存储编码格式 (RamBits=16): 0x008xoooo */
+        /*   - 高 16 位: 类型标志 (0x81=LVCHAR, 0x82=LVINT, 0x84=LVLONG) */
+        /*   - 低 16 位: 偏移量/地址 */
+        /* 注意：TK_LET 没有操作数！执行后将被赋值压栈 */
         case TK_LET:
             /* 从栈中取出要存储的值和编码 */
             a = stack_pop(interp);  /* 要存储的值 */
             b = stack_pop(interp);  /* 存储编码 */
             
             /* 根据编码执行存储 */
-            if (b & 0x800000) {
-                /* 局部变量存储 - 使用字节偏移 */
-                int var_type = (b >> 16) & 0xFF;
-                int var_offset = b & 0xFFFF;
-                switch (var_type) {
-                    case 0x81:  /* LVCHAR */
-                        interp->local_vars[var_offset] = (int8_t)a;
-                        break;
-                    case 0x82:  /* LVINT */
-                        interp->local_vars[var_offset] = a & 0xFF;
-                        interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
-                        break;
-                    case 0x84:  /* LVLONG */
-                        interp->local_vars[var_offset] = a & 0xFF;
-                        interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
-                        interp->local_vars[var_offset+2] = (a >> 16) & 0xFF;
-                        interp->local_vars[var_offset+3] = (a >> 24) & 0xFF;
-                        break;
-                    default:
-                        /* 未知类型，按 long 存储 */
-                        interp->local_vars[var_offset] = a & 0xFF;
-                        interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
-                        interp->local_vars[var_offset+2] = (a >> 16) & 0xFF;
-                        interp->local_vars[var_offset+3] = (a >> 24) & 0xFF;
-                        break;
+            {
+                int var_type = (b >> 16) & 0xFF;   /* 类型字节 (81, 82, 84, 01, 02, 04) */
+                int var_offset = b & 0xFFFF;       /* 偏移量/地址 */
+                int is_local = var_type & 0x80;    /* 局部变量标志（类型字节高位为1） */
+                
+                if (is_local) {
+                    /* 局部变量存储 - 使用字节偏移 */
+                    switch (var_type) {
+                        case 0x81:  /* LVCHAR */
+                            interp->local_vars[var_offset] = (int8_t)a;
+                            break;
+                        case 0x82:  /* LVINT */
+                            interp->local_vars[var_offset] = a & 0xFF;
+                            interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
+                            break;
+                        case 0x84:  /* LVLONG */
+                            interp->local_vars[var_offset] = a & 0xFF;
+                            interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
+                            interp->local_vars[var_offset+2] = (a >> 16) & 0xFF;
+                            interp->local_vars[var_offset+3] = (a >> 24) & 0xFF;
+                            break;
+                        default:
+                            /* 未知类型，按 long 存储 */
+                            interp->local_vars[var_offset] = a & 0xFF;
+                            interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
+                            interp->local_vars[var_offset+2] = (a >> 16) & 0xFF;
+                            interp->local_vars[var_offset+3] = (a >> 24) & 0xFF;
+                            break;
+                    }
+                } else if (var_type != 0) {
+                    /* 全局变量存储 */
+                    switch (var_type) {
+                        case 0x01:  /* VCHAR */
+                            data_write(interp, var_offset, a, TYPE_CHAR);
+                            break;
+                        case 0x02:  /* VINT */
+                            data_write(interp, var_offset, a, TYPE_INT);
+                            break;
+                        case 0x04:  /* VLONG */
+                            data_write(interp, var_offset, a, TYPE_LONG);
+                            break;
+                        default:
+                            data_write(interp, var_offset, a, TYPE_INT);
+                            break;
+                    }
                 }
-            } else if (b & 0x70000) {
-                /* 全局变量存储 */
-                int var_type = (b >> 16) & 0xFF;
-                int var_addr = b & 0xFFFF;
-                switch (var_type) {
-                    case 0x01:  /* VCHAR */
-                        data_write(interp, var_addr, a, TYPE_CHAR);
-                        break;
-                    case 0x02:  /* VINT */
-                        data_write(interp, var_addr, a, TYPE_INT);
-                        break;
-                    case 0x04:  /* VLONG */
-                        data_write(interp, var_addr, a, TYPE_LONG);
-                        break;
-                    default:
-                        data_write(interp, var_addr, a, TYPE_INT);
-                        break;
-                }
-            } else if (operand >= 0x2000) {
-                /* 简单全局变量地址（从操作数获取） */
-                data_write(interp, operand, a, TYPE_INT);
-            } else if (operand < 0x1000) {
-                /* 简单局部变量偏移（从操作数获取） */
-                interp->local_vars[operand / 4] = a;
             }
+            /* 赋值表达式返回被赋的值 */
+            stack_push(interp, a);
             break;
 
         /* TK_LETX: 扩展变量赋值 (RamBits>16) */
@@ -705,7 +706,8 @@ int execute_instruction(Interpreter *interp) {
             /* TK_JMPE 后是 3 字节地址 */
             operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
             ip += 3;
-            a = stack_pop(interp);
+            /* 使用 last_popped_value（编译器在 JMPE 前生成 pop） */
+            a = last_popped_value;
             if (a == 0) {
                 ip = operand;
             }
@@ -714,7 +716,8 @@ int execute_instruction(Interpreter *interp) {
             /* TK_JMPN 后是 3 字节地址 */
             operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
             ip += 3;
-            a = stack_pop(interp);
+            /* 使用 last_popped_value（编译器在 JMPN 前生成 pop） */
+            a = last_popped_value;
             if (a != 0) {
                 ip = operand;
             }
@@ -763,11 +766,12 @@ int execute_instruction(Interpreter *interp) {
                 operand = code[ip] | (code[ip+1] << 8);
                 ip += 2;
             }
-            interp->sp = interp->bp;
+            interp->sp = operand;  /* 设置栈指针为操作数值 */
+            interp->bp = operand;  /* 同时设置 bp */
             break;
         case TK_pop:
             a = stack_pop(interp);
-            (void)a;  /* 忽略弹出的值 */
+            last_popped_value = a;  /* 保存弹出的值供 TK_JMPE/TK_JMPN 使用 */
             break;
             
         /* 类型转换 */
@@ -808,12 +812,79 @@ int execute_instruction(Interpreter *interp) {
             stack_push(interp, a + operand);
             break;
 
-        /* 系统调用 (操作码 >= 128) */
+        /* 快速运算指令 (操作码 69-81) - 操作数 2 字节嵌入在后续字节 */
+        case TK_QADD:  /* 69 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a + (int16_t)operand);
+            break;
+        case TK_QSUB:  /* 70 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a - (int16_t)operand);
+            break;
+        case TK_QMUL:  /* 71 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a * (int16_t)operand);
+            break;
+        case TK_QDIV:  /* 72 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a / (int16_t)operand);
+            break;
+        case TK_QMOD:  /* 73 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a % (int16_t)operand);
+            break;
+        case TK_QLSHIFT:  /* 74 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a << (int16_t)operand);
+            break;
+        case TK_QRSHIFT:  /* 75 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, (int32_t)a >> (int16_t)operand);
+            break;
+        case TK_QEQU:  /* 76 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a == (int16_t)operand ? 1 : 0);
+            break;
+        case TK_QNEQ:  /* 77 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a != (int16_t)operand ? 1 : 0);
+            break;
+        case TK_QGREAT:  /* 78 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a > (int16_t)operand ? 1 : 0);
+            break;
+        case TK_QLESS:  /* 79 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a < (int16_t)operand ? 1 : 0);
+            break;
+        case TK_QGE:  /* 80 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a >= (int16_t)operand ? 1 : 0);
+            break;
+        case TK_QLE:  /* 81 */
+            a = stack_pop(interp);
+            READ_OPERAND();
+            stack_push(interp, a <= (int16_t)operand ? 1 : 0);
+            break;
+
+        /* 系统调用 (操作码 >= TK_PUTCHAR=128) */
         default:
             if (opcode >= TK_PUTCHAR) {
-                /* 直接执行系统调用 */
+                /* 直接执行系统调用 - 不压入返回值（编译器不生成清理代码） */
                 result = execute_syscall(interp, opcode);
-                stack_push(interp, result);
+                (void)result;  /* 忽略返回值 */
             } else {
                 fprintf(stderr, "警告：未知操作码 0x%02X (%d) 在地址 %d\n", opcode, opcode, ip - 1);
                 /* 尝试跳过操作数 */
@@ -964,7 +1035,7 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     }
     
     /* 初始化寄存器 */
-    interp->ip = main_addr;  /* 从 main 函数入口开始执行 */
+    interp->ip = 0x10;  /* 从文件头后的第一条指令开始执行 (TK_SETSP) */
     interp->sp = 0;
     interp->bp = 0;
     interp->exit_code = 0;
