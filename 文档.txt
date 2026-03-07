@@ -1,0 +1,52 @@
+变量的type>=0x100，表示是结构
+在type<0x100时，param[0]=0表示是普通变量，
+param[0]>=0x100是外部函数（相对系统函数而言），param[0]<0x100而又非0就是数组
+
+函数的type为0表示void函数
+函数的param[0]&0xff表示其参数的个数
+
+------------------------------------
+非void函数生成的代码是
+expr expr expr ... TK_CALL+函数地址
+
+简单变量生成的代码是
+type+addr
+
+数组生成的代码是
+expr 
+CONLONG+该维容量 TK_MUL（如容量是2的n次方，生成 CONLONG+n TK_LSHIFT 加速）expr TK_ADD
+...
+然后对int CONLONG+1 TK_LSHIFT （x2）
+      long(float) CONLONG+2 TK_LSHIFT （x4）
+Gtype(GINT,GLONG等)+数组地址
+
+对提前结束的数组（是数组地址）
+CONLONG+剩余维的总容量 TK_MUL OFFSET+数组地址
+
+如果全部维都没指出
+CONLONG+数组地址
+
+c语言对数组名也可&操作，原来LavaX只对数组具体元素&操作，现在从c
+实际上，对没有具体到元素级的数组，加不加&效果是一样的
+
+-------------------------------------
+可以考虑允许对函数取地址
+
+对提前结束的数组，加不加&都是取地址
+对提前结束的结构，加不加&都是取地址
+
+expr 下项容量 *
+expr + 下项容量 *
+expr + (最后一项)
+
+数组a[n1][n2][n3]的元素a[x1][x2][x3]的计算
+公式 (x1*n2+x2)*n3+x3
+
+
+
+
+
+
+
+
+

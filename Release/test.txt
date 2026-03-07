@@ -1,0 +1,19 @@
+long a[52*1024 - 10 >> 2];
+void main()
+{
+    long n;
+    for (n = 0; n < sizeof(a)/sizeof(a[0]); n++)
+    {
+        a[n] = n;
+    }
+    for (n = 0; n < sizeof(a)/sizeof(a[0]); n++)
+    {
+        if (a[n] != n)
+        {
+            printf("a[%d] != %d\n", n, n);
+            getchar();
+        }
+    }
+    printf("end!");
+    getchar();
+}

@@ -1,0 +1,157 @@
+#include "comm.h"
+
+#define MAX_CODE		0x200000
+
+#define XM_LBUTTONDOWN	1
+#define XM_LBUTTONUP	2
+#define XM_MOUSEMOVE	3
+
+#define LTRUE -1
+#define LFALSE 0
+
+#define DELIMITER	1
+#define	TYPE		2 //类型 如:char,int,long
+#define KEYWORD		3
+#define	FEND		4 //文件结束
+#define	ICON		5 //整常量或指针常量
+#define ID			6 //标识符
+#define	STRING		7 //字符串
+#define LINEHEAD	8 //行首
+
+#define VAR_START_ADDR	0x2000
+#define VAR_END_ADDR	0xf000	//debug:20221226:0x7800 -> 0xf000
+#define RAM_END_ADDR    0x6C00  //供#loadall 使用，维持原版兼容性，TC800:0x7800, NC3000:0x6C00
+
+typedef unsigned char byte;
+
+enum { DE_NOVAR=1,DE_XIABIAO,DE_MEMBER,DE_ERR};
+enum { XCHAR=128,XINT,XLONG,XVOID,EQL,NEQ,LEQ,GEQ,FOR,
+		BREAK,CONTINUE,IF,ELSE,RETURN,WHILE,DO,AND,OR,
+		LSHIFT,RSHIFT,INC,DEC,GOTO,STRUCT,
+		SIZEOF,XFLOAT,
+		//新增
+		STATIC, SWITCH, CASE, DEFAULT, PFUNC, PUSH_ARGS, EXTERN,
+		//debuf:恢复_TEXT,_GRAPH,_GBUF
+		//TEXT, GRAPH, GBUF,
+		//debug:加入两个新类型 (154,155,156)
+		P_CHAR, P_INT, P_LONG, P_FLOAT, P_VOID
+ };
+
+struct stok
+{
+	int type;
+	int val;
+	int line;
+	int cur_inc;
+	byte name[256];
+};
+
+struct symbol
+{
+	int val;
+	int type;
+	char name[256];
+};
+
+struct svar
+{
+	int type;
+	int bytes;
+	int addr;
+	int func_id;
+	int param[10];
+	int attrib[10];
+	char name[32];
+	int type0;
+};
+
+struct sstruct
+{
+	struct svar member[32];
+	int bytes;
+	int members;
+	char name[32];
+};
+
+struct sbackblank
+{
+	int blank;
+	int var;
+};
+
+#define MAX_WATCH   16
+typedef struct
+{
+	byte name[32+1+32+1];
+	byte format[8];
+	int addr;
+	int bytes;
+} WATCH;
+extern WATCH watch[MAX_WATCH];
+extern int cur_watch;
+
+
+typedef struct stok TOKEN;
+typedef struct symbol SYMBOL;
+typedef struct svar VAR;
+typedef struct sbackblank BACKBLANK;
+
+extern int debug;
+extern int sysvoid[];
+extern int endcode;
+extern int main_blank,cur_func,load_blank;
+extern TOKEN tok;
+extern byte *prog;
+extern int cur_label;
+extern int var_addr;
+extern int cur_var,cur_xvar,cur_xlabel,cur_struct,cur_funcid,cur_bblank;
+extern char *opcode;
+extern int curr_op;
+extern int total_sym;
+extern VAR var[16384];
+extern VAR xvar[256*8];
+extern VAR xlabel[256*8];
+extern BACKBLANK bblank[1024];
+extern SYMBOL TEMP[256];
+extern struct sstruct dstruct[50];
+extern int labelnum;
+extern int have_func,in_func;
+extern char all_in_ram;
+extern char have_set_graph;
+extern byte ScreenWidth,ScreenHeight,ColorBit,PenType,RamBits,AutoScreen;
+
+extern void code();
+extern void token_init();
+extern void con_init();
+extern int con_token();
+extern void pre_ctrl();
+extern void get_token();
+extern void get_tokenv();
+extern void del_token();
+extern void put_token();
+extern void include();
+extern char *getIncName();
+extern void IncFree();
+extern void eval();
+extern void eval0();
+extern int coneval(char *ff);
+extern void void_in_func(int fnum);
+extern int void_out_func(int fnum);
+extern void cexit();
+#define _USE_ERROR_EX   0
+#if _USE_ERROR_EX == 1
+#define serror(error, line) ex_serror(error,line,__FILE__,__LINE__)
+extern void ex_serror(int error,int line, char *fname, int fline);
+#else
+extern void serror(int error,int line);
+#endif
+extern void serrors(int error,int line,char *name);
+extern void swarning(int error,int line);
+extern void declare();
+extern int keystruct(int flag);
+extern int find_var(char *name);
+extern int find_xvar(char *name);
+extern int find_member(char *name,int snum);
+extern int find_struct(char *name);
+extern int sys_func(char *name);
+extern void keyfunc();
