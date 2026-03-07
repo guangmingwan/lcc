@@ -66,15 +66,15 @@ void cexit()
 #if _USE_ERROR_EX == 1
 void ex_serror(int error,int line, char *fname, int fline)
 {
-    if (fline > 0) printf("\n%s@%d\n",fname,fline);
+    if (fline > 0) printf("%s@%d\n",fname,fline);
 #else
 void serror(int error,int line)
 {
 #endif
 	if (line>0)
-		printf("\n%s(%d 行) 错误:%s\n",getIncName(),line,e[error]);
+		printf("%s(%d 行) 错误:%s\n",getIncName(),line,e[error]);
 	else
-		printf("\n错误:%s\n",e[error]);
+		printf("错误:%s\n",e[error]);
 	have_err++;
 	cexit();
 }
@@ -82,9 +82,9 @@ void serror(int error,int line)
 void serrors(int error,int line,char *name)
 {
 	if (line>0)
-		printf("\n%s(%d 行) 错误:%s\"%s\"\n",getIncName(),line,e[error],name);
+		printf("%s(%d 行) 错误:%s\"%s\"\n",getIncName(),line,e[error],name);
 	else
-		printf("\n错误:%s\"%s\"\n",e[error],name);
+		printf("错误:%s\"%s\"\n",e[error],name);
 	have_err++;
 	cexit();
 }
@@ -92,7 +92,7 @@ void serrors(int error,int line,char *name)
 void swarning(int error,int line)
 {	
 	if (line>0)
-		printf("\n%s(%d 行) 警告:%s\n",getIncName(),line,e[error]);
+		printf("%s(%d 行) 警告:%s\n",getIncName(),line,e[error]);
 	else
-		printf("\n警告:%s\n",e[error]);
+		printf("警告:%s\n",e[error]);
 }

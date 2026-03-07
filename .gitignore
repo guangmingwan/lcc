@@ -1,0 +1,39 @@
+# 编译产物
+*.o
+*.a
+*.so
+*.out
+*.exe
+
+# 可执行文件
+lc
+cpp
+
+# 编译临时文件
+*.s
+*.i
+
+# IDE 文件（Visual C++ / Dev-C++）
+*.ncb
+*.opt
+*.plg
+*.dsp
+*.dsw
+*.ncb
+*.idb
+*.pdb
+
+# 构建目录
+Release/
+Debug/
+build/
+
+# 测试文件
+*.lav
+
+# 备份文件
+*.bak
+*~
+
+# 日志文件
+*.log

@@ -795,12 +795,12 @@ byte *cmd_line(int argc,char *argv[])
 char exe_path[512];
 exe_path[0] = 0;
 GetModuleFileName(0, exe_path, sizeof(exe_path));
-printf("\nexe路径:%s\n",exe_path);
+printf("exe路径:%s\n",exe_path);
 getchar();*/
 }
 	p=NULL;
 	if (argc<2) {
-		printf("\n错误：没有指定输入文件");
+		printf("错误：没有指定输入文件\n");
 		return NULL;
 	}
 	SrcName[0] = 0;
@@ -828,17 +828,29 @@ getchar();*/
         if (exe_path[0] != 0 && (find = strrchr(exe_path, '/')))
         {
             *find = 0;
-	        sprintf(cmd, "%s/cpp \"%s\" -o \"%s\" -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1",exe_path, SrcName, CppName);
-	        if (system(cmd) != 0)
-	        {
-	            CppName[0] = 0;
-	        }
+			//todo check cpp is exists
+			char cpp_path[512];
+			sprintf(cpp_path, "%s/cpp", exe_path);
+			if (access(cpp_path, 0) != 0)
+			{
+				sprintf(cmd, "%s/cpp \"%s\" -o \"%s\" -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1",exe_path, SrcName, CppName);
+				if (system(cmd) != 0)
+				{
+					CppName[0] = 0;
+				}
+			}
+			else
+			{
+				CppName[0] = 0;
+			}
+
+	        
 	    }
 	}
 	//
 	fp=fopen(CppName[0] ? CppName : SrcName, "rb");
 	if (fp==NULL) {
-		printf("\n错误：无法打开输入文件 %s",SrcName);
+		printf("错误：无法打开输入文件 %s\n",SrcName);
 		return NULL;
 	}
 	name_len=strlen(SrcName);
@@ -872,7 +884,7 @@ getchar();*/
 	rewind(fp);
 	p=malloc(file_len+1024);
 	if (p==NULL) {
-		printf("\n错误：内存不足");
+		printf("错误：内存不足\n");
 		fclose(fp);
 		return NULL;
 	}
@@ -891,12 +903,12 @@ int main(int argc,char *argv[])
 	long load_addr;	
 	char *ta;
 
-	printf("LavaX编译器 3.5版");
-	printf("\n版权所有 (C) 2003-2006 LeeSoft");
+	printf("LavaX编译器 3.5版\n");
+	printf("版权所有 (C) 2003-2006 LeeSoft\n");
 	prog=cmd_line(argc,argv);
 	if (prog==NULL) return 1;
 	opcode=0;
-	printf("\n\n编译 %s ...",SrcName);
+	printf("编译 %s ...\n",SrcName);
 	token_init();
 	all_in_ram=0; //全部程序载入内存 0:否 非0:是
 	ScreenWidth=0;
@@ -907,11 +919,11 @@ int main(int argc,char *argv[])
 	RamBits=16;
 	have_set_graph=0;
 	if ((opcode=(char *)malloc(MAX_CODE))==NULL) {
-		printf("\n内存分配错误!");
+		printf("内存分配错误!\n");
 		cexit();
 	}
 	if ((initvar=(char *)malloc(VAR_END_ADDR - VAR_START_ADDR))==NULL) {
-		printf("\n内存分配错误!");
+		printf("内存分配错误!\n");
 		cexit();
 	}
 	var_addr=VAR_START_ADDR;
@@ -1026,7 +1038,7 @@ int main(int argc,char *argv[])
         remove(ObjName);
     }
 	//
-	printf("\nPASS OK!");
+	printf("PASS OK!\n");
 	cexit();
 
 	return 0;

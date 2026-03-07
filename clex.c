@@ -1228,7 +1228,7 @@ void include()
 	rewind(fp);
 	p=malloc(file_len+1024);
 	if (p==NULL) {
-		printf("\n错误：内存不足");
+		printf("错误：内存不足\n");
 		fclose(fp);
 		cexit();
 	}
