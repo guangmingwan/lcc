@@ -4,7 +4,9 @@ int main() {
     // 测试注释
     int a = MAX;
     printf("a = %d\n", a);
-    int b = A;
-    printf("b = %d\n", b);
+    {
+        int b = A;
+        printf("b = %d\n", b);
+    }
     return 0;
 }

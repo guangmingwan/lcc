@@ -845,22 +845,29 @@ getchar();*/
 					// 先生成到临时文件
 					char temp_cpp_name[512];
 					sprintf(temp_cpp_name, "%s.tmp", CppName);
-					sprintf(cmd, 
-						"%s \"%s\" -std=c89 -traditional -C -nostdinc -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"",
-						cpp_cmd, 
-						SrcName, 
+					// 使用 -traditional-cpp 让 cpp 忽略未知的预处理指令
+					// -w 禁用警告，使 cpp 在遇到未知指令时仍继续处理
+					// 2>/dev/null 重定向 cpp 的错误输出，避免显示未知预处理指令的警告
+					sprintf(cmd,
+						"%s \"%s\" -std=c89 -traditional-cpp -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\" 2>/dev/null",
+						cpp_cmd,
+						SrcName,
 						temp_cpp_name);
-    
+
 					printf("C Preprocessor: %s\n", cmd);
 					int error_no = system(cmd);
-					if (error_no != 0)
-					{
+					// 检查是否生成了输出文件（cpp 即使有警告也可能生成有效输出）
+					FILE* fcheck = fopen(temp_cpp_name, "r");
+					if (!fcheck && error_no != 0) {
 						printf("Exec Failed, error code: %d\n", error_no);
-						// remove(temp_cpp_name);  // 调试：暂时屏蔽删除预处理文件
+						// 保留临时文件便于调试
+						printf("Preprocessor output saved: %s\n", temp_cpp_name);
 						CppName[0] = 0;
 					}
-					else
-					{
+					if (fcheck) fclose(fcheck);
+
+					// 如果生成了输出文件，继续处理
+					if (CppName[0]) {
 						// 如果需要 sed 处理，再对临时文件进行处理
 						// GCC 的 cpp 输出格式是 # 0 "file" 或 # 行号 "file"
 						// 需要转换为 #line 格式，并过滤掉 <built-in> 和 <command-line>
@@ -869,11 +876,17 @@ getchar();*/
 							temp_cpp_name,
 							CppName);
 						error_no = system(cmd);
-						remove(temp_cpp_name); // 删除临时文件
 						if (error_no != 0)
 						{
 							printf("Sed processing failed, error code: %d\n", error_no);
+							// 保留临时文件便于调试
+							printf("Preprocessor output saved: %s\n", temp_cpp_name);
 							CppName[0] = 0;
+						}
+						else
+						{
+							// sed 成功，删除临时文件（.i.tmp），保留 .i 文件用于后续编译
+							remove(temp_cpp_name);
 						}
 					}
 				}
