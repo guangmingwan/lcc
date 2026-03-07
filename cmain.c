@@ -20,6 +20,7 @@ char have_set_graph;
 byte ScreenWidth,ScreenHeight,ColorBit,PenType,RamBits,AutoScreen;
 
 int endcode,have_func,in_func;
+int allow_local_anywhere = 0;  // 允许在任意位置定义局部变量
 extern int last_addr, last_goto;
 extern int cur_tok;
 extern int is_eval_alone;
@@ -280,6 +281,8 @@ void keyfor()
 	    {
     		put_token();
     		can_local_var = 1;
+    		if (allow_local_anywhere)
+    		    can_local_var = 2;
     		do
     		{
     		    is_eval_alone = 1;  //最终值不用来判断
@@ -591,7 +594,8 @@ void code()
 		}
 		else
 		{
-		    can_local_var = 0;
+		    if (can_local_var != 2)
+		        can_local_var = 0;
 		}
 		switch (tok.type) {
 		case DELIMITER:
@@ -933,6 +937,9 @@ getchar();*/
 				break;
 			case 'd':
 				debug=argv[i][1]&0xf;
+				break;
+			case 'a':
+				allow_local_anywhere = 1;
 				break;
 			}
 		}

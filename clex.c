@@ -1083,7 +1083,10 @@ delim:
             else if (ch == '{')
             {
                 extern int can_local_var;
+                extern int allow_local_anywhere;
                 can_local_var = 1;
+                if (allow_local_anywhere)
+                    can_local_var = 2;  // 标记为允许任意位置定义
             }
         }
 			toks[i].name[0]=*(rcp-1);
