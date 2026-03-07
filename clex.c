@@ -1,5 +1,4 @@
-﻿#include <windows.h>
-#include <stdio.h>
+﻿#include <stdio.h>
 #include "code.h"
 
 #define MAX_INCLUDE	16		//include文件最大嵌套深度

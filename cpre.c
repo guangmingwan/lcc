@@ -1,5 +1,4 @@
-﻿#include <windows.h>
-#include <stdio.h>
+﻿#include <stdio.h>
 #include "code.h"
 
 #define MAX_CON			1024

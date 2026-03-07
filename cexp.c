@@ -1,5 +1,4 @@
-﻿#include <windows.h>
-#include <stdio.h>
+﻿#include <stdio.h>
 #include "code.h"
 
 #define USE_YH  1

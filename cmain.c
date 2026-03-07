@@ -1,5 +1,4 @@
-﻿#include <windows.h>
-#include <stdio.h>
+﻿#include <stdio.h>
 #include "code.h"
 
 int debug;
@@ -825,11 +824,11 @@ getchar();*/
     	}
 	    //
 	    exe_path[0] = 0;
-        GetModuleFileName(0, exe_path, sizeof(exe_path));
-        if (exe_path[0] != 0 && (find = strrchr(exe_path, '\\')))
+        GetModuleFileName(exe_path, sizeof(exe_path));
+        if (exe_path[0] != 0 && (find = strrchr(exe_path, '/')))
         {
             *find = 0;
-	        sprintf(cmd, "%s\\cpp.exe \"%s\" -o \"%s\" -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1",exe_path, SrcName, CppName);
+	        sprintf(cmd, "%s/cpp \"%s\" -o \"%s\" -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1",exe_path, SrcName, CppName);
 	        if (system(cmd) != 0)
 	        {
 	            CppName[0] = 0;
