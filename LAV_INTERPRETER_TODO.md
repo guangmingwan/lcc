@@ -353,3 +353,56 @@ test/               - 测试文件目录
 2. **TK_SUBBP** - 修复返回逻辑
    - 正确读取 `stack[BP-1]` 为旧 BP，`stack[BP-2]` 为返回地址
    - 恢复 SP 到 `BP-2`（调用前的状态）
+
+---
+
+### 最新更新 (2026-03-08 续)
+
+**构建系统改进：**
+- `lav_interpreter_sdl` 重命名为 `lvm` (LavaX Virtual Machine)
+- Makefile 默认编译 `lc` 和 `lvm`
+- `make install` 安装 `lc` 和 `lvm` 到 `/usr/local/bin`
+- 修复 Makefile 重复目标警告
+
+**printf 浮点数支持：**
+- 添加 `%f` 格式支持
+- 添加 `%.Nf` 精度修饰符支持 (如 `%.2f`, `%.4f`)
+- 测试验证: `printf("pi=%f\n", 3.14159)` 输出 `pi=3.141590`
+- 测试验证: `printf("pi=%.2f\n", 3.14159)` 输出 `pi=3.14`
+
+**Sin/Cos 函数修复：**
+- 返回值从 `sin(x)*1000` 修正为 `sin(x)*1024` (符合文档规范)
+- 测试验证: `Sin(90)=1024`, `Cos(0)=1024`
+
+**测试文件整理：**
+- 所有 test 目录的 .c 文件统一添加 `test_` 前缀
+- 所有 `getchar()` 调用前添加 `printf("请按任意键继续...");`
+- 简化重复的提示信息
+
+**测试结果：**
+- 32 个测试通过
+- `test_struct测试.lav` 存在编译器生成的结构体数组索引问题（非解释器问题）
+
+---
+
+## 编译和运行
+
+```bash
+# 编译 (默认编译 lc 和 lvm)
+make
+
+# 安装到 /usr/local/bin
+make install
+
+# 编译 LavaX 程序
+./lc test/hello.c -o test/hello.lav
+
+# 运行解释器 (非图形)
+./lvm test/hello.lav
+
+# 运行解释器 (图形模式)
+./lvm -g test/test_graphics.lav
+
+# 运行所有测试
+make run_tests
+```
