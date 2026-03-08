@@ -123,6 +123,11 @@ void stack_push(Interpreter *interp, int32_t value) {
         interp->running = 0;
         return;
     }
+    /* 检测写入 BP 以下的位置（栈帧破坏） */
+    if (interp->bp > 0 && interp->sp < interp->bp - 1 && debug_mode) {
+        fprintf(stderr, "警告：stack_push 写入 BP 以下位置! SP=%d, BP=%d, 写入位置=%d, 值=%d (0x%04X)\n",
+                interp->sp, interp->bp, interp->sp, value, value);
+    }
     interp->stack[interp->sp++] = value;
 }
 
@@ -1209,9 +1214,19 @@ int execute_instruction(Interpreter *interp) {
                 stack_push(interp, result);
             } else {
                 /* 函数调用：保存返回地址和 BP */
+                int32_t old_sp = interp->sp;
+                if (debug_mode) {
+                    fprintf(stderr, "  [TK_CALL] 调用前: SP=%d, BP=%d\n", old_sp, interp->bp);
+                }
                 stack_push(interp, ip);
                 stack_push(interp, interp->bp);
                 interp->bp = interp->sp;
+                if (debug_mode) {
+                    fprintf(stderr, "  [TK_CALL] 从 0x%04X 调用 0x%04X, 返回地址=0x%04X 保存到 stack[%d]\n",
+                            ip - 4, operand, ip, old_sp);
+                    fprintf(stderr, "  [TK_CALL] 旧BP=%d 保存到 stack[%d], 新BP=%d, 新SP=%d\n",
+                            interp->stack[interp->bp - 1], old_sp + 1, interp->bp, interp->sp);
+                }
                 ip = operand;
             }
             break;
@@ -1237,7 +1252,20 @@ int execute_instruction(Interpreter *interp) {
             }
             break;
         case TK_ADDBP:
-            /* TK_ADDBP 格式：操作码 + 地址(2/3字节) + many(1字节) */
+            /* TK_ADDBP 格式：操作码 + 地址(2/3字节) + many(1字节)
+             * addr: 局部变量区大小（字节）- 存储在 local_vars 中
+             * many: 参数数量 - 1
+             * 
+             * 注意：局部变量存储在 local_vars 数组中，不是栈上。
+             * 这里只预留临时栈空间，用于函数执行过程中的临时值。
+             * 
+             * 栈帧结构：
+             * [高地址] SP -> 空闲空间
+             *           临时栈空间（预留）
+             *           BP -> 保存的旧 BP 在 BP-1
+             *                 返回地址在 BP-2
+             * [低地址]
+             */
             if (RamBits > 16) {
                 operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
                 ip += 3;
@@ -1247,20 +1275,62 @@ int execute_instruction(Interpreter *interp) {
             }
             /* 跳过 many 参数 (1 字节) */
             ip++;
-            interp->bp = interp->sp;
-            interp->sp += operand / 4;
+            
+            /* 预留临时栈空间
+             * operand 是局部变量的字节大小，但局部变量在 local_vars 中
+             * 我们需要预留足够的空间来：
+             * 1. 保护返回地址和 BP（在 BP-2 和 BP-1）
+             * 2. 允许函数执行时的临时栈操作
+             * 
+             * 最小预留：BP 需要保护返回地址和 BP（2 个位置），
+             * 加上函数执行可能需要的临时空间。
+             */
+            {
+                /* 预留足够的空间：至少 operand/4 + 8（保护区域 + 临时空间）*/
+                int space_needed = (operand + 3) / 4 + 8;  /* 局部变量空间 + 临时空间 */
+                if (space_needed < 16) space_needed = 16;  /* 最小 16 个元素 */
+                if (debug_mode) {
+                    fprintf(stderr, "  [TK_ADDBP] operand=%d, space_needed=%d, SP: %d -> %d\n",
+                            operand, space_needed, interp->sp, interp->sp + space_needed);
+                }
+                interp->sp += space_needed;
+            }
             break;
         case TK_SUBBP:
-            /* TK_SUBBP 后是 3 字节地址 */
-            operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
-            ip += 3;
-            /* TK_SUBBP 用于函数返回：恢复栈并返回 */
+            /* TK_SUBBP 用于函数返回：恢复栈并返回
+             * 编译器生成的是单字节操作码，没有操作数
+             * 
+             * 栈结构（TK_CALL 后，TK_ADDBP 前）：
+             *   stack[BP-2] = 返回地址
+             *   stack[BP-1] = 保存的旧 BP
+             *   BP -> 指向下一个空闲位置（等于 SP）
+             * 
+             * TK_ADDBP 分配局部变量空间后：
+             *   stack[BP-2] = 返回地址（仍然不变）
+             *   stack[BP-1] = 保存的旧 BP（仍然不变）
+             *   BP -> 固定不变
+             *   SP -> BP + 局部变量空间
+             */
             if (interp->bp > 0) {
-                interp->sp = interp->bp;
-                interp->bp = stack_pop(interp);
-                ip = stack_pop(interp);
+                int32_t saved_bp, saved_ip;
+                int32_t old_bp = interp->bp;
+                
+                /* 直接读取栈上的值，避免 SP 变化影响 */
+                saved_bp = interp->stack[old_bp - 1];  /* 保存的旧 BP */
+                saved_ip = interp->stack[old_bp - 2];  /* 返回地址 */
+                
+                if (debug_mode) {
+                    fprintf(stderr, "  [TK_SUBBP] 从 BP=%d 返回: 新IP=0x%04X, 新BP=%d, SP=%d->%d\n",
+                            old_bp, saved_ip, saved_bp, interp->sp, old_bp - 2);
+                }
+                
+                /* 恢复 SP 到调用前状态 */
+                interp->sp = old_bp - 2;
+                interp->bp = saved_bp;
+                ip = saved_ip;
             } else {
-                interp->sp -= operand / 4;
+                /* 如果没有栈帧，直接退出 */
+                interp->running = 0;
             }
             break;
         case TK_SETSP:
@@ -1576,11 +1646,10 @@ int execute_instruction(Interpreter *interp) {
                 /* 直接执行系统调用 */
                 result = execute_syscall(interp, opcode);
                 stack_push(interp, result);  /* 将返回值压栈 */
+            } else if (opcode == 0x00) {
+                /* 0x00 可能是编译器生成的填充字节，作为 NOP 处理 */
             } else {
                 fprintf(stderr, "警告：未知操作码 0x%02X (%d) 在地址 %d\n", opcode, opcode, ip - 1);
-                if (opcode > 0x80) {
-                    ip += 4;
-                }
             }
             break;
     }
@@ -1855,6 +1924,8 @@ int main(int argc, char *argv[]) {
         } else if (strcmp(argv[i], "-d") == 0 || strcmp(argv[i], "--debug") == 0) {
             debug_mode = 1;
             step_mode = 1;
+        } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0) {
+            debug_mode = 1;  /* 只启用调试输出，不启用单步 */
         } else if (strcmp(argv[i], "-b") == 0 || strcmp(argv[i], "--break") == 0) {
             if (i + 1 < argc) {
                 int addr = (int)strtol(argv[++i], NULL, 0);
@@ -1869,6 +1940,7 @@ int main(int argc, char *argv[]) {
             printf("选项:\n");
             printf("  -s, --step       单步执行模式\n");
             printf("  -d, --debug      调试模式（自动启用单步）\n");
+            printf("  -v, --verbose    详细输出模式（只打印调试信息，不单步）\n");
             printf("  -b, --break <addr>  设置断点地址（十六进制或十进制）\n");
             printf("  -h, --help       显示帮助信息\n");
             return 0;
