@@ -42,4 +42,41 @@ void main()
     printf("图形测试完成!\n");
     printf("请按任意键继续...");
     getchar();
+    
+    /* 测试 type=2 XOR 模式 */
+    ClearScreen();
+    printf("测试 type=2 XOR 模式...\n");
+    
+    /* 先画一个黑色矩形 */
+    Block(20, 20, 80, 60, 1);
+    Refresh();
+    Delay(500);
+    
+    /* 用 XOR 模式覆盖，应该变成背景色 */
+    Block(40, 30, 100, 70, 2);
+    Refresh();
+    Delay(500);
+    
+    /* 再 XOR 一次，应该恢复黑色 */
+    Block(40, 30, 100, 70, 2);
+    Refresh();
+    Delay(500);
+    
+    /* 测试双缓冲 - 先画到缓冲区不显示 */
+    ClearScreen();
+    printf("测试双缓冲...\n");
+    
+    /* 这些图形不会立即显示 */
+    Block(10, 10, 50, 50, 1);
+    Block(60, 10, 100, 50, 1);
+    
+    printf("缓冲区已绘制，等待刷新...\n");
+    Delay(1000);
+    
+    /* 调用 Refresh 后才显示 */
+    Refresh();
+    printf("已刷新显示!\n");
+    
+    printf("请按任意键继续...");
+    getchar();
 }

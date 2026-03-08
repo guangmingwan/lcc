@@ -406,3 +406,31 @@ make install
 # 运行所有测试
 make run_tests
 ```
+
+---
+
+### 最新更新 (2026-03-09)
+
+**SDL2 图形修复：**
+
+1. **CONCHAR 有符号问题修复**
+   - 问题：CONCHAR 使用 `(int8_t)operand`，导致大于 127 的值变成负数
+   - 修复：改为 `(uint8_t)operand`
+   - 影响：Block(50, 50, 200, 150, 1) 的参数现在正确传递
+
+2. **TK_DELAY SDL 模式支持**
+   - 在 GUI 模式下使用 SDL_Delay 并刷新窗口
+   - 处理 SDL 事件（窗口关闭）
+   - 约 60 FPS 刷新率
+
+3. **TK_JMP/TK_CALL 地址大小修复**
+   - 根据 RamBits 使用 2 字节或 3 字节地址
+   - RamBits=16 时使用 2 字节地址
+
+4. **gui_draw_char 颜色问题修复**
+   - 添加 `gui_set_pixel_color()` 函数支持直接 RGBA 颜色
+   - 文字绘制现在使用正确的颜色值
+
+**测试结果：**
+- 所有非图形测试通过 (27/27)
+- GUI 图形程序正常运行，可以显示图形内容

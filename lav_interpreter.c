@@ -29,10 +29,12 @@ static FILE *file_handles[MAX_FILES] = {NULL};
 static SDL_Window *gui_window = NULL;
 static SDL_Renderer *gui_renderer = NULL;
 static SDL_Texture *gui_texture = NULL;
-static uint32_t *gui_pixels = NULL;
+static uint32_t *gui_pixels = NULL;        /* 绘图缓冲区 */
+static uint32_t *gui_display_pixels = NULL; /* 显示缓冲区 (双缓冲) */
 static int gui_width = 320;
 static int gui_height = 240;
 static int gui_initialized = 0;
+static int gui_auto_refresh = 1;           /* 自动刷新标志，Refresh()后关闭 */
 static uint32_t gui_bg_color = 0xFFC0D8C0;  /* 文曲星风格：浅灰绿背景 */
 static uint32_t gui_fg_color = 0xFF202020;  /* 深灰/黑色前景 */
 
@@ -195,6 +197,18 @@ int gui_init(int width, int height) {
         return -1;
     }
     
+    /* 分配显示缓冲区 (双缓冲) */
+    gui_display_pixels = (uint32_t*)calloc(gui_width * gui_height, sizeof(uint32_t));
+    if (!gui_display_pixels) {
+        fprintf(stderr, "显示缓冲区分配失败\n");
+        free(gui_pixels);
+        SDL_DestroyTexture(gui_texture);
+        SDL_DestroyRenderer(gui_renderer);
+        SDL_DestroyWindow(gui_window);
+        SDL_Quit();
+        return -1;
+    }
+    
     gui_initialized = 1;
     gui_clear_screen();
     printf("SDL2图形初始化成功: %dx%d\n", gui_width, gui_height);
@@ -205,6 +219,7 @@ int gui_init(int width, int height) {
 void gui_cleanup(void) {
     if (!gui_initialized) return;
     
+    if (gui_display_pixels) free(gui_display_pixels);
     if (gui_pixels) free(gui_pixels);
     if (gui_texture) SDL_DestroyTexture(gui_texture);
     if (gui_renderer) SDL_DestroyRenderer(gui_renderer);
@@ -218,10 +233,41 @@ void gui_cleanup(void) {
 void gui_refresh(void) {
     if (!gui_initialized) return;
     
-    SDL_UpdateTexture(gui_texture, NULL, gui_pixels, gui_width * sizeof(uint32_t));
+    /* 将绘图缓冲区复制到显示缓冲区 */
+    memcpy(gui_display_pixels, gui_pixels, gui_width * gui_height * sizeof(uint32_t));
+    
+    SDL_UpdateTexture(gui_texture, NULL, gui_display_pixels, gui_width * sizeof(uint32_t));
     SDL_RenderClear(gui_renderer);
     SDL_RenderCopy(gui_renderer, gui_texture, NULL, NULL);
     SDL_RenderPresent(gui_renderer);
+}
+
+/* 设置像素点 (支持 type=0/1/2 模式)
+ * type=0: 背景色
+ * type=1: 前景色
+ * type=2: XOR 取反
+ */
+static inline void gui_set_pixel(int x, int y, int type) {
+    if (x < 0 || x >= gui_width || y < 0 || y >= gui_height) return;
+    
+    int idx = y * gui_width + x;
+    switch (type) {
+        case 0:  /* 背景色 */
+            gui_pixels[idx] = gui_bg_color;
+            break;
+        case 1:  /* 前景色 */
+            gui_pixels[idx] = gui_fg_color;
+            break;
+        case 2:  /* XOR 取反 */
+            gui_pixels[idx] = ~gui_pixels[idx] | 0xFF000000;  /* 保持 Alpha 通道 */
+            break;
+    }
+}
+
+/* 设置像素点颜色 (直接指定 RGBA 颜色) */
+static inline void gui_set_pixel_color(int x, int y, uint32_t color) {
+    if (x < 0 || x >= gui_width || y < 0 || y >= gui_height) return;
+    gui_pixels[y * gui_width + x] = color;
 }
 
 /* 处理SDL事件 (非阻塞) */
@@ -257,16 +303,13 @@ uint32_t gui_color(int color) {
     return gui_fg_color;  /* 默认前景色 */
 }
 
-/* 画点 */
-void gui_draw_point(int x, int y, int color) {
-    if (!gui_initialized) return;
-    if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
-        gui_pixels[y * gui_width + x] = gui_color(color);
-    }
+/* 画点 (type: 0=背景色, 1=前景色, 2=XOR取反) */
+void gui_draw_point(int x, int y, int type) {
+    gui_set_pixel(x, y, type);
 }
 
 /* 画线 (Bresenham算法) */
-void gui_draw_line(int x1, int y1, int x2, int y2, int color) {
+void gui_draw_line(int x1, int y1, int x2, int y2, int type) {
     if (!gui_initialized) return;
     
     int dx = abs(x2 - x1), dy = abs(y2 - y1);
@@ -274,7 +317,7 @@ void gui_draw_line(int x1, int y1, int x2, int y2, int color) {
     int err = dx - dy;
     
     while (1) {
-        gui_draw_point(x1, y1, color);
+        gui_set_pixel(x1, y1, type);
         if (x1 == x2 && y1 == y2) break;
         int e2 = 2 * err;
         if (e2 > -dy) { err -= dy; x1 += sx; }
@@ -283,7 +326,7 @@ void gui_draw_line(int x1, int y1, int x2, int y2, int color) {
 }
 
 /* 画矩形 */
-void gui_draw_box(int x1, int y1, int x2, int y2, int mode, int color) {
+void gui_draw_box(int x1, int y1, int x2, int y2, int mode, int type) {
     if (!gui_initialized) return;
     
     /* 确保坐标顺序正确 */
@@ -294,20 +337,20 @@ void gui_draw_box(int x1, int y1, int x2, int y2, int mode, int color) {
         /* 填充矩形 */
         for (int y = y1; y <= y2; y++) {
             for (int x = x1; x <= x2; x++) {
-                gui_draw_point(x, y, color);
+                gui_set_pixel(x, y, type);
             }
         }
     } else {
         /* 空心矩形 */
-        gui_draw_line(x1, y1, x2, y1, color);
-        gui_draw_line(x2, y1, x2, y2, color);
-        gui_draw_line(x2, y2, x1, y2, color);
-        gui_draw_line(x1, y2, x1, y1, color);
+        gui_draw_line(x1, y1, x2, y1, type);
+        gui_draw_line(x2, y1, x2, y2, type);
+        gui_draw_line(x2, y2, x1, y2, type);
+        gui_draw_line(x1, y2, x1, y1, type);
     }
 }
 
 /* 画圆 (中点圆算法) */
-void gui_draw_circle(int cx, int cy, int r, int color) {
+void gui_draw_circle(int cx, int cy, int r, int type) {
     if (!gui_initialized) return;
     if (r < 0) return;
     
@@ -315,14 +358,14 @@ void gui_draw_circle(int cx, int cy, int r, int color) {
     int d = 1 - r;
     
     while (x >= y) {
-        gui_draw_point(cx + x, cy + y, color);
-        gui_draw_point(cx - x, cy + y, color);
-        gui_draw_point(cx + x, cy - y, color);
-        gui_draw_point(cx - x, cy - y, color);
-        gui_draw_point(cx + y, cy + x, color);
-        gui_draw_point(cx - y, cy + x, color);
-        gui_draw_point(cx + y, cy - x, color);
-        gui_draw_point(cx - y, cy - x, color);
+        gui_set_pixel(cx + x, cy + y, type);
+        gui_set_pixel(cx - x, cy + y, type);
+        gui_set_pixel(cx + x, cy - y, type);
+        gui_set_pixel(cx - x, cy - y, type);
+        gui_set_pixel(cx + y, cy + x, type);
+        gui_set_pixel(cx - y, cy + x, type);
+        gui_set_pixel(cx + y, cy - x, type);
+        gui_set_pixel(cx - y, cy - x, type);
         
         y++;
         if (d < 0) {
@@ -335,8 +378,8 @@ void gui_draw_circle(int cx, int cy, int r, int color) {
 }
 
 /* 填充区域 */
-void gui_draw_fill(int x1, int y1, int x2, int y2, int color) {
-    gui_draw_box(x1, y1, x2, y2, 0, color);  /* mode=0 填充 */
+void gui_draw_fill(int x1, int y1, int x2, int y2, int type) {
+    gui_draw_box(x1, y1, x2, y2, 0, type);  /* mode=0 填充 */
 }
 
 /* 绘制字符 (8x8位图字体) */
@@ -348,7 +391,7 @@ void gui_draw_char(int x, int y, char c, uint32_t color) {
     for (int row = 0; row < 8; row++) {
         for (int col = 0; col < 8; col++) {
             if (glyph[row] & (0x80 >> col)) {
-                gui_draw_point(x + col, y + row, color);
+                gui_set_pixel_color(x + col, y + row, color);
             }
         }
     }
@@ -357,7 +400,8 @@ void gui_draw_char(int x, int y, char c, uint32_t color) {
 /* 绘制字符串 */
 void gui_draw_text(int x, int y, const char *str, int color) {
     if (!gui_initialized) return;
-    uint32_t c = gui_color(color);
+    /* 使用前景色绘制，确保与背景色有对比 */
+    uint32_t c = (color >= 0 && color < 16) ? gui_color(color) : gui_fg_color;
     while (*str && x < gui_width - 8) {
         gui_draw_char(x, y, *str, c);
         x += 8;
@@ -365,7 +409,7 @@ void gui_draw_text(int x, int y, const char *str, int color) {
     }
 }
 
-/* 获取按键状态 */
+/* 获取按键状态 (返回文曲星键码) */
 int gui_check_key(int mode) {
     if (!gui_initialized) return 0;
     
@@ -375,7 +419,24 @@ int gui_check_key(int mode) {
             return -1;  /* 特殊值表示窗口关闭 */
         }
         if (event.type == SDL_KEYDOWN) {
-            return event.key.keysym.sym;
+            /* 转换SDL按键到文曲星编码 */
+            switch (event.key.keysym.sym) {
+                case SDLK_LEFT: return 23;   /* LEFT_ARROW */
+                case SDLK_RIGHT: return 22;  /* RIGHT_ARROW */
+                case SDLK_UP: return 20;     /* UP_ARROW */
+                case SDLK_DOWN: return 21;   /* DOWN_ARROW */
+                case SDLK_RETURN: return '\n';
+                case SDLK_ESCAPE: return 27;
+                case SDLK_F1: return 1;      /* F1 */
+                case SDLK_F2: return 2;      /* F2 - 删除/退格 */
+                case SDLK_BACKSPACE: return 29; /* 退格 */
+                case SDLK_DELETE: return 23;    /* 删除 */
+                default:
+                    if (event.key.keysym.sym >= 32 && event.key.keysym.sym <= 126) {
+                        return event.key.keysym.sym;
+                    }
+                    break;
+            }
         }
     }
     return 0;
@@ -650,6 +711,8 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_GETPOINT: param_count = 2; break;   /* x, y */
         case TK_GETBLOCK: param_count = 6; break;   /* x, y, w, h, type, data */
         case TK_XDRAW: param_count = 1; break;      /* mode */
+        case TK_GETTIME: param_count = 1; break;    /* buffer_addr */
+        case TK_SETTIME: param_count = 1; break;    /* time_addr */
         default:
             /* 未知系统调用，尝试获取参数 */
             param_count = 0;
@@ -756,22 +819,72 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 while (*fmt) {
                     if (*fmt == '%') {
                         fmt++;
+                        
+                        /* 解析格式修饰符: [flags][width][.precision]type */
+                        char format_buf[16];
+                        int fi = 0;
+                        format_buf[fi++] = '%';
+                        
+                        /* flags: -, +, space, #, 0 */
+                        while (*fmt == '-' || *fmt == '+' || *fmt == ' ' || *fmt == '#' || *fmt == '0') {
+                            format_buf[fi++] = *fmt++;
+                        }
+                        
+                        /* width: 数字 */
+                        while (*fmt >= '0' && *fmt <= '9') {
+                            format_buf[fi++] = *fmt++;
+                        }
+                        
+                        /* precision: .数字 */
+                        if (*fmt == '.') {
+                            format_buf[fi++] = *fmt++;
+                            while (*fmt >= '0' && *fmt <= '9') {
+                                format_buf[fi++] = *fmt++;
+                            }
+                        }
+                        
+                        /* type */
+                        format_buf[fi] = '\0';
+                        
                         switch (*fmt) {
                             case 'd':
+                            case 'i':
                                 if (param_idx < extra_params) {
-                                    printf("%d", params[param_idx++]);
+                                    char f[20];
+                                    sprintf(f, "%sd", format_buf);
+                                    printf(f, params[param_idx++]);
                                 }
                                 fmt++;
                                 break;
                             case 'x':
                                 if (param_idx < extra_params) {
-                                    printf("%x", params[param_idx++]);
+                                    char f[20];
+                                    sprintf(f, "%sx", format_buf);
+                                    printf(f, params[param_idx++]);
                                 }
                                 fmt++;
                                 break;
                             case 'X':
                                 if (param_idx < extra_params) {
-                                    printf("%X", params[param_idx++]);
+                                    char f[20];
+                                    sprintf(f, "%sX", format_buf);
+                                    printf(f, params[param_idx++]);
+                                }
+                                fmt++;
+                                break;
+                            case 'o':
+                                if (param_idx < extra_params) {
+                                    char f[20];
+                                    sprintf(f, "%so", format_buf);
+                                    printf(f, params[param_idx++]);
+                                }
+                                fmt++;
+                                break;
+                            case 'u':
+                                if (param_idx < extra_params) {
+                                    char f[20];
+                                    sprintf(f, "%su", format_buf);
+                                    printf(f, params[param_idx++]);
                                 }
                                 fmt++;
                                 break;
@@ -868,11 +981,40 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             result = 0;
             break;
         case TK_DELAY:
-            /* 简化：使用 usleep 或 busy wait */
+#ifdef USE_SDL2
+            /* SDL模式：使用 SDL_Delay 并刷新窗口 */
+            if (gui_mode && gui_pixels) {
+                Uint32 start_time = SDL_GetTicks();
+                Uint32 delay_ms = args[0];
+                int quit_requested = 0;
+                while (SDL_GetTicks() - start_time < delay_ms && !quit_requested) {
+                    /* 刷新窗口显示 */
+                    if (gui_auto_refresh) {
+                        SDL_UpdateTexture(gui_texture, NULL, gui_pixels, gui_width * sizeof(uint32_t));
+                        SDL_RenderClear(gui_renderer);
+                        SDL_RenderCopy(gui_renderer, gui_texture, NULL, NULL);
+                        SDL_RenderPresent(gui_renderer);
+                    }
+                    /* 处理 SDL 事件 */
+                    SDL_Event event;
+                    while (SDL_PollEvent(&event)) {
+                        if (event.type == SDL_QUIT) {
+                            interp->running = 0;
+                            quit_requested = 1;
+                            break;
+                        }
+                    }
+                    SDL_Delay(16); /* 约 60 FPS */
+                }
+                if (quit_requested) {
+                    result = 0;
+                    break;
+                }
+            } else
+#endif
             {
-                clock_t start = clock();
-                clock_t target = start + args[0] * CLOCKS_PER_SEC / 1000;
-                while (clock() < target);
+                /* 非GUI模式：使用 usleep */
+                usleep(args[0] * 1000);
             }
             result = 0;
             break;
@@ -1173,7 +1315,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             {
                 int32_t x = args[0], y = args[1];
                 int32_t str_addr = args[2];
-                /* int32_t mode = args[3]; */  /* 保留参数，未来可能用于设置颜色/样式 */
+                int32_t mode = args[3];  /* mode: 颜色/样式 */
                 const char *str;
                 if (str_addr > 0x10 && str_addr < (int32_t)interp->code_size) {
                     str = (const char*)(interp->code + str_addr);
@@ -1186,8 +1328,10 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 }
 #ifdef USE_SDL2
                 if (gui_mode) {
-                    gui_draw_text(x, y, str, 0);  /* 黑色文本 */
-                    gui_refresh();
+                    /* mode: 0x81=反白(黑底白字), 0x41=正常(白底黑字) 等 */
+                    int color = (mode & 0x80) ? 15 : 1;  /* 高亮度或普通前景色 */
+                    gui_draw_text(x, y, str, color);
+                    if (gui_auto_refresh) gui_refresh();
                 } else
 #endif
                 {
@@ -1203,7 +1347,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL2
             if (gui_mode) {
                 gui_draw_box(args[0], args[1], args[2], args[3], args[4], args[5]);
-                gui_refresh();
+                if (gui_auto_refresh) gui_refresh();
             }
 #endif
             result = 0;
@@ -1213,7 +1357,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL2
             if (gui_mode) {
                 gui_draw_line(args[0], args[1], args[2], args[3], args[4]);
-                gui_refresh();
+                if (gui_auto_refresh) gui_refresh();
             }
 #endif
             result = 0;
@@ -1223,7 +1367,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL2
             if (gui_mode) {
                 gui_draw_point(args[0], args[1], args[2]);
-                gui_refresh();
+                if (gui_auto_refresh) gui_refresh();
             }
 #endif
             result = 0;
@@ -1233,7 +1377,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL2
             if (gui_mode) {
                 gui_draw_circle(args[0], args[1], args[2], args[4]);
-                gui_refresh();
+                if (gui_auto_refresh) gui_refresh();
             }
 #endif
             result = 0;
@@ -1243,7 +1387,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL2
             if (gui_mode) {
                 gui_draw_fill(args[0], args[1], args[2], args[3], args[4]);
-                gui_refresh();
+                if (gui_auto_refresh) gui_refresh();
             }
 #endif
             result = 0;
@@ -1648,17 +1792,14 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             if (gui_mode) {
                 int x1 = args[0], y1 = args[1], x2 = args[2], y2 = args[3];
                 int type = args[4];
-                uint32_t color = (type == 0) ? 0xFFC0D8C0 : 0xFF202020;  /* 0=背景色, 1=前景色 */
                 if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
                 if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
                 for (int y = y1; y <= y2; y++) {
                     for (int x = x1; x <= x2; x++) {
-                        if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
-                            gui_pixels[y * gui_width + x] = color;
-                        }
+                        gui_set_pixel(x, y, type);
                     }
                 }
-                gui_refresh();
+                if (gui_auto_refresh) gui_refresh();
             }
 #endif
             result = 0;
@@ -1669,23 +1810,18 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             if (gui_mode) {
                 int x1 = args[0], y1 = args[1], x2 = args[2], y2 = args[3];
                 int type = args[4];
-                uint32_t color = (type == 0) ? 0xFFC0D8C0 : 0xFF202020;
                 if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
                 if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
                 /* 画四条边 */
                 for (int x = x1; x <= x2; x++) {
-                    if (x >= 0 && x < gui_width) {
-                        if (y1 >= 0 && y1 < gui_height) gui_pixels[y1 * gui_width + x] = color;
-                        if (y2 >= 0 && y2 < gui_height) gui_pixels[y2 * gui_width + x] = color;
-                    }
+                    gui_set_pixel(x, y1, type);
+                    gui_set_pixel(x, y2, type);
                 }
                 for (int y = y1; y <= y2; y++) {
-                    if (y >= 0 && y < gui_height) {
-                        if (x1 >= 0 && x1 < gui_width) gui_pixels[y * gui_width + x1] = color;
-                        if (x2 >= 0 && x2 < gui_width) gui_pixels[y * gui_width + x2] = color;
-                    }
+                    gui_set_pixel(x1, y, type);
+                    gui_set_pixel(x2, y, type);
                 }
-                gui_refresh();
+                if (gui_auto_refresh) gui_refresh();
             }
 #endif
             result = 0;
@@ -1698,16 +1834,13 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 int a = args[2], b = args[3];
                 int fill = args[4];
                 int type = args[5];
-                uint32_t color = (type == 0) ? 0xFFC0D8C0 : 0xFF202020;
                 /* 简单椭圆绘制 */
                 for (int angle = 0; angle < 360; angle++) {
                     int x = cx + (int)(a * cos(angle * 3.14159265 / 180.0));
                     int y = cy + (int)(b * sin(angle * 3.14159265 / 180.0));
-                    if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
-                        gui_pixels[y * gui_width + x] = color;
-                    }
+                    gui_set_pixel(x, y, type);
                 }
-                gui_refresh();
+                if (gui_auto_refresh) gui_refresh();
             }
 #endif
             result = 0;
@@ -1727,6 +1860,28 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             {
                 result = 0;
             }
+            break;
+        case TK_GETTIME:
+            /* GetTime(buffer) - 获取当前时间
+             * 返回格式: buffer[0]=时, buffer[1]=分, buffer[2]=秒
+             */
+            {
+                uint8_t *buf = resolve_addr(interp, args[0]);
+                if (buf) {
+                    time_t now = time(NULL);
+                    struct tm *t = localtime(&now);
+                    buf[0] = t->tm_hour;
+                    buf[1] = t->tm_min;
+                    buf[2] = t->tm_sec;
+                    result = 0;
+                } else {
+                    result = -1;
+                }
+            }
+            break;
+        case TK_SETTIME:
+            /* SetTime(time_addr) - 设置系统时间 (通常无权限，忽略) */
+            result = -1;  /* 不支持设置时间 */
             break;
         default:
             fprintf(stderr, "未实现的系统调用：%d\n", func_id);
@@ -1777,7 +1932,7 @@ int execute_instruction(Interpreter *interp) {
         /* 常量加载 */
         case CONCHAR:
             operand = code[ip++];
-            stack_push(interp, (int8_t)operand);
+            stack_push(interp, (uint8_t)operand);  /* 使用无符号 8 位 */
             break;
         case CONINT:
             operand = code[ip] | (code[ip+1] << 8);
@@ -2144,9 +2299,14 @@ int execute_instruction(Interpreter *interp) {
             
         /* 控制流 */
         case TK_JMP:
-            /* TK_JMP 后是 3 字节地址 (总是) */
-            operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
-            ip += 3;
+            /* TK_JMP 后是地址 (RamBits=16 时 2 字节，RamBits>16 时 3 字节) */
+            if (RamBits > 16) {
+                operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
+                ip += 3;
+            } else {
+                operand = code[ip] | (code[ip+1] << 8);
+                ip += 2;
+            }
             ip = operand;
             break;
 
@@ -2250,9 +2410,14 @@ int execute_instruction(Interpreter *interp) {
             }
             break;
         case TK_CALL:
-            /* TK_CALL 后是 3 字节地址 */
-            operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
-            ip += 3;
+            /* TK_CALL 后是地址 (RamBits=16 时 2 字节，RamBits>16 时 3 字节) */
+            if (RamBits > 16) {
+                operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
+                ip += 3;
+            } else {
+                operand = code[ip] | (code[ip+1] << 8);
+                ip += 2;
+            }
             /* 判断是系统调用还是函数调用：
              * - 如果地址在代码段范围内（>= 0x10 且 < code_size），是函数调用
              * - 否则是系统调用
@@ -2274,6 +2439,9 @@ int execute_instruction(Interpreter *interp) {
                 ip = operand;
             } else {
                 /* 系统调用 */
+                if (debug_mode) {
+                    fprintf(stderr, "[TK_CALL] 系统调用: func_id=%d (0x%x), SP=%d\n", operand, operand, interp->sp);
+                }
                 result = execute_syscall(interp, operand);
                 stack_push(interp, result);
             }
