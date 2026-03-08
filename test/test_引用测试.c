@@ -58,5 +58,6 @@ void main()
 	
 	suzu();
 	
+	printf("请按任意键继续...");
 	getchar();
 }

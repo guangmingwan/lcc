@@ -26,89 +26,89 @@ void main()
 	addr s_addr,gs_addr,ls_addr;
 	int i,j;
 	
-	printf("%d\n", sizeof(s)); getchar();
+	printf("%d\n", sizeof(s)); printf("è¯·æŒ‰ä»»æ„é”®ç»§ç»­..."); getchar();
 	
 	s_addr=&laji+1;
 	gs_addr=(s_addr+3)&RAM_4;
-	if (gs==gs_addr) printf("½á¹¹¶ÔÆëOK!");
-	if (sizeof(struct ABC)==((2+N3*N4*2+3)&RAM_4)+8) printf("\n½á¹¹size OK!");
+	if (gs==gs_addr) printf("ç»“æ„å¯¹é½OK!");
+	if (sizeof(struct ABC)==((2+N3*N4*2+3)&RAM_4)+8) printf("\nç»“æ„size OK!");
 	
 	for (i=0;i<N1;i++) {
 		if (gs[i]!=gs_addr+sizeof(struct ABC)*i*N2) {
-			printf("\nN1¼¶±ğerror!");
+			printf("\nN1çº§åˆ«error!");
 			return;
 		}
 	}
-	printf("\nN1¼¶±ğOK!");
+	printf("\nN1çº§åˆ«OK!");
 	
 	for (i=0;i<N1;i++) {
 		for (j=0;j<N2;j++) {
 			if (gs[i][j]!=gs_addr+sizeof(struct ABC)*(i*N2+j)) {
-				printf("\nN2¼¶±ğerror!");
+				printf("\nN2çº§åˆ«error!");
 				return;
 			}
 		}
 	}
-	printf("\nN2¼¶±ğOK!");
+	printf("\nN2çº§åˆ«OK!");
 	
 	if (gs[0][0].b!=gs_addr+2) printf("\nError!"); 
 	for (i=0;i<N3;i++) {
 		if (gs[0][0].b[i]!=gs_addr+2+i*N4*2) {
-			printf("\nN3¼¶±ğerror!");
+			printf("\nN3çº§åˆ«error!");
 			return;
 		}
 	}
-	printf("\nN3¼¶±ğOK!");
+	printf("\nN3çº§åˆ«OK!");
 	
 	for (i=0;i<N3;i++) {
 		for (j=0;j<N4;j++) {
 			if (&gs[0][0].b[i][j]!=gs_addr+2+(i*N4+j)*2) {
-				printf("\nN4¼¶±ğerror!");
+				printf("\nN4çº§åˆ«error!");
 				return;
 			}
 		}
 	}
-	printf("\nN4¼¶±ğOK!");
+	printf("\nN4çº§åˆ«OK!");
 	
 	
 	s_addr=&llaji+1;
 	ls_addr=(s_addr+3)&RAM_4;
-	if (ls==ls_addr) printf("\n½á¹¹¶ÔÆëOK!");
+	if (ls==ls_addr) printf("\nç»“æ„å¯¹é½OK!");
 	
 	for (i=0;i<N1;i++) {
 		if (ls[i]!=ls_addr+sizeof(struct ABC)*i*N2) {
-			printf("\nLN1¼¶±ğerror!");
+			printf("\nLN1çº§åˆ«error!");
 			return;
 		}
 	}
-	printf("\nLN1¼¶±ğOK!");
+	printf("\nLN1çº§åˆ«OK!");
 	
 	for (i=0;i<N1;i++) {
 		for (j=0;j<N2;j++) {
 			if (ls[i][j]!=ls_addr+sizeof(struct ABC)*(i*N2+j)) {
-				printf("\nLN2¼¶±ğerror!");
+				printf("\nLN2çº§åˆ«error!");
 				return;
 			}
 		}
 	}
-	printf("\nLN2¼¶±ğOK!");
+	printf("\nLN2çº§åˆ«OK!");
 	
 	if (ls[0][0].b!=ls_addr+2) printf("\nError!"); 
 	for (i=0;i<N3;i++) {
 		if (ls[0][0].b[i]!=ls_addr+2+i*N4*2) {
-			printf("\nLN3¼¶±ğerror!");
+			printf("\nLN3çº§åˆ«error!");
 			return;
 		}
 	}
-	printf("\nLN3¼¶±ğOK!");
+	printf("\nLN3çº§åˆ«OK!");
 	
 	for (i=0;i<N3;i++) {
 		for (j=0;j<N4;j++) {
 			if (&ls[0][0].b[i][j]!=ls_addr+2+(i*N4+j)*2) {
-				printf("\nLN4¼¶±ğerror!");
+				printf("\nLN4çº§åˆ«error!");
 				return;
 			}
 		}
 	}
-	printf("\nLN4¼¶±ğOK!");
+	printf("\nLN4çº§åˆ«OK!");
 }

@@ -1,7 +1,8 @@
 /*
  * lav_interpreter.c - LavaX 字节码解释器
  * 
- * 用法：./lav_interpreter test.lav
+ * 用法：./lav_interpreter [-g] test.lav
+ *   -g  启用SDL2图形模式
  */
 
 #include <stdio.h>
@@ -11,6 +12,376 @@
 #include <time.h>
 #include <ctype.h>
 #include <math.h>
+#include <sys/select.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* 文件句柄管理 */
+#define MAX_FILES 16
+static FILE *file_handles[MAX_FILES] = {NULL};
+
+/* SDL2 图形支持 (条件编译) */
+#ifdef USE_SDL2
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_timer.h>
+
+/* 图形状态 */
+static SDL_Window *gui_window = NULL;
+static SDL_Renderer *gui_renderer = NULL;
+static SDL_Texture *gui_texture = NULL;
+static uint32_t *gui_pixels = NULL;
+static int gui_width = 320;
+static int gui_height = 240;
+static int gui_initialized = 0;
+static uint32_t gui_bg_color = 0xFFC0D8C0;  /* 文曲星风格：浅灰绿背景 */
+static uint32_t gui_fg_color = 0xFF202020;  /* 深灰/黑色前景 */
+
+/* 8x8 位图字体 (ASCII 32-126) */
+static const uint8_t font8x8[95][8] = {
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}, /* space */
+    {0x18,0x18,0x18,0x18,0x00,0x18,0x18,0x00}, /* ! */
+    {0x6C,0x6C,0x24,0x00,0x00,0x00,0x00,0x00}, /* " */
+    {0x6C,0x6C,0xFE,0x6C,0xFE,0x6C,0x6C,0x00}, /* # */
+    {0x18,0x3E,0x58,0x38,0x1C,0x3A,0x3C,0x18}, /* $ */
+    {0x00,0xC6,0xCC,0x18,0x30,0x66,0xC6,0x00}, /* % */
+    {0x38,0x6C,0x38,0x76,0xDC,0xCC,0x76,0x00}, /* & */
+    {0x18,0x18,0x30,0x00,0x00,0x00,0x00,0x00}, /* ' */
+    {0x0C,0x18,0x30,0x30,0x30,0x18,0x0C,0x00}, /* ( */
+    {0x30,0x18,0x0C,0x0C,0x0C,0x18,0x30,0x00}, /* ) */
+    {0x00,0x66,0x3C,0xFF,0x3C,0x66,0x00,0x00}, /* * */
+    {0x00,0x18,0x18,0x7E,0x18,0x18,0x00,0x00}, /* + */
+    {0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x30}, /* , */
+    {0x00,0x00,0x00,0x7E,0x00,0x00,0x00,0x00}, /* - */
+    {0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00}, /* . */
+    {0x02,0x06,0x0C,0x18,0x30,0x60,0x40,0x00}, /* / */
+    {0x3C,0x66,0x6E,0x7E,0x76,0x66,0x3C,0x00}, /* 0 */
+    {0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0x00}, /* 1 */
+    {0x3C,0x66,0x06,0x1C,0x30,0x66,0x7E,0x00}, /* 2 */
+    {0x3C,0x66,0x06,0x1C,0x06,0x66,0x3C,0x00}, /* 3 */
+    {0x1C,0x3C,0x6C,0xCC,0xFE,0x0C,0x1E,0x00}, /* 4 */
+    {0x7E,0x60,0x7C,0x06,0x06,0x66,0x3C,0x00}, /* 5 */
+    {0x1C,0x30,0x60,0x7C,0x66,0x66,0x3C,0x00}, /* 6 */
+    {0x7E,0x66,0x0C,0x18,0x18,0x18,0x18,0x00}, /* 7 */
+    {0x3C,0x66,0x66,0x3C,0x66,0x66,0x3C,0x00}, /* 8 */
+    {0x3C,0x66,0x66,0x3E,0x06,0x0C,0x38,0x00}, /* 9 */
+    {0x00,0x18,0x18,0x00,0x00,0x18,0x18,0x00}, /* : */
+    {0x00,0x18,0x18,0x00,0x00,0x18,0x18,0x30}, /* ; */
+    {0x0C,0x18,0x30,0x60,0x30,0x18,0x0C,0x00}, /* < */
+    {0x00,0x00,0x7E,0x00,0x7E,0x00,0x00,0x00}, /* = */
+    {0x30,0x18,0x0C,0x06,0x0C,0x18,0x30,0x00}, /* > */
+    {0x3C,0x66,0x06,0x0C,0x18,0x00,0x18,0x00}, /* ? */
+    {0x3C,0x66,0x6E,0x6A,0x6E,0x60,0x3C,0x00}, /* @ */
+    {0x3C,0x66,0x66,0x7E,0x66,0x66,0x66,0x00}, /* A */
+    {0x7C,0x66,0x66,0x7C,0x66,0x66,0x7C,0x00}, /* B */
+    {0x3C,0x66,0x60,0x60,0x60,0x66,0x3C,0x00}, /* C */
+    {0x78,0x6C,0x66,0x66,0x66,0x6C,0x78,0x00}, /* D */
+    {0x7E,0x60,0x60,0x7C,0x60,0x60,0x7E,0x00}, /* E */
+    {0x7E,0x60,0x60,0x7C,0x60,0x60,0x60,0x00}, /* F */
+    {0x3C,0x66,0x60,0x6E,0x66,0x66,0x3E,0x00}, /* G */
+    {0x66,0x66,0x66,0x7E,0x66,0x66,0x66,0x00}, /* H */
+    {0x3C,0x18,0x18,0x18,0x18,0x18,0x3C,0x00}, /* I */
+    {0x1E,0x0C,0x0C,0x0C,0x6C,0x6C,0x38,0x00}, /* J */
+    {0x66,0x6C,0x78,0x70,0x78,0x6C,0x66,0x00}, /* K */
+    {0x60,0x60,0x60,0x60,0x60,0x60,0x7E,0x00}, /* L */
+    {0x63,0x77,0x7F,0x6B,0x63,0x63,0x63,0x00}, /* M */
+    {0x66,0x76,0x7E,0x7E,0x6E,0x66,0x66,0x00}, /* N */
+    {0x3C,0x66,0x66,0x66,0x66,0x66,0x3C,0x00}, /* O */
+    {0x7C,0x66,0x66,0x7C,0x60,0x60,0x60,0x00}, /* P */
+    {0x3C,0x66,0x66,0x66,0x6A,0x6C,0x36,0x00}, /* Q */
+    {0x7C,0x66,0x66,0x7C,0x6C,0x66,0x66,0x00}, /* R */
+    {0x3C,0x66,0x60,0x3C,0x06,0x66,0x3C,0x00}, /* S */
+    {0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0x00}, /* T */
+    {0x66,0x66,0x66,0x66,0x66,0x66,0x3C,0x00}, /* U */
+    {0x66,0x66,0x66,0x66,0x66,0x3C,0x18,0x00}, /* V */
+    {0x63,0x63,0x63,0x6B,0x7F,0x77,0x63,0x00}, /* W */
+    {0x66,0x66,0x3C,0x18,0x3C,0x66,0x66,0x00}, /* X */
+    {0x66,0x66,0x66,0x3C,0x18,0x18,0x18,0x00}, /* Y */
+    {0x7E,0x06,0x0C,0x18,0x30,0x60,0x7E,0x00}, /* Z */
+    {0x3C,0x30,0x30,0x30,0x30,0x30,0x3C,0x00}, /* [ */
+    {0x40,0x60,0x30,0x18,0x0C,0x06,0x02,0x00}, /* \ */
+    {0x3C,0x0C,0x0C,0x0C,0x0C,0x0C,0x3C,0x00}, /* ] */
+    {0x18,0x3C,0x66,0x00,0x00,0x00,0x00,0x00}, /* ^ */
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x7E,0x00}, /* _ */
+    {0x30,0x18,0x0C,0x00,0x00,0x00,0x00,0x00}, /* ` */
+    {0x00,0x00,0x3C,0x06,0x3E,0x66,0x3E,0x00}, /* a */
+    {0x60,0x60,0x7C,0x66,0x66,0x66,0x7C,0x00}, /* b */
+    {0x00,0x00,0x3C,0x60,0x60,0x60,0x3C,0x00}, /* c */
+    {0x06,0x06,0x3E,0x66,0x66,0x66,0x3E,0x00}, /* d */
+    {0x00,0x00,0x3C,0x66,0x7E,0x60,0x3C,0x00}, /* e */
+    {0x1C,0x30,0x30,0x7C,0x30,0x30,0x30,0x00}, /* f */
+    {0x00,0x00,0x3E,0x66,0x66,0x3E,0x06,0x3C}, /* g */
+    {0x60,0x60,0x7C,0x66,0x66,0x66,0x66,0x00}, /* h */
+    {0x18,0x00,0x38,0x18,0x18,0x18,0x3C,0x00}, /* i */
+    {0x0C,0x00,0x1C,0x0C,0x0C,0x0C,0x6C,0x38}, /* j */
+    {0x60,0x60,0x66,0x6C,0x78,0x6C,0x66,0x00}, /* k */
+    {0x38,0x18,0x18,0x18,0x18,0x18,0x3C,0x00}, /* l */
+    {0x00,0x00,0x66,0x7F,0x7F,0x6B,0x63,0x00}, /* m */
+    {0x00,0x00,0x7C,0x66,0x66,0x66,0x66,0x00}, /* n */
+    {0x00,0x00,0x3C,0x66,0x66,0x66,0x3C,0x00}, /* o */
+    {0x00,0x00,0x7C,0x66,0x66,0x7C,0x60,0x60}, /* p */
+    {0x00,0x00,0x3E,0x66,0x66,0x3E,0x06,0x06}, /* q */
+    {0x00,0x00,0x7C,0x66,0x60,0x60,0x60,0x00}, /* r */
+    {0x00,0x00,0x3E,0x60,0x3C,0x06,0x7C,0x00}, /* s */
+    {0x30,0x30,0x7C,0x30,0x30,0x30,0x1C,0x00}, /* t */
+    {0x00,0x00,0x66,0x66,0x66,0x66,0x3E,0x00}, /* u */
+    {0x00,0x00,0x66,0x66,0x66,0x3C,0x18,0x00}, /* v */
+    {0x00,0x00,0x63,0x6B,0x7F,0x3E,0x36,0x00}, /* w */
+    {0x00,0x00,0x66,0x3C,0x18,0x3C,0x66,0x00}, /* x */
+    {0x00,0x00,0x66,0x66,0x66,0x3E,0x0C,0x38}, /* y */
+    {0x00,0x00,0x7E,0x0C,0x18,0x30,0x7E,0x00}, /* z */
+    {0x0C,0x18,0x18,0x70,0x18,0x18,0x0C,0x00}, /* { */
+    {0x18,0x18,0x18,0x18,0x18,0x18,0x18,0x00}, /* | */
+    {0x30,0x18,0x18,0x0E,0x18,0x18,0x30,0x00}, /* } */
+    {0x76,0xDC,0x00,0x00,0x00,0x00,0x00,0x00}, /* ~ */
+};
+
+/* 前向声明 */
+static void gui_clear_screen(void);
+
+/* 初始化SDL2图形 */
+int gui_init(int width, int height) {
+    if (gui_initialized) return 0;
+    
+    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
+        fprintf(stderr, "SDL初始化失败: %s\n", SDL_GetError());
+        return -1;
+    }
+    
+    gui_width = width;
+    gui_height = height;
+    
+    gui_window = SDL_CreateWindow("LAV Interpreter",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        gui_width * 2, gui_height * 2,  /* 窗口放大2倍 */
+        SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+    
+    if (!gui_window) {
+        fprintf(stderr, "SDL窗口创建失败: %s\n", SDL_GetError());
+        SDL_Quit();
+        return -1;
+    }
+    
+    gui_renderer = SDL_CreateRenderer(gui_window, -1, 
+        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    
+    if (!gui_renderer) {
+        fprintf(stderr, "SDL渲染器创建失败: %s\n", SDL_GetError());
+        SDL_DestroyWindow(gui_window);
+        SDL_Quit();
+        return -1;
+    }
+    
+    /* 创建纹理 (ARGB8888格式) */
+    gui_texture = SDL_CreateTexture(gui_renderer,
+        SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+        gui_width, gui_height);
+    
+    if (!gui_texture) {
+        fprintf(stderr, "SDL纹理创建失败: %s\n", SDL_GetError());
+        SDL_DestroyRenderer(gui_renderer);
+        SDL_DestroyWindow(gui_window);
+        SDL_Quit();
+        return -1;
+    }
+    
+    /* 分配像素缓冲区 */
+    gui_pixels = (uint32_t*)calloc(gui_width * gui_height, sizeof(uint32_t));
+    if (!gui_pixels) {
+        fprintf(stderr, "像素缓冲区分配失败\n");
+        SDL_DestroyTexture(gui_texture);
+        SDL_DestroyRenderer(gui_renderer);
+        SDL_DestroyWindow(gui_window);
+        SDL_Quit();
+        return -1;
+    }
+    
+    gui_initialized = 1;
+    gui_clear_screen();
+    printf("SDL2图形初始化成功: %dx%d\n", gui_width, gui_height);
+    return 0;
+}
+
+/* 清理SDL2图形 */
+void gui_cleanup(void) {
+    if (!gui_initialized) return;
+    
+    if (gui_pixels) free(gui_pixels);
+    if (gui_texture) SDL_DestroyTexture(gui_texture);
+    if (gui_renderer) SDL_DestroyRenderer(gui_renderer);
+    if (gui_window) SDL_DestroyWindow(gui_window);
+    SDL_Quit();
+    
+    gui_initialized = 0;
+}
+
+/* 更新显示 */
+void gui_refresh(void) {
+    if (!gui_initialized) return;
+    
+    SDL_UpdateTexture(gui_texture, NULL, gui_pixels, gui_width * sizeof(uint32_t));
+    SDL_RenderClear(gui_renderer);
+    SDL_RenderCopy(gui_renderer, gui_texture, NULL, NULL);
+    SDL_RenderPresent(gui_renderer);
+}
+
+/* 处理SDL事件 (非阻塞) */
+int gui_poll_event(void) {
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_QUIT) {
+            return -1;  /* 窗口关闭 */
+        }
+    }
+    return 0;
+}
+
+/* 清屏 */
+void gui_clear_screen(void) {
+    if (!gui_initialized) return;
+    for (int i = 0; i < gui_width * gui_height; i++) {
+        gui_pixels[i] = gui_bg_color;
+    }
+    gui_refresh();
+}
+
+/* 设置颜色 (RGB) - 文曲星风格灰度色调 */
+uint32_t gui_color(int color) {
+    /* 文曲星风格颜色映射: 0-15 灰度为主 */
+    static const uint32_t colors[16] = {
+        0xFF000000, 0xFF404040, 0xFF505050, 0xFF606060,
+        0xFF707070, 0xFF808080, 0xFF909090, 0xFFA0A0A0,
+        0xFFB0B0B0, 0xFFC0C0C0, 0xFFD0D0D0, 0xFFE0E0E0,
+        0xFF101010, 0xFF303030, 0xFFE8E8E8, 0xFFFFFFFF
+    };
+    if (color >= 0 && color < 16) return colors[color];
+    return gui_fg_color;  /* 默认前景色 */
+}
+
+/* 画点 */
+void gui_draw_point(int x, int y, int color) {
+    if (!gui_initialized) return;
+    if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
+        gui_pixels[y * gui_width + x] = gui_color(color);
+    }
+}
+
+/* 画线 (Bresenham算法) */
+void gui_draw_line(int x1, int y1, int x2, int y2, int color) {
+    if (!gui_initialized) return;
+    
+    int dx = abs(x2 - x1), dy = abs(y2 - y1);
+    int sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
+    int err = dx - dy;
+    
+    while (1) {
+        gui_draw_point(x1, y1, color);
+        if (x1 == x2 && y1 == y2) break;
+        int e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; x1 += sx; }
+        if (e2 < dx) { err += dx; y1 += sy; }
+    }
+}
+
+/* 画矩形 */
+void gui_draw_box(int x1, int y1, int x2, int y2, int mode, int color) {
+    if (!gui_initialized) return;
+    
+    /* 确保坐标顺序正确 */
+    if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
+    if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
+    
+    if (mode == 0) {
+        /* 填充矩形 */
+        for (int y = y1; y <= y2; y++) {
+            for (int x = x1; x <= x2; x++) {
+                gui_draw_point(x, y, color);
+            }
+        }
+    } else {
+        /* 空心矩形 */
+        gui_draw_line(x1, y1, x2, y1, color);
+        gui_draw_line(x2, y1, x2, y2, color);
+        gui_draw_line(x2, y2, x1, y2, color);
+        gui_draw_line(x1, y2, x1, y1, color);
+    }
+}
+
+/* 画圆 (中点圆算法) */
+void gui_draw_circle(int cx, int cy, int r, int color) {
+    if (!gui_initialized) return;
+    if (r < 0) return;
+    
+    int x = r, y = 0;
+    int d = 1 - r;
+    
+    while (x >= y) {
+        gui_draw_point(cx + x, cy + y, color);
+        gui_draw_point(cx - x, cy + y, color);
+        gui_draw_point(cx + x, cy - y, color);
+        gui_draw_point(cx - x, cy - y, color);
+        gui_draw_point(cx + y, cy + x, color);
+        gui_draw_point(cx - y, cy + x, color);
+        gui_draw_point(cx + y, cy - x, color);
+        gui_draw_point(cx - y, cy - x, color);
+        
+        y++;
+        if (d < 0) {
+            d += 2 * y + 1;
+        } else {
+            x--;
+            d += 2 * (y - x) + 1;
+        }
+    }
+}
+
+/* 填充区域 */
+void gui_draw_fill(int x1, int y1, int x2, int y2, int color) {
+    gui_draw_box(x1, y1, x2, y2, 0, color);  /* mode=0 填充 */
+}
+
+/* 绘制字符 (8x8位图字体) */
+void gui_draw_char(int x, int y, char c, uint32_t color) {
+    if (!gui_initialized) return;
+    if (c < 32 || c > 126) return;
+    
+    const uint8_t *glyph = font8x8[c - 32];
+    for (int row = 0; row < 8; row++) {
+        for (int col = 0; col < 8; col++) {
+            if (glyph[row] & (0x80 >> col)) {
+                gui_draw_point(x + col, y + row, color);
+            }
+        }
+    }
+}
+
+/* 绘制字符串 */
+void gui_draw_text(int x, int y, const char *str, int color) {
+    if (!gui_initialized) return;
+    uint32_t c = gui_color(color);
+    while (*str && x < gui_width - 8) {
+        gui_draw_char(x, y, *str, c);
+        x += 8;
+        str++;
+    }
+}
+
+/* 获取按键状态 */
+int gui_check_key(int mode) {
+    if (!gui_initialized) return 0;
+    
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_QUIT) {
+            return -1;  /* 特殊值表示窗口关闭 */
+        }
+        if (event.type == SDL_KEYDOWN) {
+            return event.key.keysym.sym;
+        }
+    }
+    return 0;
+}
+
+#endif /* USE_SDL2 */
 
 /* 字节码定义 (与 comm.h 完全一致) */
 enum { CONCHAR=1,CONINT,CONLONG,VCHAR,VINT,VLONG,GCHAR,GINT,GLONG,
@@ -63,6 +434,7 @@ int RamBits = 16;  /* 默认 16 位 */
 /* 调试选项 */
 int debug_mode = 0;      /* -d 调试模式 */
 int step_mode = 0;       /* -s 单步模式 */
+int gui_mode = 0;        /* -g SDL2图形模式 */
 int break_count = 0;     /* 断点数量 */
 int breakpoints[64];     /* 断点地址列表 */
 
@@ -85,6 +457,25 @@ typedef struct {
     int exit_code;          /* 程序退出码 */
     int running;            /* 运行状态 */
 } Interpreter;
+
+/* 地址解析辅助函数
+ * 全局变量基址: 0x2000 (VAR_START_ADDR)
+ * 0x0000-0x1FFF: 局部变量区域
+ * 0x2000-0xFFFF: 全局变量区域（数据段）
+ */
+static inline uint8_t* resolve_addr(Interpreter *interp, int32_t addr) {
+    if (addr >= 0x2000 && addr < 0x2000 + (int32_t)interp->data_size) {
+        /* 全局变量区域 */
+        return interp->data + addr - 0x2000;
+    } else if (addr >= 0x10 && addr < (int32_t)interp->code_size) {
+        /* 代码段地址（字符串常量） */
+        return interp->code + addr;
+    } else if (addr >= 0 && addr < (int32_t)interp->local_vars_size) {
+        /* 局部变量区域 */
+        return interp->local_vars + addr;
+    }
+    return NULL;
+}
 
 /* 变量信息结构 (与编译器中的 struct svar 对应) */
 typedef struct {
@@ -133,40 +524,46 @@ void stack_push(Interpreter *interp, int32_t value) {
 
 /* 从数据段读取值 */
 int32_t data_read(Interpreter *interp, int32_t addr, int32_t type) {
-    if (addr < 0 || addr >= (int32_t)interp->data_size) {
-        fprintf(stderr, "警告：data_read 越界访问 addr=%d (size=%zu)\n", addr, interp->data_size);
+    /* 地址映射：全局变量地址 0x2000+ 映射到数据段偏移 0+ */
+    int32_t data_offset = (addr >= 0x2000) ? (addr - 0x2000) : addr;
+    
+    if (data_offset < 0 || data_offset >= (int32_t)interp->data_size) {
+        fprintf(stderr, "警告：data_read 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);
         return 0;
     }
     switch (type & 0xFF) {
         case TYPE_CHAR:
-            return (int8_t)interp->data[addr];
+            return (int8_t)interp->data[data_offset];
         case TYPE_INT:
-            return *(int16_t*)(interp->data + addr);
+            return *(int16_t*)(interp->data + data_offset);
         case TYPE_LONG:
-            return *(int32_t*)(interp->data + addr);
+            return *(int32_t*)(interp->data + data_offset);
         default:
-            return *(int32_t*)(interp->data + addr);
+            return *(int32_t*)(interp->data + data_offset);
     }
 }
 
 /* 向数据段写入值 */
 void data_write(Interpreter *interp, int32_t addr, int32_t value, int32_t type) {
-    if (addr < 0 || addr >= (int32_t)interp->data_size) {
-        fprintf(stderr, "警告：data_write 越界访问 addr=%d (size=%zu)\n", addr, interp->data_size);
+    /* 地址映射：全局变量地址 0x2000+ 映射到数据段偏移 0+ */
+    int32_t data_offset = (addr >= 0x2000) ? (addr - 0x2000) : addr;
+    
+    if (data_offset < 0 || data_offset >= (int32_t)interp->data_size) {
+        fprintf(stderr, "警告：data_write 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);
         return;
     }
     switch (type & 0xFF) {
         case TYPE_CHAR:
-            interp->data[addr] = (uint8_t)value;
+            interp->data[data_offset] = (uint8_t)value;
             break;
         case TYPE_INT:
-            *(int16_t*)(interp->data + addr) = (int16_t)value;
+            *(int16_t*)(interp->data + data_offset) = (int16_t)value;
             break;
         case TYPE_LONG:
-            *(int32_t*)(interp->data + addr) = value;
+            *(int32_t*)(interp->data + data_offset) = value;
             break;
         default:
-            *(int32_t*)(interp->data + addr) = value;
+            *(int32_t*)(interp->data + data_offset) = value;
     }
 }
 
@@ -219,19 +616,44 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_COS:
             param_count = 1; break;
         case TK_SETSCREEN: param_count = 3; break;  /* width, height, color */
+        case TK_UPDATELCD: param_count = 0; break;  /* 更新LCD显示 */
+        case TK_WRITEBLOCK: param_count = 6; break; /* x, y, w, h, mode, data_addr */
+        case TK_REFRESH: param_count = 0; break;    /* 刷新屏幕 */
         case TK_FILELIST: param_count = 3; break;   /* path, buffer, size */
         case TK_FINDFILE: param_count = 2; break;   /* pattern, buffer */
         case TK_TEXTOUT: param_count = 4; break;    /* x, y, str, mode */
         case TK_BOX: param_count = 6; break;        /* x1, y1, x2, y2, mode, color */
-        case TK_LINE: param_count = 4; break;       /* x1, y1, x2, y2 */
         case TK_POINT: param_count = 3; break;      /* x, y, color */
-        case TK_CIRCLE: param_count = 4; break;     /* x, y, r, color */
-        case TK_FILL: param_count = 4; break;       /* x1, y1, x2, y2, color */
+        case TK_LINE: param_count = 5; break;       /* x1, y1, x2, y2, color */
+        case TK_CIRCLE: param_count = 5; break;     /* x, y, r, reserved, color */
+        case TK_FILL: param_count = 5; break;       /* x1, y1, x2, y2, color */
         case TK_CLEARSCREEN: param_count = 0; break;
         case TK_CHECKKEY: param_count = 1; break;   /* mode */
+        case TK_INKEY: param_count = 0; break;      /* 非阻塞读按键 */
+        case TK_FOPEN: param_count = 2; break;      /* filename, mode */
+        case TK_FCLOSE: param_count = 1; break;     /* fp */
+        case TK_FREAD: param_count = 4; break;      /* buf, size, n, fp */
+        case TK_FWRITE: param_count = 4; break;     /* buf, size, n, fp */
+        case TK_FSEEK: param_count = 3; break;      /* fp, offset, origin */
+        case TK_FTELL: param_count = 1; break;      /* fp */
+        case TK_FEOF: param_count = 1; break;       /* fp */
+        case TK_REWIND: param_count = 1; break;     /* fp */
+        case TK_GETC: param_count = 1; break;       /* fp */
+        case TK_PUTC: param_count = 2; break;       /* ch, fp */
+        case TK_CRC16: param_count = 2; break;      /* mem, len */
+        case TK_MAKEDIR: param_count = 1; break;    /* path */
+        case TK_DELETEFILE: param_count = 1; break; /* filename */
+        case TK_CHDIR: param_count = 1; break;      /* path */
+        case TK_BLOCK: param_count = 5; break;      /* x1, y1, x2, y2, type */
+        case TK_RECTANGLE: param_count = 5; break;  /* x1, y1, x2, y2, type */
+        case TK_ELLIPSE: param_count = 6; break;    /* x, y, a, b, fill, type */
+        case TK_GETPOINT: param_count = 2; break;   /* x, y */
+        case TK_GETBLOCK: param_count = 6; break;   /* x, y, w, h, type, data */
+        case TK_XDRAW: param_count = 1; break;      /* mode */
         default:
-            fprintf(stderr, "警告：未实现的系统调用 %d\n", func_id);
-            return 0;
+            /* 未知系统调用，尝试获取参数 */
+            param_count = 0;
+            break;
     }
     
     /* 对于非变参函数，从栈中获取参数 */
@@ -249,10 +671,58 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             result = args[0];
             break;
         case TK_GETCHAR:
-            result = getchar();
+#ifdef USE_SDL2
+            if (gui_mode) {
+                /* GUI模式：从SDL事件获取按键 */
+                SDL_Event event;
+                result = 0;
+                while (1) {
+                    /* 先处理所有待处理事件 */
+                    while (SDL_PollEvent(&event)) {
+                        if (event.type == SDL_QUIT) {
+                            interp->running = 0;
+                            return 0;
+                        }
+                        if (event.type == SDL_KEYDOWN) {
+                            /* 转换SDL按键到文曲星编码 */
+                            switch (event.key.keysym.sym) {
+                                case SDLK_LEFT: result = 23; break;   /* LEFT_ARROW */
+                                case SDLK_RIGHT: result = 22; break;  /* RIGHT_ARROW */
+                                case SDLK_UP: result = 20; break;     /* UP_ARROW */
+                                case SDLK_DOWN: result = 21; break;   /* DOWN_ARROW */
+                                case SDLK_RETURN: result = '\n'; break;
+                                case SDLK_ESCAPE: result = 27; break;
+                                case SDLK_F1: result = 1; break;      /* F1 */
+                                case SDLK_F2: result = 2; break;      /* F2 */
+                                default:
+                                    if (event.key.keysym.sym >= 32 && event.key.keysym.sym <= 126) {
+                                        result = event.key.keysym.sym;
+                                    }
+                                    break;
+                            }
+                            if (result) return result;
+                        }
+                    }
+                    /* 没有按键，刷新显示并短暂等待 */
+                    gui_refresh();
+                    SDL_Delay(10);
+                }
+            } else
+#endif
+            {
+                result = getchar();
+            }
             break;
         case TK_PRINTF:
             {
+                /* 调试：显示调用前的栈状态 */
+                if (debug_mode) {
+                    fprintf(stderr, "[printf] 调用前栈状态: SP=%d\n", interp->sp);
+                    for (int i = -2; i < 5 && interp->sp + i >= 0 && interp->sp + i < (int)interp->stack_size; i++) {
+                        fprintf(stderr, "  stack[SP%+d]=%d (0x%x)\n", i, interp->stack[interp->sp + i], interp->stack[interp->sp + i]);
+                    }
+                }
+                
                 int param_count = stack_pop(interp);
                 int extra_params = param_count - 1;
                 int32_t params[10];
@@ -266,7 +736,22 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 }
                 
                 fmt_addr = stack_pop(interp);
-                fmt = (const char*)(interp->code + fmt_addr);
+                
+                /* 调试输出 */
+                if (debug_mode) {
+                    fprintf(stderr, "[printf] fmt_addr=0x%x, param_count=%d, extra_params=%d\n", fmt_addr, param_count, extra_params);
+                    for (int i = 0; i < extra_params; i++) {
+                        fprintf(stderr, "  params[%d]=0x%x (%d)\n", i, params[i], params[i]);
+                    }
+                }
+                
+                /* 判断格式字符串地址来源 */
+                if (fmt_addr >= 0x10 && fmt_addr < (int32_t)interp->code_size) {
+                    fmt = (const char*)(interp->code + fmt_addr);
+                } else {
+                    fmt = "";  /* 无效地址 */
+                    if (debug_mode) fprintf(stderr, "[printf] 无效的格式字符串地址: 0x%x\n", fmt_addr);
+                }
                 
                 while (*fmt) {
                     if (*fmt == '%') {
@@ -299,23 +784,45 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                             case 's':
                                 if (param_idx < extra_params) {
                                     int32_t str_addr = params[param_idx++];
-                                    const char *str;
-                                    /* 判断地址来源 */
-                                    if (str_addr > 0x10 && str_addr < (int32_t)interp->code_size) {
-                                        /* 代码段地址 */
-                                        str = (const char*)(interp->code + str_addr);
-                                    } else if (str_addr < (int)interp->local_vars_size) {
-                                        /* 局部变量区域 */
-                                        str = (const char*)(interp->local_vars + str_addr);
-                                    } else {
-                                        str = "";
+                                    const char *str = (const char*)resolve_addr(interp, str_addr);
+                                    if (str) {
+                                        fputs(str, stdout);
                                     }
-                                    fputs(str, stdout);
                                 }
                                 fmt++;
                                 break;
                             case '%':
                                 putchar('%');
+                                fmt++;
+                                break;
+                            case '.':
+                                /* 处理精度修饰符如 %.1f */
+                                {
+                                    fmt++; /* 跳过 '.' */
+                                    int precision = 0;
+                                    while (*fmt >= '0' && *fmt <= '9') {
+                                        precision = precision * 10 + (*fmt - '0');
+                                        fmt++;
+                                    }
+                                    if (*fmt == 'f') {
+                                        if (param_idx < extra_params) {
+                                            float fval;
+                                            int32_t ival = params[param_idx++];
+                                            memcpy(&fval, &ival, sizeof(float));
+                                            printf("%.*f", precision, fval);
+                                        }
+                                        fmt++;
+                                    }
+                                }
+                                break;
+                            case 'f':
+                                if (param_idx < extra_params) {
+                                    /* 将整数位模式转换为浮点数 */
+                                    float fval;
+                                    int32_t ival = params[param_idx++];
+                                    memcpy(&fval, &ival, sizeof(float));
+                                    printf("%f", fval);
+                                }
                                 fmt++;
                                 break;
                             case 'l':
@@ -345,6 +852,9 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 }
                 fflush(stdout);
                 result = 0;
+                if (debug_mode) {
+                    fprintf(stderr, "[printf] 调用后栈状态: SP=%d\n", interp->sp);
+                }
             }
             break;
         case TK_ABS:
@@ -377,85 +887,54 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_MEMSET:
             /* memset(dest, value, count) */
             {
-                int32_t dest = args[0];
+                uint8_t *dest_ptr = resolve_addr(interp, args[0]);
                 int val = args[1] & 0xFF;
                 int count = args[2];
-                if (dest < 0x2000) {
-                    /* 局部变量区域 */
-                    for (i = 0; i < count && dest + i < (int32_t)interp->local_vars_size; i++) {
-                        interp->local_vars[dest + i] = val;
-                    }
-                } else {
-                    /* 全局变量区域 */
-                    for (i = 0; i < count && dest + i < (int32_t)interp->data_size; i++) {
-                        interp->data[dest + i] = val;
-                    }
+                
+                if (dest_ptr) {
+                    memset(dest_ptr, val, count);
                 }
-                result = dest;
+                result = args[0];
             }
             break;
         case TK_MEMCPY:
             /* memcpy(dest, src, count) */
             {
-                int32_t dest = args[0];
-                int32_t src = args[1];
+                uint8_t *dest_ptr = resolve_addr(interp, args[0]);
+                uint8_t *src_ptr = resolve_addr(interp, args[1]);
                 int count = args[2];
-                uint8_t *src_ptr, *dest_ptr;
                 
-                if (src < 0x2000) src_ptr = interp->local_vars + src;
-                else src_ptr = interp->data + src;
-                
-                if (dest < 0x2000) dest_ptr = interp->local_vars + dest;
-                else dest_ptr = interp->data + dest;
-                
-                memmove(dest_ptr, src_ptr, count);
-                result = dest;
+                if (dest_ptr && src_ptr) {
+                    memcpy(dest_ptr, src_ptr, count);
+                }
+                result = args[0];
             }
             break;
         case TK_MEMMOVE:
             /* memmove(dest, src, count) */
             {
-                int32_t dest = args[0];
-                int32_t src = args[1];
+                uint8_t *dest_ptr = resolve_addr(interp, args[0]);
+                uint8_t *src_ptr = resolve_addr(interp, args[1]);
                 int count = args[2];
-                uint8_t *src_ptr, *dest_ptr;
                 
-                if (src < 0x2000) src_ptr = interp->local_vars + src;
-                else src_ptr = interp->data + src;
-                
-                if (dest < 0x2000) dest_ptr = interp->local_vars + dest;
-                else dest_ptr = interp->data + dest;
-                
-                memmove(dest_ptr, src_ptr, count);
-                result = dest;
+                if (dest_ptr && src_ptr) {
+                    memmove(dest_ptr, src_ptr, count);
+                }
+                result = args[0];
             }
             break;
         case TK_STRCPY:
             /* strcpy(dest, src) */
             {
-                int32_t dest = args[0];
-                int32_t src = args[1];
-                const char *src_str;
-                char *dest_str;
+                char *dest_str = (char*)resolve_addr(interp, args[0]);
+                const char *src_str = (const char*)resolve_addr(interp, args[1]);
                 
-                /* 判断源字符串地址 */
-                if (src > 0x10 && src < (int32_t)interp->code_size) {
-                    src_str = (const char*)(interp->code + src);
-                } else if (src < (int)interp->local_vars_size) {
-                    src_str = (const char*)(interp->local_vars + src);
+                if (dest_str && src_str) {
+                    strcpy(dest_str, src_str);
+                    result = args[0];
                 } else {
-                    src_str = "";
+                    result = 0;
                 }
-                
-                /* 目标地址总是在局部变量区域 */
-                if (dest < (int)interp->local_vars_size) {
-                    dest_str = (char*)(interp->local_vars + dest);
-                } else {
-                    dest_str = (char*)(interp->data + dest);
-                }
-                
-                strcpy(dest_str, src_str);
-                result = dest;
             }
             break;
         case TK_STRLEN:
@@ -465,12 +944,15 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 const char *str;
                 
                 /* 判断地址来源：
-                 * 代码段地址：通常在 0x10 到 code_size 范围内
-                 * 局部变量地址：由 LVINT/LVCHAR 加载的偏移值（通常较小）
+                 * 0x0000-0x1FFF: 局部变量区域
+                 * 0x2000-0xFFFF: 全局变量区域（数据段）
+                 * 其他: 代码段地址（字符串常量）
                  */
-                if (str_addr > 0x10 && str_addr < (int32_t)interp->code_size && 
-                    interp->code[str_addr] != 0) {
-                    /* 代码段地址 */
+                if (str_addr >= 0x2000 && str_addr < 0x2000 + (int32_t)interp->data_size) {
+                    /* 全局变量区域（数据段）- 需要减去基址 */
+                    str = (const char*)(interp->data + str_addr - 0x2000);
+                } else if (str_addr >= 0x10 && str_addr < (int32_t)interp->code_size) {
+                    /* 代码段地址（字符串常量） */
                     str = (const char*)(interp->code + str_addr);
                 } else if (str_addr < (int)interp->local_vars_size) {
                     /* 局部变量区域 */
@@ -487,17 +969,15 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             {
                 int32_t dest = args[0];
                 int32_t src = args[1];
-                const char *src_str;
-                char *dest_str;
+                char *dest_str = (char*)resolve_addr(interp, dest);
+                const char *src_str = (const char*)resolve_addr(interp, src);
                 
-                if (src < 0x2000) src_str = (const char*)(interp->local_vars + src);
-                else src_str = (const char*)(interp->code + src);
-                
-                if (dest < 0x2000) dest_str = (char*)(interp->local_vars + dest);
-                else dest_str = (char*)(interp->data + dest);
-                
-                strcat(dest_str, src_str);
-                result = dest;
+                if (dest_str && src_str) {
+                    strcat(dest_str, src_str);
+                    result = dest;
+                } else {
+                    result = 0;
+                }
             }
             break;
         case TK_STRCHR:
@@ -505,48 +985,43 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             {
                 int32_t str_addr = args[0];
                 int ch = args[1] & 0xFF;
-                const char *str;
+                const char *str = (const char*)resolve_addr(interp, str_addr);
                 char *found;
                 
-                if (str_addr < 0x2000) str = (const char*)(interp->local_vars + str_addr);
-                else str = (const char*)(interp->code + str_addr);
-                
-                found = strchr(str, ch);
-                result = found ? (found - str) + str_addr : 0;
+                if (str) {
+                    found = strchr(str, ch);
+                    result = found ? (found - str) + str_addr : 0;
+                } else {
+                    result = 0;
+                }
             }
             break;
         case TK_STRCMP:
             /* strcmp(s1, s2) */
             {
-                int32_t s1_addr = args[0];
-                int32_t s2_addr = args[1];
-                const char *s1, *s2;
+                const char *s1 = (const char*)resolve_addr(interp, args[0]);
+                const char *s2 = (const char*)resolve_addr(interp, args[1]);
                 
-                if (s1_addr < 0x2000) s1 = (const char*)(interp->local_vars + s1_addr);
-                else s1 = (const char*)(interp->code + s1_addr);
-                
-                if (s2_addr < 0x2000) s2 = (const char*)(interp->local_vars + s2_addr);
-                else s2 = (const char*)(interp->code + s2_addr);
-                
-                result = strcmp(s1, s2);
+                if (s1 && s2) {
+                    result = strcmp(s1, s2);
+                } else {
+                    result = 0;
+                }
             }
             break;
         case TK_STRSTR:
             /* strstr(haystack, needle) */
             {
-                int32_t h_addr = args[0];
-                int32_t n_addr = args[1];
-                const char *haystack, *needle;
+                const char *haystack = (const char*)resolve_addr(interp, args[0]);
+                const char *needle = (const char*)resolve_addr(interp, args[1]);
                 char *found;
                 
-                if (h_addr < 0x2000) haystack = (const char*)(interp->local_vars + h_addr);
-                else haystack = (const char*)(interp->code + h_addr);
-                
-                if (n_addr < 0x2000) needle = (const char*)(interp->local_vars + n_addr);
-                else needle = (const char*)(interp->code + n_addr);
-                
-                found = strstr(haystack, needle);
-                result = found ? (found - haystack) + h_addr : 0;
+                if (haystack && needle) {
+                    found = strstr(haystack, needle);
+                    result = found ? (found - haystack) + args[0] : 0;
+                } else {
+                    result = 0;
+                }
             }
             break;
         case TK_TOLOWER:
@@ -597,16 +1072,12 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             result = 0;
             break;
         case TK_SIN:
-            /* sin(x) - 简化实现，返回整数值 */
-            result = (int32_t)(sin(args[0] * 3.14159265 / 180.0) * 1000);
+            /* sin(x) - 返回 sin(deg) * 1024 */
+            result = (int32_t)(sin(args[0] * 3.14159265 / 180.0) * 1024);
             break;
         case TK_COS:
-            /* cos(x) - 简化实现，返回整数值 */
-            result = (int32_t)(cos(args[0] * 3.14159265 / 180.0) * 1000);
-            break;
-        case TK_SETSCREEN:
-            /* SetScreen(width, height, color) - 简化实现 */
-            result = 0;
+            /* cos(x) - 返回 cos(deg) * 1024 */
+            result = (int32_t)(cos(args[0] * 3.14159265 / 180.0) * 1024);
             break;
         case TK_FILELIST:
             /* FileList(path, buffer, size) - 简化实现 */
@@ -671,11 +1142,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                             case 's':
                                 if (param_idx < extra_params) {
                                     int32_t str_addr = params[param_idx++];
-                                    const char *str;
-                                    if (str_addr < 0x2000) str = (const char*)(interp->local_vars + str_addr);
-                                    else str = (const char*)(interp->code + str_addr);
-                                    while (*str && outpos < (int)sizeof(outbuf) - 1) {
-                                        outbuf[outpos++] = *str++;
+                                    const char *str = (const char*)resolve_addr(interp, str_addr);
+                                    if (str) {
+                                        while (*str && outpos < (int)sizeof(outbuf) - 1) {
+                                            outbuf[outpos++] = *str++;
+                                        }
                                     }
                                 }
                                 fmt++;
@@ -700,7 +1171,9 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_TEXTOUT:
             /* TextOut(x, y, str, mode) - 在指定位置输出文本 */
             {
+                int32_t x = args[0], y = args[1];
                 int32_t str_addr = args[2];
+                /* int32_t mode = args[3]; */  /* 保留参数，未来可能用于设置颜色/样式 */
                 const char *str;
                 if (str_addr > 0x10 && str_addr < (int32_t)interp->code_size) {
                     str = (const char*)(interp->code + str_addr);
@@ -711,43 +1184,549 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 } else {
                     str = "";
                 }
-                /* 在终端环境下，忽略坐标，直接输出 */
-                printf("%s", str);
-                fflush(stdout);
+#ifdef USE_SDL2
+                if (gui_mode) {
+                    gui_draw_text(x, y, str, 0);  /* 黑色文本 */
+                    gui_refresh();
+                } else
+#endif
+                {
+                    /* 终端模式：忽略坐标，直接输出 */
+                    printf("%s", str);
+                    fflush(stdout);
+                }
                 result = 0;
             }
             break;
         case TK_BOX:
             /* Box(x1, y1, x2, y2, mode, color) - 画矩形 */
-            /* 在终端环境下，忽略或打印调试信息 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                gui_draw_box(args[0], args[1], args[2], args[3], args[4], args[5]);
+                gui_refresh();
+            }
+#endif
             result = 0;
             break;
         case TK_LINE:
-            /* Line(x1, y1, x2, y2) - 画线 */
+            /* Line(x1, y1, x2, y2, color) - 画线 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                gui_draw_line(args[0], args[1], args[2], args[3], args[4]);
+                gui_refresh();
+            }
+#endif
             result = 0;
             break;
         case TK_POINT:
             /* Point(x, y, color) - 画点 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                gui_draw_point(args[0], args[1], args[2]);
+                gui_refresh();
+            }
+#endif
             result = 0;
             break;
         case TK_CIRCLE:
-            /* Circle(x, y, r, color) - 画圆 */
+            /* Circle(x, y, r, reserved, color) - 画圆 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                gui_draw_circle(args[0], args[1], args[2], args[4]);
+                gui_refresh();
+            }
+#endif
             result = 0;
             break;
         case TK_FILL:
             /* Fill(x1, y1, x2, y2, color) - 填充区域 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                gui_draw_fill(args[0], args[1], args[2], args[3], args[4]);
+                gui_refresh();
+            }
+#endif
             result = 0;
             break;
         case TK_CLEARSCREEN:
             /* ClearScreen() - 清屏 */
-            printf("\033[2J\033[H");  /* ANSI 清屏 */
-            fflush(stdout);
+#ifdef USE_SDL2
+            if (gui_mode) {
+                gui_clear_screen();
+            } else
+#endif
+            {
+                printf("\033[2J\033[H");  /* ANSI 清屏 */
+                fflush(stdout);
+            }
             result = 0;
             break;
         case TK_CHECKKEY:
             /* CheckKey(mode) - 检测按键 */
-            /* 在终端模式下返回 0 表示无按键 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                result = gui_check_key(args[0]);
+                if (result == -1) {
+                    /* 窗口关闭 */
+                    interp->running = 0;
+                }
+            } else
+#endif
+            {
+                result = 0;  /* 终端模式返回0 */
+            }
+            break;
+        case TK_SETSCREEN:
+            /* SetScreen(width, height, color) - 设置屏幕大小 */
+#ifdef USE_SDL2
+            if (gui_mode && !gui_initialized) {
+                gui_init(args[0], args[1]);
+            }
+#endif
             result = 0;
+            break;
+        case TK_WRITEBLOCK:
+            /* WriteBlock(x, y, width, height, type, data_addr) - 写图块
+             * type: bit6=1直接画屏幕, bit3=1取反, bit2-0: 1=copy 2=not 3=or 4=and 5=xor 6=透明
+             */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                int bx = args[0], by = args[1];
+                int bw = args[2], bh = args[3];
+                int btype = args[4];
+                int32_t data_addr = args[5];
+                uint8_t *data_ptr;
+                int draw_mode = btype & 0x07;  /* bit2-0: 绘图模式 */
+                int invert = (btype & 0x08) ? 1 : 0;  /* bit3: 取反 */
+                
+                /* 调试输出 */
+                fprintf(stderr, "[WriteBlock] x=%d, y=%d, w=%d, h=%d, type=0x%02X, addr=0x%04X\n",
+                        bx, by, bw, bh, btype, data_addr);
+                fprintf(stderr, "  args = [%d, %d, %d, %d, %d, 0x%04X]\n",
+                        args[0], args[1], args[2], args[3], args[4], args[5]);
+                if (data_addr >= 0 && data_addr < (int32_t)interp->data_size && data_ptr) {
+                    fprintf(stderr, "  data[0:8] = %02X %02X %02X %02X %02X %02X %02X %02X\n",
+                            data_ptr[0], data_ptr[1], data_ptr[2], data_ptr[3],
+                            data_ptr[4], data_ptr[5], data_ptr[6], data_ptr[7]);
+                }
+                
+                /* 获取数据地址 - 数据通过 TK_PRESET 复制到 data 段
+                 * TK_PRESET 将数据复制到 interp->data + preset_addr
+                 * 所以全局变量地址直接就是 data 段的偏移
+                 */
+                if (data_addr >= 0 && data_addr < (int32_t)interp->data_size) {
+                    data_ptr = interp->data + data_addr;
+                } else if (data_addr < (int)interp->local_vars_size) {
+                    data_ptr = interp->local_vars + data_addr;
+                } else {
+                    data_ptr = NULL;
+                    if (debug_mode) fprintf(stderr, "[WriteBlock] 无效地址 0x%04X\n", data_addr);
+                }
+                
+                if (data_ptr && bw > 0 && bh > 0) {
+                    /* 数据格式：每行2字节(16位)，共h行 */
+                    /* 高位对应左边像素 */
+                    int row_bytes = 2;
+                    for (int py = 0; py < bh; py++) {
+                        /* 读取一行数据（2字节） */
+                        uint16_t row_data = (data_ptr[py * row_bytes] << 8) | data_ptr[py * row_bytes + 1];
+                        for (int px = 0; px < bw && px < 16; px++) {
+                            /* 高位在左，检查对应位 */
+                            int bit = (row_data >> (15 - px)) & 1;
+                            if (invert) bit = !bit;
+                            
+                            if (bit) {
+                                /* 根据绘图模式处理 */
+                                int x = bx + px, y = by + py;
+                                if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
+                                    int idx = y * gui_width + x;
+                                    uint32_t existing = gui_pixels[idx];
+                                    uint32_t fg = 0xFF202020;  /* 前景色：黑色 */
+                                    uint32_t bg = 0xFFC0D8C0;  /* 背景色：浅灰绿 */
+                                    
+                                    switch (draw_mode) {
+                                        case 1: /* copy - 直接画 */
+                                        case 6: /* 透明copy - 仅画1 */
+                                            gui_pixels[idx] = fg;
+                                            break;
+                                        case 2: /* not - 取反 */
+                                            gui_pixels[idx] = (existing == fg) ? bg : fg;
+                                            break;
+                                        case 3: /* or - 或运算 */
+                                            gui_pixels[idx] = fg;
+                                            break;
+                                        case 4: /* and - 与运算 */
+                                            if (existing != fg) gui_pixels[idx] = bg;
+                                            break;
+                                        case 5: /* xor - 异或 */
+                                            if (existing == fg) gui_pixels[idx] = bg;
+                                            else gui_pixels[idx] = fg;
+                                            break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    /* 刷新屏幕 */
+                    gui_refresh();
+                }
+            } else
+#endif
+            {
+                /* 非GUI模式：WriteBlock 无操作 */
+                result = 0;
+            }
+            result = 0;
+            break;
+        case TK_REFRESH:
+            /* Refresh() - 刷新屏幕显示 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                gui_refresh();
+            }
+#endif
+            result = 0;
+            break;
+        case TK_UPDATELCD:
+            /* UpdateLCD() - 更新LCD显示（同Refresh） */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                gui_refresh();
+            }
+#endif
+            result = 0;
+            break;
+        case TK_INKEY:
+            /* Inkey() - 非阻塞读取按键 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                SDL_Event event;
+                result = 0;
+                while (SDL_PollEvent(&event)) {
+                    if (event.type == SDL_QUIT) {
+                        interp->running = 0;
+                        return 0;
+                    }
+                    if (event.type == SDL_KEYDOWN) {
+                        switch (event.key.keysym.sym) {
+                            case SDLK_LEFT: result = 23; break;
+                            case SDLK_RIGHT: result = 22; break;
+                            case SDLK_UP: result = 20; break;
+                            case SDLK_DOWN: result = 21; break;
+                            case SDLK_RETURN: result = '\n'; break;
+                            case SDLK_ESCAPE: result = 27; break;
+                            default:
+                                if (event.key.keysym.sym >= 32 && event.key.keysym.sym <= 126) {
+                                    result = event.key.keysym.sym;
+                                }
+                                break;
+                        }
+                        if (result) break;
+                    }
+                }
+            } else
+#endif
+            {
+                /* 终端模式：检查标准输入是否有数据 */
+                fd_set readfds;
+                struct timeval tv;
+                FD_ZERO(&readfds);
+                FD_SET(STDIN_FILENO, &readfds);
+                tv.tv_sec = 0;
+                tv.tv_usec = 0;
+                if (select(1, &readfds, NULL, NULL, &tv) > 0) {
+                    result = getchar();
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_FOPEN:
+            /* fopen(filename, mode) */
+            {
+                const char *filename = (const char*)resolve_addr(interp, args[0]);
+                const char *mode = (const char*)resolve_addr(interp, args[1]);
+                
+                if (filename && mode) {
+                    FILE *fp = fopen(filename, mode);
+                    if (fp) {
+                        /* 查找空闲文件句柄槽 */
+                        int slot;
+                        for (slot = 0; slot < MAX_FILES; slot++) {
+                            if (file_handles[slot] == NULL) break;
+                        }
+                        if (slot < MAX_FILES) {
+                            file_handles[slot] = fp;
+                            result = slot + 1;  /* 句柄从1开始 */
+                        } else {
+                            fclose(fp);
+                            result = 0;  /* 句柄表满 */
+                        }
+                    } else {
+                        result = 0;
+                    }
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_FCLOSE:
+            /* fclose(fp) */
+            {
+                int handle = args[0];
+                if (handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    fclose(file_handles[handle - 1]);
+                    file_handles[handle - 1] = NULL;
+                    result = 1;
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_FREAD:
+            /* fread(buf, size, n, fp) */
+            {
+                char *buf = (char*)resolve_addr(interp, args[0]);
+                /* int size = args[1]; */  /* 忽略size，使用n */
+                int n = args[2];
+                int handle = args[3];
+                
+                if (buf && handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    result = fread(buf, 1, n, file_handles[handle - 1]);
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_FWRITE:
+            /* fwrite(buf, size, n, fp) */
+            {
+                const char *buf = (const char*)resolve_addr(interp, args[0]);
+                /* int size = args[1]; */  /* 忽略size，使用n */
+                int n = args[2];
+                int handle = args[3];
+                
+                if (buf && handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    result = fwrite(buf, 1, n, file_handles[handle - 1]);
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_FSEEK:
+            /* fseek(fp, offset, origin) */
+            {
+                int handle = args[0];
+                long offset = args[1];
+                int origin = args[2];
+                
+                if (handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    result = fseek(file_handles[handle - 1], offset, origin);
+                    if (result == 0) {
+                        result = ftell(file_handles[handle - 1]);
+                    } else {
+                        result = -1;
+                    }
+                } else {
+                    result = -1;
+                }
+            }
+            break;
+        case TK_FTELL:
+            /* ftell(fp) */
+            {
+                int handle = args[0];
+                if (handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    result = ftell(file_handles[handle - 1]);
+                } else {
+                    result = -1;
+                }
+            }
+            break;
+        case TK_FEOF:
+            /* feof(fp) */
+            {
+                int handle = args[0];
+                if (handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    result = feof(file_handles[handle - 1]) ? -1 : 0;
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_REWIND:
+            /* rewind(fp) */
+            {
+                int handle = args[0];
+                if (handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    rewind(file_handles[handle - 1]);
+                }
+                result = 0;
+            }
+            break;
+        case TK_GETC:
+            /* getc(fp) */
+            {
+                int handle = args[0];
+                if (handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    result = getc(file_handles[handle - 1]);
+                } else {
+                    result = -1;
+                }
+            }
+            break;
+        case TK_PUTC:
+            /* putc(ch, fp) */
+            {
+                int ch = args[0];
+                int handle = args[1];
+                if (handle > 0 && handle <= MAX_FILES && file_handles[handle - 1]) {
+                    result = putc(ch, file_handles[handle - 1]);
+                } else {
+                    result = -1;
+                }
+            }
+            break;
+        case TK_CRC16:
+            /* Crc16(mem, len) */
+            {
+                uint8_t *data = resolve_addr(interp, args[0]);
+                int len = args[1];
+                
+                if (data) {
+                    /* CRC16-CCITT 计算 */
+                    uint16_t crc = 0xFFFF;
+                    for (int i = 0; i < len; i++) {
+                        crc ^= data[i] << 8;
+                        for (int j = 0; j < 8; j++) {
+                            if (crc & 0x8000) crc = (crc << 1) ^ 0x1021;
+                            else crc <<= 1;
+                        }
+                    }
+                    result = crc;
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_MAKEDIR:
+            /* MakeDir(path) */
+            {
+                const char *path = (const char*)resolve_addr(interp, args[0]);
+                if (path) {
+                    result = mkdir(path, 0755) == 0 ? -1 : 0;
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_DELETEFILE:
+            /* DeleteFile(filename) */
+            {
+                const char *path = (const char*)resolve_addr(interp, args[0]);
+                if (path) {
+                    result = remove(path) == 0 ? -1 : 0;
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_CHDIR:
+            /* ChDir(path) */
+            {
+                const char *path = (const char*)resolve_addr(interp, args[0]);
+                if (path) {
+                    result = chdir(path) == 0 ? -1 : 0;
+                } else {
+                    result = 0;
+                }
+            }
+            break;
+        case TK_BLOCK:
+            /* Block(x1, y1, x2, y2, type) - 实心矩形 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                int x1 = args[0], y1 = args[1], x2 = args[2], y2 = args[3];
+                int type = args[4];
+                uint32_t color = (type == 0) ? 0xFFC0D8C0 : 0xFF202020;  /* 0=背景色, 1=前景色 */
+                if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
+                if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
+                for (int y = y1; y <= y2; y++) {
+                    for (int x = x1; x <= x2; x++) {
+                        if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
+                            gui_pixels[y * gui_width + x] = color;
+                        }
+                    }
+                }
+                gui_refresh();
+            }
+#endif
+            result = 0;
+            break;
+        case TK_RECTANGLE:
+            /* Rectangle(x1, y1, x2, y2, type) - 空心矩形 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                int x1 = args[0], y1 = args[1], x2 = args[2], y2 = args[3];
+                int type = args[4];
+                uint32_t color = (type == 0) ? 0xFFC0D8C0 : 0xFF202020;
+                if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
+                if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
+                /* 画四条边 */
+                for (int x = x1; x <= x2; x++) {
+                    if (x >= 0 && x < gui_width) {
+                        if (y1 >= 0 && y1 < gui_height) gui_pixels[y1 * gui_width + x] = color;
+                        if (y2 >= 0 && y2 < gui_height) gui_pixels[y2 * gui_width + x] = color;
+                    }
+                }
+                for (int y = y1; y <= y2; y++) {
+                    if (y >= 0 && y < gui_height) {
+                        if (x1 >= 0 && x1 < gui_width) gui_pixels[y * gui_width + x1] = color;
+                        if (x2 >= 0 && x2 < gui_width) gui_pixels[y * gui_width + x2] = color;
+                    }
+                }
+                gui_refresh();
+            }
+#endif
+            result = 0;
+            break;
+        case TK_ELLIPSE:
+            /* Ellipse(x, y, a, b, fill, type) - 椭圆 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                int cx = args[0], cy = args[1];
+                int a = args[2], b = args[3];
+                int fill = args[4];
+                int type = args[5];
+                uint32_t color = (type == 0) ? 0xFFC0D8C0 : 0xFF202020;
+                /* 简单椭圆绘制 */
+                for (int angle = 0; angle < 360; angle++) {
+                    int x = cx + (int)(a * cos(angle * 3.14159265 / 180.0));
+                    int y = cy + (int)(b * sin(angle * 3.14159265 / 180.0));
+                    if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
+                        gui_pixels[y * gui_width + x] = color;
+                    }
+                }
+                gui_refresh();
+            }
+#endif
+            result = 0;
+            break;
+        case TK_GETPOINT:
+            /* GetPoint(x, y) - 获取点的颜色 */
+#ifdef USE_SDL2
+            if (gui_mode) {
+                int x = args[0], y = args[1];
+                if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
+                    result = (gui_pixels[y * gui_width + x] == 0xFF202020) ? 1 : 0;
+                } else {
+                    result = 0;
+                }
+            } else
+#endif
+            {
+                result = 0;
+            }
             break;
         default:
             fprintf(stderr, "未实现的系统调用：%d\n", func_id);
@@ -842,7 +1821,13 @@ int execute_instruction(Interpreter *interp) {
         /* 全局变量加载 */
         case GCHAR:
             READ_OPERAND();
-            stack_push(interp, data_read(interp, operand, TYPE_CHAR));
+            {
+                int8_t val = data_read(interp, operand, TYPE_CHAR);
+                if (debug_mode && operand >= 0x2000 && operand < 0x2500) {
+                    fprintf(stderr, "  [GCHAR] addr=0x%04X, value=%d\n", operand, val);
+                }
+                stack_push(interp, val);
+            }
             break;
         case GINT:
             READ_OPERAND();
@@ -1276,18 +2261,16 @@ int execute_instruction(Interpreter *interp) {
             if (operand >= 0x10 && operand < (int32_t)interp->code_size) {
                 /* 函数调用：保存返回地址和 BP */
                 int32_t old_sp = interp->sp;
-                if (debug_mode) {
-                    fprintf(stderr, "  [TK_CALL] 调用前: SP=%d, BP=%d\n", old_sp, interp->bp);
+                if (debug_mode && operand > 0x1000) {
+                    fprintf(stderr, "  [TK_CALL] 调用函数 0x%04X, 栈顶 3 个值: %d %d %d\n",
+                            operand, 
+                            interp->stack[interp->sp-1],
+                            interp->stack[interp->sp-2],
+                            interp->stack[interp->sp-3]);
                 }
                 stack_push(interp, ip);
                 stack_push(interp, interp->bp);
                 interp->bp = interp->sp;
-                if (debug_mode) {
-                    fprintf(stderr, "  [TK_CALL] 从 0x%04X 调用 0x%04X, 返回地址=0x%04X 保存到 stack[%d]\n",
-                            ip - 4, operand, ip, old_sp);
-                    fprintf(stderr, "  [TK_CALL] 旧BP=%d 保存到 stack[%d], 新BP=%d, 新SP=%d\n",
-                            interp->stack[interp->bp - 1], old_sp + 1, interp->bp, interp->sp);
-                }
                 ip = operand;
             } else {
                 /* 系统调用 */
@@ -1642,7 +2625,14 @@ int execute_instruction(Interpreter *interp) {
         case TK_QADD:  /* 69 */
             a = stack_pop(interp);
             READ_OPERAND2();
-            stack_push(interp, a + (int16_t)operand);
+            {
+                int32_t result_val = a + (int16_t)operand;
+                if (debug_mode && (operand >= 0x2000 || operand > 100)) {
+                    fprintf(stderr, "  [TK_QADD] %d + %d (0x%04X) = %d (0x%04X)\n", 
+                            a, (int16_t)operand, operand, result_val, result_val);
+                }
+                stack_push(interp, result_val);
+            }
             break;
         case TK_QSUB:  /* 70 */
             a = stack_pop(interp);
@@ -1652,7 +2642,13 @@ int execute_instruction(Interpreter *interp) {
         case TK_QMUL:  /* 71 */
             a = stack_pop(interp);
             READ_OPERAND2();
-            stack_push(interp, a * (int16_t)operand);
+            {
+                int32_t result_val = a * (int16_t)operand;
+                if (debug_mode && operand == 40) {
+                    fprintf(stderr, "  [TK_QMUL] %d * %d = %d (iObjectID calculation)\n", a, (int16_t)operand, result_val);
+                }
+                stack_push(interp, result_val);
+            }
             break;
         case TK_QDIV:  /* 72 */
             a = stack_pop(interp);
@@ -1730,8 +2726,6 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     FILE *fp;
     size_t bytes_read;
     uint8_t header[16];
-    uint32_t var_count;
-    uint32_t code_start;
     
     memset(interp, 0, sizeof(Interpreter));
     
@@ -1780,28 +2774,90 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     fread(interp->code, 1, interp->code_size, fp);
     fclose(fp);
 
-    /* 对于大内存模式 (RamBits>16)，全局数据在代码之前
-     * 需要找到第一个 TK_SETSP 指令来确定代码起始位置
+    /* 计算数据段大小并分配 */
+    /* RamBits=32 模式需要更大的数据段 */
+    interp->data_size = (RamBits > 16) ? 0x200000 : 0x10000;  /* 2MB 或 64KB */
+    interp->data = (uint8_t*)calloc(1, interp->data_size);
+    if (!interp->data) {
+        fprintf(stderr, "错误：数据段内存分配失败\n");
+        free(interp->code);
+        return -1;
+    }
+    
+    /* 执行所有 TK_PRESET 指令来初始化全局变量
+     * TK_PRESET 格式: [TK_PRESET][addr(2/3字节)][length(2字节)][data...]
+     * 这些指令通常在代码段开头，在 TK_SETSP 之前
+     * 
+     * 重要：必须正确解析 TK_PRESET 序列，不能简单地搜索 TK_SETSP
+     * 因为 TK_PRESET 的数据中可能包含 0x3C 字节（看起来像 TK_SETSP）
      */
-    uint32_t code_start_addr;
+    uint32_t scan_ip = 0x10;  /* 从文件头后开始扫描 */
+    int preset_count = 0;
+    uint32_t code_start_addr = 0;  /* 记录代码段开始位置 */
+    
+    while (scan_ip < interp->code_size) {
+        if (interp->code[scan_ip] == TK_PRESET) {
+            /* 找到 TK_PRESET 指令 */
+            uint32_t preset_addr;
+            uint16_t preset_len;
+            
+            scan_ip++;  /* 跳过 TK_PRESET 操作码 */
+            
+            /* 读取目标地址 */
+            if (RamBits > 16) {
+                preset_addr = interp->code[scan_ip] | 
+                              (interp->code[scan_ip+1] << 8) | 
+                              (interp->code[scan_ip+2] << 16);
+                scan_ip += 3;
+            } else {
+                preset_addr = interp->code[scan_ip] | (interp->code[scan_ip+1] << 8);
+                scan_ip += 2;
+            }
+            
+            /* 读取数据长度 */
+            preset_len = interp->code[scan_ip] | (interp->code[scan_ip+1] << 8);
+            scan_ip += 2;
+            
+            /* 复制数据到数据段 */
+            /* preset_addr 是虚拟地址（如 0x2000），需要映射到数据段偏移 0 */
+            uint32_t data_offset = (preset_addr >= 0x2000) ? (preset_addr - 0x2000) : preset_addr;
+            if (data_offset + preset_len <= interp->data_size) {
+                memcpy(interp->data + data_offset, interp->code + scan_ip, preset_len);
+                preset_count++;
+                if (debug_mode) {
+                    fprintf(stderr, "[TK_PRESET] 复制 %d 字节到 data[0x%x] (虚拟地址 0x%x)\n", 
+                            preset_len, data_offset, preset_addr);
+                }
+            } else {
+                fprintf(stderr, "[TK_PRESET] 警告：地址超出数据段范围! offset=0x%x, len=%d, size=0x%x\n",
+                        data_offset, preset_len, (int)interp->data_size);
+            }
+            
+            scan_ip += preset_len;  /* 跳过数据 */
+        } else if (interp->code[scan_ip] == TK_SETSP) {
+            /* 遇到真正的 TK_SETSP，说明预设数据段结束，代码段开始 */
+            code_start_addr = scan_ip;
+            break;
+        } else {
+            scan_ip++;
+        }
+    }
+    
+    if (preset_count > 0) {
+        printf("已初始化 %d 个全局变量数据块\n", preset_count);
+    }
+
+    /* 查找程序入口点 (TK_SETSP 已在上面找到) */
     uint32_t main_addr;
     
+    if (code_start_addr == 0) {
+        fprintf(stderr, "错误：找不到 TK_SETSP 指令\n");
+        free(interp->code);
+        free(interp->data);
+        return -1;
+    }
+    
     if (RamBits > 16) {
-        /* 在大内存模式下，查找 TK_SETSP 指令 */
-        code_start_addr = 0x10;  /* 从文件头后开始查找 */
-        while (code_start_addr < interp->code_size) {
-            if (interp->code[code_start_addr] == TK_SETSP) {
-                break;  /* 找到代码起始位置 */
-            }
-            code_start_addr++;
-        }
-        
-        if (code_start_addr >= interp->code_size) {
-            fprintf(stderr, "错误：找不到 TK_SETSP 指令\n");
-            free(interp->code);
-            return -1;
-        }
-        
         /* TK_JMP 在 TK_SETSP + 1 + 3 之后 */
         uint32_t jmp_pos = code_start_addr + 4;  /* TK_SETSP(1) + addr(3) */
         if (jmp_pos + 4 <= interp->code_size && interp->code[jmp_pos] == TK_JMP) {
@@ -1812,55 +2868,12 @@ int interpreter_init(Interpreter *interp, const char *filename) {
             main_addr = code_start_addr;
         }
     } else {
-        /* 小内存模式，代码从 0x10 开始 */
-        code_start_addr = 0x10;
-        uint32_t setsp_addr_len = 2;
-        uint32_t jmp_pos = 0x10 + 1 + setsp_addr_len;  /* TK_JMP 的位置 */
-        
-        if (interp->code_size >= jmp_pos + 4) {
-            main_addr = interp->code[jmp_pos + 1] | 
-                        (interp->code[jmp_pos + 2] << 8) | 
-                        (interp->code[jmp_pos + 3] << 16);
+        /* TK_JMP 在 TK_SETSP + 1 + 2 之后 (16位地址) */
+        uint32_t jmp_pos = code_start_addr + 3;  /* TK_SETSP(1) + addr(2) */
+        if (jmp_pos + 3 <= interp->code_size && interp->code[jmp_pos] == TK_JMP) {
+            main_addr = interp->code[jmp_pos + 1] | (interp->code[jmp_pos + 2] << 8);
         } else {
-            main_addr = 0x10;
-        }
-    }
-    
-    /* 解析文件头后的元数据 */
-    /* 格式：header(16) + [变量段] + [结构段] */
-    /* 变量和结构信息在代码段末尾的 16 字节中指定 */
-    
-    /* 读取变量数量 (在代码段开始后的偏移 0x16 处) */
-    code_start = 0x16;  /* 调试信息偏移 */
-    if (code_start + 8 < interp->code_size) {
-        var_count = *(uint32_t*)(interp->code + code_start);
-        
-        /* 计算数据段大小 */
-        /* RamBits=32 模式需要更大的数据段 */
-        interp->data_size = (RamBits > 16) ? 0x200000 : 0x10000;  /* 2MB 或 64KB */
-        interp->data = (uint8_t*)calloc(1, interp->data_size);
-        if (!interp->data) {
-            fprintf(stderr, "错误：数据段内存分配失败\n");
-            free(interp->code);
-            return -1;
-        }
-        
-        /* 复制变量初始值到数据段 */
-        if (var_count > 0) {
-            size_t var_offset = code_start + 8;
-            size_t var_size = sizeof(VarInfo);
-            VarInfo *vars;
-            size_t i;
-            
-            if (var_offset + var_count * var_size <= interp->code_size) {
-                vars = (VarInfo*)(interp->code + var_offset);
-                for (i = 0; i < var_count; i++) {
-                    if (vars[i].addr < (int32_t)interp->data_size) {
-                        /* 初始化全局变量 */
-                        *(int32_t*)(interp->data + vars[i].addr) = 0;
-                    }
-                }
-            }
+            main_addr = code_start_addr;
         }
     }
     
@@ -1991,6 +3004,14 @@ int main(int argc, char *argv[]) {
             step_mode = 1;
         } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0) {
             debug_mode = 1;  /* 只启用调试输出，不启用单步 */
+        } else if (strcmp(argv[i], "-g") == 0 || strcmp(argv[i], "--gui") == 0) {
+            gui_mode = 1;
+#ifdef USE_SDL2
+            printf("GUI模式已启用 (SDL2)\n");
+#else
+            fprintf(stderr, "警告：解释器未编译SDL2支持，-g 选项无效\n");
+            gui_mode = 0;
+#endif
         } else if (strcmp(argv[i], "-b") == 0 || strcmp(argv[i], "--break") == 0) {
             if (i + 1 < argc) {
                 int addr = (int)strtol(argv[++i], NULL, 0);
@@ -2006,6 +3027,7 @@ int main(int argc, char *argv[]) {
             printf("  -s, --step       单步执行模式\n");
             printf("  -d, --debug      调试模式（自动启用单步）\n");
             printf("  -v, --verbose    详细输出模式（只打印调试信息，不单步）\n");
+            printf("  -g, --gui        启用SDL2图形模式\n");
             printf("  -b, --break <addr>  设置断点地址（十六进制或十进制）\n");
             printf("  -h, --help       显示帮助信息\n");
             return 0;
@@ -2024,9 +3046,31 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     
+#ifdef USE_SDL2
+    /* GUI模式自动初始化窗口 */
+    if (gui_mode) {
+        if (gui_init(320, 240) < 0) {
+            fprintf(stderr, "图形初始化失败，回退到终端模式\n");
+            gui_mode = 0;
+        }
+    }
+#endif
+    
     result = interpreter_run(&interp);
     
     interpreter_cleanup(&interp);
+    
+#ifdef USE_SDL2
+    if (gui_mode) {
+        printf("\n按任意键关闭窗口...\n");
+        SDL_Event event;
+        while (1) {
+            SDL_WaitEvent(&event);
+            if (event.type == SDL_QUIT || event.type == SDL_KEYDOWN) break;
+        }
+        gui_cleanup();
+    }
+#endif
     
     return result;
 }

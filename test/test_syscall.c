@@ -1,36 +1,38 @@
-/* 测试系统调用 */
-int main() {
-    char buf[20];
-    char *src = "Hello";
-    int len;
+/* 系统函数测试 */
+void main()
+{
+    char c;
+    int tick;
     
-    /* 测试 memset */
-    memset(buf, 0, 20);
-    printf("memset done\n");
-    
-    /* 测试 memcpy */
-    memcpy(buf, src, 6);
-    printf("memcpy: %s\n", buf);
-    
-    /* 测试 strlen */
-    len = strlen(src);
-    printf("strlen: %d\n", len);
-    
-    /* 测试 strcpy */
-    memset(buf, 0, 20);
-    strcpy(buf, src);
-    printf("strcpy: %s\n", buf);
-    
-    /* 测试 abs */
-    printf("abs(-50)=%d\n", abs(-50));
-    
-    /* 测试 rand */
-    printf("rand: %d\n", rand());
+    SetScreen(0);
     
     /* 测试 Delay */
-    printf("before delay\n");
-    Delay(100);
-    printf("after delay\n");
+    printf("=== Delay 测试 ===\n");
+    printf("延时500ms...\n");
+    Delay(500);
+    printf("完成!\n");
     
-    return 0;
+    /* 测试 Getms */
+    printf("\n=== Getms 测试 ===\n");
+    tick = Getms();
+    printf("tick=%d\n", tick);
+    
+    /* 测试 Inkey */
+    printf("\n=== Inkey 测试 ===\n");
+    printf("5秒内检测按键...\n");
+    c = 0;
+    for (tick = 0; tick < 50; tick++) {
+        Delay(100);
+        c = Inkey();
+        if (c) {
+            printf("检测到按键: %d\n", c);
+            break;
+        }
+    }
+    if (!c) {
+        printf("未检测到按键\n");
+    }
+    
+    printf("\n请按任意键继续...");
+    getchar();
 }

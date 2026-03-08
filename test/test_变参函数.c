@@ -68,5 +68,6 @@ void main()
     disp_stack();
     test(4, 3, 123, 456, -1);
     disp_stack();
+    printf("请按任意键继续...");
     getchar();
 }

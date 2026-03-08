@@ -17,6 +17,7 @@ DEBUG_CFLAGS = -Wall -g -D_LINUX -DDEBUG
 # 目标文件
 TARGET = lc
 TARGET_DEBUG = lc_debug
+LVM = lvm
 
 # 源文件
 SRCS = cmain.c cpre.c clex.c cexp.c cdecl.c cerror.c platform_posix.c
@@ -27,8 +28,8 @@ OBJS_DEBUG = $(SRCS:.c=_debug.o)
 HEADERS = platform.h comm.h code.h
 
 # 默认目标
-all: $(TARGET)
-	@echo "Build complete: $(TARGET)"
+all: $(TARGET) $(LVM)
+	@echo "Build complete: $(TARGET), $(LVM)"
 
 # 调试版本
 debug: $(TARGET_DEBUG)
@@ -50,18 +51,20 @@ $(TARGET_DEBUG): $(OBJS_DEBUG)
 
 # 清理
 clean:
-	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET_DEBUG)
+	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET_DEBUG) $(INTERPRETER) $(LVM)
 	@echo "Clean complete"
 
 # 安装（可选）
-install: $(TARGET)
+install: $(TARGET) $(LVM)
 	install -m 755 $(TARGET) /usr/local/bin/
-	@echo "Installed to /usr/local/bin/$(TARGET)"
+	install -m 755 $(LVM) /usr/local/bin/
+	@echo "Installed to /usr/local/bin/$(TARGET) and /usr/local/bin/$(LVM)"
 
 # 卸载
 uninstall:
 	rm -f /usr/local/bin/$(TARGET)
-	@echo "Uninstalled /usr/local/bin/$(TARGET)"
+	rm -f /usr/local/bin/$(LVM)
+	@echo "Uninstalled /usr/local/bin/$(TARGET) and /usr/local/bin/$(LVM)"
 
 # 显示帮助
 help:
@@ -94,11 +97,20 @@ $(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
 INTERPRETER = lav_interpreter
 INTERPRETER_SRC = lav_interpreter.c
 
+# SDL2 编译选项
+SDL_CFLAGS = $(shell pkg-config --cflags sdl2 2>/dev/null || echo "-DUSE_SDL2 -I/usr/include/SDL2")
+SDL_LIBS = $(shell pkg-config --libs sdl2 2>/dev/null || echo "-lSDL2")
+
 interpreter: $(INTERPRETER)
 	@echo "Build complete: $(INTERPRETER)"
 
 $(INTERPRETER): $(INTERPRETER_SRC)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lm
+
+# SDL2 图形版本解释器 (lvm)
+$(LVM): $(INTERPRETER_SRC)
+	$(CC) $(CFLAGS) -DUSE_SDL2 $(SDL_CFLAGS) -o $@ $< -lm $(SDL_LIBS)
+	@echo "Build complete: $(LVM) (SDL2 enabled)"
 
 # 运行 test 目录所有.lav 文件
 LAV_FILES = $(wildcard $(TEST_DIR)/*.lav)
@@ -114,4 +126,4 @@ run_tests: $(TARGET) $(INTERPRETER) build_tests
 	done
 	@echo "All tests completed"
 
-.PHONY: all debug clean install uninstall help test interpreter run_tests build_tests
+.PHONY: all debug clean install uninstall help test interpreter lvm run_tests build_tests
