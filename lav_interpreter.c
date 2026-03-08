@@ -1038,6 +1038,11 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             stack_push(interp, ~a);
             break;
+        case TK_sub:
+            /* 一元负号 */
+            a = stack_pop(interp);
+            stack_push(interp, -a);
+            break;
             
         /* 逻辑运算 */
         case TK_AND:

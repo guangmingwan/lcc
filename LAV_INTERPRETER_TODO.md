@@ -247,10 +247,55 @@
 
 ## 已知问题 ⚠️
 
-1. **部分测试程序仍有问题**
-   - 博士失踪记.lav: 栈下溢错误（可能是大文件问题）
-   - 多任务.lav: 浮点除零错误
-   - point测试.lav: 未知操作码警告
+### 测试结果汇总 (2026-03-08)
+
+**通过: 21/25 (84%)**
+
+| 状态 | 文件 | 备注 |
+|------|------|------|
+| ✅ | 变参函数.lav | |
+| ✅ | 变参函数_new.lav | |
+| ❌ | 博士失踪记.lav | 栈下溢 - RamBits=18 非标准格式 |
+| ✅ | 定义测试.lav | |
+| ❌ | 多任务.lav | 浮点除零 + 未知操作码 0x00 |
+| ✅ | 复杂宏定义.lav | |
+| ✅ | 解释器测试.lav | |
+| ✅ | 局部变量任意位置.lav | |
+| ✅ | 三目宏.lav | |
+| ✅ | 引用测试.lav | |
+| ✅ | deref.lav | |
+| ✅ | hello.lav | |
+| ✅ | loop_test.lav | |
+| ⚠️ | point测试.lav | 系统调用 245 未实现 (超出定义范围) |
+| ✅ | pointer_test.lav | |
+| ✅ | printf_test.lav | |
+| ✅ | simple.lav | |
+| ✅ | simple_printf.lav | |
+| ✅ | simple_ptr.lav | |
+| ✅ | simple_va_test.lav | |
+| ✅ | strcpy_strlen_test.lav | |
+| ✅ | struct测试.lav | |
+| ✅ | switch.lav | |
+| ✅ | test_memset2.lav | |
+| ✅ | test_memset.lav | |
+| ⚠️ | test_new_instructions.lav | 系统调用 326+ 未实现 (超出定义范围) |
+| ✅ | test_syscall.lav | |
+
+### 问题分析
+
+1. **博士失踪记.lav**: 
+   - RamBits=18 (非标准值)，文件格式与标准 LAV 不同
+   - 入口地址解析错误，执行到数据区域
+   - 可能是资源+代码混合文件
+
+2. **多任务.lav**: 
+   - 使用 Protothread (PT_*) 宏，控制流复杂
+   - 浮点除零后执行流程异常，跳转到文件头区域
+
+3. **point测试.lav, test_new_instructions.lav**: 
+   - 使用超出定义范围的系统调用号 (245, 326+)
+   - 系统调用最大值为 TK_OEM=215
+   - 功能正常但有警告
 
 ---
 
