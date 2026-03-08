@@ -1317,7 +1317,28 @@ int execute_instruction(Interpreter *interp) {
             /* 函数 ID - 读取操作数并忽略或存储 */
             READ_OPERAND();
             break;
-        case TK_PRESET:
+        case TK_PRESET: {
+            /* TK_PRESET: 内存初始化指令
+             * 格式: TK_PRESET + address(2/3字节) + length(2字节) + data(length字节)
+             * 用于直接初始化全局变量区域
+             */
+            int preset_addr, preset_len;
+            if (RamBits > 16) {
+                preset_addr = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
+                ip += 3;
+            } else {
+                preset_addr = code[ip] | (code[ip+1] << 8);
+                ip += 2;
+            }
+            preset_len = code[ip] | (code[ip+1] << 8);
+            ip += 2;
+            /* 将数据复制到数据段 */
+            for (int i = 0; i < preset_len && preset_addr + i < (int32_t)interp->data_size; i++) {
+                interp->data[preset_addr + i] = code[ip + i];
+            }
+            ip += preset_len;
+            break;
+        }
         case TK_GBUF:
         case TK_SECRET:
         case TK_LOADALL:
