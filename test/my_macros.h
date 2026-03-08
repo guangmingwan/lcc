@@ -7,9 +7,9 @@
 #else
 #define va_list addr
 #define _INTSIZEOF(n)       ( (sizeof(n) + sizeof(long) - 1) & ~(sizeof(long) - 1) )
-//¿É±ä²Îº¯ÊıÈç¹ûÖ»ÓĞÒ»¸öÆÕÍ¨º¯²ÎµÄ»°, ¿ÉÒÔÔÊĞíÊ¹ÓÃva_start, ·ñÔò½«Óë±ê×¼C²»¼æÈİ, ¹Ì½¨ÒéÊ¹ÓÃ
+//å¯å˜å‚å‡½æ•°å¦‚æœåªæœ‰ä¸€ä¸ªæ™®é€šå‡½å‚çš„è¯, å¯ä»¥å…è®¸ä½¿ç”¨va_start, å¦åˆ™å°†ä¸æ ‡å‡†Cä¸å…¼å®¹, å›ºå»ºè®®ä½¿ç”¨
 //#define va_start(ap,v)      ( ap = (va_list)&v - _INTSIZEOF(v) - 5)
-//Ïà±È±ê×¼va_start, ĞèÒª´«ÈëÆÕÍ¨º¯²ÎµÄÊıÁ¿
+//ç›¸æ¯”æ ‡å‡†va_start, éœ€è¦ä¼ å…¥æ™®é€šå‡½å‚çš„æ•°é‡
 #define va_start_ex(ap,v,n) ( ap = (va_list)&v - _INTSIZEOF(v) - 1 - n * 4 )
 #define va_arg(ap,t)        ( *(t *)((ap -= _INTSIZEOF(t)) + _INTSIZEOF(t)) )
 #define va_end(ap)          ( ap = (va_list)0 )

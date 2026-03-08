@@ -74,7 +74,8 @@ help:
 	@echo "  install  - 安装到 /usr/local/bin"
 	@echo "  uninstall- 从 /usr/local/bin 卸载"
 	@echo "  help     - 显示此帮助信息"
-	@echo "  test     - 编译 test 目录中的测试文件"
+	@echo "  build_tests - 编译 test 目录中的测试文件"
+	@echo "  run_tests   - 运行 test 目录所有.lav 文件"
 	@echo "  interpreter - 编译 LAV 字节码解释器"
 
 # 测试目标
@@ -82,7 +83,7 @@ TEST_DIR = test
 TEST_FILES = $(wildcard $(TEST_DIR)/*.c)
 TEST_OUTPUT = $(TEST_FILES:.c=.lav)
 
-test: $(TARGET) $(TEST_OUTPUT)
+build_tests: $(TARGET) $(TEST_OUTPUT)
 	@echo "All tests compiled successfully"
 
 $(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
@@ -97,6 +98,20 @@ interpreter: $(INTERPRETER)
 	@echo "Build complete: $(INTERPRETER)"
 
 $(INTERPRETER): $(INTERPRETER_SRC)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lm
 
-.PHONY: all debug clean install uninstall help test interpreter
+# 运行 test 目录所有.lav 文件
+LAV_FILES = $(wildcard $(TEST_DIR)/*.lav)
+
+run_tests: $(TARGET) $(INTERPRETER) build_tests
+	@echo "Running all .lav files with $(INTERPRETER)..."
+	@for lav in $(LAV_FILES); do \
+		if [ -f "$$lav" ]; then \
+			echo "=== Running $$lav ==="; \
+			./$(INTERPRETER) "$$lav"; \
+			echo ""; \
+		fi; \
+	done
+	@echo "All tests completed"
+
+.PHONY: all debug clean install uninstall help test interpreter run_tests build_tests

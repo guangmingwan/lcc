@@ -32,7 +32,7 @@
 
 ### 1. 基础架构
 - [x] 解释器主框架 (`lav_interpreter.c`)
-- [x] 字节码定义 (从 code.h 复制)
+- [x] 字节码定义 (从 code.h/comm.h 复制，完全匹配)
 - [x] 解释器状态结构 (Interpreter)
   - [x] 代码段 (code, code_size)
   - [x] 运行时栈 (stack, stack_size, sp)
@@ -56,10 +56,13 @@
 - [x] GCHAR - 全局 char 加载
 - [x] GINT - 全局 int 加载
 - [x] GLONG - 全局 long 加载
+- [x] ACHAR, AINT, ALONG - 地址加载
 - [x] LVCHAR - 局部 char 加载
 - [x] LVINT - 局部 int 加载
 - [x] LVLONG - 局部 long 加载
 - [x] LGCHAR, LGINT, LGLONG - 局部变量地址加载
+- [x] LACHAR, LAINT, LALONG - 局部地址加载
+- [x] OFFSET, LOFFSET, LLONG - 偏移量计算
 
 ### 4. 算术运算
 - [x] TK_ADD - 加法
@@ -73,6 +76,7 @@
 - [x] TK_or - 按位或
 - [x] TK_xor - 按位异或
 - [x] TK_not - 按位取反
+- [x] TK_AND, TK_OR, TK_NOT - 逻辑运算
 
 ### 6. 移位运算
 - [x] TK_LSHIFT - 左移
@@ -101,26 +105,92 @@
 - [x] TK_SUBBP - 释放局部变量空间
 - [x] TK_pop - 弹出栈顶
 
-### 10. 系统调用
+### 10. 系统调用 (完整实现)
 - [x] TK_PUTCHAR - 输出字符
+- [x] TK_GETCHAR - 获取字符输入
 - [x] TK_PRINTF - 格式化输出 (支持 %d, %x, %X, %c, %s, %ld, %lx)
+- [x] TK_STRCPY - 字符串复制
+- [x] TK_STRLEN - 字符串长度
+- [x] TK_DELAY - 延时
 - [x] TK_ABS - 绝对值
 - [x] TK_RAND - 随机数
 - [x] TK_SRAND - 设置随机种子
 - [x] TK_GETMS - 获取毫秒时间
 - [x] TK_EXIT0 - 带退出码退出
+- [x] TK_MEMSET - 内存设置
+- [x] TK_MEMCPY - 内存复制
+- [x] TK_MEMMOVE - 内存移动
+- [x] TK_SPRINTF - 格式化字符串 (基础实现)
+- [x] TK_IS* 系列字符判断函数
+- [x] TK_TOLOWER/TK_TOUPPER - 大小写转换
+- [x] TK_SIN/TK_COS - 三角函数
+- [x] 其他数学和工具函数
 
 ### 11. 变量存储
 - [x] TK_LET - 变量赋值 (RamBits=16，无操作数，从栈获取编码)
+- [x] VCHAR, VINT, VLONG - 全局变量存储
 - [x] CONLONG 存储编码处理 (0x820000=LVINT, 0x810000=LVCHAR, 0x840000=LVLONG)
-- [x] 局部变量存储
+- [x] 局部变量存储 (支持 char/int/long 类型)
 
 ### 12. 字符串处理
 - [x] CONSTRING - 字符串常量加载 (压入代码段中的字符串地址)
 
-### 13. 构建系统
+### 13. 自增自减
+- [x] TK_INC - 前置/后置递增
+- [x] TK_DEC - 前置/后置递减
+- [x] TK_inc, TK_dec - 编码递增递减
+
+### 14. 指针操作
+- [x] TK_PTR - 指针解引用
+- [x] TK_CPTR - 常量指针
+- [x] TK_IPTR - int 指针
+- [x] TK_LPTR - long 指针
+- [x] TK_CIPTR, TK_CLPTR - 常量指针类型
+- [x] TK_AX - 数组索引
+
+### 15. 类型转换
+- [x] TK_IcF - int 转 float (简化实现)
+- [x] TK_FcI - float 转 int (简化实现)
+- [x] TK_LcC - long 转 char
+- [x] TK_LcI - long 转 int
+
+### 16. 结构体支持
+- [x] TK_LETX - 扩展变量赋值
+- [x] TK_IDX - 数组索引计算
+
+### 17. 特殊指令
+- [x] TK_PASS - 空操作
+- [x] TK_VOID - void 返回
+- [x] TK_DEBUG - 调试断点
+- [x] TK_FUNCID - 函数 ID
+
+### 18. Q 系列快速运算指令
+- [x] TK_QADD - 快速加法
+- [x] TK_QSUB - 快速减法
+- [x] TK_QMUL - 快速乘法
+- [x] TK_QDIV - 快速除法
+- [x] TK_QMOD - 快速取模
+- [x] TK_QLSHIFT - 快速左移
+- [x] TK_QRSHIFT - 快速右移
+- [x] TK_QEQU - 快速等于
+- [x] TK_QNEQ - 快速不等于
+- [x] TK_QGREAT - 快速大于
+- [x] TK_QLESS - 快速小于
+- [x] TK_QGE - 快速大于等于
+- [x] TK_QLE - 快速小于等于
+
+### 19. 浮点运算 (简化实现)
+- [x] TK_ADDff, TK_ADDf, TK_ADD0f - float 加法
+- [x] TK_SUBff, TK_SUBf, TK_SUB0f - float 减法
+- [x] TK_MULff, TK_MULf, TK_MUL0f - float 乘法
+- [x] TK_DIVff, TK_DIVf, TK_DIV0f - float 除法
+- [x] TK_LSf, TK_GTf, TK_EQLf, TK_NEQf, TK_LEQf, TK_GEQf - float 比较
+- [x] TK_f0, TK_subf - float 其他操作
+
+### 20. 构建系统
 - [x] Makefile 目标 `make interpreter`
 - [x] 独立编译 lav_interpreter.c
+- [x] 链接数学库 (-lm)
 
 ---
 
@@ -128,92 +198,59 @@
 
 ### 高优先级 🔴
 
-- [ ] **全局变量存储指令**
-  - [ ] VCHAR - 全局 char 存储
-  - [ ] VINT - 全局 int 存储
-  - [ ] VLONG - 全局 long 存储
-
-- [ ] **指针操作指令**
-  - [ ] TK_PTR - 指针解引用
-  - [ ] TK_CPTR - 常量指针
-  - [ ] TK_IPTR - int 指针
-  - [ ] TK_LPTR - long 指针
-  - [ ] TK_AX - 数组索引
-
-- [ ] **类型转换**
-  - [ ] TK_IcF - int 转 float
-  - [ ] TK_FcI - float 转 int
-  - [ ] TK_LcC - long 转 char
-  - [ ] TK_LcI - long 转 int
-
-- [ ] **字符串处理**
-  - [ ] TK_STRCPY - 字符串复制
-  - [ ] TK_STRLEN - 字符串长度
+- [x] **修复引用测试栈下溢问题**
+  - [x] RamBits=32 模式下代码起始位置查找（全局数据在代码之前）
 
 ### 中优先级 🟡
 
-- [ ] **结构体支持**
-  - [ ] TK_LETX - 结构体成员访问
-  - [ ] TK_IDX - 数组索引计算
+- [x] **调试功能**
+  - [x] 单步执行模式 (`-s` 参数)
+  - [x] 断点支持 (`-b addr` 参数)
+  - [x] 寄存器查看 (`-d` 参数)
+  - [x] 栈状态显示
 
-- [ ] **特殊指令**
-  - [ ] TK_PASS - 空操作
-  - [ ] TK_VOID - void 返回
-  - [ ] TK_DEBUG - 调试断点
-  - [ ] TK_FUNCID - 函数 ID
-
-- [ ] **Q 系列指令** (快速运算)
-  - [ ] TK_QADD - 快速加法
-  - [ ] TK_QSUB - 快速减法
-  - [ ] TK_QMUL - 快速乘法
-  - [ ] TK_QDIV - 快速除法
-
-- [ ] **浮点运算** (如果支持)
-  - [ ] TK_ADDff - float 加法
-  - [ ] TK_MULff - float 乘法
-  - [ ] TK_DIVff - float 除法
+- [x] **补充缺失的系统调用**
+  - [x] TK_SETSCREEN (133)
+  - [x] TK_FILELIST (193)
+  - [x] TK_FINDFILE (209)
 
 ### 低优先级 🟢
-
-- [ ] **系统调用扩展**
-  - [ ] TK_GETCHAR - 获取字符输入
-  - [ ] TK_DELAY - 延时
-  - [ ] TK_MEMSET - 内存设置
-  - [ ] TK_MEMCPY - 内存复制
-  - [ ] TK_MEMMOVE - 内存移动
-  - [ ] TK_SPRINTF - 格式化字符串
-
-- [ ] **调试功能**
-  - [ ] 单步执行模式
-  - [ ] 断点支持
-  - [ ] 寄存器查看
-  - [ ] 栈回溯
 
 - [ ] **性能优化**
   - [ ] 指令预取
   - [ ] 直接线程化 (Direct Threaded Code)
   - [ ] JIT 编译 (远期目标)
 
-- [ ] **测试用例**
+- [ ] **测试用例完善**
   - [ ] 完整功能测试套件
   - [ ] 性能基准测试
   - [ ] 与原生编译器输出对比
 
 ---
 
+## 已修复问题 ✅
+
+1. ~~系统调用枚举与 comm.h 不一致~~ - 已修复，枚举完全匹配
+2. ~~printf %s 不支持局部变量区域地址~~ - 已修复，正确区分代码段和局部变量
+3. ~~TK_LET 存储时未根据类型正确存储~~ - 已修复，支持 char/int/long 类型
+4. ~~系统调用返回值未压栈~~ - 已修复
+5. ~~strlen/strcpy 字符串地址判断错误~~ - 已修复，正确判断代码段和局部变量区域
+6. ~~TK_ADDBP 操作数格式错误~~ - 已修复，现在正确读取 3 字节地址 + 1 字节 many 参数
+7. ~~TK_PASS 操作数未读取~~ - 已修复，现在正确读取 1 字节操作数
+8. ~~RamBits=32 模式下 READ_OPERAND 读取 4 字节而非 3 字节~~ - 已修复
+9. ~~快速运算指令操作数长度错误~~ - 已修复，快速运算指令现在总是使用 2 字节操作数
+10. ~~越界访问导致段错误~~ - 已修复，添加了边界检查
+11. ~~复杂结构体测试段错误~~ - 已修复，增加局部变量区域大小
+12. ~~RamBits=32 模式代码起始位置错误~~ - 已修复，现在正确查找 TK_SETSP 指令位置
+
+---
+
 ## 已知问题 ⚠️
 
-1. **TK_ADDBP/TK_SUBBP 地址长度**
-   - 当前实现假设 3 字节地址
-   - 应根据 RamBits 动态调整 (16 位=2 字节，32 位=3 字节)
-
-2. **复杂表达式测试失败**
-   - 解释器测试程序部分测试输出不正确
-   - 可能与局部变量偏移量计算有关
-
-3. **未实现的系统调用**
-   - 部分系统调用 ID 未实现
-   - 需要完善系统调用表
+1. **部分测试程序仍有问题**
+   - 博士失踪记.lav: 栈下溢错误（可能是大文件问题）
+   - 多任务.lav: 浮点除零错误
+   - point测试.lav: 未知操作码警告
 
 ---
 
@@ -240,7 +277,9 @@ Makefile            - 构建脚本 (interpreter 目标)
 test/               - 测试文件目录
   hello.c           - 简单 hello world 测试
   simple.c          - 最简单测试
-  解释器测试.c       - 解释器功能测试
+  test_memset.c     - memset 测试
+  test_syscall.c    - 系统调用测试
+  strcpy_strlen_test.c - 字符串测试
 ```
 
 ---
@@ -248,6 +287,7 @@ test/               - 测试文件目录
 ## 参考资料
 
 - `code.h` - 字节码定义
+- `comm.h` - 系统调用枚举
 - `cexp.c` - 代码生成逻辑
 - `cdecl.c` - 声明处理
 - `cmain.c` - 主编译流程
@@ -255,4 +295,4 @@ test/               - 测试文件目录
 
 ---
 
-最后更新：2026-03-07
+最后更新：2026-03-08
