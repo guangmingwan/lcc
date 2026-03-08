@@ -221,6 +221,14 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_SETSCREEN: param_count = 3; break;  /* width, height, color */
         case TK_FILELIST: param_count = 3; break;   /* path, buffer, size */
         case TK_FINDFILE: param_count = 2; break;   /* pattern, buffer */
+        case TK_TEXTOUT: param_count = 4; break;    /* x, y, str, mode */
+        case TK_BOX: param_count = 6; break;        /* x1, y1, x2, y2, mode, color */
+        case TK_LINE: param_count = 4; break;       /* x1, y1, x2, y2 */
+        case TK_POINT: param_count = 3; break;      /* x, y, color */
+        case TK_CIRCLE: param_count = 4; break;     /* x, y, r, color */
+        case TK_FILL: param_count = 4; break;       /* x1, y1, x2, y2, color */
+        case TK_CLEARSCREEN: param_count = 0; break;
+        case TK_CHECKKEY: param_count = 1; break;   /* mode */
         default:
             fprintf(stderr, "警告：未实现的系统调用 %d\n", func_id);
             return 0;
@@ -688,6 +696,58 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 strcpy(dest_str, outbuf);
                 result = outpos;
             }
+            break;
+        case TK_TEXTOUT:
+            /* TextOut(x, y, str, mode) - 在指定位置输出文本 */
+            {
+                int32_t str_addr = args[2];
+                const char *str;
+                if (str_addr > 0x10 && str_addr < (int32_t)interp->code_size) {
+                    str = (const char*)(interp->code + str_addr);
+                } else if (str_addr < (int)interp->local_vars_size) {
+                    str = (const char*)(interp->local_vars + str_addr);
+                } else if (str_addr >= 0x2000 && str_addr < (int32_t)(0x2000 + interp->data_size)) {
+                    str = (const char*)(interp->data + str_addr - 0x2000);
+                } else {
+                    str = "";
+                }
+                /* 在终端环境下，忽略坐标，直接输出 */
+                printf("%s", str);
+                fflush(stdout);
+                result = 0;
+            }
+            break;
+        case TK_BOX:
+            /* Box(x1, y1, x2, y2, mode, color) - 画矩形 */
+            /* 在终端环境下，忽略或打印调试信息 */
+            result = 0;
+            break;
+        case TK_LINE:
+            /* Line(x1, y1, x2, y2) - 画线 */
+            result = 0;
+            break;
+        case TK_POINT:
+            /* Point(x, y, color) - 画点 */
+            result = 0;
+            break;
+        case TK_CIRCLE:
+            /* Circle(x, y, r, color) - 画圆 */
+            result = 0;
+            break;
+        case TK_FILL:
+            /* Fill(x1, y1, x2, y2, color) - 填充区域 */
+            result = 0;
+            break;
+        case TK_CLEARSCREEN:
+            /* ClearScreen() - 清屏 */
+            printf("\033[2J\033[H");  /* ANSI 清屏 */
+            fflush(stdout);
+            result = 0;
+            break;
+        case TK_CHECKKEY:
+            /* CheckKey(mode) - 检测按键 */
+            /* 在终端模式下返回 0 表示无按键 */
+            result = 0;
             break;
         default:
             fprintf(stderr, "未实现的系统调用：%d\n", func_id);
@@ -1208,11 +1268,12 @@ int execute_instruction(Interpreter *interp) {
             /* TK_CALL 后是 3 字节地址 */
             operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
             ip += 3;
-            if (operand >= TK_PUTCHAR) {
-                /* 系统调用 */
-                result = execute_syscall(interp, operand);
-                stack_push(interp, result);
-            } else {
+            /* 判断是系统调用还是函数调用：
+             * - 如果地址在代码段范围内（>= 0x10 且 < code_size），是函数调用
+             * - 否则是系统调用
+             * 注意：TK_PUTCHAR=128，但代码地址也可以大于 128
+             */
+            if (operand >= 0x10 && operand < (int32_t)interp->code_size) {
                 /* 函数调用：保存返回地址和 BP */
                 int32_t old_sp = interp->sp;
                 if (debug_mode) {
@@ -1228,6 +1289,10 @@ int execute_instruction(Interpreter *interp) {
                             interp->stack[interp->bp - 1], old_sp + 1, interp->bp, interp->sp);
                 }
                 ip = operand;
+            } else {
+                /* 系统调用 */
+                result = execute_syscall(interp, operand);
+                stack_push(interp, result);
             }
             break;
         case TK_EXIT:
