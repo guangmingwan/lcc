@@ -118,6 +118,21 @@ make uninstall       # 卸载
 - GNU Make
 - 标准 C 库
 
+**可选依赖（用于图形功能）：**
+- SDL2 开发库（`libsdl2-dev`）
+
+**安装依赖（Debian/Ubuntu）：**
+```bash
+apt-get update
+apt-get install build-essential libsdl2-dev
+```
+
+**安装依赖（CentOS/RHEL）：**
+```bash
+yum groupinstall "Development Tools"
+yum install SDL2-devel
+```
+
 **支持的平台：**
 - Linux
 - macOS (Darwin)
@@ -302,6 +317,13 @@ LavaX 提供以下内置系统函数：
 
 ## 注意事项
 
+### 编译输出
+
+编译成功后会生成两个可执行文件：
+
+- **lc** - Lava C 编译器，将 C 代码编译为 .lav 字节码
+- **lvm** - Lava 虚拟机，执行编译后的 .lav 字节码（支持 SDL2 图形）
+
 ### 编译警告说明
 
 使用 gcc 编译时会出现一些警告，这些警告是原代码已有的问题，不影响功能：
@@ -380,15 +402,17 @@ LavaX 编译器 3.5
 
 ### Linux 编译错误
 
-**问题：** `make: command not found`
+**问题：** `make: command not found` 或编译时缺少 SDL2
 
-**解决：** 安装 build-essential
+**解决：** 安装 build-essential 和 SDL2 开发库
 ```bash
 # Debian/Ubuntu
-sudo apt-get install build-essential
+apt-get update
+apt-get install build-essential libsdl2-dev
 
 # CentOS/RHEL
-sudo yum groupinstall "Development Tools"
+yum groupinstall "Development Tools"
+yum install SDL2-devel
 ```
 
 **问题：** `readlink: invalid option`
