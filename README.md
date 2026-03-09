@@ -29,26 +29,63 @@ LavaX C 编译器是一个将 C 语言编译为自定义 .lav 字节码的编译
 ## 目录结构
 
 ```
-Lc-new/
-├── platform.h           # 平台抽象层头文件
-├── platform_posix.c     # POSIX 平台实现
-├── Makefile             # GNU Make 构建文件
-├── build.sh             # Linux 构建脚本
+/workspace/
+├── platform.h                # 平台抽象层头文件
+├── platform_posix.c          # POSIX 平台实现
+├── Makefile                  # GNU Make 构建文件
+├── build.sh                  # Linux 构建脚本
 │
-├── cmain.c              # 主程序入口
-├── cpre.c               # 预处理器
-├── clex.c               # 词法分析器
-├── cexp.c               # 表达式处理
-├── cdecl.c              # 声明处理
-├── cerror.c             # 错误处理
-├── comm.h               # 公共头文件
-├── code.h               # 操作码定义
+├── cmain.c                   # 主程序入口
+├── cpre.c                    # 预处理器
+├── clex.c                    # 词法分析器
+├── cexp.c                    # 表达式处理
+├── cdecl.c                   # 声明处理
+├── cerror.c                  # 错误处理
+├── comm.h                    # 公共头文件
+├── code.h                    # 操作码定义
 │
-├── 复制 lc.bat          # Windows 批处理脚本
-├── lc.dsp               # Visual C++ 6.0 项目文件
-├── lc.dsw               # Visual C++ 6.0 工作区文件
-├── Debug/               # Windows 调试输出目录
-└── Release/             # Windows 发布输出目录
+├── lav_interpreter.c         # Lava 解释器
+├── lav_interpreter_debug     # Lava 解释器调试版本
+├── LAV_INTERPRETER_TODO.md   # 解释器待办事项
+│
+├── lc.dsp                    # Visual C++ 6.0 项目文件
+├── lc.dsw                    # Visual C++ 6.0 工作区文件
+├── lavac.dsp                 # Visual C++ 6.0 项目文件
+├── lavac.dsw                 # Visual C++ 6.0 工作区文件
+│
+├── Release/                  # Windows 发布输出目录
+│   ├── LAVA编译器升级文件.rar
+│   ├── Lava-编译.bat
+│   ├── lavax.ini
+│   └── 关联lav文件 - 右键管理员运行.bat
+│   └── 变参函数demo/         # 变参函数示例
+│   └── 多任务demo/           # 多任务示例
+│
+├── scripts/                  # 脚本目录
+│   └── 复制 lc.bat
+│
+├── docs/                     # 文档目录
+│   ├── LavaX的自由思想.md
+│   ├── 引用.md
+│   ├── 指针.md
+│   ├── 编译器内部数据结构.md
+│   ├── 编译器的限制.md
+│   └── 语法参考.md
+│
+├── games/                    # 游戏示例
+│   ├── mt多任务.c
+│   └── 博士失踪记.c
+│
+├── test/                     # 测试文件
+│   ├── my_macros.h
+│   ├── pt.h
+│   └── test_*.c              # 各种测试用例
+│
+├── blog.txt
+├── check_values.c
+├── check_values
+├── gen_poster.py
+└── test_game_screenshot.png
 ```
 
 ---
