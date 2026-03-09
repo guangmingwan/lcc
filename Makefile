@@ -97,9 +97,9 @@ $(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
 INTERPRETER = lav_interpreter
 INTERPRETER_SRC = lav_interpreter.c
 
-# SDL2 编译选项
-SDL_CFLAGS = $(shell pkg-config --cflags sdl2 2>/dev/null || echo "-DUSE_SDL2 -I/usr/include/SDL2")
-SDL_LIBS = $(shell pkg-config --libs sdl2 2>/dev/null || echo "-lSDL2")
+# SDL1 编译选项
+SDL_CFLAGS = $(shell pkg-config --cflags sdl 2>/dev/null || echo "-DUSE_SDL -I/usr/include/SDL")
+SDL_LIBS = $(shell pkg-config --libs sdl 2>/dev/null || echo "-lSDL")
 
 interpreter: $(INTERPRETER)
 	@echo "Build complete: $(INTERPRETER)"
@@ -107,10 +107,10 @@ interpreter: $(INTERPRETER)
 $(INTERPRETER): $(INTERPRETER_SRC)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lm
 
-# SDL2 图形版本解释器 (lvm)
+# SDL1 图形版本解释器 (lvm)
 $(LVM): $(INTERPRETER_SRC)
-	$(CC) $(CFLAGS) -DUSE_SDL2 $(SDL_CFLAGS) -o $@ $< -lm $(SDL_LIBS)
-	@echo "Build complete: $(LVM) (SDL2 enabled)"
+	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -o $@ $< -lm $(SDL_LIBS)
+	@echo "Build complete: $(LVM) (SDL1 enabled)"
 
 # 运行 test 目录所有.lav 文件
 LAV_FILES = $(wildcard $(TEST_DIR)/*.lav)

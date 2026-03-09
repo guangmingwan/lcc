@@ -119,18 +119,18 @@ make uninstall       # 卸载
 - 标准 C 库
 
 **可选依赖（用于图形功能）：**
-- SDL2 开发库（`libsdl2-dev`）
+- SDL1 开发库（`libsdl1.2-dev`）
 
 **安装依赖（Debian/Ubuntu）：**
 ```bash
 apt-get update
-apt-get install build-essential libsdl2-dev
+apt-get install build-essential libsdl1.2-dev
 ```
 
 **安装依赖（CentOS/RHEL）：**
 ```bash
 yum groupinstall "Development Tools"
-yum install SDL2-devel
+yum install SDL-devel
 ```
 
 **支持的平台：**
@@ -402,17 +402,17 @@ LavaX 编译器 3.5
 
 ### Linux 编译错误
 
-**问题：** `make: command not found` 或编译时缺少 SDL2
+**问题：** `make: command not found` 或编译时缺少 SDL
 
-**解决：** 安装 build-essential 和 SDL2 开发库
+**解决：** 安装 build-essential 和 SDL 开发库
 ```bash
 # Debian/Ubuntu
 apt-get update
-apt-get install build-essential libsdl2-dev
+apt-get install build-essential libsdl1.2-dev
 
 # CentOS/RHEL
 yum groupinstall "Development Tools"
-yum install SDL2-devel
+yum install SDL-devel
 ```
 
 **问题：** `readlink: invalid option`

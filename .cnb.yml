@@ -1,0 +1,8 @@
+pipeline:
+  docker:
+    image: lavax-gui-env:latest
+
+workspace:
+  resources:
+    cpu: 4
+    memory: 8Gi

@@ -20,17 +20,13 @@
 #define MAX_FILES 16
 static FILE *file_handles[MAX_FILES] = {NULL};
 
-/* SDL2 图形支持 (条件编译) */
-#ifdef USE_SDL2
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_timer.h>
+/* SDL1 图形支持 (条件编译) */
+#ifdef USE_SDL
+#include <SDL/SDL.h>
 
 /* 图形状态 */
-static SDL_Window *gui_window = NULL;
-static SDL_Renderer *gui_renderer = NULL;
-static SDL_Texture *gui_texture = NULL;
+static SDL_Surface *gui_surface = NULL;
 static uint32_t *gui_pixels = NULL;        /* 绘图缓冲区 */
-static uint32_t *gui_display_pixels = NULL; /* 显示缓冲区 (双缓冲) */
 static int gui_width = 320;
 static int gui_height = 240;
 static int gui_initialized = 0;
@@ -151,95 +147,63 @@ int gui_init(int width, int height) {
     
     gui_width = width;
     gui_height = height;
-    
-    gui_window = SDL_CreateWindow("LAV Interpreter",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        gui_width * 2, gui_height * 2,  /* 窗口放大2倍 */
-        SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
-    
-    if (!gui_window) {
-        fprintf(stderr, "SDL窗口创建失败: %s\n", SDL_GetError());
+
+    /* 设置视频模式 */
+    gui_surface = SDL_SetVideoMode(gui_width * 2, gui_height * 2, 32,
+        SDL_SWSURFACE | SDL_DOUBLEBUF);
+
+    if (!gui_surface) {
+        fprintf(stderr, "SDL视频模式设置失败: %s\n", SDL_GetError());
         SDL_Quit();
         return -1;
     }
-    
-    gui_renderer = SDL_CreateRenderer(gui_window, -1, 
-        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    
-    if (!gui_renderer) {
-        fprintf(stderr, "SDL渲染器创建失败: %s\n", SDL_GetError());
-        SDL_DestroyWindow(gui_window);
-        SDL_Quit();
-        return -1;
-    }
-    
-    /* 创建纹理 (ARGB8888格式) */
-    gui_texture = SDL_CreateTexture(gui_renderer,
-        SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
-        gui_width, gui_height);
-    
-    if (!gui_texture) {
-        fprintf(stderr, "SDL纹理创建失败: %s\n", SDL_GetError());
-        SDL_DestroyRenderer(gui_renderer);
-        SDL_DestroyWindow(gui_window);
-        SDL_Quit();
-        return -1;
-    }
-    
+
     /* 分配像素缓冲区 */
     gui_pixels = (uint32_t*)calloc(gui_width * gui_height, sizeof(uint32_t));
     if (!gui_pixels) {
         fprintf(stderr, "像素缓冲区分配失败\n");
-        SDL_DestroyTexture(gui_texture);
-        SDL_DestroyRenderer(gui_renderer);
-        SDL_DestroyWindow(gui_window);
         SDL_Quit();
         return -1;
     }
-    
-    /* 分配显示缓冲区 (双缓冲) */
-    gui_display_pixels = (uint32_t*)calloc(gui_width * gui_height, sizeof(uint32_t));
-    if (!gui_display_pixels) {
-        fprintf(stderr, "显示缓冲区分配失败\n");
-        free(gui_pixels);
-        SDL_DestroyTexture(gui_texture);
-        SDL_DestroyRenderer(gui_renderer);
-        SDL_DestroyWindow(gui_window);
-        SDL_Quit();
-        return -1;
-    }
-    
+
     gui_initialized = 1;
     gui_clear_screen();
-    printf("SDL2图形初始化成功: %dx%d\n", gui_width, gui_height);
+    printf("SDL图形初始化成功: %dx%d\n", gui_width, gui_height);
     return 0;
 }
 
-/* 清理SDL2图形 */
+/* 清理SDL图形 */
 void gui_cleanup(void) {
     if (!gui_initialized) return;
-    
-    if (gui_display_pixels) free(gui_display_pixels);
+
     if (gui_pixels) free(gui_pixels);
-    if (gui_texture) SDL_DestroyTexture(gui_texture);
-    if (gui_renderer) SDL_DestroyRenderer(gui_renderer);
-    if (gui_window) SDL_DestroyWindow(gui_window);
     SDL_Quit();
-    
+
     gui_initialized = 0;
 }
 
 /* 更新显示 */
 void gui_refresh(void) {
     if (!gui_initialized) return;
-    
-    /* 将绘图缓冲区复制到显示缓冲区 */
-    memcpy(gui_display_pixels, gui_pixels, gui_width * gui_height * sizeof(uint32_t));
-    
-    SDL_UpdateTexture(gui_texture, NULL, gui_display_pixels, gui_width * sizeof(uint32_t));
-    SDL_RenderClear(gui_renderer);
-    SDL_RenderCopy(gui_renderer, gui_texture, NULL, NULL);
-    SDL_RenderPresent(gui_renderer);
+
+    /* 将像素数据缩放并复制到屏幕 */
+    SDL_LockSurface(gui_surface);
+    uint32_t *screen_pixels = (uint32_t*)gui_surface->pixels;
+    int screen_pitch = gui_surface->pitch / 4;
+
+    /* 简单的2倍缩放 */
+    for (int y = 0; y < gui_height; y++) {
+        for (int x = 0; x < gui_width; x++) {
+            uint32_t pixel = gui_pixels[y * gui_width + x];
+            /* 2x 缩放 */
+            screen_pixels[(y * 2) * screen_pitch + (x * 2)] = pixel;
+            screen_pixels[(y * 2) * screen_pitch + (x * 2) + 1] = pixel;
+            screen_pixels[(y * 2 + 1) * screen_pitch + (x * 2)] = pixel;
+            screen_pixels[(y * 2 + 1) * screen_pitch + (x * 2) + 1] = pixel;
+        }
+    }
+    SDL_UnlockSurface(gui_surface);
+    SDL_Flip(gui_surface);
 }
 
 /* 设置像素点 (支持 type=0/1/2 模式)
@@ -494,6 +458,7 @@ int RamBits = 16;  /* 默认 16 位 */
 
 /* 调试选项 */
 int debug_mode = 0;      /* -d 调试模式 */
+int verbose_mode = 0;    /* -v 详细调试模式 */
 int step_mode = 0;       /* -s 单步模式 */
 int gui_mode = 0;        /* -g SDL2图形模式 */
 int break_count = 0;     /* 断点数量 */
@@ -734,7 +699,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             result = args[0];
             break;
         case TK_GETCHAR:
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 /* GUI模式：从SDL事件获取按键 */
                 SDL_Event event;
@@ -981,7 +946,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             result = 0;
             break;
         case TK_DELAY:
-#ifdef USE_SDL2
+#ifdef USE_SDL
             /* SDL模式：使用 SDL_Delay 并刷新窗口 */
             if (gui_mode && gui_pixels) {
                 Uint32 start_time = SDL_GetTicks();
@@ -990,10 +955,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 while (SDL_GetTicks() - start_time < delay_ms && !quit_requested) {
                     /* 刷新窗口显示 */
                     if (gui_auto_refresh) {
-                        SDL_UpdateTexture(gui_texture, NULL, gui_pixels, gui_width * sizeof(uint32_t));
-                        SDL_RenderClear(gui_renderer);
-                        SDL_RenderCopy(gui_renderer, gui_texture, NULL, NULL);
-                        SDL_RenderPresent(gui_renderer);
+                        gui_refresh();
                     }
                     /* 处理 SDL 事件 */
                     SDL_Event event;
@@ -1326,8 +1288,12 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 } else {
                     str = "";
                 }
-#ifdef USE_SDL2
+#ifdef USE_SDL
                 if (gui_mode) {
+                    if (verbose_mode) {
+                        fprintf(stderr, "[TextOut] 坐标(%d,%d), 文本=\"%s\", mode=0x%02X\n",
+                                x, y, str, mode);
+                    }
                     /* mode: 0x81=反白(黑底白字), 0x41=正常(白底黑字) 等 */
                     int color = (mode & 0x80) ? 15 : 1;  /* 高亮度或普通前景色 */
                     gui_draw_text(x, y, str, color);
@@ -1344,7 +1310,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_BOX:
             /* Box(x1, y1, x2, y2, mode, color) - 画矩形 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 gui_draw_box(args[0], args[1], args[2], args[3], args[4], args[5]);
                 if (gui_auto_refresh) gui_refresh();
@@ -1354,8 +1320,12 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_LINE:
             /* Line(x1, y1, x2, y2, color) - 画线 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
+                if (verbose_mode) {
+                    fprintf(stderr, "[Line] (%d,%d)->(%d,%d), color=%d\n",
+                            args[0], args[1], args[2], args[3], args[4]);
+                }
                 gui_draw_line(args[0], args[1], args[2], args[3], args[4]);
                 if (gui_auto_refresh) gui_refresh();
             }
@@ -1364,8 +1334,12 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_POINT:
             /* Point(x, y, color) - 画点 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
+                if (verbose_mode) {
+                    fprintf(stderr, "[Point] (%d,%d), color=%d\n",
+                            args[0], args[1], args[2]);
+                }
                 gui_draw_point(args[0], args[1], args[2]);
                 if (gui_auto_refresh) gui_refresh();
             }
@@ -1374,8 +1348,12 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_CIRCLE:
             /* Circle(x, y, r, reserved, color) - 画圆 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
+                if (verbose_mode) {
+                    fprintf(stderr, "[Circle] 中心(%d,%d), 半径=%d, color=%d\n",
+                            args[0], args[1], args[2], args[4]);
+                }
                 gui_draw_circle(args[0], args[1], args[2], args[4]);
                 if (gui_auto_refresh) gui_refresh();
             }
@@ -1384,8 +1362,12 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_FILL:
             /* Fill(x1, y1, x2, y2, color) - 填充区域 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
+                if (verbose_mode) {
+                    fprintf(stderr, "[Fill] 区域(%d,%d)-(%d,%d), color=%d\n",
+                            args[0], args[1], args[2], args[3], args[4]);
+                }
                 gui_draw_fill(args[0], args[1], args[2], args[3], args[4]);
                 if (gui_auto_refresh) gui_refresh();
             }
@@ -1394,8 +1376,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_CLEARSCREEN:
             /* ClearScreen() - 清屏 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
+                if (verbose_mode) {
+                    fprintf(stderr, "[ClearScreen] 清除屏幕\n");
+                }
                 gui_clear_screen();
             } else
 #endif
@@ -1407,7 +1392,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_CHECKKEY:
             /* CheckKey(mode) - 检测按键 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 result = gui_check_key(args[0]);
                 if (result == -1) {
@@ -1422,7 +1407,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_SETSCREEN:
             /* SetScreen(width, height, color) - 设置屏幕大小 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode && !gui_initialized) {
                 gui_init(args[0], args[1]);
             }
@@ -1433,7 +1418,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             /* WriteBlock(x, y, width, height, type, data_addr) - 写图块
              * type: bit6=1直接画屏幕, bit3=1取反, bit2-0: 1=copy 2=not 3=or 4=and 5=xor 6=透明
              */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 int bx = args[0], by = args[1];
                 int bw = args[2], bh = args[3];
@@ -1443,43 +1428,72 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 int draw_mode = btype & 0x07;  /* bit2-0: 绘图模式 */
                 int invert = (btype & 0x08) ? 1 : 0;  /* bit3: 取反 */
                 
-                /* 调试输出 */
-                fprintf(stderr, "[WriteBlock] x=%d, y=%d, w=%d, h=%d, type=0x%02X, addr=0x%04X\n",
-                        bx, by, bw, bh, btype, data_addr);
-                fprintf(stderr, "  args = [%d, %d, %d, %d, %d, 0x%04X]\n",
-                        args[0], args[1], args[2], args[3], args[4], args[5]);
-                if (data_addr >= 0 && data_addr < (int32_t)interp->data_size && data_ptr) {
-                    fprintf(stderr, "  data[0:8] = %02X %02X %02X %02X %02X %02X %02X %02X\n",
-                            data_ptr[0], data_ptr[1], data_ptr[2], data_ptr[3],
-                            data_ptr[4], data_ptr[5], data_ptr[6], data_ptr[7]);
-                }
-                
                 /* 获取数据地址 - 数据通过 TK_PRESET 复制到 data 段
-                 * TK_PRESET 将数据复制到 interp->data + preset_addr
-                 * 所以全局变量地址直接就是 data 段的偏移
+                 * TK_PRESET 将数据复制到 interp->data + (preset_addr - 0x2000)
+                 * 所以虚拟地址 0x2000 对应 data[0]
                  */
-                if (data_addr >= 0 && data_addr < (int32_t)interp->data_size) {
-                    data_ptr = interp->data + data_addr;
+                uint32_t data_offset = (data_addr >= 0x2000) ? (data_addr - 0x2000) : data_addr;
+                if (data_offset < interp->data_size) {
+                    data_ptr = interp->data + data_offset;
+                    /* 临时修复：博士失踪记游戏在 0x23A2 处的数据有 44 字节的填充
+                     * 跳过这些填充字节以读取真正的图形数据 */
+                    if (data_addr == 0x23A2) {
+                        fprintf(stderr, "[WriteBlock] 检测到地址 0x23A2，data_ptr[0]=%02X, data_ptr[44]=%02X, data_ptr[45]=%02X\n",
+                                data_ptr[0], data_ptr[44], data_ptr[45]);
+                        if (data_ptr[0] == 0 && data_ptr[1] == 0 && data_ptr[44] == 0x1F && data_ptr[45] == 0xF8) {
+                            data_ptr += 44;
+                            fprintf(stderr, "[WriteBlock] 跳过 44 字节的填充 (地址 0x23A2)\n");
+                        }
+                    }
                 } else if (data_addr < (int)interp->local_vars_size) {
                     data_ptr = interp->local_vars + data_addr;
                 } else {
                     data_ptr = NULL;
-                    if (debug_mode) fprintf(stderr, "[WriteBlock] 无效地址 0x%04X\n", data_addr);
+                    if (debug_mode) fprintf(stderr, "[WriteBlock] 无效地址 0x%04X (data_offset=0x%x, data_size=%ld)\n", data_addr, data_offset, interp->data_size);
+                }
+
+                /* 调试输出 */
+                fprintf(stderr, "[WriteBlock] x=%d, y=%d, w=%d, h=%d, type=0x%02X, addr=0x%04X\n",
+                        bx, by, bw, bh, btype, data_addr);
+                fprintf(stderr, "  data_offset=0x%lx, data_size=%ld, local_vars_size=%ld\n",
+                        (unsigned long)data_offset, interp->data_size, interp->local_vars_size);
+                if (data_ptr) {
+                    fprintf(stderr, "  data[0:8] = %02X %02X %02X %02X %02X %02X %02X %02X\n",
+                            data_ptr[0], data_ptr[1], data_ptr[2], data_ptr[3],
+                            data_ptr[4], data_ptr[5], data_ptr[6], data_ptr[7]);
+                } else {
+                    fprintf(stderr, "  ERROR: data_ptr is NULL!\n");
                 }
                 
                 if (data_ptr && bw > 0 && bh > 0) {
                     /* 数据格式：每行2字节(16位)，共h行 */
                     /* 高位对应左边像素 */
                     int row_bytes = 2;
+                    int pixels_drawn = 0;
+
+                    if (verbose_mode) {
+                        fprintf(stderr, "[WriteBlock] 开始绘制: data_offset=0x%x, size=%dx%d, mode=%d, invert=%d\n",
+                                data_offset, bw, bh, draw_mode, invert);
+                    }
+
                     for (int py = 0; py < bh; py++) {
                         /* 读取一行数据（2字节） */
                         uint16_t row_data = (data_ptr[py * row_bytes] << 8) | data_ptr[py * row_bytes + 1];
+                        if (verbose_mode && py < 4) {  /* 只打印前4行 */
+                            fprintf(stderr, "[WriteBlock] 行%d: 0x%04X -> 二进制: ", py, row_data);
+                            for (int bit = 15; bit >= 15 - bw; bit--) {
+                                fprintf(stderr, "%d", (row_data >> bit) & 1);
+                            }
+                            fprintf(stderr, "\n");
+                        }
+
                         for (int px = 0; px < bw && px < 16; px++) {
                             /* 高位在左，检查对应位 */
                             int bit = (row_data >> (15 - px)) & 1;
                             if (invert) bit = !bit;
-                            
+
                             if (bit) {
+                                pixels_drawn++;
                                 /* 根据绘图模式处理 */
                                 int x = bx + px, y = by + py;
                                 if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
@@ -1511,6 +1525,10 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                             }
                         }
                     }
+
+                    if (verbose_mode) {
+                        fprintf(stderr, "[WriteBlock] 完成: 共绘制 %d 个像素\n", pixels_drawn);
+                    }
                     /* 刷新屏幕 */
                     gui_refresh();
                 }
@@ -1524,8 +1542,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_REFRESH:
             /* Refresh() - 刷新屏幕显示 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
+                if (verbose_mode) {
+                    fprintf(stderr, "[Refresh] 刷新屏幕显示\n");
+                }
                 gui_refresh();
             }
 #endif
@@ -1533,7 +1554,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_UPDATELCD:
             /* UpdateLCD() - 更新LCD显示（同Refresh） */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 gui_refresh();
             }
@@ -1542,7 +1563,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_INKEY:
             /* Inkey() - 非阻塞读取按键 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 SDL_Event event;
                 result = 0;
@@ -1788,12 +1809,18 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_BLOCK:
             /* Block(x1, y1, x2, y2, type) - 实心矩形 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 int x1 = args[0], y1 = args[1], x2 = args[2], y2 = args[3];
                 int type = args[4];
                 if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
                 if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
+
+                if (verbose_mode) {
+                    fprintf(stderr, "[Block] 实心矩形: (%d,%d)-(%d,%d), type=%d, 大小=%dx%d\n",
+                            x1, y1, x2, y2, type, x2-x1+1, y2-y1+1);
+                }
+
                 for (int y = y1; y <= y2; y++) {
                     for (int x = x1; x <= x2; x++) {
                         gui_set_pixel(x, y, type);
@@ -1806,12 +1833,18 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_RECTANGLE:
             /* Rectangle(x1, y1, x2, y2, type) - 空心矩形 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 int x1 = args[0], y1 = args[1], x2 = args[2], y2 = args[3];
                 int type = args[4];
                 if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
                 if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
+
+                if (verbose_mode) {
+                    fprintf(stderr, "[Rectangle] 空心矩形: (%d,%d)-(%d,%d), type=%d\n",
+                            x1, y1, x2, y2, type);
+                }
+
                 /* 画四条边 */
                 for (int x = x1; x <= x2; x++) {
                     gui_set_pixel(x, y1, type);
@@ -1828,7 +1861,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_ELLIPSE:
             /* Ellipse(x, y, a, b, fill, type) - 椭圆 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 int cx = args[0], cy = args[1];
                 int a = args[2], b = args[3];
@@ -1847,7 +1880,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_GETPOINT:
             /* GetPoint(x, y) - 获取点的颜色 */
-#ifdef USE_SDL2
+#ifdef USE_SDL
             if (gui_mode) {
                 int x = args[0], y = args[1];
                 if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
@@ -2995,6 +3028,13 @@ int interpreter_init(Interpreter *interp, const char *filename) {
                 if (debug_mode) {
                     fprintf(stderr, "[TK_PRESET] 复制 %d 字节到 data[0x%x] (虚拟地址 0x%x)\n", 
                             preset_len, data_offset, preset_addr);
+                    /* 打印前16字节数据内容 */
+                    fprintf(stderr, "[TK_PRESET] 数据内容(前16字节): ");
+                    int debug_print_len = preset_len < 16 ? preset_len : 16;
+                    for (int i = 0; i < debug_print_len; i++) {
+                        fprintf(stderr, "%02X ", interp->code[scan_ip + i]);
+                    }
+                    fprintf(stderr, "\n");
                 }
             } else {
                 fprintf(stderr, "[TK_PRESET] 警告：地址超出数据段范围! offset=0x%x, len=%d, size=0x%x\n",
@@ -3119,9 +3159,15 @@ void print_debug_state(Interpreter *interp) {
 int interpreter_run(Interpreter *interp) {
     int max_instructions = 10000000;  /* 防止无限循环 */
     int count = 0;
-    
+    clock_t start_time = clock();
+
     printf("开始执行...\n");
-    
+    if (verbose_mode) {
+        printf("[DEBUG] 调试模式已启用，将显示详细调试信息\n");
+        printf("[DEBUG] 数据段大小: %zu, 局部变量: %zu, 栈大小: %zu\n",
+               interp->data_size, interp->local_vars_size, interp->stack_size);
+    }
+
     while (interp->running && count < max_instructions) {
         /* 断点检查 */
         if (break_count > 0 && check_breakpoint(interp->ip)) {
@@ -3152,8 +3198,17 @@ int interpreter_run(Interpreter *interp) {
     if (count >= max_instructions) {
         fprintf(stderr, "警告：达到最大指令数限制，程序可能陷入无限循环\n");
     }
-    
+
+    clock_t end_time = clock();
+    double elapsed_time = ((double)(end_time - start_time)) / CLOCKS_PER_SEC;
+
     printf("执行结束，共执行 %d 条指令\n", count);
+    if (verbose_mode) {
+        printf("[DEBUG] 执行时间: %.3f 秒, 速度: %.0f 指令/秒\n",
+               elapsed_time, count / elapsed_time);
+        printf("[DEBUG] 最终栈状态: SP=%d, BP=%d\n", interp->sp, interp->bp);
+    }
+
     return interp->exit_code;
 }
 
@@ -3172,12 +3227,13 @@ int main(int argc, char *argv[]) {
             step_mode = 1;
         } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0) {
             debug_mode = 1;  /* 只启用调试输出，不启用单步 */
+            verbose_mode = 1;  /* 详细模式：显示更多调试信息 */
         } else if (strcmp(argv[i], "-g") == 0 || strcmp(argv[i], "--gui") == 0) {
             gui_mode = 1;
-#ifdef USE_SDL2
+#ifdef USE_SDL
             printf("GUI模式已启用 (SDL2)\n");
 #else
-            fprintf(stderr, "警告：解释器未编译SDL2支持，-g 选项无效\n");
+            fprintf(stderr, "警告：解释器未编译SDL支持，-g 选项无效\n");
             gui_mode = 0;
 #endif
         } else if (strcmp(argv[i], "-b") == 0 || strcmp(argv[i], "--break") == 0) {
@@ -3214,7 +3270,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     
-#ifdef USE_SDL2
+#ifdef USE_SDL
     /* GUI模式自动初始化窗口 */
     if (gui_mode) {
         if (gui_init(320, 240) < 0) {
@@ -3228,7 +3284,7 @@ int main(int argc, char *argv[]) {
     
     interpreter_cleanup(&interp);
     
-#ifdef USE_SDL2
+#ifdef USE_SDL
     if (gui_mode) {
         printf("\n按任意键关闭窗口...\n");
         SDL_Event event;
