@@ -42,24 +42,22 @@ RUN apt-get install -y libsdl1.2-dev
 
 # 配置 VNC 启动文件 (LXQT 桌面)
 RUN mkdir -p /root/.vnc && \
-    cat > /root/.vnc/xstartup << 'EOF'
-#!/bin/sh
-
-# Start D-Bus session
-if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
-    eval $(dbus-launch --sh-syntax --exit-with-session)
-fi
-
-xrdb "$HOME/.Xresources"
-xsetroot -solid grey
-
-# Start LXQT desktop
-export XKL_XMODMAP_DISABLE=1
-unset SESSION_MANAGER
-
-/usr/bin/startlxqt &
-EOF
-    && chmod +x /root/.vnc/xstartup
+    echo '#!/bin/sh' > /root/.vnc/xstartup && \
+    echo '' >> /root/.vnc/xstartup && \
+    echo '# Start D-Bus session' >> /root/.vnc/xstartup && \
+    echo 'if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then' >> /root/.vnc/xstartup && \
+    echo '    eval $(dbus-launch --sh-syntax --exit-with-session)' >> /root/.vnc/xstartup && \
+    echo 'fi' >> /root/.vnc/xstartup && \
+    echo '' >> /root/.vnc/xstartup && \
+    echo 'xrdb "$HOME/.Xresources"' >> /root/.vnc/xstartup && \
+    echo 'xsetroot -solid grey' >> /root/.vnc/xstartup && \
+    echo '' >> /root/.vnc/xstartup && \
+    echo '# Start LXQT desktop' >> /root/.vnc/xstartup && \
+    echo 'export XKL_XMODMAP_DISABLE=1' >> /root/.vnc/xstartup && \
+    echo 'unset SESSION_MANAGER' >> /root/.vnc/xstartup && \
+    echo '' >> /root/.vnc/xstartup && \
+    echo '/usr/bin/startlxqt &' >> /root/.vnc/xstartup && \
+    chmod +x /root/.vnc/xstartup
 
 # 配置 VNC 密码
 RUN echo "123456" | vncpasswd -f > /root/.vnc/passwd && \
