@@ -76,23 +76,25 @@ RUN if [ ! -f /etc/X11/Xwrapper.config ]; then \
 EXPOSE 5901 3389 6080
 
 # 启动脚本：同时启动 VNC 和 noVNC（以后台方式运行）
-RUN echo '#!/bin/sh\n\
-export USER=$(whoami)\n\
-\n\
-# 清理旧的 VNC 锁文件\n\
-rm -f /tmp/.X1-lock /tmp/.X11-unix/X1\n\
-\n\
-# 启动 VNC 服务器\n\
-vncserver :1 -geometry 1280x800 -depth 24\n\
-\n\
-# 等待 VNC 启动\n\
-sleep 2\n\
-\n\
-# 启动 websockify（noVNC 桥接）\n\
-websockify --web=/usr/share/novnc 6080 localhost:5901 &\n\
-\n\
-# 保持容器运行\n\
-tail -f /dev/null\n\
-' > /root/start-services.sh && chmod +x /root/start-services.sh
+RUN cat > /root/start-services.sh << 'EOF'
+#!/bin/sh
+export USER=$(whoami)
+
+# 清理旧的 VNC 锁文件
+rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+
+# 启动 VNC 服务器
+vncserver :1 -geometry 1280x800 -depth 24
+
+# 等待 VNC 启动
+sleep 2
+
+# 启动 websockify（noVNC 桥接）
+websockify --web=/usr/share/novnc 6080 localhost:5901 &
+
+# 保持容器运行
+tail -f /dev/null
+EOF
+RUN chmod +x /root/start-services.sh
 
 CMD ["/root/start-services.sh"]
