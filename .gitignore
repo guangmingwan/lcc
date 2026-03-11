@@ -1,39 +1,37 @@
-# 编译产物
+# Object files
 *.o
-*.a
-*.so
-*.out
+*.obj
+
+# Executables
+lvm2
+lvm
 *.exe
+*.out
 
-# 可执行文件
-lc
-cpp
+# Libraries
+*.a
+*.lib
 
-# 编译临时文件
-*.s
-*.i
+# Generated files
+config.mk
+test_fopen
+test_fopen.c
 
-# IDE 文件（Visual C++ / Dev-C++）
-*.ncb
-*.opt
-*.plg
-*.dsp
-*.dsw
-*.ncb
-*.idb
-*.pdb
-
-# 构建目录
-Release/
-Debug/
-build/
-
-# 测试文件
-*.lav
-
-# 备份文件
-*.bak
+# IDE/Editor
+.vscode/
+.idea/
+*.swp
+*.swo
 *~
 
-# 日志文件
+# OS
+.DS_Store
+Thumbs.db
+
+# Build directories
+build/
+bin/
+
+# Debug files
 *.log
+log.txt
