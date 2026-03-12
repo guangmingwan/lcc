@@ -5,7 +5,7 @@ typedef unsigned int u32;
 
 #include "comm_set.h"
 
-#define PIXEL_SIZE      2   //1»ò2¶¼¿ÉÒÔÊÔÊÔ, ¿´Ë­¿ì(´ÓÉúÃüÓÎÏ·¼äÏ¶Ä£Ê½¿´£¬16Î»Õæ²ÊÉ«Ä£Ê½±Èµ÷É«°åÄ£Ê½äÖÈ¾¿ì)
+#define PIXEL_SIZE      2   //1æˆ–2éƒ½å¯ä»¥è¯•è¯•, çœ‹è°å¿«(ä»ç”Ÿå‘½æ¸¸æˆé—´éš™æ¨¡å¼çœ‹ï¼Œ16ä½çœŸå½©è‰²æ¨¡å¼æ¯”è°ƒè‰²æ¿æ¨¡å¼æ¸²æŸ“å¿«)
 
 #if PIXEL_SIZE == 1
 #define PAL(n)          (n)
@@ -90,8 +90,8 @@ struct TASK
 	a32		string_ptr;
 };
 
-extern struct TASK task[]; //ÈÎÎñÕ»
-extern int task_lev; //ÈÎÎñ¼¶
+extern struct TASK task[]; //ä»»åŠ¡æ ˆ
+extern int task_lev; //ä»»åŠ¡çº§
 
 extern int need_refresh,refresh_mode;
 

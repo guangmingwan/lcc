@@ -5,8 +5,8 @@
 
 extern byte *lav_fonts;
 
-//»æÍ¼º¯ÊıÀ´Ô´ÓÚlvc
-//Ö§³Ö¼ôÇĞÇøÓò£¬Ö»ÔÚ¹æ¶¨ÇøÓòÄÚ»æÍ¼
+//ç»˜å›¾å‡½æ•°æ¥æºäºlvc
+//æ”¯æŒå‰ªåˆ‡åŒºåŸŸï¼Œåªåœ¨è§„å®šåŒºåŸŸå†…ç»˜å›¾
 
 extern const unsigned char font[];
 
@@ -235,7 +235,7 @@ static void vw_vline(VDC* dc, int x, int y0, int y1)
 }
 
 static void vw_hline(VDC* dc, int x0, int x1, int y)
-//µ÷ÓÃÇ°±ØĞëµ÷Õûy0,x0,x1µ½clipÇøÓòÊ¹ÆäÂú×ãx0<=x1
+//è°ƒç”¨å‰å¿…é¡»è°ƒæ•´y0,x0,x1åˆ°clipåŒºåŸŸä½¿å…¶æ»¡è¶³x0<=x1
 {
 	int width, broken_line;
 	unsigned int* p;
@@ -265,7 +265,7 @@ static void vw_hline(VDC* dc, int x0, int x1, int y)
 }
 
 static void vw_clearline(VDC* dc, int x0, int x1, int y)
-//µ÷ÓÃÇ°±ØĞëµ÷Õûy0,x0,x1µ½clipÇøÓòÊ¹ÆäÂú×ãx0<=x1
+//è°ƒç”¨å‰å¿…é¡»è°ƒæ•´y0,x0,x1åˆ°clipåŒºåŸŸä½¿å…¶æ»¡è¶³x0<=x1
 {
 	wmemset(&dc->mem[y * dc->width + x0], dc->bgcolor, x1 - x0 + 1);
 }
@@ -274,13 +274,13 @@ static void vw_hline_check(VDC* dc, int x0, int x1, int y)
 {
 	int t;
 
-	if (y<dc->clip.y0 || y>dc->clip.y1) return; //ÏßÔÚÇøÓòÍâ
+	if (y<dc->clip.y0 || y>dc->clip.y1) return; //çº¿åœ¨åŒºåŸŸå¤–
 	if (x0 > x1) {
 		t = x0;
 		x0 = x1;
 		x1 = t;
 	}
-	if (x0 > dc->clip.x1 || x1 < dc->clip.x0) return; //ÏßÔÚÇøÓòÍâ
+	if (x0 > dc->clip.x1 || x1 < dc->clip.x0) return; //çº¿åœ¨åŒºåŸŸå¤–
 	if (x0 < dc->clip.x0) x0 = dc->clip.x0;
 	if (x1 > dc->clip.x1) x1 = dc->clip.x1;
 	vw_hline(dc, x0, x1, y);

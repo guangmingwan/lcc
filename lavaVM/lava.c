@@ -107,10 +107,10 @@ const byte crc2[256]={
 	0x6e,0x7e,0x4e,0x5e,0x2e,0x3e,0xe,0x1e
 };
 
-byte *lPC; //lava³ÌĞòÖ¸Õë
+byte *lPC; //lavaç¨‹åºæŒ‡é’ˆ
 byte *VRam;//[0xc0000];//[65536];
-struct TASK task[/*16*/8]; //ÈÎÎñÕ»
-int task_lev; //ÈÎÎñ¼¶
+struct TASK task[/*16*/8]; //ä»»åŠ¡æ ˆ
+int task_lev; //ä»»åŠ¡çº§
 byte *lRam;
 byte eval_top;
 byte secret;
@@ -195,7 +195,7 @@ void make_negative()
 
 void set_sys_ram()
 {
-	TextBuffer=		0x1400; //¹ÊÒâÕâÑù£¬ÒÔ¼ìÑéÊÇ·ñµØÖ·Ïà¹Ø
+	TextBuffer=		0x1400; //æ•…æ„è¿™æ ·ï¼Œä»¥æ£€éªŒæ˜¯å¦åœ°å€ç›¸å…³
 	string_stack=	0x1c00;
 	eval_stack=		0x1b00;
 }
@@ -227,7 +227,7 @@ void lavReset()
 		set_sys_ram();
 		string_ptr=string_stack;
 	} else {
-		memset(&lRam[0x2000],0,0xe000); //Çå±äÁ¿Çø
+		memset(&lRam[0x2000],0,0xe000); //æ¸…å˜é‡åŒº
 		set_sys_ram();
 		string_ptr=string_stack;
 	}
@@ -282,7 +282,7 @@ void lavReset()
 	make_negative();
 }
 
-//µÈ´ıËùÓĞ°´¼üÊÍ·Å
+//ç­‰å¾…æ‰€æœ‰æŒ‰é”®é‡Šæ”¾
 static void wait_no_key()
 {
 	int i,t;
@@ -303,14 +303,14 @@ void c_exit()
 	int force;
 
 	if (NEED_REFRESH_ANY && task_lev) {
-		//ÈÎÎñÇĞ»»¿ÉÄÜ»á¸Ä±äµ÷É«°å£¬ËùÒÔÓ¦¸Ã°Ñ¾ÉµÄÍ¼ÏñÊı¾İË¢ÆÁ
+		//ä»»åŠ¡åˆ‡æ¢å¯èƒ½ä¼šæ”¹å˜è°ƒè‰²æ¿ï¼Œæ‰€ä»¥åº”è¯¥æŠŠæ—§çš„å›¾åƒæ•°æ®åˆ·å±
 		HardwareRefresh();
 	}
 	get_val();
 	ret_val=a1;
 	wait_no_key();
 	if (task_lev) {
-		c_closeall(); //¹Ø±Õµ±Ç°ÈÎÎñËùÓĞ´ò¿ªµÄÎÄ¼ş
+		c_closeall(); //å…³é—­å½“å‰ä»»åŠ¡æ‰€æœ‰æ‰“å¼€çš„æ–‡ä»¶
 		free(pLAVA);
 		task_lev--;
 		lPC=task[task_lev].lPC;
@@ -359,7 +359,7 @@ void bad_exit()
 
 void div0_err()
 {
-	ramuses=0; //È·±£ÎŞ·¨Í¨¹ıÈÏÖ¤
+	ramuses=0; //ç¡®ä¿æ— æ³•é€šè¿‡è®¤è¯
 	bad_exit();
 }
 
@@ -616,10 +616,10 @@ void push_lvlong()
 void push_gchar()
 {
 	a32 t;
-	// ×¢Òâ£ºÏÂÁ½¾ä´úÂë²»¿ÉºÏ²¢ÎªlRam[eval_stack+eval_top++]=lRamRead(get_gaddr())
-	// ÒòÎªget_gaddr()»á¸Ä±äeval_top£¬¶øµÈÊ½×ó±ßÓÃµ½ÁËeval_top
-	// ÓÉÓÚnds±àÒëÆ÷µÄ²»Ç¡µ±ÓÅ»¯£¬»áÊ¹µÃeval_top×îÖÕ±ÈÔ¤ÏëÖµ¶à4£¬´Ó¶øÔì³ÉÔËËãÕ»²»Æ½ºâ
-	// µ«ÊÇ£¬ÔÚgbaÉÏ±àÒëÈ´ÊÇÕıÈ·µÄ£¬vcÉÏÒ²ÕıÈ·
+	// æ³¨æ„ï¼šä¸‹ä¸¤å¥ä»£ç ä¸å¯åˆå¹¶ä¸ºlRam[eval_stack+eval_top++]=lRamRead(get_gaddr())
+	// å› ä¸ºget_gaddr()ä¼šæ”¹å˜eval_topï¼Œè€Œç­‰å¼å·¦è¾¹ç”¨åˆ°äº†eval_top
+	// ç”±äºndsç¼–è¯‘å™¨çš„ä¸æ°å½“ä¼˜åŒ–ï¼Œä¼šä½¿å¾—eval_topæœ€ç»ˆæ¯”é¢„æƒ³å€¼å¤š4ï¼Œä»è€Œé€ æˆè¿ç®—æ ˆä¸å¹³è¡¡
+	// ä½†æ˜¯ï¼Œåœ¨gbaä¸Šç¼–è¯‘å´æ˜¯æ­£ç¡®çš„ï¼Œvcä¸Šä¹Ÿæ­£ç¡®
 	t=get_gaddr();
 	lRam[eval_stack+eval_top++]=lRamRead(t);
 	lRam[eval_stack+eval_top++]=0;
@@ -819,27 +819,27 @@ void push_text()
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
-	ramuses=0; //È·±£ÎŞ·¨Í¨¹ıÈÏÖ¤
+	ramuses=0; //ç¡®ä¿æ— æ³•é€šè¿‡è®¤è¯
 	bad_exit();
 }
 
-void push_graph() //·µ»Ø0±íÊ¾²»Ö§³Ö_GRAPH
+void push_graph() //è¿”å›0è¡¨ç¤ºä¸æ”¯æŒ_GRAPH
 {
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
-	ramuses=0; //È·±£ÎŞ·¨Í¨¹ıÈÏÖ¤
+	ramuses=0; //ç¡®ä¿æ— æ³•é€šè¿‡è®¤è¯
 	bad_exit();
 }
 
-void push_gbuf() //·µ»Ø0±íÊ¾²»Ö§³Ö_GBUF
+void push_gbuf() //è¿”å›0è¡¨ç¤ºä¸æ”¯æŒ_GBUF
 {
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
-	ramuses=0; //È·±£ÎŞ·¨Í¨¹ıÈÏÖ¤
+	ramuses=0; //ç¡®ä¿æ— æ³•é€šè¿‡è®¤è¯
 	bad_exit();
 }
 
@@ -856,7 +856,7 @@ void inc_dec_com()
 	get_val2();
 	if (RamBits>16) {
 		t=(a3>>24)&0x7f;
-		if (a3&0x80000000) a3+=local_bp; //???ÓĞ¿ÉÄÜÔ½½ç£¬µ«Ò²¿ÉÒÔ²»¼ìÑé
+		if (a3&0x80000000) a3+=local_bp; //???æœ‰å¯èƒ½è¶Šç•Œï¼Œä½†ä¹Ÿå¯ä»¥ä¸æ£€éªŒ
 		a3&=0xffffff;
 		if (t==1) a1=lRamRead(a3);
 		else if (t==2) a1=lRamRead2(a3);
@@ -864,7 +864,7 @@ void inc_dec_com()
 		a3|=t<<24;
 	} else {
 		t=(a3>>16)&0x7f;
-		if (a3&0x800000) a3+=local_bp; //???ÓĞ¿ÉÄÜÔ½½ç£¬µ«Ò²¿ÉÒÔ²»¼ìÑé
+		if (a3&0x800000) a3+=local_bp; //???æœ‰å¯èƒ½è¶Šç•Œï¼Œä½†ä¹Ÿå¯ä»¥ä¸æ£€éªŒ
 		a3&=0xffff;
 		if (t==1) a1=lRamRead(a3);
 		else if (t==2) a1=lRamRead2(a3);
@@ -1115,11 +1115,11 @@ void c_let()
 	long t,t1;
 	get_vals();
 	if (RamBits>16) {
-		if (a1&0x80000000) t1=(a1+local_bp)&0xffffff; //???ÓĞ¿ÉÄÜÔ½½ç£¬µ«Ò²¿ÉÒÔ²»¼ìÑé
+		if (a1&0x80000000) t1=(a1+local_bp)&0xffffff; //???æœ‰å¯èƒ½è¶Šç•Œï¼Œä½†ä¹Ÿå¯ä»¥ä¸æ£€éªŒ
 		else t1=a1&0xffffff;
 		t=(a1>>24)&0x7f;
 	} else {
-		if (a1&0x800000) t1=(a1+local_bp)&0xffff; //???ÓĞ¿ÉÄÜÔ½½ç£¬µ«Ò²¿ÉÒÔ²»¼ìÑé
+		if (a1&0x800000) t1=(a1+local_bp)&0xffff; //???æœ‰å¯èƒ½è¶Šç•Œï¼Œä½†ä¹Ÿå¯ä»¥ä¸æ£€éªŒ
 		else t1=a1&0xffff;
 		t=(a1>>16)&0x7f;
 	}
@@ -1166,7 +1166,7 @@ void c_iptr()
 		a1&=0xffff;
 	a1=lRamRead(a1)+(lRamRead(a1+1)<<8);
 	a1&=0xffff;
-	if (a1&0x8000) a1|=0xffff0000; //¸ºÊı
+	if (a1&0x8000) a1|=0xffff0000; //è´Ÿæ•°
 	put_val();
 }
 
@@ -1224,7 +1224,7 @@ void c_jmp()
 	t+=getcode()<<8;
 	t+=getcode()<<16;
 	if (NEED_REFRESH_SYN_DELAY && pLAVA+t<lPC) {
-		//ÍùÇ°Ìø£¬Ò»°ãÊÇÔÚÒ»¸öÑ­»·ÖĞÍê³ÉÒ»´ÎÑ­»·£¬ÕâÊ±ºòÈç¹ûÓĞÍ¼ÏñÎ´Ë¢ÆÁ£¬ÔòĞèÒªÖ´ĞĞ
+		//å¾€å‰è·³ï¼Œä¸€èˆ¬æ˜¯åœ¨ä¸€ä¸ªå¾ªç¯ä¸­å®Œæˆä¸€æ¬¡å¾ªç¯ï¼Œè¿™æ—¶å€™å¦‚æœæœ‰å›¾åƒæœªåˆ·å±ï¼Œåˆ™éœ€è¦æ‰§è¡Œ
 		HardwareRefresh();
 	}
 	lPC=pLAVA+t;
@@ -1260,7 +1260,7 @@ void set_sp()
 	local_sp=getcode();
 	local_sp+=getcode()<<8;
 	if (RamBits>16) local_sp+=getcode()<<16;
-	//if (local_sp&3) local_sp+=4-(local_sp&3); //Áî¶ÑÕ»¿ªÊ¼ÓÚ4×Ö½Ú±ß½ç
+	//if (local_sp&3) local_sp+=4-(local_sp&3); //ä»¤å †æ ˆå¼€å§‹äº4å­—èŠ‚è¾¹ç•Œ
 }
 
 void c_call()
@@ -1293,7 +1293,7 @@ void add_bp()
 	t+=getcode()<<8;
 	if (RamBits>16) t+=getcode()<<16;
 	local_sp=local_bp+(t&0xffffff);
-	//if (local_sp&3) local_sp+=4-(local_sp&3); //Áî¶ÑÕ»¿ªÊ¼ÓÚ4×Ö½Ú±ß½ç
+	//if (local_sp&3) local_sp+=4-(local_sp&3); //ä»¤å †æ ˆå¼€å§‹äº4å­—èŠ‚è¾¹ç•Œ
 	t=getcode()*4;
 	if (t) {
 		eval_top-=(word)t;
@@ -1711,7 +1711,7 @@ void ByteAddr()
 
 void put_dot()
 {
-	if (xx>=ScreenWidth) return; //ÔÚpc¶ËÔÊĞí²Ù×÷×î×óÁĞ£¬±Ï¾¹²»ÊÇËùÓĞLCD¶¼´øICONµÄ
+	if (xx>=ScreenWidth) return; //åœ¨pcç«¯å…è®¸æ“ä½œæœ€å·¦åˆ—ï¼Œæ¯•ç«Ÿä¸æ˜¯æ‰€æœ‰LCDéƒ½å¸¦ICONçš„
 	if (yy>=ScreenHeight) return;
 	ByteAddr();
 	if (graph_mode==1) {
@@ -1786,15 +1786,15 @@ static void write81(word x,word y,word width,word height,byte *data)
 		
 	if (y>=ScreenHeight) {
 		temp=0x10000-y;
-		if (height<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+		if (height<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 		height-=temp;
 		td+=temp*widths;
 		y=0;
 	}
-	if (y+height>ScreenHeight) height=ScreenHeight-y; //¼ôÈ¥³öµ×ÆÁ²¿·Ö
+	if (y+height>ScreenHeight) height=ScreenHeight-y; //å‰ªå»å‡ºåº•å±éƒ¨åˆ†
 	if (x_bak>=ScreenWidth) {
 		temp=0x10000-x_bak;
-		if (width<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+		if (width<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 		width-=temp;
 		td+=temp;
 		x_bak=0;
@@ -1839,15 +1839,15 @@ static void write86(word x,word y,word width,word height,byte *data)
 		
 	if (y>=ScreenHeight) {
 		temp=0x10000-y;
-		if (height<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+		if (height<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 		height-=temp;
 		td+=temp*widths;
 		y=0;
 	}
-	if (y+height>ScreenHeight) height=ScreenHeight-y; //¼ôÈ¥³öµ×ÆÁ²¿·Ö
+	if (y+height>ScreenHeight) height=ScreenHeight-y; //å‰ªå»å‡ºåº•å±éƒ¨åˆ†
 	if (x_bak>=ScreenWidth) {
 		temp=0x10000-x_bak;
-		if (width<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+		if (width<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 		width-=temp;
 		td+=temp;
 		x_bak=0;
@@ -1898,15 +1898,15 @@ static void write8(word x,word y,word width,word height,byte *data)
 		
 	if (y>=ScreenHeight) {
 		temp=0x10000-y;
-		if (height<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+		if (height<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 		height-=temp;
 		td+=temp*widths;
 		y=0;
 	}
-	if (y+height>ScreenHeight) height=ScreenHeight-y; //¼ôÈ¥³öµ×ÆÁ²¿·Ö
+	if (y+height>ScreenHeight) height=ScreenHeight-y; //å‰ªå»å‡ºåº•å±éƒ¨åˆ†
 	if (x_bak>=ScreenWidth) {
 		temp=0x10000-x_bak;
-		if (width<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+		if (width<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 		width-=temp;
 		td+=temp;
 		x_bak=0;
@@ -2024,15 +2024,15 @@ void write_comm(word x,word y,word width,word height,byte *data)
 
 		if (y>=ScreenHeight) {
 			temp=0x10000-y;
-			if (height<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+			if (height<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 			height-=temp;
 			td+=temp*widths;
 			y=0;
 		}
-		if (y+height>ScreenHeight) height=ScreenHeight-y; //¼ôÈ¥³öµ×ÆÁ²¿·Ö
+		if (y+height>ScreenHeight) height=ScreenHeight-y; //å‰ªå»å‡ºåº•å±éƒ¨åˆ†
 		if (x_bak>=ScreenWidth) {
 			temp=0x10000-x_bak;
-			if (width<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+			if (width<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 			width-=temp;
 			td+=temp>>3;
 			if (temp&7) {
@@ -2155,15 +2155,15 @@ void write_comm(word x,word y,word width,word height,byte *data)
 			
 		if (y>=ScreenHeight) {
 			temp=0x10000-y;
-			if (height<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+			if (height<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 			height-=temp;
 			td+=temp*widths;
 			y=0;
 		}
-		if (y+height>ScreenHeight) height=ScreenHeight-y; //¼ôÈ¥³öµ×ÆÁ²¿·Ö
+		if (y+height>ScreenHeight) height=ScreenHeight-y; //å‰ªå»å‡ºåº•å±éƒ¨åˆ†
 		if (x_bak>=ScreenWidth) {
 			temp=0x10000-x_bak;
-			if (width<=temp) return; //È«ÔÚ»­ÃæÍâ£¬²»ĞèÒª»­
+			if (width<=temp) return; //å…¨åœ¨ç”»é¢å¤–ï¼Œä¸éœ€è¦ç”»
 			width-=temp;
 			td+=temp>>1;
 			if (temp&1) {
@@ -2538,7 +2538,7 @@ void vline()
 }
 
 void hline() 
-//µ÷ÓÃÇ°±ØĞëµ÷ÕûY0,x0,x1Ê¹ÆäÂú×ã£º
+//è°ƒç”¨å‰å¿…é¡»è°ƒæ•´Y0,x0,x1ä½¿å…¶æ»¡è¶³ï¼š
 //Y0<ScreenHeight x0<ScreenWidth x1<ScreenWidth x0<=x1
 {
 	word width;
@@ -2620,13 +2620,13 @@ int block_check()
 int hline_check()
 {
 	word t;
-	if (Y0>=ScreenHeight) return 0; //ÏßÔÚÆÁÄ»Íâ
+	if (Y0>=ScreenHeight) return 0; //çº¿åœ¨å±å¹•å¤–
 	if (x0>x1) {
 		t=x0;
 		x0=x1;
 		x1=t;
 	}
-	if (x0>=ScreenWidth) return 0; //ÏßÔÚÆÁÄ»Íâ
+	if (x0>=ScreenWidth) return 0; //çº¿åœ¨å±å¹•å¤–
 	if (x1>=ScreenWidth) x1=ScreenWidth-1;
 	return 1;
 }
@@ -2685,7 +2685,7 @@ void cout(byte c)
 	}
 }
 
-void update_lcd_small() //Test Ã»ÓĞ¿¼ÂÇ·´ÏÔ
+void update_lcd_small() //Test æ²¡æœ‰è€ƒè™‘åæ˜¾
 {
 	byte c,c2;
 	unsigned long mask;
@@ -2723,7 +2723,7 @@ void update_lcd_small() //Test Ã»ÓĞ¿¼ÂÇ·´ÏÔ
 	}
 }
 
-void update_lcd_large() //Test Ã»ÓĞ¿¼ÂÇ·´ÏÔ
+void update_lcd_large() //Test æ²¡æœ‰è€ƒè™‘åæ˜¾
 {
 	byte c,c2;
 	unsigned long mask;
@@ -2816,7 +2816,7 @@ void printfloat()
 	for (i=0;;i++) {
 		if (num[i]=='e' && i) flag=1;
 		if (flag) flag++;
-		if (flag==4) continue; //×ª»»x.xxxxxe+0yyÎªx.xxxxxe+yy
+		if (flag==4) continue; //è½¬æ¢x.xxxxxe+0yyä¸ºx.xxxxxe+yy
 		if (num[i]) cout(num[i]);
 		else break;
 	}
@@ -3650,7 +3650,7 @@ void c_sprintf()
 				for (i=0;;i++) {
 					if (num[i]=='e' && i) flag=1;
 					if (flag) flag++;
-					if (flag==4) continue; //×ª»»x.xxxxxe+0yyÎªx.xxxxxe+yy
+					if (flag==4) continue; //è½¬æ¢x.xxxxxe+0yyä¸ºx.xxxxxe+yy
 					if (num[i]) lRamWrite(str1++,num[i]);
 					else break;
 				}
@@ -3842,23 +3842,23 @@ void c_getblock()
 	if (graph_mode==1)
 		width=(word)a1>>3;
 	else if (graph_mode==4)
-		width=(word)(a1&0xfff8)>>1; //Ê¹¿í¶ÈÊÇ8µÄÕûÊı±¶
+		width=(word)(a1&0xfff8)>>1; //ä½¿å®½åº¦æ˜¯8çš„æ•´æ•°å€
 	else
 		width=(word)a1;
 	get_val();
 	yy=(word)a1;
 	if (yy >= ScreenHeight) {
 		temp = 0x10000 - yy;
-		if (height <= temp) return; //È«ÔÚ»­ÃæÍâ
+		if (height <= temp) return; //å…¨åœ¨ç”»é¢å¤–
 		height -= temp;
 		a3 += temp * width;
 		yy = 0;
 	}
 	get_val();
 	if (graph_mode==8) xx=(word)a1;
-	else xx=(word)(a1&0xfff8); //Ê¹xxÊÇ8µÄÕûÊı±¶
+	else xx=(word)(a1&0xfff8); //ä½¿xxæ˜¯8çš„æ•´æ•°å€
 	if (xx >= LCD_WIDTH) return;
-	if (width==0 || height==0) return; //Èİ´í
+	if (width==0 || height==0) return; //å®¹é”™
 	ByteAddr();
 	if (RamBits>16) a3&=0xffffff;
 	else a3&=0xffff;
@@ -3943,7 +3943,7 @@ void c_setgraphmode()
 	if (a1==1 || a1==4 || a1==8) {
 		if (graph_mode!=(word)a1) {
 			if (NEED_REFRESH_ANY) {
-				//»»µ÷É«°å±ØĞëË¢ÆÁ£¬·ñÔò¾ÉÊı¾İ+ĞÂµ÷É«°å»áÉÁÆÁ
+				//æ¢è°ƒè‰²æ¿å¿…é¡»åˆ·å±ï¼Œå¦åˆ™æ—§æ•°æ®+æ–°è°ƒè‰²æ¿ä¼šé—ªå±
 				HardwareRefresh();
 			}
 			if (a1==4) {bgcolor=0;fgcolor=15;}
@@ -4083,7 +4083,7 @@ void c_getchar()
 		HardwareRefresh();
 	}
 	while (lav_key<128) {
-		//µÈ¼üÊ±°´ÏÂÁËÏñËØ¼äÏ¶ÇĞ»»¼üÒ²Ó¦¸ÃÖØĞÂË¢ÆÁ
+		//ç­‰é”®æ—¶æŒ‰ä¸‹äº†åƒç´ é—´éš™åˆ‡æ¢é”®ä¹Ÿåº”è¯¥é‡æ–°åˆ·å±
 		if (NEED_REFRESH_SYN_DELAY) {
 			HardwareRefresh();
 		}
@@ -4226,7 +4226,7 @@ void c_exec()
 	get_val2();
 	get_exe_name();
 	a1=-1;
-	if (!FileName[0] || (task_lev==0 && RamBits==16)) { //16Î»Ğ¡RAMÎŞ·¨¼ÓÔØÖ´ĞĞlav³ÌĞò
+	if (!FileName[0] || (task_lev==0 && RamBits==16)) { //16ä½å°RAMæ— æ³•åŠ è½½æ‰§è¡Œlavç¨‹åº
 		put_val();
 		return;
 	}

@@ -5,7 +5,7 @@
 #define MY_LOCAL_RAM	0x000000 //240*160
 
 extern byte *lav_fonts;
-extern int ScreenWidth,ScreenHeight; //¿É±äµÄÆÁÄ»¿í¸ß
+extern int ScreenWidth,ScreenHeight; //å¯å˜çš„å±å¹•å®½é«˜
 extern volatile byte lav_key;
 extern volatile byte cur_keyb[128];
 extern char CD[I_MAX_PATH];

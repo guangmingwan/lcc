@@ -38,7 +38,7 @@ void Adjust_Window(int width,int height,int force);
 byte *lav_fonts;
 static unsigned int vk = 0xffff;
 
-//local_ramºÍlavax_ram±ØĞë4×Ö½Ú¶ÔÆë£¬·ñÔòÔÚarmÉÏ¿ÉÄÜÅÜ±ÀÀ£
+//local_ramå’Œlavax_ramå¿…é¡»4å­—èŠ‚å¯¹é½ï¼Œå¦åˆ™åœ¨armä¸Šå¯èƒ½è·‘å´©æºƒ
 static u32 local_ram[LCD_WIDTH*LCD_HEIGHT/4];
 static u32 lavax_ram[MY_DATA_SIZE/4]; //1MB
 
@@ -192,7 +192,7 @@ void SetSysHeight(int h)
 #include <dirent.h>
 #include <linux/limits.h>
 
-// ²éÕÒÄ¿Â¼ÖĞµÚÒ»¸ö.lavÎÄ¼ş
+// æŸ¥æ‰¾ç›®å½•ä¸­ç¬¬ä¸€ä¸ª.lavæ–‡ä»¶
 static int findFirstLavFile(char* out, const char* dirPath)
 {
 	DIR* d;
@@ -205,14 +205,14 @@ static int findFirstLavFile(char* out, const char* dirPath)
 	if (!d) return 0;
 
 	while ((ent = readdir(d)) != NULL) {
-		// Ìø¹ıÒş²ØÎÄ¼şºÍµ±Ç°/ÉÏ¼¶Ä¿Â¼
+		// è·³è¿‡éšè—æ–‡ä»¶å’Œå½“å‰/ä¸Šçº§ç›®å½•
 		if (ent->d_name[0] == '.') continue;
 
-		// ¼ì²éÊÇ·ñÊÇ.lavÎÄ¼ş
+		// æ£€æŸ¥æ˜¯å¦æ˜¯.lavæ–‡ä»¶
 		char* ext = strrchr(ent->d_name, '.');
 		if (ext && strcmp(ext, ".lav") == 0) {
 			snprintf(path, sizeof(path), "%s/%s", dirPath, ent->d_name);
-			// È·±£ÊÇÆÕÍ¨ÎÄ¼ş
+			// ç¡®ä¿æ˜¯æ™®é€šæ–‡ä»¶
 			if (stat(path, &st) == 0 && (st.st_mode & S_IFREG)) {
 				strcpy(out, path);
 				found = 1;
@@ -263,7 +263,7 @@ static int findDir(char* out,char* path,char* dir,int lev,int max_lev)
 #define PATH_MAX 260
 static int findFirstLavFile(char* out, const char* dirPath)
 {
-	// Windows°æ±¾Ôİ²»Ö§³ÖÄ¿Â¼²ÎÊı
+	// Windowsç‰ˆæœ¬æš‚ä¸æ”¯æŒç›®å½•å‚æ•°
 	return 0;
 }
 #endif
@@ -346,7 +346,7 @@ static byte *LavOpen(FILE *fp)
 	return lav;
 }
 
-// Ö±½ÓÓÃUTF-8Â·¾¶´ò¿ªÎÄ¼ş£¨ÓÃÓÚÃüÁîĞĞ²ÎÊı£©
+// ç›´æ¥ç”¨UTF-8è·¯å¾„æ‰“å¼€æ–‡ä»¶ï¼ˆç”¨äºå‘½ä»¤è¡Œå‚æ•°ï¼‰
 byte *TaskOpenUtf8(char *fname)
 {
 	FILE *fp;
@@ -391,16 +391,16 @@ byte *TaskOpen(char *fname)
 	}
 }
 
-// È«¾Ö±äÁ¿£º±£´æÃüÁîĞĞ´«ÈëµÄ.lavÎÄ¼şÂ·¾¶
+// å…¨å±€å˜é‡ï¼šä¿å­˜å‘½ä»¤è¡Œä¼ å…¥çš„.lavæ–‡ä»¶è·¯å¾„
 static char lavFilePath[260] = "";
 
 byte *shell_init()
 {
-	filesys_init(); //ÎÄ¼şÏµÍ³³õÊ¼»¯
+	filesys_init(); //æ–‡ä»¶ç³»ç»Ÿåˆå§‹åŒ–
 	lRam=VRam;
 	task_lev=0;
 
-	// Èç¹ûÃüÁîĞĞÖ¸¶¨ÁË.lavÎÄ¼şÂ·¾¶£¨UTF-8±àÂë£¬Ö±½Ó´ò¿ª£©
+	// å¦‚æœå‘½ä»¤è¡ŒæŒ‡å®šäº†.lavæ–‡ä»¶è·¯å¾„ï¼ˆUTF-8ç¼–ç ï¼Œç›´æ¥æ‰“å¼€ï¼‰
 	if (lavFilePath[0] != '\0') {
 		return TaskOpenUtf8(lavFilePath);
 	}
@@ -488,7 +488,7 @@ void initSDL()
 
 #ifdef _WIN32
 	{
-		// »ñÈ¡×ÀÃæ·Ö±æÂÊ
+		// è·å–æ¡Œé¢åˆ†è¾¨ç‡
 		SDL_DisplayMode dm;
 		int desktopWidth = 0, desktopHeight = 0;
 		if (SDL_GetDesktopDisplayMode(0, &dm) == 0) {
@@ -496,15 +496,15 @@ void initSDL()
 			desktopHeight = dm.h;
 		}
 
-		// Èç¹û¿í>1024»ò¸ß>600£¬Ê¹ÓÃ640x480´°¿ÚÄ£Ê½
+		// å¦‚æœå®½>1024æˆ–é«˜>600ï¼Œä½¿ç”¨640x480çª—å£æ¨¡å¼
 		if (desktopWidth > 1024 || desktopHeight > 600) {
 			windowWidth = 640;
 			windowHeight = 480;
 			sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight, SDL_WINDOW_OPENGL);
 		}
 		else {
-			// ·ñÔòÈ«ÆÁÄ£Ê½
-			FreeConsole(); //È«ÆÁ×´Ì¬¹Ø±Õ¿ØÖÆÌ¨
+			// å¦åˆ™å…¨å±æ¨¡å¼
+			FreeConsole(); //å…¨å±çŠ¶æ€å…³é—­æ§åˆ¶å°
 			windowWidth = 0;
 			windowHeight = 0;
 			sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight, SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_OPENGL);
@@ -513,7 +513,7 @@ void initSDL()
 		}
 	}
 #else
-	// »ñÈ¡×ÀÃæ·Ö±æÂÊ
+	// è·å–æ¡Œé¢åˆ†è¾¨ç‡
 	{
 		SDL_DisplayMode dm;
 		int desktopWidth = 0, desktopHeight = 0;
@@ -523,7 +523,7 @@ void initSDL()
 		}
 		mylog("Desktop size %d x %d\n", desktopWidth, desktopHeight);
 
-		// Èç¹û¿í>1024»ò¸ß>600£¬Ê¹ÓÃ640x480´°¿ÚÄ£Ê½
+		// å¦‚æœå®½>1024æˆ–é«˜>600ï¼Œä½¿ç”¨640x480çª—å£æ¨¡å¼
 		if (desktopWidth > 1024 || desktopHeight > 600) {
 			windowWidth = 640;
 			windowHeight = 480;
@@ -531,7 +531,7 @@ void initSDL()
 			mylog("Window mode: %d x %d\n", windowWidth, windowHeight);
 		}
 		else {
-			// ·ñÔòÈ«ÆÁÄ£Ê½
+			// å¦åˆ™å…¨å±æ¨¡å¼
 			windowWidth = 0;
 			windowHeight = 0;
 			sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight, SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_OPENGL);
@@ -869,7 +869,7 @@ void HardwareRefresh()
 	srcrect.w = sw;
 	srcrect.h = sh;
 #if 0
-	//ÕûÊı·Å´ó
+	//æ•´æ•°æ”¾å¤§
 	sx = windowWidth / sw;
 	sy = windowHeight / sh;
 	if (sx > sy) {
@@ -899,7 +899,7 @@ void HardwareRefresh()
 	}
 	SDL_DestroyTexture(sdlTexture);
 	/*if (!gGameController) {
-	    //Ã»ÓĞÊÖ±ú¾Í²ÅÏÔÊ¾ĞéÄâÊÖ±ú
+	    //æ²¡æœ‰æ‰‹æŸ„å°±æ‰æ˜¾ç¤ºè™šæ‹Ÿæ‰‹æŸ„
         gui_render(sdlRenderer);
 	}*/
 	SDL_RenderPresent(sdlRenderer);
@@ -951,7 +951,7 @@ void sdlLoop()
             case SDL_FINGERUP:
 				mylog("touch!\n");
                 /*if (gGameController) {
-                    //ÓĞÊÖ±ú¾Í²»´¦ÀíĞéÄâÊÖ±ú
+                    //æœ‰æ‰‹æŸ„å°±ä¸å¤„ç†è™šæ‹Ÿæ‰‹æŸ„
                     break;
                 }
                 if (!gScreenSurfaceFull) {
@@ -982,7 +982,7 @@ void sdlLoop()
 			}
 		}
 		if ((vk & (NDS_SELECT | NDS_START)) == 0) {
-			//SELECTºÍSTARTÍ¬°´ÏÂ£¬Ç¿ÖÆÍË³ö
+			//SELECTå’ŒSTARTåŒæŒ‰ä¸‹ï¼Œå¼ºåˆ¶é€€å‡º
 			quit = 1;
 		}
 		SetGamePad(vk);
@@ -1065,7 +1065,7 @@ int main(int argc, char* args[])
     }
 #endif
 
-	// ½âÎöÃüÁîĞĞ²ÎÊı£ºÈç¹û´«ÈëÁË.lavÎÄ¼ş»òÄ¿Â¼
+	// è§£æå‘½ä»¤è¡Œå‚æ•°ï¼šå¦‚æœä¼ å…¥äº†.lavæ–‡ä»¶æˆ–ç›®å½•
 	if (argc > 1) {
 		const char* arg = args[1];
 		if (strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) {
@@ -1078,7 +1078,7 @@ int main(int argc, char* args[])
 			printf("  %s                    # Open default shell\n", args[0]);
 			return 0;
 		}
-		// ÏÈ×ª»»Îª¾ø¶ÔÂ·¾¶£¬ÒòÎªºóÃæ initWorkDir() »áÇĞ»»¹¤×÷Ä¿Â¼
+		// å…ˆè½¬æ¢ä¸ºç»å¯¹è·¯å¾„ï¼Œå› ä¸ºåé¢ initWorkDir() ä¼šåˆ‡æ¢å·¥ä½œç›®å½•
 		if (arg[0] != '/') {
 			char cwd[PATH_MAX];
 			if (getcwd(cwd, sizeof(cwd)) != NULL) {
@@ -1089,12 +1089,12 @@ int main(int argc, char* args[])
 		}
 		if (stat(arg, &st) == 0) {
 			if (st.st_mode & S_IFDIR) {
-				// ÊÇÄ¿Â¼£¬²éÕÒµÚÒ»¸ö.lavÎÄ¼ş
+				// æ˜¯ç›®å½•ï¼ŒæŸ¥æ‰¾ç¬¬ä¸€ä¸ª.lavæ–‡ä»¶
 				if (!findFirstLavFile(lavFilePath, arg)) {
 					mylog("No .lav file found in directory: %s\n", arg);
 				}
 			} else if (st.st_mode & S_IFREG) {
-				// ÊÇÎÄ¼ş£¬¼ì²éÊÇ·ñÊÇ.lavÎÄ¼ş
+				// æ˜¯æ–‡ä»¶ï¼Œæ£€æŸ¥æ˜¯å¦æ˜¯.lavæ–‡ä»¶
 				const char* ext = strrchr(arg, '.');
 				if (ext && strcmp(ext, ".lav") == 0) {
 					strcpy(lavFilePath, arg);
@@ -1131,7 +1131,7 @@ int main(int argc, char* args[])
 
 	SDL_CreateThread(runVm, NULL, NULL);
 	sdlLoop();
-	//³õÊ¼»¯Ê±ÒÑµ÷ÓÃatexit(SDL_Quit)£¬Ã»±ØÒªÔÙµ÷SDL_Quit()£¬·ñÔò¿ÉÄÜ»áÔì³É¶ş´Îµ÷ÓÃSDL_Quit¶øÒıÆğmiyoo miniv4Òì³£
+	//åˆå§‹åŒ–æ—¶å·²è°ƒç”¨atexit(SDL_Quit)ï¼Œæ²¡å¿…è¦å†è°ƒSDL_Quit()ï¼Œå¦åˆ™å¯èƒ½ä¼šé€ æˆäºŒæ¬¡è°ƒç”¨SDL_Quitè€Œå¼•èµ·miyoo miniv4å¼‚å¸¸
     //SDL_Quit();
 	//exit(0);
 
