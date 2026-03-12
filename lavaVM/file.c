@@ -22,8 +22,8 @@ FILE *fhandle[MAX_OPEN_FILE];
 byte ftask[MAX_OPEN_FILE];
 
 char FileName[I_MAX_PATH];
-char CD[I_MAX_PATH]; //���⵱ǰ·��(��β����'/'),RootPath��CD���ӳ�ΪĿ�������ʵ·��
-char RootPath[I_MAX_PATH]; //Lvc����ĸ�Ŀ¼(��β��'/')
+char CD[I_MAX_PATH]; // Current directory (no trailing '/'), concatenated with RootPath for actual path
+char RootPath[I_MAX_PATH]; // Lvc program root directory (with trailing '/')
 char HomePath[I_MAX_PATH];
 char SharePath[I_MAX_PATH];
 char MePath[I_MAX_PATH];
@@ -123,7 +123,7 @@ void SetLavRoot(char *lav)
 {
 	char *p;
 	if (strstr(lav,ProgramRoot)==lav) {
-		//��PROGRAMĿ¼����ɳ�䱣��
+
 		p=strrchr(lav,'/');
 		if (p) {
 			*p=0;
@@ -150,7 +150,7 @@ static void my_cdup(char *dirname)
 	int i;
 	
 	i=strlen(dirname)-1;
-	if (i>=0 && dirname[i]=='/') i--; //����ĩβ��'/'
+				// Remove trailing '/'
 	while (i>=0) {
 		if (dirname[i]=='/') {
 			dirname[i+1]=0;
@@ -166,7 +166,7 @@ static void true_name_0(char *src,char *obj,char *root)
 	char c;
 
 	strcpy(obj,root);
-	if (strlcat(obj,src,I_MAX_PATH)>=I_MAX_PATH) { //��ֹ�������������
+		if (strlcat(obj,src,I_MAX_PATH)>=I_MAX_PATH) { // Prevent buffer overflow
 		obj[0]=0;
 		return;
 	}
@@ -221,7 +221,7 @@ static int my_pathformat(char *dirname,char *tempcd)
 				} else return 1;		
 			} else return 1;
 		} else if (c=='/') {
-			if (flag==0) tempcd[j++]=c; //���Զ����'/'
+				if (flag==0) tempcd[j++]=c; // Auto add '/'
 			flag=1;
 		} else if (c==':' || c=='\\') {
 			return 1;
@@ -230,7 +230,7 @@ static int my_pathformat(char *dirname,char *tempcd)
 			flag=0;
 		}
 	}
-	if (j>=I_MAX_PATH) //��ֹ�������������
+	if (j>=I_MAX_PATH) // Prevent buffer overflow
 		return 1;
 	if (j>0 && tempcd[j-1]=='/') j--;
 	tempcd[j]=0;
@@ -276,7 +276,7 @@ int my_mkdir(char *dirname)
 
 static char* check_mode(char *mode)
 {
-	//LAVA���r��ͬ��rb
+	// LAVA r mode is same as rb
 	static char* smode[] = { "r","rb","r+","rb+","w","wb","w+","wb+","a","ab","a+","ab+" };
 	int i;
 	for (i = 0; i < 12; i+=2) {
@@ -329,15 +329,15 @@ void c_fopen()
 	if (i==MAX_OPEN_FILE) {
 		a1=0;
 		put_val();
-		return; //����ͬʱ���ļ�������
+		return;
 	}
 	this_file=i;
-	if (!FileName[0]) fp=NULL; //�ļ���Ϊ��
+	if (!FileName[0]) fp=NULL; // Empty filename
 	else {
 		struct stat st;
 #ifdef _WIN32
 		if (!stat(FileName, &st) && (st.st_mode & S_IFDIR)) {
-			//lava�����ܷ�fopen��Ϊ�ж��ļ��Ƿ�Ŀ¼������
+
 			fp = NULL;
 		}
 		else {
@@ -347,7 +347,7 @@ void c_fopen()
 		char utf8_name[1024];
 		gb_to_utf8(FileName, utf8_name);
 		if (!stat(utf8_name, &st) && (st.st_mode & S_IFDIR)) {
-			//lava�����ܷ�fopen��Ϊ�ж��ļ��Ƿ�Ŀ¼������
+
 			fp = NULL;
 		}
 		else {
@@ -358,7 +358,7 @@ void c_fopen()
 	if (fp==NULL) {
 		a1=0;
 		put_val();
-		return; //�ļ��޷���
+		return;
 	}
 	fhandle[this_file]=fp;
 	ftask[this_file]=task_lev;
@@ -407,7 +407,7 @@ void c_closeall()
 
 	for (i=0;i<MAX_OPEN_FILE;i++) {
 		if (fhandle[i]) {
-			if (ftask[i]==task_lev) { //ֻ�رյ�ǰ����򿪵��ļ�
+			if (ftask[i]==task_lev) { // Only close files opened by current task
 				fclose(fhandle[i]);
 				fhandle[i]=NULL;
 			}
@@ -564,7 +564,7 @@ void c_makedir()
 void c_deletefile()
 {
 	get_name();
-	// Σ�պ������Ƿ�ʵ��?
+
 #ifdef _WIN32
 	if (remove(FileName)==0) {
 #else
@@ -622,7 +622,7 @@ static int findfile(char *dir,int from,int num,char *buf)
 	while (id < end) {
 		if (strcmp(file_info.cFileName, ".") == 0);
 		else if (strcmp(file_info.cFileName, "..") == 0);
-		else if (strlen(file_info.cFileName) > 14); //�ļ�������14���ַ�
+		else if (strlen(file_info.cFileName) > 14); // Filename exceeds 14 chars
 		else {
 			if (id >= from) {
 				strcpy(buf, file_info.cFileName);
@@ -708,7 +708,7 @@ static int getfilenum(char *dir)
 	while (find_handle != INVALID_HANDLE_VALUE) {
 		if (strcmp(file_info.cFileName, ".") == 0);
 		else if (strcmp(file_info.cFileName, "..") == 0);
-		else if (strlen(file_info.cFileName) > 14); //�ļ�������14���ַ�
+		else if (strlen(file_info.cFileName) > 14); // Filename exceeds 14 chars
 		else total++;
 		if (FindNextFile(find_handle, &file_info) == 0) {
 			FindClose(find_handle);
