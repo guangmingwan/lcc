@@ -175,7 +175,7 @@ static void draw_keymap_sdl()
 		{"P/LShift", "X", "R1+SEL", "Grid"},
 		{"O/LAlt", "Y", "Select", "Menu"},
 		{"5/RCtrl", "SEL", "6/Enter", "Start"},
-		{"SEL+START", "Exit", "Alt+Enter", "Full"},
+		{"SEL+START", "Exit", "Alt+Ent", "Full"},
 		{NULL, NULL, NULL, NULL}
 	};
 	
