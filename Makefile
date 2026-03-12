@@ -65,10 +65,10 @@ clean:
 	@echo "Clean complete"
 
 # 安装（可选）
-install: $(TARGET) $(LVM) lvm2
+install: $(TARGET) $(LVM)
 	install -m 755 $(TARGET) /usr/local/bin/
 	install -m 755 $(LVM) /usr/local/bin/
-	install -m 755 lvm2 /usr/local/bin/
+	$(MAKE) -C lavaVM install
 	@echo "Installed to /usr/local/bin/$(TARGET), $(LVM), lvm2"
 
 # 卸载
@@ -130,7 +130,8 @@ $(LVM): $(INTERPRETER_SRC) $(GRAPH_SRC)
 # 运行 test 目录所有.lav 文件
 LAV_FILES = $(wildcard $(TEST_DIR)/*.lav)
 
-run_tests: $(TARGET) $(LVM) lvm2 build_tests
+run_tests: $(TARGET) $(LVM) build_tests
+	@$(MAKE) -C lavaVM
 	@echo "Running all .lav files..."
 	@for lav in $(LAV_FILES); do \
 		if [ -f "$$lav" ]; then \
@@ -188,4 +189,4 @@ test/test_draw_mode: test/test_draw_mode.c src/graph_vw.c src/font.c
 test/test_font: test/test_font.c src/font.c
 	$(CC) $(CFLAGS) -I. -o $@ test/test_font.c src/font.c -lm
 
-.PHONY: all debug clean install uninstall help test interpreter lvm lvm2 run_tests build_tests unit_tests
+.PHONY: all debug clean install uninstall help test interpreter lvm2 run_tests build_tests unit_tests
