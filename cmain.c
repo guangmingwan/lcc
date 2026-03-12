@@ -846,50 +846,67 @@ getchar();*/
 						cpp_cmd[len-1] = '\0';
 					}
 					printf("Found cpp at: %s\n", cpp_cmd);
-					// 先生成到临时文件
+					// 创建临时文件名
+					char temp_src_name[512];
 					char temp_cpp_name[512];
+					sprintf(temp_src_name, "%s.lava_tmp", SrcName);
 					sprintf(temp_cpp_name, "%s.tmp", CppName);
-					// 使用 -traditional-cpp 让 cpp 忽略未知的预处理指令
-					// -w 禁用警告，使 cpp 在遇到未知指令时仍继续处理
-					sprintf(cmd,
-						"%s \"%s\" -std=c89 -traditional-cpp -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"",
-						cpp_cmd,
-						SrcName,
-						temp_cpp_name);
 
-					printf("C Preprocessor: %s\n", cmd);
+					// 步骤1: 把 LavaX 特有指令转成注释形式，让 cpp 忽略
+					// LavaX 特有指令: #width, #height, #color, #pen, #autoscreen, #watch, #secret, #loadall, #bigram
+					sprintf(cmd,
+						"sed -E 's/^#[ \t]*(width|height|color|pen|autoscreen|watch|secret|loadall|bigram)([ \t]|$)/\\/\\/LAVA_DIRECTIVE:\\1\\2/g' < \"%s\" > \"%s\"",
+						SrcName,
+						temp_src_name);
 					int error_no = system(cmd);
-					// 检查是否生成了输出文件（cpp 即使有警告也可能生成有效输出）
-					FILE* fcheck = fopen(temp_cpp_name, "r");
-					if (!fcheck && error_no != 0) {
-						printf("Exec Failed, error code: %d\n", error_no);
-						// 保留临时文件便于调试
-						printf("Preprocessor output saved: %s\n", temp_cpp_name);
+					if (error_no != 0) {
+						printf("Failed to prepare source for cpp, error code: %d\n", error_no);
 						CppName[0] = 0;
 					}
-					if (fcheck) fclose(fcheck);
 
-					// 如果生成了输出文件，继续处理
 					if (CppName[0]) {
-						// 如果需要 sed 处理，再对临时文件进行处理
-						// GCC 的 cpp 输出格式是 # 0 "file" 或 # 行号 "file"
-						// 需要转换为 #line 格式，并过滤掉 <built-in> 和 <command-line>
+						// 步骤2: 调用 cpp 预处理
+						// -C 保留注释，-nostdinc 不搜索系统头文件
+						// std=c99 支持 // 注释
 						sprintf(cmd,
-							"sed -E '/^# [0-9]+ \"<built-in>\"/d; /^# [0-9]+ \"<command-line>\"/d; s/^# 0 \"/#line 1 \"/g; s/^# ([1-9][0-9]*) \"/#line \\1 \"/g; s/\" [0-9]+$/\"/g' < '%s' > '%s'",
-							temp_cpp_name,
-							CppName);
+							"%s \"%s\" -std=c99 -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"",
+							cpp_cmd,
+							temp_src_name,
+							temp_cpp_name);
+
+						printf("C Preprocessor: %s\n", cmd);
 						error_no = system(cmd);
-						if (error_no != 0)
-						{
-							printf("Sed processing failed, error code: %d\n", error_no);
+						// 检查是否生成了输出文件（cpp 即使有警告也可能生成有效输出）
+						FILE* fcheck = fopen(temp_cpp_name, "r");
+						if (!fcheck && error_no != 0) {
+							printf("Exec Failed, error code: %d\n", error_no);
 							// 保留临时文件便于调试
 							printf("Preprocessor output saved: %s\n", temp_cpp_name);
 							CppName[0] = 0;
 						}
-						else
-						{
-							// sed 成功，删除临时文件（.i.tmp），保留 .i 文件用于后续编译
-							remove(temp_cpp_name);
+						if (fcheck) fclose(fcheck);
+
+						// 步骤3: 后处理 - 恢复 LavaX 指令，转换 cpp 输出格式
+						if (CppName[0]) {
+							// 恢复 LavaX 指令: //LAVA_DIRECTIVE:xxx -> #xxx
+							// 转换 cpp 输出格式: # 行号 "file" -> #line 行号 "file"
+							sprintf(cmd,
+								"sed -E 's/^\\/\\/LAVA_DIRECTIVE:(width|height|color|pen|autoscreen|watch|secret|loadall|bigram) ?/#\\1 /g; /^# [0-9]+ \"<built-in>\"/d; /^# [0-9]+ \"<command-line>\"/d; s/^# 0 \"/#line 1 \"/g; s/^# ([1-9][0-9]*) \"/#line \\1 \"/g; s/\" [0-9]+$/\"/g' < '%s' > '%s'",
+								temp_cpp_name,
+								CppName);
+							error_no = system(cmd);
+							if (error_no != 0)
+							{
+								printf("Sed processing failed, error code: %d\n", error_no);
+								printf("Preprocessor output saved: %s\n", temp_cpp_name);
+								CppName[0] = 0;
+							}
+							else
+							{
+								// 成功，删除临时文件
+								remove(temp_src_name);
+								remove(temp_cpp_name);
+							}
 						}
 					}
 				}
