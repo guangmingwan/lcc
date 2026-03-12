@@ -845,7 +845,6 @@ getchar();*/
 					{
 						cpp_cmd[len-1] = '\0';
 					}
-					printf("Found cpp at: %s\n", cpp_cmd);
 					// 创建临时文件名
 					char temp_src_name[512];
 					char temp_cpp_name[512];
@@ -874,7 +873,7 @@ getchar();*/
 							temp_src_name,
 							temp_cpp_name);
 
-						printf("C Preprocessor: %s\n", cmd);
+						printf("C Preprocessor: %s ...\n", SrcName);
 						error_no = system(cmd);
 						// 检查是否生成了输出文件（cpp 即使有警告也可能生成有效输出）
 						FILE* fcheck = fopen(temp_cpp_name, "r");
