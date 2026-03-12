@@ -891,7 +891,7 @@ getchar();*/
 							// 恢复 LavaX 指令: //LAVA_DIRECTIVE:xxx -> #xxx
 							// 转换 cpp 输出格式: # 行号 "file" -> #line 行号 "file"
 							sprintf(cmd,
-								"sed -E 's/^\\/\\/LAVA_DIRECTIVE:(width|height|color|pen|autoscreen|watch|secret|loadall|bigram) ?/#\\1 /g; /^# [0-9]+ \"<built-in>\"/d; /^# [0-9]+ \"<command-line>\"/d; s/^# 0 \"/#line 1 \"/g; s/^# ([1-9][0-9]*) \"/#line \\1 \"/g; s/\" [0-9]+$/\"/g' < '%s' > '%s'",
+								"sed -E 's/^\\/\\/LAVA_DIRECTIVE:(width|height|color|pen|autoscreen|watch|secret|loadall|bigram) /#\\1 /g; s/^\\/\\/LAVA_DIRECTIVE:(width|height|color|pen|autoscreen|watch|secret|loadall|bigram)$/#\\1/g; /^# [0-9]+ \"<built-in>\"/d; /^# [0-9]+ \"<command-line>\"/d; s/^# 0 \"/#line 1 \"/g; s/^# ([1-9][0-9]*) \"/#line \\1 \"/g; s/\" [0-9]+$/\"/g' < '%s' > '%s'",
 								temp_cpp_name,
 								CppName);
 							error_no = system(cmd);
