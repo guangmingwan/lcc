@@ -10,7 +10,7 @@
 #include <dirent.h>
 #endif
 
-#define MAX_OPEN_FILE 4
+#define MAX_OPEN_FILE 16
 #define DIR_FAIL 0
 #define DIR_SUC 1
 #define LTRUE 0xffffffff
@@ -327,6 +327,7 @@ void c_fopen()
 	get_name();
 	for (i=0;i<MAX_OPEN_FILE;i++) if (fhandle[i]==0) break;
 	if (i==MAX_OPEN_FILE) {
+		if (io_debug) mylog("[IO] fopen FAILED: no more file handles (max %d)\n", MAX_OPEN_FILE);
 		a1=0;
 		put_val();
 		return;
@@ -337,7 +338,6 @@ void c_fopen()
 		struct stat st;
 #ifdef _WIN32
 		if (!stat(FileName, &st) && (st.st_mode & S_IFDIR)) {
-
 			fp = NULL;
 		}
 		else {
@@ -346,8 +346,8 @@ void c_fopen()
 #else
 		char utf8_name[1024];
 		gb_to_utf8(FileName, utf8_name);
+		if (io_debug) mylog("[IO] fopen: %s -> %s (mode: %s)\n", FileName, utf8_name, mode);
 		if (!stat(utf8_name, &st) && (st.st_mode & S_IFDIR)) {
-
 			fp = NULL;
 		}
 		else {
@@ -356,10 +356,12 @@ void c_fopen()
 #endif
 	}
 	if (fp==NULL) {
+		if (io_debug) mylog("[IO] fopen FAILED: %s (mode: %s)\n", FileName, mode);
 		a1=0;
 		put_val();
 		return;
 	}
+	if (io_debug) mylog("[IO] fopen OK: %s (mode: %s, handle: %d)\n", FileName, mode, this_file);
 	fhandle[this_file]=fp;
 	ftask[this_file]=task_lev;
 	a1=this_file|0x80;
@@ -645,6 +647,7 @@ static int findfile(char *dir,int from,int num,char *buf)
 	gb_to_utf8(dir, gb_name);
 	dp=opendir(gb_name);
 	if (!dp) {
+		if (io_debug) mylog("[IO] findfile FAILED: cannot open dir %s\n", dir);
 		return -1;
 	}
 	i=1;
@@ -725,6 +728,7 @@ static int getfilenum(char *dir)
 	gb_to_utf8(dir, gb_name);
 	dp=opendir(gb_name);
 	if (!dp) {
+		if (io_debug) mylog("[IO] getfilenum FAILED: cannot open dir %s\n", dir);
 		return -1;
 	}
 	total=0;

@@ -29,6 +29,7 @@ extern int ScreenWidth,ScreenHeight;
 extern unsigned char lav_font[];
 extern void main_loop();
 extern FILE* fopen_gb(char* filename, char* mode);
+extern int utf8_to_gb(char* utf8, char* gb);
 extern void DmaRefresh(SDL_Surface* gScreenSurface);
 extern void gui_init(SDL_Renderer *sdlRenderer, int width, int height);
 extern void gui_render(SDL_Renderer *sdlRenderer);
@@ -55,7 +56,10 @@ static SDL_GameControllerType controllerType;
 int refresh_mode = REFRESH_MODE_ASYN;
 //int refresh_mode = REFRESH_MODE_SYN_DELAY;
 int force_exit_lav = 0;
+int io_debug = 0;
+static int show_keymap = 0;
 static int need_rotate_270 = 0;
+static int is_fullscreen = 1;  // 默认全屏模式
 
 #ifdef _WIN32
 static int sys_width=320;
@@ -111,18 +115,25 @@ static byte mesCHAR[][8] = {
 	{0xc6,0xc6,0xd6,0xfe,0xfe,0xee,0xc6,0x00}, //W
 	{0xc6,0xee,0x7c,0x38,0x7c,0xee,0xc6,0x00}, //X
 	{0x66,0x66,0x66,0x3c,0x18,0x18,0x18,0x00}, //Y
-	{0xfe,0x0e,0x1c,0x38,0x70,0xe0,0xfe,0x00} }; //Z
+	{0xfe,0x0e,0x1c,0x38,0x70,0xe0,0xfe,0x00}, //Z
+	{0x18,0x18,0x18,0xff,0xff,0x18,0x18,0x18} }; //+
 
 static void mesDrawChar(byte* g, int pad, int c, int color, int bkcolor)
 {
 	int i, j, mask;
+	int transparent = (bkcolor == -1);
 
+	// Convert lowercase to uppercase
+	if (c >= 'a' && c <= 'z') {
+		c = c - 'a' + 'A';
+	}
 	switch (c) {
 	case '.':c = 0x3b;break;
 	case ' ':c = 0x3c;break;
 	case '-':c = 0x3d;break;
 	case '!':c = 0x3f;break;
 	case '/':c = 0x3e;break;
+	case '+':c = 0x5b;break;  // 0x5b = 91, 91-'0'=43, 索引43是+号
 	}
 	c -= '0';
 	for (i = 0;i < 8;i++) {
@@ -130,7 +141,7 @@ static void mesDrawChar(byte* g, int pad, int c, int color, int bkcolor)
 		for (j = 0;j < 8;j++) {
 			if (mesCHAR[c][i] & mask)
 				*(PIXEL_TYPE*)g = color;
-			else
+			else if (!transparent)
 				*(PIXEL_TYPE*)g = bkcolor;
 			g+=PIXEL_SIZE;
 			mask >>= 1;
@@ -146,6 +157,126 @@ static void mesDrawString(byte* g, int pad, char* s, int color, int bkcolor)
 		g += 8 * PIXEL_SIZE;
 		s++;
 	}
+}
+
+static void draw_keymap_sdl()
+{
+	byte* g;
+	int x, y, i, j;
+	// Centered panel: wider for better readability
+	int box_w = 235, box_h = 140;
+	int box_x = (LCD_WIDTH - box_w) / 2;
+	int box_y = (LCD_HEIGHT - box_h) / 2;
+	// Four columns: key1, action1, key2, action2
+	char* keymap[][4] = {
+		{"Arrows", "D-Pad", "Tab/PgUp", "L1"},
+		{"L/Space", "A", "BS/PgDn", "R1"},
+		{"K/LCtrl", "B", "L1+SEL", "FPS"},
+		{"P/LShift", "X", "R1+SEL", "Grid"},
+		{"O/LAlt", "Y", "Select", "Menu"},
+		{"5/RCtrl", "SEL", "6/Enter", "Start"},
+		{"SEL+START", "Exit", "Alt+Enter", "Full"},
+		{NULL, NULL, NULL, NULL}
+	};
+	
+	// Draw semi-transparent background with alpha blending (50% transparency)
+	for (y = box_y; y < box_y + box_h; y++) {
+		g = (byte*)gCurrSurface->pixels + y * gCurrSurface->pitch + box_x * PIXEL_SIZE;
+		for (x = 0; x < box_w; x++) {
+#if PIXEL_SIZE == 1
+			*g = 0;
+#elif PIXEL_SIZE == 2
+			// Alpha blend: 50% dark gray overlay on existing pixels
+			// RGB565: extract R,G,B, blend, recombine
+			{
+				PIXEL_TYPE dst = *(PIXEL_TYPE*)g;
+				PIXEL_TYPE src = 0x1082; // Dark blue-gray (R=8, G=16, B=4)
+				int r = (((src >> 11) & 0x1F) + ((dst >> 11) & 0x1F)) / 2;
+				int g2 = (((src >> 5) & 0x3F) + ((dst >> 5) & 0x3F)) / 2;
+				int b = ((src & 0x1F) + (dst & 0x1F)) / 2;
+				*(PIXEL_TYPE*)g = (r << 11) | (g2 << 5) | b;
+			}
+#else
+			// 32-bit: simple 50% blend with dark overlay
+			*(PIXEL_TYPE*)g = ((*(PIXEL_TYPE*)g & 0xFEFEFEFE) >> 1) | 0x20202020;
+#endif
+			g += PIXEL_SIZE;
+		}
+	}
+	
+	// Border
+	for (x = 0; x < box_w; x++) {
+		g = (byte*)gCurrSurface->pixels + box_y * gCurrSurface->pitch + (box_x + x) * PIXEL_SIZE;
+		*(PIXEL_TYPE*)g = 0xffff;
+		g = (byte*)gCurrSurface->pixels + (box_y + box_h - 1) * gCurrSurface->pitch + (box_x + x) * PIXEL_SIZE;
+		*(PIXEL_TYPE*)g = 0xffff;
+	}
+	for (y = 0; y < box_h; y++) {
+		g = (byte*)gCurrSurface->pixels + (box_y + y) * gCurrSurface->pitch + box_x * PIXEL_SIZE;
+		*(PIXEL_TYPE*)g = 0xffff;
+		g = (byte*)gCurrSurface->pixels + (box_y + y) * gCurrSurface->pitch + (box_x + box_w - 1) * PIXEL_SIZE;
+		*(PIXEL_TYPE*)g = 0xffff;
+	}
+	
+	// Title (transparent background: -1)
+	g = (byte*)gCurrSurface->pixels + (box_y + 8) * gCurrSurface->pitch + (box_x + (box_w - 88) / 2) * PIXEL_SIZE;
+	mesDrawString(g, gCurrSurface->pitch, "Key Mapping", 0xffff, -1);
+	
+	// Separator line
+	for (j = 2; j < box_w - 2; j++) {
+		g = (byte*)gCurrSurface->pixels + (box_y + 18) * gCurrSurface->pitch + (box_x + j) * PIXEL_SIZE;
+#if PIXEL_SIZE == 2
+		*(PIXEL_TYPE*)g = 0x7e0;
+#else
+		*(PIXEL_TYPE*)g = 0xffff;
+#endif
+	}
+	
+	// Center vertical separator (extend to footer separator line)
+	for (j = 19; j < box_h - 27; j++) {
+		g = (byte*)gCurrSurface->pixels + (box_y + j) * gCurrSurface->pitch + (box_x + box_w / 2) * PIXEL_SIZE;
+#if PIXEL_SIZE == 2
+		*(PIXEL_TYPE*)g = 0x7e0;
+#else
+		*(PIXEL_TYPE*)g = 0xffff;
+#endif
+	}
+	
+	// Key mappings - four columns (two groups), transparent background
+	y = box_y + 23;
+	for (i = 0; keymap[i][0]; i++) {
+		// Column 1: key
+		g = (byte*)gCurrSurface->pixels + y * gCurrSurface->pitch + (box_x + 6) * PIXEL_SIZE;
+		mesDrawString(g, gCurrSurface->pitch, keymap[i][0], 0xffe0, -1);
+		// Column 2: action
+		g = (byte*)gCurrSurface->pixels + y * gCurrSurface->pitch + (box_x + 72) * PIXEL_SIZE;
+		mesDrawString(g, gCurrSurface->pitch, keymap[i][1], 0xffff, -1);
+		// Column 3: key
+		g = (byte*)gCurrSurface->pixels + y * gCurrSurface->pitch + (box_x + box_w / 2 + 6) * PIXEL_SIZE;
+		mesDrawString(g, gCurrSurface->pitch, keymap[i][2], 0xffe0, -1);
+		// Column 4: action
+		g = (byte*)gCurrSurface->pixels + y * gCurrSurface->pitch + (box_x + box_w / 2 + 72) * PIXEL_SIZE;
+		mesDrawString(g, gCurrSurface->pitch, keymap[i][3], 0xffff, -1);
+		y += 12;
+	}
+
+	// Footer separator line (above F1 hint)
+	for (j = 2; j < box_w - 2; j++) {
+		g = (byte*)gCurrSurface->pixels + (box_y + box_h - 28) * gCurrSurface->pitch + (box_x + j) * PIXEL_SIZE;
+#if PIXEL_SIZE == 2
+		*(PIXEL_TYPE*)g = 0x7e0;
+#else
+		*(PIXEL_TYPE*)g = 0xffff;
+#endif
+	}
+
+	// Footer: F1 hint
+	g = (byte*)gCurrSurface->pixels + (box_y + box_h - 20) * gCurrSurface->pitch + (box_x + (box_w - 64) / 2) * PIXEL_SIZE;
+	mesDrawString(g, gCurrSurface->pitch, "F1 to hide", 0x7fff, -1);
+
+	// Version info
+	g = (byte*)gCurrSurface->pixels + (box_y + box_h - 8) * gCurrSurface->pitch + (box_x + (box_w - 104) / 2) * PIXEL_SIZE;
+	mesDrawString(g, gCurrSurface->pitch, "lvm2 v0.1 LeeSoft", 0x7bef, -1);
 }
 
 static void draw_fps()
@@ -400,8 +531,24 @@ byte *shell_init()
 	lRam=VRam;
 	task_lev=0;
 
-	// 如果命令行指定了.lav文件路径（UTF-8编码，直接打开）
+	// If .lav file path specified via command line (UTF-8 encoded), open directly
 	if (lavFilePath[0] != '\0') {
+		// Set root directory to .lav file's parent directory
+		// so game can find LavaData and other subdirectories
+		// Note: RootPath must be GBK encoded, so convert UTF-8 to GBK
+		char rootPath[260];
+		char rootPathGbk[260];
+		char *p;
+		strcpy(rootPath, lavFilePath);
+		p = strrchr(rootPath, '/');
+		if (p) {
+			*p = '\0';
+			if (io_debug) mylog("[IO] Setting root path (UTF-8): %s\n", rootPath);
+			// Convert UTF-8 path to GBK for SetRoot
+			utf8_to_gb(rootPath, rootPathGbk);
+			if (io_debug) mylog("[IO] Setting root path (GBK): %s\n", rootPathGbk);
+			SetRoot(rootPathGbk);
+		}
 		return TaskOpenUtf8(lavFilePath);
 	}
 	return TaskOpen("LavaXOS/System/ShellX.sys");
@@ -454,6 +601,26 @@ static void set_controler()
 			}
         }
     }
+}
+
+static void toggleFullscreen()
+{
+	if (is_fullscreen) {
+		// 切换到窗口模式
+		SDL_SetWindowFullscreen(sdlWindow, 0);
+		SDL_SetWindowSize(sdlWindow, 640, 480);
+		is_fullscreen = 0;
+	} else {
+		// 切换到全屏模式
+		SDL_SetWindowFullscreen(sdlWindow, SDL_WINDOW_FULLSCREEN_DESKTOP);
+		is_fullscreen = 1;
+	}
+	SDL_GetWindowSize(sdlWindow, &windowWidth, &windowHeight);
+	// 重新创建全屏surface
+	if (gScreenSurfaceFull) {
+		SDL_FreeSurface(gScreenSurfaceFull);
+		gScreenSurfaceFull = NULL;
+	}
 }
 
 static void initFullScreen(int w, int h) {
@@ -620,14 +787,24 @@ static void checkKey(SDL_Event *e)
 		case SDLK_RCTRL:
 			if ((vk & (NDS_L1 | NDS_R1)) == NDS_R1) {
 				use_grid ^= 1;
+				need_refresh = 1;
+				can_refresh = 1;
+				HardwareRefresh();
 			} else if ((vk & (NDS_L1 | NDS_R1)) == NDS_L1) {
 				show_fps ^= 1;
+				need_refresh = 1;
+				can_refresh = 1;
+				HardwareRefresh();
 			}
 			vk &= ~NDS_SELECT;
 			break;
 		case SDLK_6:
 		case SDLK_RETURN:
-			if ((vk & (NDS_L1 | NDS_R1)) == 0) {
+			if ((e->key.keysym.mod & KMOD_ALT) && e->key.keysym.sym == SDLK_RETURN) {
+				// ALT+ENTER: toggle fullscreen
+				toggleFullscreen();
+			} else if ((vk & NDS_SELECT) == 0) {
+				// SELECT+START: exit
 				force_exit_lav = 1;
 			}
 			vk &= ~NDS_START;
@@ -643,6 +820,12 @@ static void checkKey(SDL_Event *e)
 		case SDLK_ESCAPE:
 			force_exit_lav = 1;
 			vk &= ~(NDS_L1|NDS_R1|NDS_START);
+			break;
+		case SDLK_F1:
+			show_keymap ^= 1;
+			need_refresh = 1;
+			can_refresh = 1;  // 确保可以刷新
+			HardwareRefresh();  // 强制立即刷新
 			break;
 		default:
 			break;
@@ -736,13 +919,19 @@ static void checkKey(SDL_Event *e)
 			if ((vk & (NDS_L1 | NDS_R1)) == NDS_R1) {
 				use_grid ^= 1;
 				need_refresh = 1;
+				can_refresh = 1;
+				HardwareRefresh();
 			} else if ((vk & (NDS_L1 | NDS_R1)) == NDS_L1) {
 				show_fps ^= 1;
+				need_refresh = 1;
+				can_refresh = 1;
+				HardwareRefresh();
 			}
 			vk &= ~NDS_SELECT;
 			break;
 		case SDL_CONTROLLER_BUTTON_START:
-			if ((vk & (NDS_L1 | NDS_R1)) == 0) {
+			if ((vk & NDS_SELECT) == 0) {
+				// SELECT+START: exit
 				force_exit_lav = 1;
 			}
 			vk &= ~NDS_START;
@@ -851,6 +1040,9 @@ void HardwareRefresh()
 	DmaRefresh(gCurrSurface);
 	if (show_fps) {
 		draw_fps();
+	}
+	if (show_keymap) {
+		draw_keymap_sdl();
 	}
 	//SDL_UpdateRect(gScreenSurface, 0, 0, 0, 0);
 	//SDL_Flip(gScreenSurface);
@@ -1065,20 +1257,28 @@ int main(int argc, char* args[])
     }
 #endif
 
-	// 解析命令行参数：如果传入了.lav文件或目录
-	if (argc > 1) {
-		const char* arg = args[1];
+	// Parse command line arguments
+	int arg_i;
+	for (arg_i = 1; arg_i < argc; arg_i++) {
+		const char* arg = args[arg_i];
 		if (strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) {
-			printf("Usage: %s [path]\n", args[0]);
-			printf("  path  Path to a .lav file or a directory containing .lav files.\n");
-			printf("        If omitted, the default shell (LavaXOS/System/ShellX.sys) will be loaded.\n");
+			printf("Usage: %s [-v] [path]\n", args[0]);
+			printf("  -v         Enable IO debug output\n");
+			printf("  path       Path to a .lav file or a directory containing .lav files.\n");
+			printf("             If omitted, the default shell (LavaXOS/System/ShellX.sys) will be loaded.\n");
 			printf("\nExamples:\n");
 			printf("  %s game.lav          # Open specific .lav file\n", args[0]);
+			printf("  %s -v game.lav       # Open with IO debug\n", args[0]);
 			printf("  %s /path/to/games/   # Open first .lav file in directory\n", args[0]);
 			printf("  %s                    # Open default shell\n", args[0]);
 			return 0;
 		}
-		// 先转换为绝对路径，因为后面 initWorkDir() 会切换工作目录
+		if (strcmp(arg, "-v") == 0) {
+			io_debug = 1;
+			mylog("IO debug mode enabled\n");
+			continue;
+		}
+		// Convert to absolute path before initWorkDir() changes working directory
 		if (arg[0] != '/') {
 			char cwd[PATH_MAX];
 			if (getcwd(cwd, sizeof(cwd)) != NULL) {
@@ -1089,12 +1289,12 @@ int main(int argc, char* args[])
 		}
 		if (stat(arg, &st) == 0) {
 			if (st.st_mode & S_IFDIR) {
-				// 是目录，查找第一个.lav文件
+				// Directory: find first .lav file
 				if (!findFirstLavFile(lavFilePath, arg)) {
 					mylog("No .lav file found in directory: %s\n", arg);
 				}
 			} else if (st.st_mode & S_IFREG) {
-				// 是文件，检查是否是.lav文件
+				// File: check if it's a .lav file
 				const char* ext = strrchr(arg, '.');
 				if (ext && strcmp(ext, ".lav") == 0) {
 					strcpy(lavFilePath, arg);

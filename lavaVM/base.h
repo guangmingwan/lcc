@@ -136,3 +136,5 @@ extern void Load_Palette();
 extern void SetSDLPalette();
 extern void SetGamePad(int vk);
 extern void mylog(const char* format, ...);
+extern int io_debug;
+extern int SetRoot(char *dir);
