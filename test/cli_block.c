@@ -5,7 +5,6 @@ char fa[]={
    0x89,0x20,0xba,0xa0,0x80,0x20,0xff,0xe0};
    void main()
    {
-       ClearScreen();
        WriteBlock(60,30,11,16,1,fa);
        WriteBlock(80,30,11,16,2,fa);
        Refresh();

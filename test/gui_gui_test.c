@@ -22,38 +22,37 @@ char smiley[] = {
 
 void main() {
     int i, x, y;
-    
+
     // 1. 清屏
     ClearScreen();
-    
+
     // 2. 画点 Point(x, y, color)
-    for (i = 0; i < 50; i++) {
+    for (i = 0; i < 40; i++) {
         Point(10 + i * 2, 10, 0);
     }
-    
+
     // 3. 画线 Line(x1, y1, x2, y2, color)
-    Line(10, 20, 110, 20, 0);
-    Line(10, 20, 10, 60, 0);
-    Line(10, 60, 110, 20, 0);
-    
+    Line(10, 20, 90, 20, 0);
+    Line(10, 20, 10, 50, 0);
+    Line(10, 50, 90, 20, 0);
+
     // 4. 画矩形 Box(x1, y1, x2, y2, mode, color)
-    Box(120, 10, 200, 50, 0, 0);
-    Box(210, 10, 290, 50, 1, 0);
-    
+    Box(100, 10, 160, 40, 0, 0);
+
     // 5. 画圆 Circle(x, y, r, reserved, color)
-    Circle(40, 100, 25, 0, 0);
-    Circle(100, 100, 30, 0, 0);
-    
+    Circle(35, 80, 20, 0, 0);
+    Circle(80, 80, 25, 0, 0);
+
     // 6. WriteBlock 测试
-    WriteBlock(140, 70, 16, 16, 1, smiley);
-    
+    WriteBlock(115, 55, 16, 16, 1, smiley);
+
     // 7. 文本输出 TextOut(x, y, str, mode)
-    TextOut(10, 140, "TextOut Test:", 0);
-    TextOut(10, 155, "Hello LAV!", 0);
-    TextOut(170, 90, "WriteBlock OK", 0);
-    
+    TextOut(10, 110, "TextOut Test:", 0);
+    TextOut(10, 125, "Hello LAV!", 0);
+    TextOut(110, 80, "WriteBlock OK", 0);
+
     // 刷新屏幕
     Refresh();
-    
+
     printf("GUI Test Complete.\n");
 }

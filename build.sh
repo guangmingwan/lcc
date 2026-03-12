@@ -72,6 +72,20 @@ case "${1:-all}" in
             echo "========================================"
         fi
         ;;
+    lvm2)
+        echo "编译 lvm2 (LavaX 虚拟机)..."
+        cd lavaVM && make clean && make
+        if [ -f lvm2 ]; then
+            echo ""
+            echo "========================================"
+            echo "  编译成功：./lvm2"
+            echo "========================================"
+            echo ""
+            echo "使用方法:"
+            echo "  ./lvm2 <lav_program|directory>"
+            echo ""
+        fi
+        ;;
     all|*)
         echo "编译发布版本..."
         make all

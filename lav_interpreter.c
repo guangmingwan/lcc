@@ -23,18 +23,20 @@ static FILE *file_handles[MAX_FILES] = {NULL};
 /* SDL1 图形支持 (条件编译) */
 #ifdef USE_SDL
 #include <SDL/SDL.h>
+#include "src/graph_vw.h"
+#include "src/lcd.h"
+#include "src/font.h"
 
-/* 图形状态 */
+/* 图形状态 - 使用新的 VDC 结构 */
 static SDL_Surface *gui_surface = NULL;
-static uint32_t *gui_pixels = NULL;        /* 绘图缓冲区 */
+static VDC *gui_vdc = NULL;                /* VDC 虚拟设备上下文 */
 static int gui_width = 320;
 static int gui_height = 240;
 static int gui_initialized = 0;
 static int gui_auto_refresh = 1;           /* 自动刷新标志，Refresh()后关闭 */
-static uint32_t gui_bg_color = 0xFFC0D8C0;  /* 文曲星风格：浅灰绿背景 */
-static uint32_t gui_fg_color = 0xFF202020;  /* 深灰/黑色前景 */
+static int gui_scale = 2;                  /* 缩放倍数 */
 
-/* 8x8 位图字体 (ASCII 32-126) */
+/* 8x8 位图字体 (ASCII 32-126) - 保留用于兼容 */
 static const uint8_t font8x8[95][8] = {
     {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}, /* space */
     {0x18,0x18,0x18,0x18,0x00,0x18,0x18,0x00}, /* ! */
@@ -136,7 +138,7 @@ static const uint8_t font8x8[95][8] = {
 /* 前向声明 */
 static void gui_clear_screen(void);
 
-/* 初始化SDL2图形 */
+/* 初始化SDL图形 */
 int gui_init(int width, int height) {
     if (gui_initialized) return 0;
     
@@ -148,8 +150,8 @@ int gui_init(int width, int height) {
     gui_width = width;
     gui_height = height;
 
-    /* 设置视频模式 */
-    gui_surface = SDL_SetVideoMode(gui_width * 2, gui_height * 2, 32,
+    /* 设置视频模式 - 支持 2x 缩放 */
+    gui_surface = SDL_SetVideoMode(gui_width * gui_scale, gui_height * gui_scale, 32,
         SDL_SWSURFACE | SDL_DOUBLEBUF);
 
     if (!gui_surface) {
@@ -158,17 +160,31 @@ int gui_init(int width, int height) {
         return -1;
     }
 
-    /* 分配像素缓冲区 */
-    gui_pixels = (uint32_t*)calloc(gui_width * gui_height, sizeof(uint32_t));
-    if (!gui_pixels) {
-        fprintf(stderr, "像素缓冲区分配失败\n");
+    /* 初始化新的图形模块 */
+    vw_Init();                          /* 初始化图形库 */
+    font_init();                        /* 初始化字体 */
+    
+    /* 创建 VDC 虚拟设备上下文 */
+    gui_vdc = vw_CreateVDC(gui_width, gui_height);
+    if (!gui_vdc) {
+        fprintf(stderr, "VDC 创建失败\n");
         SDL_Quit();
         return -1;
     }
+    
+    /* 设置文曲星风格的默认颜色 */
+    vw_SetBgColor(gui_vdc, 0xFFC0D8C0);  /* 浅灰绿背景 */
+    vw_SetFgColor(gui_vdc, 0xFF202020);  /* 深灰/黑色前景 */
+    vw_SetKeyColor(gui_vdc, 0xFF000000); /* 黑色为透明色 */
+
+    /* 初始化 LCD 缓冲区和调色板 */
+    lcd_init();
+    lcd_set_size(gui_width, gui_height);
+    lcd_palette_16();  /* 使用 16 级灰度调色板 */
 
     gui_initialized = 1;
     gui_clear_screen();
-    printf("SDL图形初始化成功: %dx%d\n", gui_width, gui_height);
+    printf("SDL图形初始化成功: %dx%d (缩放 %dx)\n", gui_width, gui_height, gui_scale);
     return 0;
 }
 
@@ -176,7 +192,9 @@ int gui_init(int width, int height) {
 void gui_cleanup(void) {
     if (!gui_initialized) return;
 
-    if (gui_pixels) free(gui_pixels);
+    if (gui_vdc) vw_DestroyVDC(gui_vdc);
+    lcd_cleanup();
+    font_cleanup();
     SDL_Quit();
 
     gui_initialized = 0;
@@ -184,54 +202,88 @@ void gui_cleanup(void) {
 
 /* 更新显示 */
 void gui_refresh(void) {
-    if (!gui_initialized) return;
+    if (!gui_initialized || !gui_vdc) return;
 
-    /* 将像素数据缩放并复制到屏幕 */
+    /* 将 VDC 像素数据缩放并复制到 SDL 屏幕 */
     SDL_LockSurface(gui_surface);
     uint32_t *screen_pixels = (uint32_t*)gui_surface->pixels;
     int screen_pitch = gui_surface->pitch / 4;
+    uint32_t *src_pixels = gui_vdc->mem;
 
-    /* 简单的2倍缩放 */
-    for (int y = 0; y < gui_height; y++) {
-        for (int x = 0; x < gui_width; x++) {
-            uint32_t pixel = gui_pixels[y * gui_width + x];
-            /* 2x 缩放 */
-            screen_pixels[(y * 2) * screen_pitch + (x * 2)] = pixel;
-            screen_pixels[(y * 2) * screen_pitch + (x * 2) + 1] = pixel;
-            screen_pixels[(y * 2 + 1) * screen_pitch + (x * 2)] = pixel;
-            screen_pixels[(y * 2 + 1) * screen_pitch + (x * 2) + 1] = pixel;
+    /* 使用 LCD 缩放算法或简单缩放 */
+    if (gui_scale == 2) {
+        /* 2x 缩放 */
+        for (int y = 0; y < gui_height; y++) {
+            for (int x = 0; x < gui_width; x++) {
+                uint32_t pixel = src_pixels[y * gui_width + x];
+                screen_pixels[(y * 2) * screen_pitch + (x * 2)] = pixel;
+                screen_pixels[(y * 2) * screen_pitch + (x * 2) + 1] = pixel;
+                screen_pixels[(y * 2 + 1) * screen_pitch + (x * 2)] = pixel;
+                screen_pixels[(y * 2 + 1) * screen_pitch + (x * 2) + 1] = pixel;
+            }
+        }
+    } else if (gui_scale == 3) {
+        /* 3x 缩放 */
+        for (int y = 0; y < gui_height; y++) {
+            for (int x = 0; x < gui_width; x++) {
+                uint32_t pixel = src_pixels[y * gui_width + x];
+                for (int dy = 0; dy < 3; dy++) {
+                    for (int dx = 0; dx < 3; dx++) {
+                        screen_pixels[(y * 3 + dy) * screen_pitch + (x * 3 + dx)] = pixel;
+                    }
+                }
+            }
+        }
+    } else {
+        /* 其他缩放倍数 - 简单复制 */
+        for (int y = 0; y < gui_height; y++) {
+            for (int x = 0; x < gui_width; x++) {
+                uint32_t pixel = src_pixels[y * gui_width + x];
+                for (int dy = 0; dy < gui_scale; dy++) {
+                    for (int dx = 0; dx < gui_scale; dx++) {
+                        screen_pixels[(y * gui_scale + dy) * screen_pitch + (x * gui_scale + dx)] = pixel;
+                    }
+                }
+            }
         }
     }
     SDL_UnlockSurface(gui_surface);
     SDL_Flip(gui_surface);
 }
 
-/* 设置像素点 (支持 type=0/1/2 模式)
- * type=0: 背景色
- * type=1: 前景色
- * type=2: XOR 取反
- */
+/* 设置像素点 (支持 type=0/1/2 模式) - 兼容旧代码 */
 static inline void gui_set_pixel(int x, int y, int type) {
-    if (x < 0 || x >= gui_width || y < 0 || y >= gui_height) return;
+    if (!gui_vdc) return;
     
-    int idx = y * gui_width + x;
     switch (type) {
         case 0:  /* 背景色 */
-            gui_pixels[idx] = gui_bg_color;
+            vw_DrawPixel(gui_vdc, x, y);
+            gui_vdc->mem[y * gui_width + x] = gui_vdc->bgcolor;
             break;
         case 1:  /* 前景色 */
-            gui_pixels[idx] = gui_fg_color;
+            vw_DrawPixel(gui_vdc, x, y);
             break;
         case 2:  /* XOR 取反 */
-            gui_pixels[idx] = ~gui_pixels[idx] | 0xFF000000;  /* 保持 Alpha 通道 */
+            {
+                int old_mode = gui_vdc->draw_mode;
+                vw_SetDrawMode(gui_vdc, DRAW_XOR);
+                vw_DrawPixel(gui_vdc, x, y);
+                vw_SetDrawMode(gui_vdc, old_mode);
+            }
+            break;
+        default:
+            vw_DrawPixel(gui_vdc, x, y);
             break;
     }
 }
 
 /* 设置像素点颜色 (直接指定 RGBA 颜色) */
 static inline void gui_set_pixel_color(int x, int y, uint32_t color) {
+    if (!gui_vdc) return;
     if (x < 0 || x >= gui_width || y < 0 || y >= gui_height) return;
-    gui_pixels[y * gui_width + x] = color;
+    uint32_t old_fg = vw_SetFgColor(gui_vdc, color);
+    vw_DrawPixel(gui_vdc, x, y);
+    vw_SetFgColor(gui_vdc, old_fg);
 }
 
 /* 处理SDL事件 (非阻塞) */
@@ -247,10 +299,8 @@ int gui_poll_event(void) {
 
 /* 清屏 */
 void gui_clear_screen(void) {
-    if (!gui_initialized) return;
-    for (int i = 0; i < gui_width * gui_height; i++) {
-        gui_pixels[i] = gui_bg_color;
-    }
+    if (!gui_initialized || !gui_vdc) return;
+    vw_ClearArea(gui_vdc);
     gui_refresh();
 }
 
@@ -264,7 +314,7 @@ uint32_t gui_color(int color) {
         0xFF101010, 0xFF303030, 0xFFE8E8E8, 0xFFFFFFFF
     };
     if (color >= 0 && color < 16) return colors[color];
-    return gui_fg_color;  /* 默认前景色 */
+    return gui_vdc ? gui_vdc->fgcolor : 0xFF202020;  /* 默认前景色 */
 }
 
 /* 画点 (type: 0=背景色, 1=前景色, 2=XOR取反) */
@@ -274,71 +324,54 @@ void gui_draw_point(int x, int y, int type) {
 
 /* 画线 (Bresenham算法) */
 void gui_draw_line(int x1, int y1, int x2, int y2, int type) {
-    if (!gui_initialized) return;
+    if (!gui_initialized || !gui_vdc) return;
     
-    int dx = abs(x2 - x1), dy = abs(y2 - y1);
-    int sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
-    int err = dx - dy;
-    
-    while (1) {
-        gui_set_pixel(x1, y1, type);
-        if (x1 == x2 && y1 == y2) break;
-        int e2 = 2 * err;
-        if (e2 > -dy) { err -= dy; x1 += sx; }
-        if (e2 < dx) { err += dx; y1 += sy; }
+    /* 根据类型设置绘图模式 */
+    int old_mode = gui_vdc->draw_mode;
+    if (type == 2) {
+        vw_SetDrawMode(gui_vdc, DRAW_XOR);
     }
+    
+    vw_DrawLine(gui_vdc, x1, y1, x2, y2);
+    
+    vw_SetDrawMode(gui_vdc, old_mode);
 }
 
 /* 画矩形 */
 void gui_draw_box(int x1, int y1, int x2, int y2, int mode, int type) {
-    if (!gui_initialized) return;
+    if (!gui_initialized || !gui_vdc) return;
     
-    /* 确保坐标顺序正确 */
-    if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
-    if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
+    /* 根据类型设置绘图模式 */
+    int old_mode = gui_vdc->draw_mode;
+    if (type == 2) {
+        vw_SetDrawMode(gui_vdc, DRAW_XOR);
+    }
     
     if (mode == 0) {
         /* 填充矩形 */
-        for (int y = y1; y <= y2; y++) {
-            for (int x = x1; x <= x2; x++) {
-                gui_set_pixel(x, y, type);
-            }
-        }
+        vw_FillRect(gui_vdc, x1, y1, x2, y2);
     } else {
         /* 空心矩形 */
-        gui_draw_line(x1, y1, x2, y1, type);
-        gui_draw_line(x2, y1, x2, y2, type);
-        gui_draw_line(x2, y2, x1, y2, type);
-        gui_draw_line(x1, y2, x1, y1, type);
+        vw_DrawRect(gui_vdc, x1, y1, x2, y2);
     }
+    
+    vw_SetDrawMode(gui_vdc, old_mode);
 }
 
 /* 画圆 (中点圆算法) */
 void gui_draw_circle(int cx, int cy, int r, int type) {
-    if (!gui_initialized) return;
+    if (!gui_initialized || !gui_vdc) return;
     if (r < 0) return;
     
-    int x = r, y = 0;
-    int d = 1 - r;
-    
-    while (x >= y) {
-        gui_set_pixel(cx + x, cy + y, type);
-        gui_set_pixel(cx - x, cy + y, type);
-        gui_set_pixel(cx + x, cy - y, type);
-        gui_set_pixel(cx - x, cy - y, type);
-        gui_set_pixel(cx + y, cy + x, type);
-        gui_set_pixel(cx - y, cy + x, type);
-        gui_set_pixel(cx + y, cy - x, type);
-        gui_set_pixel(cx - y, cy - x, type);
-        
-        y++;
-        if (d < 0) {
-            d += 2 * y + 1;
-        } else {
-            x--;
-            d += 2 * (y - x) + 1;
-        }
+    /* 根据类型设置绘图模式 */
+    int old_mode = gui_vdc->draw_mode;
+    if (type == 2) {
+        vw_SetDrawMode(gui_vdc, DRAW_XOR);
     }
+    
+    vw_DrawCircle(gui_vdc, cx, cy, r);
+    
+    vw_SetDrawMode(gui_vdc, old_mode);
 }
 
 /* 填充区域 */
@@ -346,31 +379,28 @@ void gui_draw_fill(int x1, int y1, int x2, int y2, int type) {
     gui_draw_box(x1, y1, x2, y2, 0, type);  /* mode=0 填充 */
 }
 
-/* 绘制字符 (8x8位图字体) */
+/* 绘制字符 (8x8位图字体) - 使用新字体模块 */
 void gui_draw_char(int x, int y, char c, uint32_t color) {
-    if (!gui_initialized) return;
+    if (!gui_initialized || !gui_vdc) return;
     if (c < 32 || c > 126) return;
     
-    const uint8_t *glyph = font8x8[c - 32];
-    for (int row = 0; row < 8; row++) {
-        for (int col = 0; col < 8; col++) {
-            if (glyph[row] & (0x80 >> col)) {
-                gui_set_pixel_color(x + col, y + row, color);
-            }
-        }
-    }
+    uint32_t old_fg = vw_SetFgColor(gui_vdc, color);
+    font_draw_char(gui_vdc, c, x, y, DRAW_COPY);
+    vw_SetFgColor(gui_vdc, old_fg);
 }
 
-/* 绘制字符串 */
+/* 绘制字符串 - 支持中文 */
 void gui_draw_text(int x, int y, const char *str, int color) {
-    if (!gui_initialized) return;
+    if (!gui_initialized || !gui_vdc) return;
+    
     /* 使用前景色绘制，确保与背景色有对比 */
-    uint32_t c = (color >= 0 && color < 16) ? gui_color(color) : gui_fg_color;
-    while (*str && x < gui_width - 8) {
-        gui_draw_char(x, y, *str, c);
-        x += 8;
-        str++;
-    }
+    uint32_t c = (color >= 0 && color < 16) ? gui_color(color) : gui_vdc->fgcolor;
+    uint32_t old_fg = vw_SetFgColor(gui_vdc, c);
+    
+    /* 使用新的字体模块绘制文本，支持中文 */
+    font_draw_text(gui_vdc, str, -1, x, y, DRAW_COPY);
+    
+    vw_SetFgColor(gui_vdc, old_fg);
 }
 
 /* 获取按键状态 (返回文曲星键码) */
@@ -467,18 +497,37 @@ int breakpoints[64];     /* 断点地址列表 */
 /* 保存最后弹出的值（用于 TK_JMPE/TK_JMPN） */
 static int32_t last_popped_value = 0;
 
-/* 解释器状态 */
+/* 解释器状态 - 重构为匹配 Lvm-linux 的双栈架构 */
 typedef struct {
-    uint8_t *code;          /* 代码段 */
+    /* === Lvm-linux 兼容字段 === */
+    uint8_t *lRam;          /* 统一内存 (包含代码、数据、局部变量) */
+    size_t lRam_size;       /* lRam 大小 */
+    uint8_t *pLAVA;         /* 代码段起始指针 */
+    uint8_t *lPC;           /* 程序计数器 (指向代码中的位置) */
+    int RamBits;            /* 地址位数 (16/24/32) */
+    
+    /* 表达式求值栈 - 所有值都压入这里 */
+    uint8_t *eval_stack;    /* 表达式栈基地址 */
+    uint32_t eval_top;      /* 表达式栈顶指针 */
+    
+    /* 局部变量栈 */
+    uint32_t local_bp;      /* 局部变量基地址 (在 lRam 中) */
+    uint32_t local_sp;      /* 局部变量栈顶 (在 lRam 中) */
+    
+    /* 全局变量数据区 */
+    uint32_t data_start;    /* 全局变量起始地址 (在 lRam 中) */
+    
+    /* === 原有字段 (保留用于向后兼容) === */
+    uint8_t *code;          /* 代码段指针 (等于 pLAVA) */
     size_t code_size;
-    int32_t *stack;         /* 运行时栈 */
+    int32_t *stack;         /* 运行时栈 (废弃，使用 eval_stack) */
     size_t stack_size;
-    int32_t sp;             /* 栈指针 */
-    int32_t bp;             /* 基址指针 */
-    int32_t ip;             /* 指令指针 */
-    uint8_t *data;          /* 数据段 (全局变量) */
+    int32_t sp;             /* 栈指针 (废弃) */
+    int32_t bp;             /* 基址指针 (废弃，使用 local_bp) */
+    int32_t ip;             /* 指令指针 (废弃，使用 lPC) */
+    uint8_t *data;          /* 数据段指针 (等于 lRam + data_start) */
     size_t data_size;
-    uint8_t *local_vars;    /* 局部变量 (字节寻址) */
+    uint8_t *local_vars;    /* 局部变量 (废弃，使用 lRam + local_bp) */
     size_t local_vars_size;
     int exit_code;          /* 程序退出码 */
     int running;            /* 运行状态 */
@@ -523,29 +572,80 @@ int32_t stack_pop(Interpreter *interp);
 void stack_push(Interpreter *interp, int32_t value);
 int32_t execute_syscall(Interpreter *interp, int32_t func_id);
 
+/* ========== Lvm-linux 兼容的内存操作函数 ========== */
+
+/* 从 lRam 读取一个字节 */
+static inline uint8_t lRamRead(Interpreter *interp, uint32_t addr) {
+    if (addr < interp->lRam_size) {
+        return interp->lRam[addr];
+    }
+    return 0;
+}
+
+/* 向 lRam 写入一个字节 */
+static inline void lRamWrite(Interpreter *interp, uint32_t addr, uint8_t val) {
+    if (addr < interp->lRam_size) {
+        interp->lRam[addr] = val;
+    }
+}
+
+/* 从表达式栈弹出一个 32 位值 (Lvm-linux 的 get_val) */
+static inline int32_t get_val(Interpreter *interp) {
+    interp->eval_top -= 4;
+    return *(int32_t*)(interp->eval_stack + interp->eval_top);
+}
+
+/* 向表达式栈压入一个 32 位值 (Lvm-linux 的 put_val) */
+static inline void put_val(Interpreter *interp, int32_t val) {
+    *(int32_t*)(interp->eval_stack + interp->eval_top) = val;
+    interp->eval_top += 4;
+}
+
+/* 从表达式栈弹出一个 16 位值 */
+static inline int16_t get_val16(Interpreter *interp) {
+    interp->eval_top -= 2;
+    return *(int16_t*)(interp->eval_stack + interp->eval_top);
+}
+
+/* 向表达式栈压入一个 16 位值 */
+static inline void put_val16(Interpreter *interp, int16_t val) {
+    *(int16_t*)(interp->eval_stack + interp->eval_top) = val;
+    interp->eval_top += 2;
+}
+
+/* 从表达式栈弹出一个字节 */
+static inline uint8_t get_val8(Interpreter *interp) {
+    return interp->eval_stack[--interp->eval_top];
+}
+
+/* 向表达式栈压入一个字节 */
+static inline void put_val8(Interpreter *interp, uint8_t val) {
+    interp->eval_stack[interp->eval_top++] = val;
+}
+
+/* ========== 原有的栈操作函数 (向后兼容) ========== */
+
 /* 从栈弹出值 */
 int32_t stack_pop(Interpreter *interp) {
-    if (interp->sp <= 0) {
-        fprintf(stderr, "错误：栈下溢!\n");
+    /* 新架构：从表达式栈弹出 */
+    if (interp->eval_top < 4) {
+        fprintf(stderr, "错误：表达式栈下溢! eval_top=%d, IP=0x%04X\n", 
+                interp->eval_top, interp->ip);
         interp->running = 0;
         return 0;
     }
-    return interp->stack[--interp->sp];
+    return get_val(interp);
 }
 
 /* 压入值到栈 */
 void stack_push(Interpreter *interp, int32_t value) {
-    if (interp->sp >= (int32_t)interp->stack_size) {
-        fprintf(stderr, "错误：栈溢出!\n");
+    /* 新架构：压入表达式栈 */
+    if (interp->eval_top + 4 > interp->stack_size) {
+        fprintf(stderr, "错误：表达式栈溢出!\n");
         interp->running = 0;
         return;
     }
-    /* 检测写入 BP 以下的位置（栈帧破坏） */
-    if (interp->bp > 0 && interp->sp < interp->bp - 1 && debug_mode) {
-        fprintf(stderr, "警告：stack_push 写入 BP 以下位置! SP=%d, BP=%d, 写入位置=%d, 值=%d (0x%04X)\n",
-                interp->sp, interp->bp, interp->sp, value, value);
-    }
-    interp->stack[interp->sp++] = value;
+    put_val(interp, value);
 }
 
 /* 从数据段读取值 */
@@ -598,6 +698,108 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
     int32_t args[10];
     int32_t result = 0;
     int i;
+    
+    /* Lvm-linux 系统调用号映射到 Lc-linux 枚举值
+     * Lvm-linux 使用 codes2 数组，系统调用号 = 128 + 数组索引
+     * Lc-linux 使用枚举值，需要映射
+     */
+    static const int syscall_map[] = {
+        TK_PUTCHAR,    /* 128: putchar */
+        TK_GETCHAR,    /* 129: getchar */
+        TK_PRINTF,     /* 130: printf */
+        TK_STRCPY,     /* 131: strcpy */
+        TK_STRLEN,     /* 132: strlen */
+        TK_SETSCREEN,  /* 133: setscreen */
+        TK_UPDATELCD,  /* 134: updatelcd */
+        TK_DELAY,      /* 135: delay */
+        TK_WRITEBLOCK, /* 136: writeblock */
+        0,             /* 137: scroll_to_lcd - 未定义 */
+        TK_TEXTOUT,    /* 138: textout */
+        TK_BLOCK,      /* 139: block */
+        TK_RECTANGLE,  /* 140: rectangle */
+        TK_EXIT0,      /* 141: exit0 */
+        TK_CLEARSCREEN,/* 142: clearscreen */
+        TK_ABS,        /* 143: abs */
+        TK_RAND,       /* 144: rand */
+        TK_SRAND,      /* 145: srand */
+        TK_LOCATE,     /* 146: locate */
+        TK_INKEY,      /* 147: inkey */
+        TK_POINT,      /* 148: point */
+        TK_GETPOINT,   /* 149: getpoint */
+        TK_LINE,       /* 150: line */
+        TK_BOX,        /* 151: box */
+        TK_CIRCLE,     /* 152: circle */
+        TK_ELLIPSE,    /* 153: ellipse */
+        TK_BEEP,       /* 154: beep */
+        TK_ISALNUM,    /* 155: isalnum */
+        TK_ISALPHA,    /* 156: isalpha */
+        TK_ISCNTRL,    /* 157: iscntrl */
+        TK_ISDIGIT,    /* 158: isdigit */
+        TK_ISGRAPH,    /* 159: isgraph */
+        TK_ISLOWER,    /* 160: islower */
+        TK_ISPRINT,    /* 161: isprint */
+        TK_ISPUNCT,    /* 162: ispunct */
+        TK_ISSPACE,    /* 163: isspace */
+        TK_ISUPPER,    /* 164: isupper */
+        TK_ISXDIGIT,   /* 165: isxdigit */
+        TK_STRCAT,     /* 166: strcat */
+        TK_STRCHR,     /* 167: strchr */
+        TK_STRCMP,     /* 168: strcmp */
+        TK_STRSTR,     /* 169: strstr */
+        TK_TOLOWER,    /* 170: tolower */
+        TK_TOUPPER,    /* 171: toupper */
+        TK_MEMSET,     /* 172: memset */
+        TK_MEMCPY,     /* 173: memcpy */
+        TK_FOPEN,      /* 174: fopen */
+        TK_FCLOSE,     /* 175: fclose */
+        TK_FREAD,      /* 176: fread */
+        TK_FWRITE,     /* 177: fwrite */
+        TK_FSEEK,      /* 178: fseek */
+        TK_FTELL,      /* 179: ftell */
+        TK_FEOF,       /* 180: feof */
+        TK_REWIND,     /* 181: rewind */
+        TK_GETC,       /* 182: getc */
+        TK_PUTC,       /* 183: putc */
+        TK_SPRINTF,    /* 184: sprintf */
+        TK_MAKEDIR,    /* 185: makedir */
+        TK_DELETEFILE, /* 186: deletefile */
+        TK_GETMS,      /* 187: getms */
+        TK_CHECKKEY,   /* 188: checkkey */
+        TK_MEMMOVE,    /* 189: memmove */
+        TK_CRC16,      /* 190: crc16 */
+        0,             /* 191: jiami - 未定义 */
+        TK_CHDIR,      /* 192: chdir */
+        TK_FILELIST,   /* 193: filelist */
+        TK_GETTIME,    /* 194: gettime */
+        TK_SETTIME,    /* 195: settime */
+        TK_GETWORD,    /* 196: getword */
+        TK_XDRAW,      /* 197: xdraw */
+        TK_RELEASEKEY, /* 198: releasekey */
+        TK_GETBLOCK,   /* 199: getblock */
+        TK_SIN,        /* 200: sin */
+        TK_COS,        /* 201: cos */
+        TK_FILL,       /* 202: fill */
+        TK_SETGRAPH,   /* 203: setgraph */
+        TK_SETBG,      /* 204: setbg */
+        TK_SETFG,      /* 205: setfg */
+        0,             /* 206: setlist - 未定义 */
+        TK_FADE,       /* 207: fade */
+        0,             /* 208: exec - 未定义 */
+        TK_FINDFILE,   /* 209: findfile */
+        0,             /* 210: getfilenum - 未定义 */
+        0,             /* 211: system - 未定义 */
+        TK_MATH,       /* 212: math */
+        TK_SETPALETTE, /* 213: setpalette */
+        0,             /* 214: getcmdline - 未定义 */
+    };
+    
+    /* 如果是 Lvm-linux 编号 (128-255)，映射到 Lc-linux 枚举值 */
+    if (func_id >= 128 && func_id < 128 + (int)(sizeof(syscall_map)/sizeof(syscall_map[0]))) {
+        int mapped_id = syscall_map[func_id - 128];
+        if (mapped_id != 0) {
+            func_id = mapped_id;
+        }
+    }
     
     /* 根据函数 ID 获取参数个数 */
     /* 注意：-1 表示变参函数（如 printf） */
@@ -678,6 +880,13 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_XDRAW: param_count = 1; break;      /* mode */
         case TK_GETTIME: param_count = 1; break;    /* buffer_addr */
         case TK_SETTIME: param_count = 1; break;    /* time_addr */
+        case TK_SETGRAPH: param_count = 1; break;   /* mode */
+        case TK_SETFG: param_count = 1; break;      /* color */
+        case TK_SETBG: param_count = 1; break;      /* color */
+        case TK_SETPALETTE: param_count = 3; break; /* start, num, pal_addr */
+        case TK_FADE: param_count = 1; break;       /* bright */
+        case TK_MATH: param_count = 1; break;       /* 数学函数模式 */
+        case TK_RELEASEKEY: param_count = 1; break; /* key */
         default:
             /* 未知系统调用，尝试获取参数 */
             param_count = 0;
@@ -686,8 +895,14 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
     
     /* 对于非变参函数，从栈中获取参数 */
     if (param_count > 0) {
+        if (debug_mode) {
+            fprintf(stderr, "[SYSCALL] 获取 %d 个参数, eval_top=%d\n", param_count, interp->eval_top);
+        }
         for (i = param_count - 1; i >= 0; i--) {
             args[i] = stack_pop(interp);
+        }
+        if (debug_mode) {
+            fprintf(stderr, "[SYSCALL] 参数获取后 eval_top=%d\n", interp->eval_top);
         }
     }
     
@@ -948,7 +1163,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_DELAY:
 #ifdef USE_SDL
             /* SDL模式：使用 SDL_Delay 并刷新窗口 */
-            if (gui_mode && gui_pixels) {
+            if (gui_mode && gui_vdc) {
                 Uint32 start_time = SDL_GetTicks();
                 Uint32 delay_ms = args[0];
                 int quit_requested = 0;
@@ -1183,6 +1398,10 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             /* cos(x) - 返回 cos(deg) * 1024 */
             result = (int32_t)(cos(args[0] * 3.14159265 / 180.0) * 1024);
             break;
+        case TK_RELEASEKEY:
+            /* ReleaseKey(key) - 释放按键 */
+            result = 0;
+            break;
         case TK_FILELIST:
             /* FileList(path, buffer, size) - 简化实现 */
             result = 0;  /* 返回文件数量 */
@@ -1416,10 +1635,19 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_WRITEBLOCK:
             /* WriteBlock(x, y, width, height, type, data_addr) - 写图块
+             * Lvm-linux 参数顺序: data, type, height, width, y, x (从栈顶往下)
+             * LavaX 调用: WriteBlock(x, y, w, h, type, data)
+             * 栈顺序(从底到顶): x, y, w, h, type, data
+             * 弹出顺序: data, type, h, w, y, x
+             * 所以: args[0]=x, args[1]=y, args[2]=w, args[3]=h, args[4]=type, args[5]=data
              * type: bit6=1直接画屏幕, bit3=1取反, bit2-0: 1=copy 2=not 3=or 4=and 5=xor 6=透明
              */
 #ifdef USE_SDL
             if (gui_mode) {
+                /* 调试：打印所有参数 */
+                fprintf(stderr, "[WriteBlock] args: [%d,%d,%d,%d,%d,0x%04X]\n",
+                        args[0], args[1], args[2], args[3], args[4], args[5]);
+                
                 int bx = args[0], by = args[1];
                 int bw = args[2], bh = args[3];
                 int btype = args[4];
@@ -1428,33 +1656,16 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 int draw_mode = btype & 0x07;  /* bit2-0: 绘图模式 */
                 int invert = (btype & 0x08) ? 1 : 0;  /* bit3: 取反 */
                 
-                /* 获取数据地址 - 数据通过 TK_PRESET 复制到 data 段
-                 * TK_PRESET 将数据复制到 interp->data + (preset_addr - 0x2000)
-                 * 所以虚拟地址 0x2000 对应 data[0]
-                 */
+                /* 获取数据地址 - 数据通过 TK_PRESET 复制到 data 段 */
                 uint32_t data_offset = (data_addr >= 0x2000) ? (data_addr - 0x2000) : data_addr;
                 if (data_offset < interp->data_size) {
                     data_ptr = interp->data + data_offset;
-                    /* 临时修复：博士失踪记游戏在 0x23A2 处的数据有 44 字节的填充
-                     * 跳过这些填充字节以读取真正的图形数据 */
-                    if (data_addr == 0x23A2) {
-                        fprintf(stderr, "[WriteBlock] 检测到地址 0x23A2，data_ptr[0]=%02X, data_ptr[44]=%02X, data_ptr[45]=%02X\n",
-                                data_ptr[0], data_ptr[44], data_ptr[45]);
-                        if (data_ptr[0] == 0 && data_ptr[1] == 0 && data_ptr[44] == 0x1F && data_ptr[45] == 0xF8) {
-                            data_ptr += 44;
-                            fprintf(stderr, "[WriteBlock] 跳过 44 字节的填充 (地址 0x23A2)\n");
-                        }
-                    }
                 } else if (data_addr < (int)interp->local_vars_size) {
                     data_ptr = interp->local_vars + data_addr;
                 } else {
                     data_ptr = NULL;
-                    if (debug_mode) fprintf(stderr, "[WriteBlock] 无效地址 0x%04X (data_offset=0x%x, data_size=%ld)\n", data_addr, data_offset, interp->data_size);
+                    fprintf(stderr, "[WriteBlock] 无效地址 0x%04X\n", data_addr);
                 }
-
-                /* 调试输出 */
-                fprintf(stderr, "[WriteBlock] x=%d, y=%d, w=%d, h=%d, type=0x%02X, addr=0x%04X\n",
-                        bx, by, bw, bh, btype, data_addr);
                 fprintf(stderr, "  data_offset=0x%lx, data_size=%ld, local_vars_size=%ld\n",
                         (unsigned long)data_offset, interp->data_size, interp->local_vars_size);
                 if (data_ptr) {
@@ -1497,28 +1708,29 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                                 /* 根据绘图模式处理 */
                                 int x = bx + px, y = by + py;
                                 if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
+                                    uint32_t *pixels = gui_vdc->mem;
                                     int idx = y * gui_width + x;
-                                    uint32_t existing = gui_pixels[idx];
+                                    uint32_t existing = pixels[idx];
                                     uint32_t fg = 0xFF202020;  /* 前景色：黑色 */
                                     uint32_t bg = 0xFFC0D8C0;  /* 背景色：浅灰绿 */
                                     
                                     switch (draw_mode) {
                                         case 1: /* copy - 直接画 */
                                         case 6: /* 透明copy - 仅画1 */
-                                            gui_pixels[idx] = fg;
+                                            pixels[idx] = fg;
                                             break;
                                         case 2: /* not - 取反 */
-                                            gui_pixels[idx] = (existing == fg) ? bg : fg;
+                                            pixels[idx] = (existing == fg) ? bg : fg;
                                             break;
                                         case 3: /* or - 或运算 */
-                                            gui_pixels[idx] = fg;
+                                            pixels[idx] = fg;
                                             break;
                                         case 4: /* and - 与运算 */
-                                            if (existing != fg) gui_pixels[idx] = bg;
+                                            if (existing != fg) pixels[idx] = bg;
                                             break;
                                         case 5: /* xor - 异或 */
-                                            if (existing == fg) gui_pixels[idx] = bg;
-                                            else gui_pixels[idx] = fg;
+                                            if (existing == fg) pixels[idx] = bg;
+                                            else pixels[idx] = fg;
                                             break;
                                     }
                                 }
@@ -1862,17 +2074,26 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_ELLIPSE:
             /* Ellipse(x, y, a, b, fill, type) - 椭圆 */
 #ifdef USE_SDL
-            if (gui_mode) {
+            if (gui_mode && gui_vdc) {
                 int cx = args[0], cy = args[1];
-                int a = args[2], b = args[3];
+                int rx = args[2], ry = args[3];
                 int fill = args[4];
                 int type = args[5];
-                /* 简单椭圆绘制 */
-                for (int angle = 0; angle < 360; angle++) {
-                    int x = cx + (int)(a * cos(angle * 3.14159265 / 180.0));
-                    int y = cy + (int)(b * sin(angle * 3.14159265 / 180.0));
-                    gui_set_pixel(x, y, type);
+                
+                /* 根据类型设置绘图模式 */
+                int old_mode = gui_vdc->draw_mode;
+                if (type == 2) {
+                    vw_SetDrawMode(gui_vdc, DRAW_XOR);
                 }
+                
+                /* 使用新的 VDC 椭圆函数 */
+                if (fill) {
+                    vw_FillEllipse(gui_vdc, cx, cy, rx, ry);
+                } else {
+                    vw_DrawEllipse(gui_vdc, cx, cy, rx, ry);
+                }
+                
+                vw_SetDrawMode(gui_vdc, old_mode);
                 if (gui_auto_refresh) gui_refresh();
             }
 #endif
@@ -1881,13 +2102,129 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_GETPOINT:
             /* GetPoint(x, y) - 获取点的颜色 */
 #ifdef USE_SDL
-            if (gui_mode) {
+            if (gui_mode && gui_vdc) {
                 int x = args[0], y = args[1];
                 if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
-                    result = (gui_pixels[y * gui_width + x] == 0xFF202020) ? 1 : 0;
+                    result = (gui_vdc->mem[y * gui_width + x] == 0xFF202020) ? 1 : 0;
                 } else {
                     result = 0;
                 }
+            } else
+#endif
+            {
+                result = 0;
+            }
+            break;
+        case TK_GETBLOCK:
+            /* GetBlock(x, y, w, h, type, data) - 获取图形块 */
+#ifdef USE_SDL
+            if (gui_mode && gui_vdc) {
+                int x = args[0], y = args[1];
+                int w = args[2], h = args[3];
+                int type = args[4];
+                int32_t data_addr = args[5];
+                uint8_t *data = resolve_addr(interp, data_addr);
+                
+                if (data && w > 0 && h > 0) {
+                    /* 从 VDC 获取图形数据 */
+                    for (int dy = 0; dy < h; dy++) {
+                        for (int dx = 0; dx < w; dx++) {
+                            int px = x + dx;
+                            int py = y + dy;
+                            if (px >= 0 && px < gui_width && py >= 0 && py < gui_height) {
+                                uint32_t pixel = gui_vdc->mem[py * gui_width + px];
+                                /* 简化为 1 位颜色 */
+                                data[(dy * w + dx) / 8] |= ((pixel & 0xFFFFFF) < 0x808080 ? 1 : 0) << (7 - (dx % 8));
+                            }
+                        }
+                    }
+                    result = w * h;
+                } else {
+                    result = 0;
+                }
+            } else
+#endif
+            {
+                result = 0;
+            }
+            break;
+        case TK_XDRAW:
+            /* XDraw(mode) - 全屏特效
+             * mode=0: 左移
+             * mode=1: 右移
+             * mode=2: 上移
+             * mode=3: 下移
+             * mode=4: 左右反转
+             * mode=5: 上下反转
+             * mode=6: 屏幕保存到缓冲区
+             */
+#ifdef USE_SDL
+            if (gui_mode && gui_vdc) {
+                int mode = args[0];
+                int x, y;
+                uint32_t temp;
+                
+                switch (mode) {
+                    case 0:  /* 左移 */
+                        for (y = 0; y < gui_height; y++) {
+                            for (x = 0; x < gui_width - 1; x++) {
+                                gui_vdc->mem[y * gui_width + x] = gui_vdc->mem[y * gui_width + x + 1];
+                            }
+                            gui_vdc->mem[y * gui_width + gui_width - 1] = gui_vdc->bgcolor;
+                        }
+                        break;
+                    case 1:  /* 右移 */
+                        for (y = 0; y < gui_height; y++) {
+                            for (x = gui_width - 1; x > 0; x--) {
+                                gui_vdc->mem[y * gui_width + x] = gui_vdc->mem[y * gui_width + x - 1];
+                            }
+                            gui_vdc->mem[y * gui_width] = gui_vdc->bgcolor;
+                        }
+                        break;
+                    case 2:  /* 上移 */
+                        for (y = 0; y < gui_height - 1; y++) {
+                            for (x = 0; x < gui_width; x++) {
+                                gui_vdc->mem[y * gui_width + x] = gui_vdc->mem[(y + 1) * gui_width + x];
+                            }
+                        }
+                        for (x = 0; x < gui_width; x++) {
+                            gui_vdc->mem[(gui_height - 1) * gui_width + x] = gui_vdc->bgcolor;
+                        }
+                        break;
+                    case 3:  /* 下移 */
+                        for (y = gui_height - 1; y > 0; y--) {
+                            for (x = 0; x < gui_width; x++) {
+                                gui_vdc->mem[y * gui_width + x] = gui_vdc->mem[(y - 1) * gui_width + x];
+                            }
+                        }
+                        for (x = 0; x < gui_width; x++) {
+                            gui_vdc->mem[x] = gui_vdc->bgcolor;
+                        }
+                        break;
+                    case 4:  /* 左右反转 */
+                        for (y = 0; y < gui_height; y++) {
+                            for (x = 0; x < gui_width / 2; x++) {
+                                temp = gui_vdc->mem[y * gui_width + x];
+                                gui_vdc->mem[y * gui_width + x] = gui_vdc->mem[y * gui_width + gui_width - 1 - x];
+                                gui_vdc->mem[y * gui_width + gui_width - 1 - x] = temp;
+                            }
+                        }
+                        break;
+                    case 5:  /* 上下反转 */
+                        for (y = 0; y < gui_height / 2; y++) {
+                            for (x = 0; x < gui_width; x++) {
+                                temp = gui_vdc->mem[y * gui_width + x];
+                                gui_vdc->mem[y * gui_width + x] = gui_vdc->mem[(gui_height - 1 - y) * gui_width + x];
+                                gui_vdc->mem[(gui_height - 1 - y) * gui_width + x] = temp;
+                            }
+                        }
+                        break;
+                    case 6:  /* 屏幕保存 (已在 VDC 中) */
+                    default:
+                        break;
+                }
+                if (gui_auto_refresh) gui_refresh();
+                result = mode;
             } else
 #endif
             {
@@ -1915,6 +2252,133 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_SETTIME:
             /* SetTime(time_addr) - 设置系统时间 (通常无权限，忽略) */
             result = -1;  /* 不支持设置时间 */
+            break;
+        case TK_SETGRAPH:
+            /* SetGraphMode(mode) - 设置图形模式
+             * mode=1: 2色模式
+             * mode=4: 16色模式
+             * mode=8: 256色模式
+             * mode=0: 获取当前模式
+             */
+#ifdef USE_SDL
+            if (gui_mode && gui_vdc) {
+                int mode = args[0];
+                int old_mode = 1;  /* 默认2色模式 */
+                
+                if (mode == 0) {
+                    /* 获取当前模式 */
+                    result = old_mode;
+                } else if (mode == 1) {
+                    /* 2色模式 - 文曲星风格黑绿配色 */
+                    lcd_palette_2();
+                    vw_SetFgColor(gui_vdc, 0xFF202020);  /* 黑色前景 */
+                    vw_SetBgColor(gui_vdc, 0xFFC0D8C0);  /* 浅绿背景 */
+                    result = old_mode;
+                } else if (mode == 4) {
+                    /* 16色灰度模式 */
+                    lcd_palette_16();
+                    result = old_mode;
+                } else if (mode == 8) {
+                    /* 256色模式 */
+                    lcd_palette_256();
+                    result = old_mode;
+                } else {
+                    result = 0;  /* 不支持的模式 */
+                }
+            } else
+#endif
+            {
+                result = 0;
+            }
+            break;
+        case TK_SETFG:
+            /* SetFgColor(color) - 设置前景色 */
+#ifdef USE_SDL
+            if (gui_mode && gui_vdc) {
+                int color = args[0];
+                uint32_t old_color = gui_vdc->fgcolor;
+                
+                /* 根据当前模式处理颜色 */
+                if (color >= 0 && color < 16) {
+                    /* 16色模式: 映射到灰度 */
+                    uint32_t gray = 0xFF000000 | ((15 - color) * 17) | 
+                                   (((15 - color) * 17) << 8) | 
+                                   (((15 - color) * 17) << 16);
+                    vw_SetFgColor(gui_vdc, gray);
+                } else if (color < 256) {
+                    /* 256色模式 */
+                    vw_SetFgColor(gui_vdc, 0xFF000000 | (color << 16) | (color << 8) | color);
+                }
+                result = (int32_t)old_color;
+            } else
+#endif
+            {
+                result = 0;
+            }
+            break;
+        case TK_SETBG:
+            /* SetBgColor(color) - 设置背景色 */
+#ifdef USE_SDL
+            if (gui_mode && gui_vdc) {
+                int color = args[0];
+                uint32_t old_color = gui_vdc->bgcolor;
+                
+                if (color >= 0 && color < 16) {
+                    uint32_t gray = 0xFF000000 | ((15 - color) * 17) | 
+                                   (((15 - color) * 17) << 8) | 
+                                   (((15 - color) * 17) << 16);
+                    vw_SetBgColor(gui_vdc, gray);
+                } else if (color < 256) {
+                    vw_SetBgColor(gui_vdc, 0xFF000000 | (color << 16) | (color << 8) | color);
+                }
+                result = (int32_t)old_color;
+            } else
+#endif
+            {
+                result = 0;
+            }
+            break;
+        case TK_SETPALETTE:
+            /* SetPalette(start, num, pal_addr) - 设置调色板 */
+#ifdef USE_SDL
+            if (gui_mode) {
+                int start = args[0];
+                int num = args[1];
+                int32_t pal_addr = args[2];
+                uint8_t *pal_data = resolve_addr(interp, pal_addr);
+                
+                if (pal_data && num > 0) {
+                    /* 设置调色板 - 通过 LCD 模块 */
+                    lcd_set_custom_palette(start, num, pal_data);
+                    result = num;
+                } else {
+                    result = 0;
+                }
+            } else
+#endif
+            {
+                result = 0;
+            }
+            break;
+        case TK_FADE:
+            /* Fade(bright) - 淡入淡出效果 */
+#ifdef USE_SDL
+            if (gui_mode && gui_vdc) {
+                int bright = args[0];
+                
+                /* 简单实现：调整整体亮度 */
+                if (bright >= 0 && bright <= 15) {
+                    /* 通过调整调色板实现淡入淡出 */
+                    /* TODO: 实现完整的 Fade 效果 */
+                    result = bright;
+                } else {
+                    result = 0;
+                }
+            } else
+#endif
+            {
+                result = 0;
+            }
             break;
         default:
             fprintf(stderr, "未实现的系统调用：%d\n", func_id);
@@ -2040,36 +2504,46 @@ int execute_instruction(Interpreter *interp) {
             stack_push(interp, operand);
             break;
             
-        /* 局部变量加载 (相对于 BP) - 使用字节偏移 */
+        /* 局部变量加载 (相对于 local_bp) - Lvm-linux 模式 */
         case LVCHAR:
             READ_OPERAND();
-            if (operand >= (int32_t)interp->local_vars_size) {
-                fprintf(stderr, "错误：LVCHAR 越界访问 offset=%d, size=%zu\n", operand, interp->local_vars_size);
-                interp->running = 0;
-                break;
+            {
+                /* operand 是相对于 local_bp 的偏移量 */
+                uint32_t addr = interp->local_bp + operand;
+                int8_t val = (int8_t)lRamRead(interp, addr);
+                put_val(interp, val);  /* 压入表达式栈 */
+                if (debug_mode && operand < 20) {
+                    fprintf(stderr, "  [LVCHAR] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
+                            operand, interp->local_bp, addr, val);
+                }
             }
-            stack_push(interp, (int8_t)interp->local_vars[operand]);
             break;
         case LVINT:
             READ_OPERAND();
-            if (operand + 1 >= (int32_t)interp->local_vars_size) {
-                fprintf(stderr, "错误：LVINT 越界访问 offset=%d, size=%zu\n", operand, interp->local_vars_size);
-                interp->running = 0;
-                break;
+            {
+                uint32_t addr = interp->local_bp + operand;
+                int16_t val = (int16_t)(lRamRead(interp, addr) | (lRamRead(interp, addr + 1) << 8));
+                put_val(interp, val);
+                if (debug_mode && operand < 20) {
+                    fprintf(stderr, "  [LVINT] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
+                            operand, interp->local_bp, addr, val);
+                }
             }
-            stack_push(interp, (int16_t)(interp->local_vars[operand] | (interp->local_vars[operand+1] << 8)));
             break;
         case LVLONG:
             READ_OPERAND();
-            if (operand + 3 >= (int32_t)interp->local_vars_size) {
-                fprintf(stderr, "错误：LVLONG 越界访问 offset=%d, size=%zu\n", operand, interp->local_vars_size);
-                interp->running = 0;
-                break;
+            {
+                uint32_t addr = interp->local_bp + operand;
+                int32_t val = lRamRead(interp, addr) |
+                              (lRamRead(interp, addr + 1) << 8) |
+                              (lRamRead(interp, addr + 2) << 16) |
+                              (lRamRead(interp, addr + 3) << 24);
+                put_val(interp, val);
+                if (debug_mode && operand < 20) {
+                    fprintf(stderr, "  [LVLONG] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
+                            operand, interp->local_bp, addr, val);
+                }
             }
-            stack_push(interp, interp->local_vars[operand] | 
-                                 (interp->local_vars[operand+1] << 8) |
-                                 (interp->local_vars[operand+2] << 16) |
-                                 (interp->local_vars[operand+3] << 24));
             break;
 
         /* 局部变量地址加载 (用于指针操作) */
@@ -2457,128 +2931,166 @@ int execute_instruction(Interpreter *interp) {
              * 注意：TK_PUTCHAR=128，但代码地址也可以大于 128
              */
             if (operand >= 0x10 && operand < (int32_t)interp->code_size) {
-                /* 函数调用：保存返回地址和 BP */
-                int32_t old_sp = interp->sp;
+                /* 函数调用：保存返回地址到 lRam (Lvm-linux 模式) */
+                uint32_t return_addr = ip;  /* 返回地址是下一条指令 */
+                uint32_t old_local_bp = interp->local_bp;
+                
+                /* 写入返回地址到 lRam[local_sp...] */
+                lRamWrite(interp, interp->local_sp, return_addr & 0xFF);
+                lRamWrite(interp, interp->local_sp + 1, (return_addr >> 8) & 0xFF);
+                lRamWrite(interp, interp->local_sp + 2, (return_addr >> 16) & 0xFF);
+                
                 if (debug_mode && operand > 0x1000) {
-                    fprintf(stderr, "  [TK_CALL] 调用函数 0x%04X, 栈顶 3 个值: %d %d %d\n",
-                            operand, 
-                            interp->stack[interp->sp-1],
-                            interp->stack[interp->sp-2],
-                            interp->stack[interp->sp-3]);
+                    fprintf(stderr, "  [TK_CALL] 调用函数 0x%04X, 返回地址=0x%04X, local_sp=0x%04X\n",
+                            operand, return_addr, interp->local_sp);
+                    fprintf(stderr, "  [TK_CALL] eval_top=%d, eval_stack 前 3 个值: %d %d %d\n",
+                            interp->eval_top,
+                            interp->eval_top >= 4 ? *(int32_t*)(interp->eval_stack + interp->eval_top - 4) : 0,
+                            interp->eval_top >= 8 ? *(int32_t*)(interp->eval_stack + interp->eval_top - 8) : 0,
+                            interp->eval_top >= 12 ? *(int32_t*)(interp->eval_stack + interp->eval_top - 12) : 0);
                 }
-                stack_push(interp, ip);
-                stack_push(interp, interp->bp);
-                interp->bp = interp->sp;
+                
+                /* 跳转到目标地址 */
                 ip = operand;
             } else {
                 /* 系统调用 */
                 if (debug_mode) {
-                    fprintf(stderr, "[TK_CALL] 系统调用: func_id=%d (0x%x), SP=%d\n", operand, operand, interp->sp);
+                    fprintf(stderr, "[TK_CALL] 系统调用: func_id=%d (0x%x), eval_top=%d\n", operand, operand, interp->eval_top);
                 }
                 result = execute_syscall(interp, operand);
-                stack_push(interp, result);
+                put_val(interp, result);
+                if (debug_mode) {
+                    fprintf(stderr, "[TK_CALL] 系统调用返回: result=%d, eval_top=%d\n", result, interp->eval_top);
+                }
             }
             break;
         case TK_EXIT:
-            /* 函数返回或程序退出 */
-            /* 检查是否是函数返回（栈上有返回地址）*/
-            if (interp->bp > 0 && interp->sp > interp->bp) {
-                /* 检查栈上的返回地址是否有效 */
-                int32_t return_addr = interp->stack[interp->bp - 2];
+            /* 程序退出或顶层函数返回 */
+            if (interp->local_bp > 0) {
+                /* 有函数栈帧，应该使用 TK_SUBBP 返回 */
+                /* 但如果直接遇到 TK_EXIT，尝试恢复 */
+                uint32_t return_addr = lRamRead(interp, interp->local_bp) |
+                                       (lRamRead(interp, interp->local_bp + 1) << 8) |
+                                       (lRamRead(interp, interp->local_bp + 2) << 16);
                 
-                /* 如果返回地址无效（小于代码段起始地址），直接退出 */
-                if (return_addr < 0x10 || return_addr >= (int32_t)interp->code_size) {
+                if (return_addr >= 0x10 && return_addr < (uint32_t)interp->code_size) {
+                    /* 有效返回地址，执行返回 */
+                    uint32_t old_local_bp = lRamRead(interp, interp->local_bp + 3) |
+                                            (lRamRead(interp, interp->local_bp + 4) << 8);
+                    interp->local_sp = interp->local_bp;
+                    interp->local_bp = old_local_bp;
+                    ip = return_addr;
+                } else {
                     interp->running = 0;
-                    break;
                 }
-                
-                /* 恢复 BP 和返回地址 */
-                interp->sp = interp->bp;
-                interp->bp = stack_pop(interp);
-                ip = stack_pop(interp);
             } else {
+                /* 没有函数栈帧，直接退出 */
                 interp->running = 0;
             }
             break;
         case TK_ADDBP:
-            /* TK_ADDBP 格式：操作码 + 地址(2/3字节) + many(1字节)
-             * addr: 局部变量区大小（字节）- 存储在 local_vars 中
-             * many: 参数数量 - 1
-             * 
-             * 注意：局部变量存储在 local_vars 数组中，不是栈上。
-             * 这里只预留临时栈空间，用于函数执行过程中的临时值。
-             * 
-             * 栈帧结构：
-             * [高地址] SP -> 空闲空间
-             *           临时栈空间（预留）
-             *           BP -> 保存的旧 BP 在 BP-1
-             *                 返回地址在 BP-2
-             * [低地址]
-             */
-            if (RamBits > 16) {
-                operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
-                ip += 3;
-            } else {
-                operand = code[ip] | (code[ip+1] << 8);
-                ip += 2;
-            }
-            /* 跳过 many 参数 (1 字节) */
-            ip++;
-            
-            /* 预留临时栈空间
-             * operand 是局部变量的字节大小，但局部变量在 local_vars 中
-             * 我们需要预留足够的空间来：
-             * 1. 保护返回地址和 BP（在 BP-2 和 BP-1）
-             * 2. 允许函数执行时的临时栈操作
-             * 
-             * 最小预留：BP 需要保护返回地址和 BP（2 个位置），
-             * 加上函数执行可能需要的临时空间。
+            /* TK_ADDBP - 函数入口，分配局部变量空间并复制参数
+             * Lvm-linux 的 add_bp() 实现：
+             * 1. 保存旧的 local_bp 到 lRam[local_bp+3..5]
+             * 2. 设置新的 local_bp = local_sp
+             * 3. 读取 local_var_size，设置 local_sp = local_bp + local_var_size
+             * 4. 从 eval_stack 复制参数到 lRam[local_bp+5+i...] (RamBits=16)
              */
             {
-                /* 预留足够的空间：至少 operand/4 + 8（保护区域 + 临时空间）*/
-                int space_needed = (operand + 3) / 4 + 8;  /* 局部变量空间 + 临时空间 */
-                if (space_needed < 16) space_needed = 16;  /* 最小 16 个元素 */
-                if (debug_mode) {
-                    fprintf(stderr, "  [TK_ADDBP] operand=%d, space_needed=%d, SP: %d -> %d\n",
-                            operand, space_needed, interp->sp, interp->sp + space_needed);
+                uint32_t old_local_bp = interp->local_bp;
+                int local_var_size;
+                int many;  /* 参数数量 */
+                
+                /* 设置新的 local_bp = local_sp */
+                interp->local_bp = interp->local_sp;
+                
+                /* 保存旧的 local_bp 到 lRam[local_bp+3..5] */
+                lRamWrite(interp, interp->local_bp + 3, old_local_bp & 0xFF);
+                lRamWrite(interp, interp->local_bp + 4, (old_local_bp >> 8) & 0xFF);
+                if (RamBits > 16) {
+                    lRamWrite(interp, interp->local_bp + 5, (old_local_bp >> 16) & 0xFF);
                 }
-                interp->sp += space_needed;
+                
+                /* 读取局部变量区大小 */
+                if (RamBits > 16) {
+                    local_var_size = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
+                    ip += 3;
+                } else {
+                    local_var_size = code[ip] | (code[ip+1] << 8);
+                    ip += 2;
+                }
+                
+                /* 设置新的 local_sp = local_bp + local_var_size */
+                interp->local_sp = interp->local_bp + local_var_size;
+                
+                /* 读取参数数量并从 eval_stack 复制 */
+                many = code[ip++];
+                int num_bytes = many * 4;  /* 每个参数 4 字节 */
+                
+                if (num_bytes > 0 && interp->eval_top >= (uint32_t)num_bytes) {
+                    interp->eval_top -= num_bytes;
+                    uint32_t src_pos = interp->eval_top;
+                    int dest_offset = (RamBits > 16) ? (RamBits == 32 ? 8 : 6) : 5;
+                    
+                    if (debug_mode) {
+                        fprintf(stderr, "  [TK_ADDBP] local_bp=0x%04X, local_sp=0x%04X, lvs=%d, many=%d\n",
+                                interp->local_bp, interp->local_sp, local_var_size, many);
+                        fprintf(stderr, "  [TK_ADDBP] 复制 %d 字节参数从 eval_stack[%d] 到 lRam[0x%04X]\n",
+                                num_bytes, src_pos, interp->local_bp + dest_offset);
+                    }
+                    
+                    for (int i = 0; i < num_bytes; i++) {
+                        lRamWrite(interp, interp->local_bp + dest_offset + i, 
+                                  interp->eval_stack[src_pos + i]);
+                    }
+                    
+                    if (debug_mode && many > 0) {
+                        /* 打印参数值 */
+                        for (int p = 0; p < many && p < 4; p++) {
+                            int32_t val = *(int32_t*)(interp->eval_stack + src_pos + p * 4);
+                            fprintf(stderr, "    param[%d] = %d (0x%08X)\n", p, val, val);
+                        }
+                    }
+                }
             }
             break;
         case TK_SUBBP:
-            /* TK_SUBBP 用于函数返回：恢复栈并返回
-             * 编译器生成的是单字节操作码，没有操作数
-             * 
-             * 栈结构（TK_CALL 后，TK_ADDBP 前）：
-             *   stack[BP-2] = 返回地址
-             *   stack[BP-1] = 保存的旧 BP
-             *   BP -> 指向下一个空闲位置（等于 SP）
-             * 
-             * TK_ADDBP 分配局部变量空间后：
-             *   stack[BP-2] = 返回地址（仍然不变）
-             *   stack[BP-1] = 保存的旧 BP（仍然不变）
-             *   BP -> 固定不变
-             *   SP -> BP + 局部变量空间
+            /* TK_SUBBP - 函数返回，恢复 local_bp 和跳转到返回地址
+             * Lvm-linux 的 sub_bp() 实现：
+             * 1. 恢复 local_sp = local_bp
+             * 2. 从 lRam[local_bp+0..2] 读取返回地址
+             * 3. 从 lRam[local_bp+3..5] 恢复旧的 local_bp
+             * 4. 跳转到返回地址
              */
-            if (interp->bp > 0) {
-                int32_t saved_bp, saved_ip;
-                int32_t old_bp = interp->bp;
+            if (interp->local_bp > 0) {
+                uint32_t return_addr;
+                uint32_t old_local_bp;
                 
-                /* 直接读取栈上的值，避免 SP 变化影响 */
-                saved_bp = interp->stack[old_bp - 1];  /* 保存的旧 BP */
-                saved_ip = interp->stack[old_bp - 2];  /* 返回地址 */
+                /* 恢复 local_sp */
+                interp->local_sp = interp->local_bp;
                 
-                if (debug_mode) {
-                    fprintf(stderr, "  [TK_SUBBP] 从 BP=%d 返回: 新IP=0x%04X, 新BP=%d, SP=%d->%d\n",
-                            old_bp, saved_ip, saved_bp, interp->sp, old_bp - 2);
+                /* 从 lRam 读取返回地址 */
+                return_addr = lRamRead(interp, interp->local_bp) |
+                              (lRamRead(interp, interp->local_bp + 1) << 8) |
+                              (lRamRead(interp, interp->local_bp + 2) << 16);
+                
+                /* 恢复旧的 local_bp */
+                old_local_bp = lRamRead(interp, interp->local_bp + 3) |
+                               (lRamRead(interp, interp->local_bp + 4) << 8);
+                if (RamBits > 16) {
+                    old_local_bp |= (lRamRead(interp, interp->local_bp + 5) << 16);
                 }
                 
-                /* 恢复 SP 到调用前状态 */
-                interp->sp = old_bp - 2;
-                interp->bp = saved_bp;
-                ip = saved_ip;
+                interp->local_bp = old_local_bp;
+                
+                if (debug_mode) {
+                    fprintf(stderr, "  [TK_SUBBP] 返回: IP=0x%04X, local_bp=0x%04X, eval_top=%d\n", 
+                            return_addr, interp->local_bp, interp->eval_top);
+                }
+                
+                ip = return_addr;
             } else {
-                /* 如果没有栈帧，直接退出 */
+                /* 顶层函数返回，程序结束 */
                 interp->running = 0;
             }
             break;
@@ -2591,10 +3103,17 @@ int execute_instruction(Interpreter *interp) {
                 operand = code[ip] | (code[ip+1] << 8);
                 ip += 2;
             }
-            interp->sp = operand;  /* 设置栈指针为操作数值 */
-            interp->bp = operand;  /* 同时设置 bp */
+            /* 设置 local_sp 为操作数值 (Lvm-linux 模式) */
+            interp->local_sp = operand;
+            interp->local_bp = 0;  /* 初始 local_bp */
+            if (debug_mode) {
+                fprintf(stderr, "  [TK_SETSP] local_sp=0x%04X\n", operand);
+            }
             break;
         case TK_pop:
+            if (debug_mode) {
+                fprintf(stderr, "[TK_pop] eval_top=%d -> %d\n", interp->eval_top, interp->eval_top - 4);
+            }
             a = stack_pop(interp);
             last_popped_value = a;  /* 保存弹出的值供 TK_JMPE/TK_JMPN 使用 */
             break;
@@ -2906,8 +3425,17 @@ int execute_instruction(Interpreter *interp) {
         default:
             if (opcode >= TK_PUTCHAR) {
                 /* 直接执行系统调用 */
+                if (debug_mode) {
+                    fprintf(stderr, "[SYSCALL] opcode=0x%02X (%d), eval_top=%d\n", opcode, opcode, interp->eval_top);
+                }
                 result = execute_syscall(interp, opcode);
+                if (debug_mode) {
+                    fprintf(stderr, "[SYSCALL] 返回 result=%d, eval_top=%d\n", result, interp->eval_top);
+                }
                 stack_push(interp, result);  /* 将返回值压栈 */
+                if (debug_mode) {
+                    fprintf(stderr, "[SYSCALL] 压栈后 eval_top=%d\n", interp->eval_top);
+                }
             } else if (opcode == 0x00) {
                 /* 0x00 可能是编译器生成的填充字节，作为 NOP 处理 */
             } else {
@@ -3106,6 +3634,45 @@ int interpreter_init(Interpreter *interp, const char *filename) {
         return -1;
     }
     
+    /* ========== 初始化双栈架构 ========== */
+    
+    /* 分配 lRam 统一内存 (包含数据段和局部变量栈)
+     * 内存布局：
+     * - 0x000000 - 0x001FFF: 保留
+     * - 0x002000 - 0x00FFFF: 全局变量区 (data)
+     * - 0x010000 - 0x01FFFF: 局部变量栈 (local_bp/local_sp)
+     * - 0x020000 - 0x03FFFF: 表达式栈 (eval_stack)
+     */
+    interp->lRam_size = 0x40000;  /* 256KB */
+    interp->lRam = (uint8_t*)calloc(1, interp->lRam_size);
+    if (!interp->lRam) {
+        fprintf(stderr, "错误：lRam 内存分配失败\n");
+        free(interp->code);
+        free(interp->data);
+        free(interp->stack);
+        free(interp->local_vars);
+        return -1;
+    }
+    
+    /* 复制全局变量数据到 lRam */
+    memcpy(interp->lRam + 0x2000, interp->data, interp->data_size);
+    interp->data_start = 0x2000;
+    
+    /* 分配表达式栈 (作为独立的数组，同时也映射到 lRam) */
+    interp->eval_stack = interp->lRam + 0x20000;  /* 表达式栈在 lRam 的高端 */
+    interp->eval_top = 0;
+    
+    /* 初始化局部变量栈指针 */
+    interp->local_bp = 0;  /* 初始为 0，在函数调用时设置 */
+    interp->local_sp = 0x10000;  /* 局部变量栈起始位置 */
+    
+    /* 设置程序计数器 */
+    interp->pLAVA = interp->code;
+    interp->lPC = interp->code + code_start_addr;
+    interp->RamBits = RamBits;
+    
+    /* ========== 初始化原有字段 (向后兼容) ========== */
+    
     /* 初始化寄存器 */
     interp->ip = code_start_addr;  /* 从代码段的第一条指令开始执行 (TK_SETSP) */
     interp->sp = 0;
@@ -3131,6 +3698,7 @@ void interpreter_cleanup(Interpreter *interp) {
     if (interp->data) free(interp->data);
     if (interp->stack) free(interp->stack);
     if (interp->local_vars) free(interp->local_vars);
+    if (interp->lRam) free(interp->lRam);
     memset(interp, 0, sizeof(Interpreter));
 }
 
@@ -3147,10 +3715,12 @@ int check_breakpoint(int ip) {
 /* 打印调试状态 */
 void print_debug_state(Interpreter *interp) {
     printf("\n--- 调试状态 ---\n");
-    printf("IP: 0x%04X  SP: %d  BP: %d\n", interp->ip, interp->sp, interp->bp);
-    printf("栈顶: ");
-    for (int i = interp->sp - 1; i >= 0 && i >= interp->sp - 5; i--) {
-        printf("%d ", interp->stack[i]);
+    printf("IP: 0x%04X  local_bp: 0x%04X  local_sp: 0x%04X  eval_top: %d\n", 
+           interp->ip, interp->local_bp, interp->local_sp, interp->eval_top);
+    printf("表达式栈顶: ");
+    for (int i = interp->eval_top - 4; i >= 0 && i >= (int)interp->eval_top - 20; i -= 4) {
+        int32_t val = *(int32_t*)(interp->eval_stack + i);
+        printf("%d ", val);
     }
     printf("\n");
 }

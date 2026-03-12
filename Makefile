@@ -4,6 +4,7 @@
 #   make          - 编译
 #   make clean    - 清理
 #   make debug    - 调试版本
+#   make test     - 编译并运行单元测试
 #
 
 # 编译器设置
@@ -27,9 +28,17 @@ OBJS_DEBUG = $(SRCS:.c=_debug.o)
 # 头文件依赖
 HEADERS = platform.h comm.h code.h
 
+# 图形模块源文件
+GRAPH_SRCS = src/graph_vw.c src/lcd.c src/font.c
+GRAPH_OBJS = $(GRAPH_SRCS:.c=.o)
+
 # 默认目标
-all: $(TARGET) $(LVM)
-	@echo "Build complete: $(TARGET), $(LVM)"
+all: $(TARGET) $(LVM) lvm2
+	@echo "Build complete: $(TARGET), $(LVM), lvm2"
+
+# 编译 lavaVM 目录中的 lvm2
+lvm2:
+	$(MAKE) -C lavaVM
 
 # 调试版本
 debug: $(TARGET_DEBUG)
@@ -52,19 +61,22 @@ $(TARGET_DEBUG): $(OBJS_DEBUG)
 # 清理
 clean:
 	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET_DEBUG) $(INTERPRETER) $(LVM)
+	$(MAKE) -C lavaVM clean
 	@echo "Clean complete"
 
 # 安装（可选）
-install: $(TARGET) $(LVM)
+install: $(TARGET) $(LVM) lvm2
 	install -m 755 $(TARGET) /usr/local/bin/
 	install -m 755 $(LVM) /usr/local/bin/
-	@echo "Installed to /usr/local/bin/$(TARGET) and /usr/local/bin/$(LVM)"
+	install -m 755 lvm2 /usr/local/bin/
+	@echo "Installed to /usr/local/bin/$(TARGET), $(LVM), lvm2"
 
 # 卸载
 uninstall:
 	rm -f /usr/local/bin/$(TARGET)
 	rm -f /usr/local/bin/$(LVM)
-	@echo "Uninstalled /usr/local/bin/$(TARGET) and /usr/local/bin/$(LVM)"
+	rm -f /usr/local/bin/lvm2
+	@echo "Uninstalled /usr/local/bin/$(TARGET), $(LVM), lvm2"
 
 # 显示帮助
 help:
@@ -97,6 +109,9 @@ $(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
 INTERPRETER = lav_interpreter
 INTERPRETER_SRC = lav_interpreter.c
 
+# 图形模块源文件
+GRAPH_SRC = src/graph_vw.c src/lcd.c src/font.c
+
 # SDL1 编译选项
 SDL_CFLAGS = $(shell pkg-config --cflags sdl 2>/dev/null || echo "-DUSE_SDL -I/usr/include/SDL")
 SDL_LIBS = $(shell pkg-config --libs sdl 2>/dev/null || echo "-lSDL")
@@ -107,23 +122,70 @@ interpreter: $(INTERPRETER)
 $(INTERPRETER): $(INTERPRETER_SRC)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lm
 
-# SDL1 图形版本解释器 (lvm)
-$(LVM): $(INTERPRETER_SRC)
-	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -o $@ $< -lm $(SDL_LIBS)
-	@echo "Build complete: $(LVM) (SDL1 enabled)"
+# SDL1 图形版本解释器 (lvm) - 包含新的图形模块
+$(LVM): $(INTERPRETER_SRC) $(GRAPH_SRC)
+	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS)
+	@echo "Build complete: $(LVM) (SDL1 + 新图形模块)"
 
 # 运行 test 目录所有.lav 文件
 LAV_FILES = $(wildcard $(TEST_DIR)/*.lav)
 
-run_tests: $(TARGET) $(INTERPRETER) build_tests
-	@echo "Running all .lav files with $(INTERPRETER)..."
+run_tests: $(TARGET) $(LVM) lvm2 build_tests
+	@echo "Running all .lav files..."
 	@for lav in $(LAV_FILES); do \
 		if [ -f "$$lav" ]; then \
+			filename=$$(basename "$$lav"); \
 			echo "=== Running $$lav ==="; \
-			./$(INTERPRETER) "$$lav"; \
+			if echo "$$filename" | grep -q "^cli"; then \
+				echo "" | ./$(LVM) "$$lav"; \
+			elif echo "$$filename" | grep -q "^gui"; then \
+				./lvm2 "$$lav" -g; \
+			else \
+				echo "" | ./$(LVM) "$$lav"; \
+			fi; \
 			echo ""; \
 		fi; \
 	done
 	@echo "All tests completed"
 
-.PHONY: all debug clean install uninstall help test interpreter lvm run_tests build_tests
+# ============== 单元测试 ==============
+
+# 单元测试源文件
+UNIT_TESTS = test/test_vdc test/test_palette test/test_draw_mode test/test_font
+
+# 编译并运行单元测试
+test: $(UNIT_TESTS)
+	@echo ""
+	@echo "=========================================="
+	@echo "运行所有单元测试"
+	@echo "=========================================="
+	@for test in $(UNIT_TESTS); do \
+		echo ""; \
+		./$$test; \
+		if [ $$? -ne 0 ]; then \
+			echo "测试失败: $$test"; \
+			exit 1; \
+		fi; \
+	done
+	@echo ""
+	@echo "=========================================="
+	@echo "所有单元测试通过!"
+	@echo "=========================================="
+
+# 编译 VDC 测试
+test/test_vdc: test/test_vdc.c src/graph_vw.c src/font.c
+	$(CC) $(CFLAGS) -I. -o $@ test/test_vdc.c src/graph_vw.c src/font.c -lm
+
+# 编译调色板测试
+test/test_palette: test/test_palette.c src/lcd.c
+	$(CC) $(CFLAGS) -I. -o $@ test/test_palette.c src/lcd.c -lm
+
+# 编译绘图模式测试
+test/test_draw_mode: test/test_draw_mode.c src/graph_vw.c src/font.c
+	$(CC) $(CFLAGS) -I. -o $@ test/test_draw_mode.c src/graph_vw.c src/font.c -lm
+
+# 编译字体测试
+test/test_font: test/test_font.c src/font.c
+	$(CC) $(CFLAGS) -I. -o $@ test/test_font.c src/font.c -lm
+
+.PHONY: all debug clean install uninstall help test interpreter lvm lvm2 run_tests build_tests unit_tests

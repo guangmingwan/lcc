@@ -358,9 +358,91 @@ int man_x,man_y;
 int map_x,map_y;
 //----------------------------------------------------------------
 //----------------------------------------------------------------
+//----------------------------------------------------------------
+
 void DrawGraphic(int x,int y,int iObjectID)
 {
-  	WriteBlock(x*16,y*20,16,20,1,iObjectID*OBJECT_DATA_SIZE+(addr)GraphicData);
+	if (iObjectID==OBJ_BLANK) WriteBlock(x*16,y*20,16,20,1,0x23A2);
+	else if (iObjectID==OBJ_TREE) WriteBlock(x*16,y*20,16,20,1,0x23CA);
+	else if (iObjectID==OBJ_BRICK) WriteBlock(x*16,y*20,16,20,1,0x23F2);
+	else if (iObjectID==OBJ_GRAY) WriteBlock(x*16,y*20,16,20,1,0x241A);
+	else if (iObjectID==OBJ_MAN) WriteBlock(x*16,y*20,16,20,1,0x2442);
+	else if (iObjectID==OBJ_MAN2) WriteBlock(x*16,y*20,16,20,1,0x246A);
+	else if (iObjectID==OBJ_GLOBALVIEW1) WriteBlock(x*16,y*20,16,20,1,0x2492);
+	else if (iObjectID==OBJ_GLOBALVIEW2) WriteBlock(x*16,y*20,16,20,1,0x24BA);
+	else if (iObjectID==OBJ_GLOBALVIEW3) WriteBlock(x*16,y*20,16,20,1,0x24E2);
+	else if (iObjectID==OBJ_GLOBALVIEW4) WriteBlock(x*16,y*20,16,20,1,0x250A);
+	else if (iObjectID==OBJ_GLOBALVIEW5) WriteBlock(x*16,y*20,16,20,1,0x2532);
+	else if (iObjectID==OBJ_GLOBALVIEW6) WriteBlock(x*16,y*20,16,20,1,0x255A);
+	else if (iObjectID==OBJ_GLOBALVIEW7) WriteBlock(x*16,y*20,16,20,1,0x2582);
+	else if (iObjectID==OBJ_GLOBALVIEW8) WriteBlock(x*16,y*20,16,20,1,0x25AA);
+	else if (iObjectID==OBJ_DR) WriteBlock(x*16,y*20,16,20,1,0x25D2);
+	else if (iObjectID==OBJ_DRHOUSE1) WriteBlock(x*16,y*20,16,20,1,0x25FA);
+	else if (iObjectID==OBJ_DRHOUSE2) WriteBlock(x*16,y*20,16,20,1,0x2622);
+	else if (iObjectID==OBJ_DRHOUSE3) WriteBlock(x*16,y*20,16,20,1,0x264A);
+	else if (iObjectID==OBJ_DRHOUSE4) WriteBlock(x*16,y*20,16,20,1,0x2672);
+	else if (iObjectID==OBJ_DRHOUSE5) WriteBlock(x*16,y*20,16,20,1,0x269A);
+	else if (iObjectID==OBJ_DRHOUSE6) WriteBlock(x*16,y*20,16,20,1,0x26C2);
+	else if (iObjectID==OBJ_SLEEP) WriteBlock(x*16,y*20,16,20,1,0x26EA);
+	else if (iObjectID==OBJ_OFFICE1) WriteBlock(x*16,y*20,16,20,1,0x2712);
+	else if (iObjectID==OBJ_OFFICE2) WriteBlock(x*16,y*20,16,20,1,0x273A);
+	else if (iObjectID==OBJ_SMILE) WriteBlock(x*16,y*20,16,20,1,0x2762);
+	else if (iObjectID==OBJ_OFFICE3) WriteBlock(x*16,y*20,16,20,1,0x278A);
+	else if (iObjectID==OBJ_OFFICE4) WriteBlock(x*16,y*20,16,20,1,0x27B2);
+	else if (iObjectID==OBJ_OFFICE5) WriteBlock(x*16,y*20,16,20,1,0x27DA);
+	else if (iObjectID==OBJ_OFFICE6) WriteBlock(x*16,y*20,16,20,1,0x2802);
+	else if (iObjectID==OBJ_CHEMICAL) WriteBlock(x*16,y*20,16,20,1,0x282A);
+	else if (iObjectID==OBJ_RICHHOUSE1) WriteBlock(x*16,y*20,16,20,1,0x2852);
+	else if (iObjectID==OBJ_RICHHOUSE2) WriteBlock(x*16,y*20,16,20,1,0x287A);
+	else if (iObjectID==OBJ_RICHHOUSE3) WriteBlock(x*16,y*20,16,20,1,0x28A2);
+	else if (iObjectID==OBJ_RICHHOUSE4) WriteBlock(x*16,y*20,16,20,1,0x28CA);
+	else if (iObjectID==OBJ_RICHHOUSE5) WriteBlock(x*16,y*20,16,20,1,0x28F2);
+	else if (iObjectID==OBJ_RICHHOUSE6) WriteBlock(x*16,y*20,16,20,1,0x291A);
+	else if (iObjectID==OBJ_RICHHOUSE7) WriteBlock(x*16,y*20,16,20,1,0x2942);
+	else if (iObjectID==OBJ_RICHHOUSE8) WriteBlock(x*16,y*20,16,20,1,0x296A);
+	else if (iObjectID==OBJ_RICHHOUSE9) WriteBlock(x*16,y*20,16,20,1,0x2992);
+	else if (iObjectID==OBJ_RAPID1) WriteBlock(x*16,y*20,16,20,1,0x29E2);
+	else if (iObjectID==OBJ_RAPID2) WriteBlock(x*16,y*20,16,20,1,0x2A0A);
+	else if (iObjectID==OBJ_RAPID3) WriteBlock(x*16,y*20,16,20,1,0x2A32);
+	else if (iObjectID==OBJ_RAPID4) WriteBlock(x*16,y*20,16,20,1,0x2A5A);
+	else if (iObjectID==OBJ_RAPID5) WriteBlock(x*16,y*20,16,20,1,0x2A82);
+	else if (iObjectID==OBJ_RAPID6) WriteBlock(x*16,y*20,16,20,1,0x2AAA);
+	else if (iObjectID==OBJ_DOORCLOSE) WriteBlock(x*16,y*20,16,20,1,0x2AD2);
+	else if (iObjectID==OBJ_DOOROPEN) WriteBlock(x*16,y*20,16,20,1,0x2AFA);
+	else if (iObjectID==OBJ_STAIR1) WriteBlock(x*16,y*20,16,20,1,0x2B22);
+	else if (iObjectID==OBJ_STAIR2) WriteBlock(x*16,y*20,16,20,1,0x2B4A);
+	else if (iObjectID==OBJ_FLOWER) WriteBlock(x*16,y*20,16,20,1,0x2B72);
+	else if (iObjectID==OBJ_HOME1) WriteBlock(x*16,y*20,16,20,1,0x2B9A);
+	else if (iObjectID==OBJ_HOME2) WriteBlock(x*16,y*20,16,20,1,0x2BC2);
+	else if (iObjectID==OBJ_HOME3) WriteBlock(x*16,y*20,16,20,1,0x2BEA);
+	else if (iObjectID==OBJ_HOME4) WriteBlock(x*16,y*20,16,20,1,0x2C12);
+	else if (iObjectID==OBJ_TABLE) WriteBlock(x*16,y*20,16,20,1,0x2C3A);
+	else if (iObjectID==OBJ_CABINET) WriteBlock(x*16,y*20,16,20,1,0x2C62);
+	else if (iObjectID==OBJ_GIRL) WriteBlock(x*16,y*20,16,20,1,0x2C8A);
+	else if (iObjectID==OBJ_BED) WriteBlock(x*16,y*20,16,20,1,0x2CB2);
+	else if (iObjectID==OBJ_POLICE) WriteBlock(x*16,y*20,16,20,1,0x2CDA);
+	else if (iObjectID==OBJ_SLINGSHOT) WriteBlock(x*16,y*20,16,20,1,0x2D02);
+	else if (iObjectID==OBJ_TICKETMACHINE) WriteBlock(x*16,y*20,16,20,1,0x2D2A);
+	else if (iObjectID==OBJ_MONEY) WriteBlock(x*16,y*20,16,20,1,0x2D52);
+	else if (iObjectID==OBJ_TICKET) WriteBlock(x*16,y*20,16,20,1,0x2D7A);
+	else if (iObjectID==OBJ_CELLPHONE) WriteBlock(x*16,y*20,16,20,1,0x2DA2);
+	else if (iObjectID==OBJ_STREETLAMP) WriteBlock(x*16,y*20,16,20,1,0x2DCA);
+	else if (iObjectID==OBJ_INVOICE) WriteBlock(x*16,y*20,16,20,1,0x2DF2);
+	else if (iObjectID==OBJ_COMPUTER) WriteBlock(x*16,y*20,16,20,1,0x2E1A);
+	else if (iObjectID==OBJ_CC800) WriteBlock(x*16,y*20,16,20,1,0x2E42);
+	else if (iObjectID==OBJ_WATER) WriteBlock(x*16,y*20,16,20,1,0x2E6A);
+	else if (iObjectID==OBJ_CABINET_OPEN) WriteBlock(x*16,y*20,16,20,1,0x2E92);
+	else if (iObjectID==OBJ_BADMANL) WriteBlock(x*16,y*20,16,20,1,0x2EBA);
+	else if (iObjectID==OBJ_BADMANR) WriteBlock(x*16,y*20,16,20,1,0x2EE2);
+	else if (iObjectID==OBJ_RAPIDCAR1) WriteBlock(x*16,y*20,16,20,1,0x2F0A);
+	else if (iObjectID==OBJ_RAPIDCAR2) WriteBlock(x*16,y*20,16,20,1,0x2F32);
+	else if (iObjectID==OBJ_RAPIDCAR3) WriteBlock(x*16,y*20,16,20,1,0x2F5A);
+	else if (iObjectID==OBJ_TRACK) WriteBlock(x*16,y*20,16,20,1,0x2F82);
+	else if (iObjectID==OBJ_CLOSESTOOL) WriteBlock(x*16,y*20,16,20,1,0x2FAA);
+	else if (iObjectID==OBJ_TOILETPAPER) WriteBlock(x*16,y*20,16,20,1,0x2FD2);
+	else if (iObjectID==OBJ_SAD) WriteBlock(x*16,y*20,16,20,1,0x2FFA);
+	else if (iObjectID==OBJ_ASSISTANT) WriteBlock(x*16,y*20,16,20,1,0x3022);
+	else WriteBlock(x*16,y*20,16,20,1,0x23A2);
 }
 
 void DrawMap()
