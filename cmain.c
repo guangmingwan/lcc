@@ -851,9 +851,8 @@ getchar();*/
 					sprintf(temp_cpp_name, "%s.tmp", CppName);
 					// 使用 -traditional-cpp 让 cpp 忽略未知的预处理指令
 					// -w 禁用警告，使 cpp 在遇到未知指令时仍继续处理
-					// 2>/dev/null 重定向 cpp 的错误输出，避免显示未知预处理指令的警告
 					sprintf(cmd,
-						"%s \"%s\" -std=c89 -traditional-cpp -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\" 2>/dev/null",
+						"%s \"%s\" -std=c89 -traditional-cpp -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"",
 						cpp_cmd,
 						SrcName,
 						temp_cpp_name);
