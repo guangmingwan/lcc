@@ -70,6 +70,12 @@ char ExePath[260];
 
 static int fps_st = 0, show_fps = 0;
 static int fps_need_frames_curr, fps_frames_curr;
+
+// 单元测试模式相关全局变量
+static int unit_test_mode = 0;        // 是否为单元测试模式
+static char unit_test_dir[260] = "";  // 测试目录
+static char unit_test_func[256] = ""; // 测试函数名
+static unsigned int unit_test_start_tick = 0; // 测试开始时间（毫秒）
 static int fps_need_frames, fps_frames;
 
 static byte mesCHAR[][8] = {
@@ -116,7 +122,9 @@ static byte mesCHAR[][8] = {
 	{0xc6,0xee,0x7c,0x38,0x7c,0xee,0xc6,0x00}, //X
 	{0x66,0x66,0x66,0x3c,0x18,0x18,0x18,0x00}, //Y
 	{0xfe,0x0e,0x1c,0x38,0x70,0xe0,0xfe,0x00}, //Z
-	{0x18,0x18,0x18,0xff,0xff,0x18,0x18,0x18} }; //+
+	{0x18,0x18,0x18,0xff,0xff,0x18,0x18,0x18}, //+
+        {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xff} // _
+        };
 
 static void mesDrawChar(byte* g, int pad, int c, int color, int bkcolor)
 {
@@ -131,9 +139,10 @@ static void mesDrawChar(byte* g, int pad, int c, int color, int bkcolor)
 	case '.':c = 0x3b;break;
 	case ' ':c = 0x3c;break;
 	case '-':c = 0x3d;break;
-	case '!':c = 0x3f;break;
+	case '_':c = 0x5c;break;  // 0x5c = 92, 92-'0'=44，索引 44 是下划线
+case '!':c = 0x3f;break;
 	case '/':c = 0x3e;break;
-	case '+':c = 0x5b;break;  // 0x5b = 91, 91-'0'=43, 索引43是+号
+	case '+':c = 0x5b;break;  // 0x5b = 91, 91-'0'=43，索引 43 是 + 号
 	}
 	c -= '0';
 	for (i = 0;i < 8;i++) {
@@ -299,6 +308,103 @@ static void draw_fps()
 #else
 	mesDrawString(g, gCurrSurface->pitch, buf, 0xffffffff, 0);
 #endif
+}
+
+// 绘制单元测试信息面板
+static void draw_unit_test_info()
+{
+	if (!unit_test_mode) return;
+
+	byte* g;
+	char buf[256];
+	char time_buf[16];
+	int box_w = 280, box_h = 80;
+	// 使用 gCurrSurface 的实际尺寸来计算居中位置
+	int surf_w = gCurrSurface ? gCurrSurface->w : LCD_WIDTH;
+	int surf_h = gCurrSurface ? gCurrSurface->h : LCD_HEIGHT;
+	int box_x = (surf_w - box_w) / 2;
+	int box_y = (surf_h - box_h) / 2;
+	int x, y;
+
+	// 计算流逝时间
+	unsigned int elapsed_ms = SDL_GetTicks() - unit_test_start_tick;
+	unsigned int total_sec = elapsed_ms / 1000;
+	unsigned int hh = total_sec / 3600;
+	unsigned int mm = (total_sec % 3600) / 60;
+	unsigned int ss = total_sec % 60;
+	sprintf(time_buf, "%02u:%02u:%02u", hh, mm, ss);
+
+	// 绘制半透明背景
+	for (y = box_y; y < box_y + box_h; y++) {
+		g = (byte*)gCurrSurface->pixels + y * gCurrSurface->pitch + box_x * PIXEL_SIZE;
+		for (x = 0; x < box_w; x++) {
+#if PIXEL_SIZE == 2
+			{
+				PIXEL_TYPE dst = *(PIXEL_TYPE*)g;
+				PIXEL_TYPE src = 0x1082; // 深蓝色
+				int r = (((src >> 11) & 0x1F) + ((dst >> 11) & 0x1F)) / 2;
+				int g2 = (((src >> 5) & 0x3F) + ((dst >> 5) & 0x3F)) / 2;
+				int b = ((src & 0x1F) + (dst & 0x1F)) / 2;
+				*(PIXEL_TYPE*)g = (r << 11) | (g2 << 5) | b;
+			}
+#elif PIXEL_SIZE == 1
+			*g = 0;
+#else
+			*(PIXEL_TYPE*)g = ((*(PIXEL_TYPE*)g & 0xFEFEFEFE) >> 1) | 0x20202020;
+#endif
+			g += PIXEL_SIZE;
+		}
+	}
+
+	// 边框
+	for (x = 0; x < box_w; x++) {
+		g = (byte*)gCurrSurface->pixels + box_y * gCurrSurface->pitch + (box_x + x) * PIXEL_SIZE;
+		*(PIXEL_TYPE*)g = 0xffff;
+		g = (byte*)gCurrSurface->pixels + (box_y + box_h - 1) * gCurrSurface->pitch + (box_x + x) * PIXEL_SIZE;
+		*(PIXEL_TYPE*)g = 0xffff;
+	}
+	for (y = 0; y < box_h; y++) {
+		g = (byte*)gCurrSurface->pixels + (box_y + y) * gCurrSurface->pitch + box_x * PIXEL_SIZE;
+		*(PIXEL_TYPE*)g = 0xffff;
+		g = (byte*)gCurrSurface->pixels + (box_y + y) * gCurrSurface->pitch + (box_x + box_w - 1) * PIXEL_SIZE;
+		*(PIXEL_TYPE*)g = 0xffff;
+	}
+
+	// 标题 "Unit Test"
+	g = (byte*)gCurrSurface->pixels + (box_y + 8) * gCurrSurface->pitch + (box_x + (box_w - 72) / 2) * PIXEL_SIZE;
+	mesDrawString(g, gCurrSurface->pitch, "Unit Test", 0xffff, -1);
+
+	// 分隔线
+	for (x = 2; x < box_w - 2; x++) {
+		g = (byte*)gCurrSurface->pixels + (box_y + 18) * gCurrSurface->pitch + (box_x + x) * PIXEL_SIZE;
+#if PIXEL_SIZE == 2
+		*(PIXEL_TYPE*)g = 0x7e0;
+#else
+		*(PIXEL_TYPE*)g = 0xffff;
+#endif
+	}
+
+	// 测试函数名
+	g = (byte*)gCurrSurface->pixels + (box_y + 26) * gCurrSurface->pitch + (box_x + 10) * PIXEL_SIZE;
+	mesDrawString(g, gCurrSurface->pitch, "Func:", 0xffe0, -1);
+	g = (byte*)gCurrSurface->pixels + (box_y + 26) * gCurrSurface->pitch + (box_x + 50) * PIXEL_SIZE;
+	snprintf(buf, sizeof(buf), "%s", unit_test_func);
+	buf[30] = '\0'; // 限制长度
+	mesDrawString(g, gCurrSurface->pitch, buf, 0xffff, -1);
+
+	// 流逝时间
+	g = (byte*)gCurrSurface->pixels + (box_y + 42) * gCurrSurface->pitch + (box_x + 10) * PIXEL_SIZE;
+	mesDrawString(g, gCurrSurface->pitch, "Time:", 0xffe0, -1);
+	g = (byte*)gCurrSurface->pixels + (box_y + 42) * gCurrSurface->pitch + (box_x + 50) * PIXEL_SIZE;
+	mesDrawString(g, gCurrSurface->pitch, time_buf, 0x7fff, -1);
+
+	// 测试目录（如果空间允许）
+	g = (byte*)gCurrSurface->pixels + (box_y + 58) * gCurrSurface->pitch + (box_x + 10) * PIXEL_SIZE;
+	mesDrawString(g, gCurrSurface->pitch, "Dir:", 0xffe0, -1);
+	g = (byte*)gCurrSurface->pixels + (box_y + 58) * gCurrSurface->pitch + (box_x + 40) * PIXEL_SIZE;
+	snprintf(buf, sizeof(buf), "%s", unit_test_dir);
+	buf[28] = '\0'; // 限制长度
+	mesDrawString(g, gCurrSurface->pitch, buf, 0x7bef, -1);
 }
 
 #ifdef _WIN32
@@ -525,6 +631,8 @@ byte *TaskOpen(char *fname)
 // 全局变量：保存命令行传入的.lav文件路径
 char lavFilePath[260] = "";
 char lavProgArgs[256] = "";  // 额外的命令行参数，传递给 LavaX 程序
+
+// 单元测试模式相关全局变量
 
 byte *shell_init()
 {
@@ -1038,12 +1146,16 @@ void HardwareRefresh()
 	else {
 		gCurrSurface = gScreenSurface;
 	}
+	
 	DmaRefresh(gCurrSurface);
 	if (show_fps) {
 		draw_fps();
 	}
 	if (show_keymap) {
 		draw_keymap_sdl();
+	}
+	if (unit_test_mode) {
+		draw_unit_test_info();
 	}
 	//SDL_UpdateRect(gScreenSurface, 0, 0, 0, 0);
 	//SDL_Flip(gScreenSurface);
@@ -1114,6 +1226,7 @@ void sdlLoop()
 	int quit = 0;
 	int tick;
     unsigned int restore_tick = 0xffffffff;
+	
 	while (!quit) {
 		tick = SDL_GetTicks();
 		if (fps_st == 0) {
@@ -1192,6 +1305,16 @@ void sdlLoop()
 			}
 		}
 
+		// 单元测试模式下，即使没有刷新请求也要定期刷新以更新显示（每秒约 4 次）
+		static unsigned int last_unit_test_refresh = 0;
+		if (unit_test_mode && can_refresh) {
+			unsigned int current_tick = SDL_GetTicks();
+			if (current_tick - last_unit_test_refresh >= 250) {
+				HardwareRefresh();
+				last_unit_test_refresh = current_tick;
+			}
+		}
+
 		tick = SDL_GetTicks() - tick;
 		if (refresh_mode == REFRESH_MODE_ASYN) {
 			if (tick >= 0 && tick < 10) {
@@ -1251,7 +1374,7 @@ int main(int argc, char* args[])
 #ifdef _WIN32
 	DpiAwareness();
 #endif
-#ifdef __ANDROID__
+#ifdef __ANDROID_};
     if (!SDL_AndroidRequestPermission("android.permission.WRITE_EXTERNAL_STORAGE")) {
         mylog("No write permission for external storage!");
         return 1;
@@ -1260,6 +1383,8 @@ int main(int argc, char* args[])
 
 	// Parse command line arguments
 	int arg_i;
+	char unit_test_dir_temp[260] = "";  // 临时保存单元测试目录
+	int lav_file_found = 0;  // 是否找到了.lav 文件
 	for (arg_i = 1; arg_i < argc; arg_i++) {
 		const char* arg = args[arg_i];
 		if (strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) {
@@ -1267,10 +1392,15 @@ int main(int argc, char* args[])
 			printf("  -v         Enable IO debug output\n");
 			printf("  path       Path to a .lav file or a directory containing .lav files.\n");
 			printf("             If omitted, the default shell (LavaXOS/System/ShellX.sys) will be loaded.\n");
+			printf("\nUnit Test Mode:\n");
+			printf("  %s <test_dir> <test_func>  # Run unit test\n", args[0]);
+			printf("  %s <file.lav> <test_func>  # Run unit test with .lav file\n", args[0]);
 			printf("\nExamples:\n");
 			printf("  %s game.lav          # Open specific .lav file\n", args[0]);
 			printf("  %s -v game.lav       # Open with IO debug\n", args[0]);
 			printf("  %s /path/to/games/   # Open first .lav file in directory\n", args[0]);
+			printf("  %s /path/to/test testFunc  # Run unit test\n", args[0]);
+			printf("  %s test.lav testFunc  # Run unit test with .lav file\n", args[0]);
 			printf("  %s                    # Open default shell\n", args[0]);
 			return 0;
 		}
@@ -1279,6 +1409,10 @@ int main(int argc, char* args[])
 			mylog("IO debug mode enabled\n");
 			continue;
 		}
+		
+		// 保存原始参数（用于单元测试函数名）
+		const char* original_arg = args[arg_i];
+		
 		// Convert to absolute path before initWorkDir() changes working directory
 		if (arg[0] != '/') {
 			char cwd[PATH_MAX];
@@ -1292,22 +1426,38 @@ int main(int argc, char* args[])
 			if (st.st_mode & S_IFDIR) {
 				// Directory: find first .lav file
 				if (!findFirstLavFile(lavFilePath, arg)) {
-					mylog("No .lav file found in directory: %s\n", arg);
+					// 如果目录中没有 .lav 文件，可能是单元测试模式
+					strncpy(unit_test_dir_temp, arg, sizeof(unit_test_dir_temp) - 1);
+					mylog("No .lav file found in directory, may be unit test dir: %s\n", arg);
 				}
 			} else if (st.st_mode & S_IFREG) {
 				// File: check if it's a .lav file
 				const char* ext = strrchr(arg, '.');
 				if (ext && strcmp(ext, ".lav") == 0) {
 					strcpy(lavFilePath, arg);
+					lav_file_found = 1;
 				} else {
 					mylog("File is not a .lav file: %s\n", arg);
 				}
 			}
 		} else {
-			// 如果 .lav 文件已经找到，这可能是程序参数
-			if (lavFilePath[0] != '\0') {
+			// 参数不是文件路径
+			if (lav_file_found && unit_test_func[0] == '\0') {
+				// 如果已找到.lav 文件且还没有测试函数名，这个参数就是测试函数名
+				unit_test_mode = 1;
+				strncpy(unit_test_func, original_arg, sizeof(unit_test_func) - 1);
+				unit_test_start_tick = SDL_GetTicks();
+				mylog("Unit test mode: func=%s\n", unit_test_func);
+			} else if (lavFilePath[0] != '\0') {
 				if (lavProgArgs[0] != '\0') strcat(lavProgArgs, " ");
 				strncat(lavProgArgs, arg, sizeof(lavProgArgs) - strlen(lavProgArgs) - 1);
+			} else if (unit_test_dir_temp[0] != '\0') {
+				// 如果已有单元测试目录，这个参数就是测试函数名（使用原始参数，不转绝对路径）
+				unit_test_mode = 1;
+				strncpy(unit_test_dir, unit_test_dir_temp, sizeof(unit_test_dir) - 1);
+				strncpy(unit_test_func, original_arg, sizeof(unit_test_func) - 1);
+				unit_test_start_tick = SDL_GetTicks();
+				mylog("Unit test mode: dir=%s, func=%s\n", unit_test_dir, unit_test_func);
 			} else {
 				mylog("Path not found: %s\n", arg);
 			}
