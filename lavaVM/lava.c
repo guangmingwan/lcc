@@ -4504,9 +4504,15 @@ void main_loop()
 {
 	int t;
 	CODES code;
-	
+
 	pLAVA=(byte*)shell_init();
 	
+	// 检查是否成功加载 LavaX 程序
+	if (!pLAVA) {
+		mylog("Error: Failed to load LavaX program, exiting.\n");
+		return;
+	}
+
 	// 初始化程序路径和命令行参数
 	strcpy(VirtualFullName, lavFilePath);
 	

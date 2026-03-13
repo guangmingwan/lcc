@@ -805,6 +805,15 @@ void initSDL()
 			windowWidth = 640;
 			windowHeight = 480;
 			sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight, SDL_WINDOW_OPENGL);
+			if (!sdlWindow) {
+				mylog("Couldn't create SDL window: %s\n", SDL_GetError());
+				mylog("Trying software rendering...\n");
+				sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight, 0);
+			}
+			if (!sdlWindow) {
+				mylog("Fatal: Couldn't create SDL window at all!\n");
+				exit(1);
+			}
 			mylog("Window mode: %d x %d\n", windowWidth, windowHeight);
 		}
 		else {
@@ -824,6 +833,10 @@ void initSDL()
 	}
 #endif
 	sdlRenderer = SDL_CreateRenderer(sdlWindow, -1, SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
+	if (!sdlRenderer) {
+		mylog("Couldn't create SDL renderer: %s\n", SDL_GetError());
+	}
+	
 	gScreenSurface = SDL_CreateRGBSurface(0, LCD_WIDTH, LCD_HEIGHT, 8 * PIXEL_SIZE, 0, 0, 0, 0);
 	if (gScreenSurface == NULL) {
 		mylog("Couldn't set 320x240x8 video mode: %s\n", SDL_GetError());
@@ -1131,6 +1144,11 @@ void HardwareRefresh()
 	SDL_Rect srcrect, dstrect;
 	int sw, sh, ww, wh;
 
+	// 如果 SDL 表面还未创建，跳过刷新
+	if (!gScreenSurface) {
+		return;
+	}
+
 	while (!can_refresh) {
 		SDL_Delay(1);
 	}
@@ -1147,7 +1165,13 @@ void HardwareRefresh()
 	else {
 		gCurrSurface = gScreenSurface;
 	}
-	
+
+	// 检查当前表面是否有效
+	if (!gCurrSurface) {
+		can_refresh = 1;
+		return;
+	}
+
 	DmaRefresh(gCurrSurface);
 	if (show_fps) {
 		draw_fps();

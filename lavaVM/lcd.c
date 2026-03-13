@@ -403,6 +403,11 @@ void DmaRefresh(SDL_Surface* gScreenSurface)
     int scale_h;
     int scale;
 
+
+	// 检查表面是否有效
+	if (!gScreenSurface || !gScreenSurface->pixels) {
+		return;
+	}
 	if (need_clean) {
 		--need_clean;
 #if PIXEL_SIZE == 1
