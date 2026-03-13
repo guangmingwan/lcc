@@ -144,6 +144,9 @@ a32 fsize[3];
 a32 foffset[3];
 int curr_fnum;
 char VirtualFullName[I_MAX_PATH];
+extern char lavFilePath[];  // 来自 main.c 的 .lav 文件路径
+extern char lavProgArgs[];  // 来自 main.c 的程序参数
+
 
 extern void LavaNeedRefresh();
 extern unsigned long GetGBCodeByPY( unsigned int pos, byte *InputBuffer, byte *OutBuffer );
@@ -4498,6 +4501,35 @@ void main_loop()
 	CODES code;
 	
 	pLAVA=(byte*)shell_init();
+	
+	// 初始化程序路径和命令行参数
+	strcpy(VirtualFullName, lavFilePath);
+	
+	// CMDLINE 只使用文件名，不使用完整路径
+	{
+		char *p, *cmdline_start;
+		p = strrchr(lavFilePath, '/');
+		if (p) {
+			cmdline_start = p + 1;
+		} else {
+			cmdline_start = lavFilePath;
+		}
+		strcpy((char*)lRam+CMDLINE, cmdline_start);
+	}
+	if (lavProgArgs[0] != '\0') {
+		// 参数也只使用最后一部分（去掉路径前缀）
+		char *arg_start;
+		arg_start = strrchr(lavProgArgs, '/');
+		if (arg_start) {
+			arg_start = arg_start + 1;
+		} else {
+			arg_start = lavProgArgs;
+		}
+		strcat((char*)lRam+CMDLINE, " ");
+		strcat((char*)lRam+CMDLINE, arg_start);
+	}
+	mylog("[DEBUG] CMDLINE: %s\n", (char*)lRam+CMDLINE);
+
 	lavReset();
 	
 	for (;;) {

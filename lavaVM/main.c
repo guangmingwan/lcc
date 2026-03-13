@@ -523,7 +523,8 @@ byte *TaskOpen(char *fname)
 }
 
 // 全局变量：保存命令行传入的.lav文件路径
-static char lavFilePath[260] = "";
+char lavFilePath[260] = "";
+char lavProgArgs[256] = "";  // 额外的命令行参数，传递给 LavaX 程序
 
 byte *shell_init()
 {
@@ -1303,7 +1304,13 @@ int main(int argc, char* args[])
 				}
 			}
 		} else {
-			mylog("Path not found: %s\n", arg);
+			// 如果 .lav 文件已经找到，这可能是程序参数
+			if (lavFilePath[0] != '\0') {
+				if (lavProgArgs[0] != '\0') strcat(lavProgArgs, " ");
+				strncat(lavProgArgs, arg, sizeof(lavProgArgs) - strlen(lavProgArgs) - 1);
+			} else {
+				mylog("Path not found: %s\n", arg);
+			}
 		}
 	}
 

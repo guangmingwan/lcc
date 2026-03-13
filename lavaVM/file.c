@@ -346,7 +346,6 @@ void c_fopen()
 #else
 		char utf8_name[1024];
 		gb_to_utf8(FileName, utf8_name);
-		if (io_debug) mylog("[IO] fopen: %s -> %s (mode: %s)\n", FileName, utf8_name, mode);
 		if (!stat(utf8_name, &st) && (st.st_mode & S_IFDIR)) {
 			fp = NULL;
 		}
@@ -361,7 +360,6 @@ void c_fopen()
 		put_val();
 		return;
 	}
-	if (io_debug) mylog("[IO] fopen OK: %s (mode: %s, handle: %d)\n", FileName, mode, this_file);
 	fhandle[this_file]=fp;
 	ftask[this_file]=task_lev;
 	a1=this_file|0x80;
