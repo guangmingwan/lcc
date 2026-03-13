@@ -924,7 +924,6 @@ getchar();*/
         }
 	}
 	//
-	printf("C Compile: %s\n", CppName[0] ? CppName : SrcName);
 	fp=fopen(CppName[0] ? CppName : SrcName, "rb");
 	if (fp==NULL) {
 		printf("错误：无法打开输入文件 %s\n",SrcName);

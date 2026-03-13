@@ -85,7 +85,6 @@ void cexit()
     // 编译成功时删除预处理文件
     if (have_err && CppName[0]) {
         // 出错时保留文件
-        printf("\n保留预处理文件：%s\n", CppName);
     } else if (CppName[0]) {
         remove(CppName);
     }

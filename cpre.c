@@ -778,15 +778,36 @@ void pre_ctrl()
 	} else if (strcmp((char *)tok.name,"line")==0) {
 	    extern void set_line(long new_line);
 	    extern int preset_length;
+	    extern char SrcName[MAX_PATH];
 	    long new_line;
+	    char temp_fname[MAX_PATH];
+	    char *fname_ptr;
 	    is_include = 1;
 	    del_token();
 	    //
 	    new_line = coneval(&ff) - 1;
-	    // fname
+	    // fname - 主文件不更新 IncName[0]，但 include 文件需要更新
 	    get_tokenv();
     	if (tok.type==STRING) {
-    		strcpy(getIncName(),&tok.name[1]);
+            // 保存文件名到临时变量
+            strcpy(temp_fname, &tok.name[1]);
+            // 如果文件名与原始源文件不同，说明是 include 文件，需要更新 IncName
+            // 但对于主文件的中间文件名 (.lava_tmp 或 .tmp)，保持原始源文件名
+            if (tok.cur_inc > 0) {
+                // LavaX 自己的 #include，正常更新
+    		    strcpy(getIncName(), temp_fname);
+            } else if (strcmp(temp_fname, SrcName) != 0) {
+                // cpp 的 #line 指令指定的文件名
+                // 检查是否是主文件的中间文件名（以 SrcName 开头，后面跟.lava_tmp 或.tmp）
+                fname_ptr = temp_fname;
+                // 如果是主文件的中间文件，跳过不更新
+                if (strstr(temp_fname, SrcName) != temp_fname || 
+                    (strstr(temp_fname, ".lava_tmp") == NULL && strstr(temp_fname, ".tmp") == NULL)) {
+                    // 不是主文件的中间文件，是真正的 include 文件，更新
+        		    strcpy(getIncName(), temp_fname);
+                }
+                // 否则保持原始源文件名不变
+            }
     	} else serror(7,tok.line);
     	del_token();
     	//
