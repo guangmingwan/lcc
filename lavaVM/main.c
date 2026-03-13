@@ -56,6 +56,7 @@ static SDL_GameControllerType controllerType;
 int refresh_mode = REFRESH_MODE_ASYN;
 //int refresh_mode = REFRESH_MODE_SYN_DELAY;
 int force_exit_lav = 0;
+int single_program_mode = 0;  // 单程序模式：命令行指定.lav文件时退出lvm2
 int io_debug = 0;
 static int show_keymap = 0;
 static int need_rotate_270 = 0;
@@ -74,7 +75,7 @@ static int fps_need_frames_curr, fps_frames_curr;
 // 单元测试模式相关全局变量
 static int unit_test_mode = 0;        // 是否为单元测试模式
 static char unit_test_dir[260] = "";  // 测试目录
-static char unit_test_func[256] = ""; // 测试函数名
+char unit_test_func[256] = ""; // 测试函数名
 static unsigned int unit_test_start_tick = 0; // 测试开始时间（毫秒）
 static int fps_need_frames, fps_frames;
 
@@ -1227,7 +1228,7 @@ void sdlLoop()
 	int tick;
     unsigned int restore_tick = 0xffffffff;
 	
-	while (!quit) {
+	while (!quit && !force_exit_lav) {
 		tick = SDL_GetTicks();
 		if (fps_st == 0) {
 			fps_st = tick;
@@ -1436,6 +1437,7 @@ int main(int argc, char* args[])
 				if (ext && strcmp(ext, ".lav") == 0) {
 					strcpy(lavFilePath, arg);
 					lav_file_found = 1;
+					single_program_mode = 1;
 				} else {
 					mylog("File is not a .lav file: %s\n", arg);
 				}
@@ -1446,6 +1448,9 @@ int main(int argc, char* args[])
 				// 如果已找到.lav 文件且还没有测试函数名，这个参数就是测试函数名
 				unit_test_mode = 1;
 				strncpy(unit_test_func, original_arg, sizeof(unit_test_func) - 1);
+				// 同时追加到 lavProgArgs
+				if (lavProgArgs[0] != '\0') strcat(lavProgArgs, " ");
+				strncat(lavProgArgs, original_arg, sizeof(lavProgArgs) - strlen(lavProgArgs) - 1);
 				unit_test_start_tick = SDL_GetTicks();
 				mylog("Unit test mode: func=%s\n", unit_test_func);
 			} else if (lavFilePath[0] != '\0') {
@@ -1456,6 +1461,9 @@ int main(int argc, char* args[])
 				unit_test_mode = 1;
 				strncpy(unit_test_dir, unit_test_dir_temp, sizeof(unit_test_dir) - 1);
 				strncpy(unit_test_func, original_arg, sizeof(unit_test_func) - 1);
+				// 同时追加到 lavProgArgs
+				if (lavProgArgs[0] != '\0') strcat(lavProgArgs, " ");
+				strncat(lavProgArgs, original_arg, sizeof(lavProgArgs) - strlen(lavProgArgs) - 1);
 				unit_test_start_tick = SDL_GetTicks();
 				mylog("Unit test mode: dir=%s, func=%s\n", unit_test_dir, unit_test_func);
 			} else {
@@ -1464,6 +1472,13 @@ int main(int argc, char* args[])
 		}
 	}
 
+	// 错误处理：检查文件是否存在
+	// 如果参数看起来像 .lav 文件但不存在
+	if (argc > 1 && lavFilePath[0] == '\0') {
+		fprintf(stderr, "Error: No .lav file specified or file not found.\n");
+		fprintf(stderr, "Usage: %s <file.lav> [test_func]\n", args[0]);
+		exit(1);
+	}
 	initWorkDir();
 #ifdef _WIN32
 	ReadConfig("Config.ini");

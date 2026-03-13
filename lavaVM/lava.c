@@ -16,6 +16,7 @@ typedef void (*CODES)();
 #define CMDLINE	0x700
 
 extern int force_exit_lav;
+extern int single_program_mode;
 
 a32 TextBuffer,string_stack,eval_stack;
 
@@ -299,7 +300,6 @@ static void wait_no_key()
 	}
 	lav_key=0;
 }
-
 void c_exit()
 {
 	int ret_val;
@@ -343,6 +343,11 @@ void c_exit()
 		put_val();
 		return;
 	}
+	// 单程序模式：直接退出
+	if (single_program_mode) {
+		force_exit_lav = 1;
+		return;
+	}
 	lavReset();
 }
 
@@ -359,7 +364,6 @@ void bad_exit()
 	put_val();
 	c_exit();
 }
-
 void div0_err()
 {
 	ramuses=0; //确保无法通过认证
@@ -4281,6 +4285,7 @@ void c_exec()
 	}
 	SetKeyCode(FileName);
 	lavReset();
+	lavReset();
 }
 
 void c_getcmdline()
@@ -4533,6 +4538,7 @@ void main_loop()
 	lavReset();
 	
 	for (;;) {
+		if (force_exit_lav) return;
 		t=getcode();
 		if (t&0x80) {
 			code=codes2[t&0x7f];
