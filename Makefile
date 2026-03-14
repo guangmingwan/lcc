@@ -1,19 +1,23 @@
 # Makefile for LavaX C Compiler (Linux/POSIX)
-# 
+#
 # 使用方法:
-#   make          - 编译
-#   make clean    - 清理
-#   make debug    - 调试版本
-#   make test     - 编译并运行单元测试
+#   ./configure     - 配置编译选项
+#   make            - 编译
+#   make clean      - 清理
+#   make debug      - 调试版本
+#   make test       - 编译并运行单元测试
 #
 
-# 编译器设置
-CC = gcc
-CFLAGS = -Wall -O2 -D_LINUX
-LDFLAGS =
+# 包含 configure 生成的配置文件 (如果存在)
+-include Makefile.config
+
+# 编译器设置 (可被 Makefile.config 覆盖)
+CC ?= gcc
+CFLAGS ?= -Wall -O2 -D_LINUX
+LDFLAGS ?=
 
 # 调试版本
-DEBUG_CFLAGS = -Wall -g -D_LINUX -DDEBUG
+DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
 
 # 目标文件
 TARGET = lc
@@ -112,9 +116,9 @@ INTERPRETER_SRC = lav_interpreter.c
 # 图形模块源文件
 GRAPH_SRC = src/graph_vw.c src/lcd.c src/font.c
 
-# SDL1 编译选项
-SDL_CFLAGS = $(shell pkg-config --cflags sdl 2>/dev/null || echo "-DUSE_SDL -I/usr/include/SDL")
-SDL_LIBS = $(shell pkg-config --libs sdl 2>/dev/null || echo "-lSDL")
+# SDL 编译选项 (如果 Makefile.config 存在则使用其中的值)
+SDL_CFLAGS ?= $(shell pkg-config --cflags sdl 2>/dev/null || echo "-DUSE_SDL -I/usr/include/SDL")
+SDL_LIBS ?= $(shell pkg-config --libs sdl 2>/dev/null || echo "-lSDL")
 
 interpreter: $(INTERPRETER)
 	@echo "Build complete: $(INTERPRETER)"
