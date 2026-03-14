@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 内存函数测试 */
 char src[] = "Hello, World!";
 char dst[50];

@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 调色板和颜色测试 - SetGraphMode/SetPalette/SetFgColor/SetBgColor */
 
 void main()

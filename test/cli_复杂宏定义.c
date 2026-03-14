@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 测试案例：复杂的 #define 宏定义
 // 演示 LavaX 编译器支持的各种复杂宏定义场景
 

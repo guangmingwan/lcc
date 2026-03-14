@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 综合图形测试 - 所有图形函数测试 */
 
 void main()

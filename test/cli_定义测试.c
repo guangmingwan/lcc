@@ -1,3 +1,5 @@
+#encoding utf8
+
 #define MAX 100
 #define A 1+2
 int main() {

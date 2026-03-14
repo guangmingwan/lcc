@@ -1,3 +1,5 @@
+#encoding utf8
+
 #bigram
 
 #define	RAM_4	0xfffffffc

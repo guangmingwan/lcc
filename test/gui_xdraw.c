@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 全屏特效测试 - XDraw() 函数测试 */
 
 void main()

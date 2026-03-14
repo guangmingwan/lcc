@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 测试全局变量读取
 int g_value = 5;
 

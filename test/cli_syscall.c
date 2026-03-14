@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 系统函数测试 */
 void main()
 {

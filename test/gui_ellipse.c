@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 椭圆绘制测试 - Ellipse() 函数全面测试 */
 
 void main()

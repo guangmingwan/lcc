@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 最简单 memset 测试 */
 int main() {
     char buf[10];

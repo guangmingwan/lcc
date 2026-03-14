@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 测试 memset */
 void test_memset() {
     char buf[20];

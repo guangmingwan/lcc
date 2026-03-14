@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* GetBlock/GetPoint 测试 - 图形块操作测试 */
 
 /* 存储图形块的缓冲区 */

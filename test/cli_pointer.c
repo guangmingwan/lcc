@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 指针测试 */
 void main()
 {

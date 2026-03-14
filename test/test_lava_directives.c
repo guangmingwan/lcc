@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 测试: bigram
 #width 160
 #height 80

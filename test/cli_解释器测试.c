@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 简单的测试程序 - 用于解释器测试
 
 int main()

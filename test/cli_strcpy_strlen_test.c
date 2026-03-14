@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 测试 TK_STRCPY 和 TK_STRLEN 系统调用 */
 int main()
 {

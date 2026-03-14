@@ -1,3 +1,5 @@
+#encoding utf8
+
 //#bigram
 
 #define N1	10

@@ -1,3 +1,5 @@
+#encoding utf8
+
 /* 图形函数测试 - 需要 SDL2 模式 */
 void main()
 {
