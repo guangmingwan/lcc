@@ -3,6 +3,9 @@
 
 #define USE_YH  1
 
+extern int utf8_to_gb(char* utf8, char* gb);
+extern int source_encoding;
+
 SYMBOL TEMP[256];
 int total_sym;
 struct sdvar dispvar;
@@ -1193,7 +1196,14 @@ lv0x:
 	} else if (tok.type==STRING) { //字符串常量
 		TEMP[total_sym].type=CONSTRING;
 		TEMP[total_sym].val=tok.val;
-		strcpy(TEMP[total_sym].name,(char *)tok.name);
+		if (source_encoding == 1) {
+			// UTF-8 转 GBK
+			char temp[256];
+			utf8_to_gb((char *)tok.name, temp);
+			strcpy(TEMP[total_sym].name, temp);
+		} else {
+			strcpy(TEMP[total_sym].name,(char *)tok.name);
+		}
 		total_sym++;
 	} else if (tok.type==ID) {
 		cvar(0);

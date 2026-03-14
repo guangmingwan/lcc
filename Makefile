@@ -25,7 +25,7 @@ TARGET_DEBUG = lc_debug
 LVM = lvm
 
 # 源文件
-SRCS = cmain.c cpre.c clex.c cexp.c cdecl.c cerror.c platform_posix.c
+SRCS = cmain.c cpre.c clex.c cexp.c cdecl.c cerror.c platform_posix.c lavaVM/utf8gb.c
 OBJS = $(SRCS:.c=.o)
 OBJS_DEBUG = $(SRCS:.c=_debug.o)
 

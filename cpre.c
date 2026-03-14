@@ -16,6 +16,7 @@ static CON con[MAX_CON];
 static int cur_con,sys_cons;
 int in_pre, is_include = 0;
 extern int is_lava1;
+int source_encoding = 0;  // 0=默认不做编码转换，1=UTF-8 转 GBK
 
 WATCH watch[MAX_WATCH];
 int cur_watch = 0;
@@ -813,6 +814,18 @@ void pre_ctrl()
     	//
     	set_line(new_line);
     	is_include = 0;
+	} else if (strcmp((char *)tok.name, "encoding")==0) {
+		del_token();
+		get_tokenv();
+		if (tok.type != ID) serror(7, tok.line);
+		if (strcmp((char *)tok.name, "utf8") == 0 || strcmp((char *)tok.name, "utf-8") == 0) {
+			source_encoding = 1;
+		} else if (strcmp((char *)tok.name, "gbk") == 0 || strcmp((char *)tok.name, "gb2312") == 0) {
+			source_encoding = 0;
+		} else {
+			serror(7, tok.line);
+		}
+		del_token();
 	} else
 		serror(7,tok.line);
 	in_pre=0;

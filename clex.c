@@ -174,6 +174,8 @@ static int is_oct(byte c)
 extern int is_include;
 extern int preset_length;
 extern char preset_string[0x10000];
+extern int utf8_to_gb(char* utf8, char* gb);
+extern int source_encoding;
 //从rcp开始读一个token，到toks[i]
 //忽略最开始遇到的BLANK（空格或跳格）
 //遇到注释会自动忽略

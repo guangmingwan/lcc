@@ -119,6 +119,7 @@ extern int have_func,in_func;
 extern char all_in_ram;
 extern char have_set_graph;
 extern byte ScreenWidth,ScreenHeight,ColorBit,PenType,RamBits,AutoScreen;
+extern int source_encoding;
 
 extern void code();
 extern void token_init();
