@@ -7,20 +7,20 @@ char ObjName[MAX_PATH];
 char CppName[MAX_PATH];
 
 char *initvar;
-char *opcode; //伪代码的缓冲区首地址
+char *opcode; // 伪代码的缓冲区首地址
 int curr_op;
-int clabel[50*4][200*4];
-int blabel[50*4][200*4];
+int clabel[50 * 4][200 * 4];
+int blabel[50 * 4][200 * 4];
 int cur_label;
 int curr_line;
-int have_err=1;
+int have_err = 1;
 int cur_for;
 char all_in_ram;
 char have_set_graph;
-byte ScreenWidth,ScreenHeight,ColorBit,PenType,RamBits,AutoScreen;
+byte ScreenWidth, ScreenHeight, ColorBit, PenType, RamBits, AutoScreen;
 
-int endcode,have_func,in_func;
-int allow_local_anywhere = 0;  // 允许在任意位置定义局部变量
+int endcode, have_func, in_func;
+int allow_local_anywhere = 0; // 允许在任意位置定义局部变量
 extern int last_addr, last_goto;
 extern int cur_tok;
 extern int is_eval_alone;
@@ -29,53 +29,57 @@ extern int can_local_var;
 
 void code();
 
-int sysvoid[]={1,0,1,1,0,1,1,1,1,1,1,1,1,1,1,0,0,1,1,0,1,0,1,1,1,1,1,
-	0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,1,0,1,0,0,0,0,0,1,0,0,1,0,0,0,
-	0,1,0,1,0,0,1,1,0,1,1,1,0,0,1,0,1,1,1,1,0,0,0,0,0,0,1,0,
-0};
+int sysvoid[] = {1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1,
+				 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0,
+				 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0,
+				 0};
 
 int sys_func(char *name)
 {
-	static char sysf[89][32]={"putchar","getchar","printf","strcpy",
-		"strlen","SetScreen"," "/*UpdateLCD*/,"Delay","WriteBlock",
-		"Refresh","TextOut","Block","Rectangle","exit",
-		"ClearScreen","abs","rand","srand","Locate","Inkey",
-		"Point","GetPoint","Line","Box","Circle","Ellipse","Beep",
-		"isalnum","isalpha","iscntrl","isdigit","isgraph","islower",
-		"isprint","ispunct","isspace","isupper","isxdigit",
-		"strcat","strchr","strcmp","strstr","tolower","toupper",
-		"memset","memcpy","fopen","fclose","fread","fwrite","fseek",
-		"ftell","feof","rewind","getc","putc","sprintf","MakeDir",
-		"DeleteFile","Getms","CheckKey","memmove","Crc16","Secret",
-		"ChDir","FileList","GetTime","SetTime","GetWord"/*GetWord*/,"XDraw",
-		"ReleaseKey","GetBlock","Sin","Cos"," ",/*FillArea*/
-		"SetGraphMode","SetBgColor","SetFgColor","SetList","Fade",
-		"Exec","FindFile","GetFileNum","System","Math",
-		"SetPalette","GetCommandLine","User",
-		"0"};
+	static char sysf[89][32] = {"putchar", "getchar", "printf", "strcpy",
+								"strlen", "SetScreen", " " /*UpdateLCD*/, "Delay", "WriteBlock",
+								"Refresh", "TextOut", "Block", "Rectangle", "exit",
+								"ClearScreen", "abs", "rand", "srand", "Locate", "Inkey",
+								"Point", "GetPoint", "Line", "Box", "Circle", "Ellipse", "Beep",
+								"isalnum", "isalpha", "iscntrl", "isdigit", "isgraph", "islower",
+								"isprint", "ispunct", "isspace", "isupper", "isxdigit",
+								"strcat", "strchr", "strcmp", "strstr", "tolower", "toupper",
+								"memset", "memcpy", "fopen", "fclose", "fread", "fwrite", "fseek",
+								"ftell", "feof", "rewind", "getc", "putc", "sprintf", "MakeDir",
+								"DeleteFile", "Getms", "CheckKey", "memmove", "Crc16", "Secret",
+								"ChDir", "FileList", "GetTime", "SetTime", "GetWord" /*GetWord*/, "XDraw",
+								"ReleaseKey", "GetBlock", "Sin", "Cos", " ", /*FillArea*/
+								"SetGraphMode", "SetBgColor", "SetFgColor", "SetList", "Fade",
+								"Exec", "FindFile", "GetFileNum", "System", "Math",
+								"SetPalette", "GetCommandLine", "User",
+								"0"};
 	int i;
-	for (i=0;;i++) {
-		if (sysf[i][0]=='0') break;
-		if (strcmp(sysf[i],name)==0) return i+TK_PUTCHAR;
+	for (i = 0;; i++)
+	{
+		if (sysf[i][0] == '0')
+			break;
+		if (strcmp(sysf[i], name) == 0)
+			return i + TK_PUTCHAR;
 	}
 	return 0;
 }
 
 void debugline()
 {
-	if (debug) {
-		*(opcode+curr_op++)=TK_DEBUG;
-		*(opcode+curr_op++)=curr_line;
-		*(opcode+curr_op++)=curr_line>>8;
-		*(opcode+curr_op++)=curr_line>>16;
+	if (debug)
+	{
+		*(opcode + curr_op++) = TK_DEBUG;
+		*(opcode + curr_op++) = curr_line;
+		*(opcode + curr_op++) = curr_line >> 8;
+		*(opcode + curr_op++) = curr_line >> 16;
 	}
 }
 
-extern int get_const_eval(int* val, int makecode);
+extern int get_const_eval(int *val, int makecode);
 extern void eval0();
 extern void expr();
 extern void exp_make_code();
-extern void edit_addr(int *addr,int bytes);
+extern void edit_addr(int *addr, int bytes);
 extern int tvar_addr;
 
 #define MAX_CASE_ID 1024
@@ -85,131 +89,140 @@ int switch_level = 0;
 int switch_check = 0;
 void _switch()
 {
-    int switch_id;
-    int switch_var;
-	int gotoaddr;//,loopaddr;
-	int i,t;
-	
+	int switch_id;
+	int switch_var;
+	int gotoaddr; //,loopaddr;
+	int i, t;
+
 	get_token();
-	if (tok.name[0]!='(') serror(7,tok.line);
-	//loopaddr=curr_op;
+	if (tok.name[0] != '(')
+		serror(7, tok.line);
+	// loopaddr=curr_op;
 	//
-	// 定义switch用局部变量
+	//  定义switch用局部变量
 	switch_id = tok.line;
-	sprintf(var[cur_var].name,"_switch%d", switch_id);
-	var[cur_var].type=LVLONG;
-	var[cur_var].bytes=4;
-	edit_addr(&tvar_addr,4);
-	var[cur_var].addr=tvar_addr; switch_var = tvar_addr;
-	var[cur_var].attrib[0]=0;
-	var[cur_var].type0=XLONG;
-	var[cur_var].func_id=cur_funcid;
-	var[cur_var].param[0]=0;
+	sprintf(var[cur_var].name, "_switch%d", switch_id);
+	var[cur_var].type = LVLONG;
+	var[cur_var].bytes = 4;
+	edit_addr(&tvar_addr, 4);
+	var[cur_var].addr = tvar_addr;
+	switch_var = tvar_addr;
+	var[cur_var].attrib[0] = 0;
+	var[cur_var].type0 = XLONG;
+	var[cur_var].func_id = cur_funcid;
+	var[cur_var].param[0] = 0;
 	tvar_addr += 4;
-	if (RamBits==16 && tvar_addr+var_addr>VAR_END_ADDR) serror(15,tok.line);
+	if (RamBits == 16 && tvar_addr + var_addr > VAR_END_ADDR)
+		serror(15, tok.line);
 	cur_var++;
 	// 添加局部变量lvar = expr()
-	total_sym=0;
-	TEMP[total_sym].type=LVLONG;
-	TEMP[total_sym].val=switch_var;
+	total_sym = 0;
+	TEMP[total_sym].type = LVLONG;
+	TEMP[total_sym].val = switch_var;
 	total_sym++;
 	// 解析原本switch(expr())表达式
 	expr();
 	// 添加=
-	TEMP[total_sym].type=TK_LET;
-    total_sym++;
+	TEMP[total_sym].type = TK_LET;
+	total_sym++;
 	exp_make_code();
-	*(opcode+curr_op++)=TK_pop;
+	*(opcode + curr_op++) = TK_pop;
 	get_token();
 	//
-	//eval(); //赋值语句(已被替换)
+	// eval(); //赋值语句(已被替换)
 	//
-	if (tok.name[0]!=')') serror(12,tok.line);
+	if (tok.name[0] != ')')
+		serror(12, tok.line);
 	// switch后先跳转到后面执行
-	*(opcode+curr_op++)=TK_JMP;
-	gotoaddr=curr_op;
-	curr_op+=3;
+	*(opcode + curr_op++) = TK_JMP;
+	gotoaddr = curr_op;
+	curr_op += 3;
 	//
 	if (switch_level >= 10)
 	{
-	    serror(78, tok.line);
+		serror(78, tok.line);
 	}
-	clabel[cur_label][0]=0;
-	blabel[cur_label][0]=0;
-	case_id[switch_level][0]=0;
-	case_addr[switch_level][0]=0;
-	case_addr[switch_level][MAX_CASE_ID-1]=0;
+	clabel[cur_label][0] = 0;
+	blabel[cur_label][0] = 0;
+	case_id[switch_level][0] = 0;
+	case_addr[switch_level][0] = 0;
+	case_addr[switch_level][MAX_CASE_ID - 1] = 0;
 	switch_level++;
 	cur_label++;
-	switch_check = cur_label;   //记录下switch用的层次
+	switch_check = cur_label; // 记录下switch用的层次
 	code();
-	//生成一条break;
-	*(opcode+curr_op++)=TK_JMP;
-	t=++blabel[cur_label-1][0];
-	blabel[cur_label-1][t]=curr_op;
-	curr_op+=3;
+	// 生成一条break;
+	*(opcode + curr_op++) = TK_JMP;
+	t = ++blabel[cur_label - 1][0];
+	blabel[cur_label - 1][t] = curr_op;
+	curr_op += 3;
 	//
-	*(opcode+gotoaddr)=curr_op;
-	*(opcode+gotoaddr+1)=curr_op>>8;
-	*(opcode+gotoaddr+2)=curr_op>>16;
+	*(opcode + gotoaddr) = curr_op;
+	*(opcode + gotoaddr + 1) = curr_op >> 8;
+	*(opcode + gotoaddr + 2) = curr_op >> 16;
 	//
 	cur_label--;
-	if (--switch_level < 0) serror(6, tok.line);
+	if (--switch_level < 0)
+		serror(6, tok.line);
 	if (switch_level > 0)
 	{
-	    switch_check = cur_label;
+		switch_check = cur_label;
 	}
 	else
 	{
-	    switch_check = 0;
+		switch_check = 0;
 	}
-	//处理case变为if goto
-	t=case_addr[switch_level][0];
-	for (i=1;i<=t;i++) {
-	    int _case_addr = case_addr[switch_level][i];
-	    int _case_id = case_id[switch_level][i];
-	    //
-	    *(opcode+curr_op++)=LVLONG;
-	    *(opcode+curr_op++)=switch_var;
-	    *(opcode+curr_op++)=switch_var>>8; if (RamBits>16) *(opcode+curr_op++)=switch_var>>16;
-	    //
-	    if (_case_id >= -32768 && _case_id < 32768)
-	    {
-	        *(opcode+curr_op++)=TK_QEQU;
-	        *(opcode+curr_op++)=_case_id;
-	        *(opcode+curr_op++)=_case_id>>8;
-	    }
-	    else
-	    {
-	        *(opcode+curr_op++)=CONLONG;
-	        *(opcode+curr_op++)=_case_id;
-	        *(opcode+curr_op++)=_case_id>>8;
-	        *(opcode+curr_op++)=_case_id>>16;
-	        *(opcode+curr_op++)=_case_id>>24;
-	        *(opcode+curr_op++)=TK_EQL;
-	    }
-	    //
-	    *(opcode+curr_op++)=TK_pop;
-	    *(opcode+curr_op++)=TK_JMPN;    //TK_JMPE:pop==0时跳转, TK_JMPN:pop!=0时跳转
-		*(opcode+curr_op++)=_case_addr;
-		*(opcode+curr_op++)=_case_addr>>8;
-		*(opcode+curr_op++)=_case_addr>>16;
+	// 处理case变为if goto
+	t = case_addr[switch_level][0];
+	for (i = 1; i <= t; i++)
+	{
+		int _case_addr = case_addr[switch_level][i];
+		int _case_id = case_id[switch_level][i];
+		//
+		*(opcode + curr_op++) = LVLONG;
+		*(opcode + curr_op++) = switch_var;
+		*(opcode + curr_op++) = switch_var >> 8;
+		if (RamBits > 16)
+			*(opcode + curr_op++) = switch_var >> 16;
+		//
+		if (_case_id >= -32768 && _case_id < 32768)
+		{
+			*(opcode + curr_op++) = TK_QEQU;
+			*(opcode + curr_op++) = _case_id;
+			*(opcode + curr_op++) = _case_id >> 8;
+		}
+		else
+		{
+			*(opcode + curr_op++) = CONLONG;
+			*(opcode + curr_op++) = _case_id;
+			*(opcode + curr_op++) = _case_id >> 8;
+			*(opcode + curr_op++) = _case_id >> 16;
+			*(opcode + curr_op++) = _case_id >> 24;
+			*(opcode + curr_op++) = TK_EQL;
+		}
+		//
+		*(opcode + curr_op++) = TK_pop;
+		*(opcode + curr_op++) = TK_JMPN; // TK_JMPE:pop==0时跳转, TK_JMPN:pop!=0时跳转
+		*(opcode + curr_op++) = _case_addr;
+		*(opcode + curr_op++) = _case_addr >> 8;
+		*(opcode + curr_op++) = _case_addr >> 16;
 	}
 	// default跳转点
-	if (case_addr[switch_level][MAX_CASE_ID-1])
+	if (case_addr[switch_level][MAX_CASE_ID - 1])
 	{
-	    int _case_addr = case_addr[switch_level][MAX_CASE_ID-1];
-	    *(opcode+curr_op++)=TK_JMP;    //TK_JMPE:pop==0时跳转, TK_JMPN:pop!=0时跳转
-		*(opcode+curr_op++)=_case_addr;
-		*(opcode+curr_op++)=_case_addr>>8;
-		*(opcode+curr_op++)=_case_addr>>16;
+		int _case_addr = case_addr[switch_level][MAX_CASE_ID - 1];
+		*(opcode + curr_op++) = TK_JMP; // TK_JMPE:pop==0时跳转, TK_JMPN:pop!=0时跳转
+		*(opcode + curr_op++) = _case_addr;
+		*(opcode + curr_op++) = _case_addr >> 8;
+		*(opcode + curr_op++) = _case_addr >> 16;
 	}
 	// break跳转点
-	t=blabel[cur_label][0];
-	for (i=1;i<=t;i++) {
-		*(opcode+blabel[cur_label][i])=curr_op;
-		*(opcode+blabel[cur_label][i]+1)=curr_op>>8;
-		*(opcode+blabel[cur_label][i]+2)=curr_op>>16;
+	t = blabel[cur_label][0];
+	for (i = 1; i <= t; i++)
+	{
+		*(opcode + blabel[cur_label][i]) = curr_op;
+		*(opcode + blabel[cur_label][i] + 1) = curr_op >> 8;
+		*(opcode + blabel[cur_label][i] + 2) = curr_op >> 16;
 	}
 	//
 	if (last_addr < curr_op)
@@ -220,319 +233,360 @@ void _switch()
 
 void _case()
 {
-    int* p;
-    int t, val;
-    if (!switch_level) serror(76, tok.line);
-    //
-    if (get_const_eval(&val, 0) != 0)
-    {
-        serror(77, tok.line); 
-    }
-    get_token();
-    //
-    if (tok.name[0]!=':') serror(7,tok.line);
-    // 检查标号重复
-    p = &case_id[switch_level-1][0];
-    t = *p++;
-    while (t-- > 0)
-    {
-        if (val == *p++)
-        {
-            serror(46, tok.line);
-        }
-    }
-    //
-    t=++case_id[switch_level-1][0]; if (t >= MAX_CASE_ID-1) serror(79, tok.line);
-	case_id[switch_level-1][t]=val;
+	int *p;
+	int t, val;
+	if (!switch_level)
+		serror(76, tok.line);
 	//
-    t=++case_addr[switch_level-1][0];
-	case_addr[switch_level-1][t]=curr_op;
+	if (get_const_eval(&val, 0) != 0)
+	{
+		serror(77, tok.line);
+	}
+	get_token();
+	//
+	if (tok.name[0] != ':')
+		serror(7, tok.line);
+	// 检查标号重复
+	p = &case_id[switch_level - 1][0];
+	t = *p++;
+	while (t-- > 0)
+	{
+		if (val == *p++)
+		{
+			serror(46, tok.line);
+		}
+	}
+	//
+	t = ++case_id[switch_level - 1][0];
+	if (t >= MAX_CASE_ID - 1)
+		serror(79, tok.line);
+	case_id[switch_level - 1][t] = val;
+	//
+	t = ++case_addr[switch_level - 1][0];
+	case_addr[switch_level - 1][t] = curr_op;
 }
 
 void _default()
 {
-    if (!switch_level) serror(76, tok.line);
-    get_token();
-    if (tok.name[0]!=':') serror(7,tok.line);
-    //
-    if (case_addr[switch_level-1][MAX_CASE_ID-1])
-    {// 已经有过default
-        serror(46, tok.line);
-    }
-    case_addr[switch_level-1][MAX_CASE_ID-1]=curr_op;
+	if (!switch_level)
+		serror(76, tok.line);
+	get_token();
+	if (tok.name[0] != ':')
+		serror(7, tok.line);
+	//
+	if (case_addr[switch_level - 1][MAX_CASE_ID - 1])
+	{ // 已经有过default
+		serror(46, tok.line);
+	}
+	case_addr[switch_level - 1][MAX_CASE_ID - 1] = curr_op;
 }
 
 extern int declvar(int flag);
 void keyfor()
 {
-	int have2,have3;
-	int s2,s3,blank2,loopaddr,i,t;
-	int t_currop,t_len;
+	int have2, have3;
+	int s2, s3, blank2, loopaddr, i, t;
+	int t_currop, t_len;
 
 	get_token();
-	if (tok.name[0]!='(') serror(7,tok.line);
+	if (tok.name[0] != '(')
+		serror(7, tok.line);
 	get_token();
-	if (tok.name[0]!=';') {
-	    if (tok.type == TYPE)
-	    {
-	        declvar(0);
-	    }
-	    else
-	    {
-    		put_token();
-    		can_local_var = 1;
-    		if (allow_local_anywhere)
-    		    can_local_var = 2;
-    		do
-    		{
-    		    is_eval_alone = 1;  //最终值不用来判断
-    		    eval(); //赋值语句
-    		    is_eval_alone = 0;
-    		} while (tok.name[0]==',');
-    	}
-		if (tok.name[0]!=';') serror(12,tok.line);
+	if (tok.name[0] != ';')
+	{
+		if (tok.type == TYPE)
+		{
+			declvar(0);
+		}
+		else
+		{
+			put_token();
+			can_local_var = 1;
+			if (allow_local_anywhere)
+				can_local_var = 2;
+			do
+			{
+				is_eval_alone = 1; // 最终值不用来判断
+				eval();			   // 赋值语句
+				is_eval_alone = 0;
+			} while (tok.name[0] == ',');
+		}
+		if (tok.name[0] != ';')
+			serror(12, tok.line);
 	}
 	get_token();
-	s2=curr_op;
-	if (tok.name[0]!=';') {
-		have2=1;
+	s2 = curr_op;
+	if (tok.name[0] != ';')
+	{
+		have2 = 1;
 		put_token();
-		eval(); //赋值语句
-		if (tok.name[0]!=';') serror(12,tok.line);	
-		*(opcode+curr_op++)=TK_JMPE;
-		blank2=curr_op;
-		curr_op+=3;
-	} else {
-		have2=0;	
+		eval(); // 赋值语句
+		if (tok.name[0] != ';')
+			serror(12, tok.line);
+		*(opcode + curr_op++) = TK_JMPE;
+		blank2 = curr_op;
+		curr_op += 3;
+	}
+	else
+	{
+		have2 = 0;
 	}
 	get_token();
-	if (tok.name[0]!=')') {
-		have3=1;
-		t_currop=curr_op;
+	if (tok.name[0] != ')')
+	{
+		have3 = 1;
+		t_currop = curr_op;
 		cur_for++;
-		curr_op=MAX_CODE-cur_for*1024;
+		curr_op = MAX_CODE - cur_for * 1024;
 		put_token();
 		do
 		{
-    		is_eval_alone = 1;  //最终值不用来判断
-    		eval(); //赋值语句
-    		is_eval_alone = 0;
-		} while (tok.name[0]==',');
-		if (tok.name[0]!=')') serror(12,tok.line);
-		t_len=curr_op-(MAX_CODE-cur_for*1024);
-		curr_op=t_currop;
-	} else {
-		have3=0;
+			is_eval_alone = 1; // 最终值不用来判断
+			eval();			   // 赋值语句
+			is_eval_alone = 0;
+		} while (tok.name[0] == ',');
+		if (tok.name[0] != ')')
+			serror(12, tok.line);
+		t_len = curr_op - (MAX_CODE - cur_for * 1024);
+		curr_op = t_currop;
 	}
-	clabel[cur_label][0]=0;
-	blabel[cur_label][0]=0;
+	else
+	{
+		have3 = 0;
+	}
+	clabel[cur_label][0] = 0;
+	blabel[cur_label][0] = 0;
 	cur_label++;
-	s3=curr_op;
+	s3 = curr_op;
 	code();
-	if (have3) {
-		loopaddr=curr_op;
-		memcpy(opcode+curr_op,opcode+MAX_CODE-cur_for*1024,t_len);
-		curr_op+=t_len;
+	if (have3)
+	{
+		loopaddr = curr_op;
+		memcpy(opcode + curr_op, opcode + MAX_CODE - cur_for * 1024, t_len);
+		curr_op += t_len;
 		cur_for--;
-	} else {
-		if (have2) loopaddr=s2;
-		else loopaddr=s3;
+	}
+	else
+	{
+		if (have2)
+			loopaddr = s2;
+		else
+			loopaddr = s3;
 	}
 	last_goto = curr_op;
-	*(opcode+curr_op++)=TK_JMP;
-	*(opcode+curr_op++)=s2;
-	*(opcode+curr_op++)=s2>>8;
-	*(opcode+curr_op++)=s2>>16;
-	if (have2) {
-		*(opcode+blank2)=curr_op;
-		*(opcode+blank2+1)=curr_op>>8;
-		*(opcode+blank2+2)=curr_op>>16;
+	*(opcode + curr_op++) = TK_JMP;
+	*(opcode + curr_op++) = s2;
+	*(opcode + curr_op++) = s2 >> 8;
+	*(opcode + curr_op++) = s2 >> 16;
+	if (have2)
+	{
+		*(opcode + blank2) = curr_op;
+		*(opcode + blank2 + 1) = curr_op >> 8;
+		*(opcode + blank2 + 2) = curr_op >> 16;
 	}
 	cur_label--;
-	t=clabel[cur_label][0];
-	for (i=1;i<=t;i++) {
-		*(opcode+clabel[cur_label][i])=loopaddr;
-		*(opcode+clabel[cur_label][i]+1)=loopaddr>>8;
-		*(opcode+clabel[cur_label][i]+2)=loopaddr>>16;
+	t = clabel[cur_label][0];
+	for (i = 1; i <= t; i++)
+	{
+		*(opcode + clabel[cur_label][i]) = loopaddr;
+		*(opcode + clabel[cur_label][i] + 1) = loopaddr >> 8;
+		*(opcode + clabel[cur_label][i] + 2) = loopaddr >> 16;
 	}
-	t=blabel[cur_label][0];
-	for (i=1;i<=t;i++) {
-		*(opcode+blabel[cur_label][i])=curr_op;
-		*(opcode+blabel[cur_label][i]+1)=curr_op>>8;
-		*(opcode+blabel[cur_label][i]+2)=curr_op>>16;
+	t = blabel[cur_label][0];
+	for (i = 1; i <= t; i++)
+	{
+		*(opcode + blabel[cur_label][i]) = curr_op;
+		*(opcode + blabel[cur_label][i] + 1) = curr_op >> 8;
+		*(opcode + blabel[cur_label][i] + 2) = curr_op >> 16;
 	}
 	if (have2 || t >= 1)
-	{// 有for第2项 或者 有break
-    	if (last_addr < curr_op)
-    	{
-    		last_addr = curr_op;
-    	}
-    }
+	{ // 有for第2项 或者 有break
+		if (last_addr < curr_op)
+		{
+			last_addr = curr_op;
+		}
+	}
 }
 
 void keywhile()
 {
-	int ifaddr,loopaddr,i,t;
+	int ifaddr, loopaddr, i, t;
 	int val;
 	get_token();
-	if (tok.name[0]!='(') serror(7,tok.line);
-	loopaddr=curr_op;
+	if (tok.name[0] != '(')
+		serror(7, tok.line);
+	loopaddr = curr_op;
 	if (get_const_eval(&val, 1) == 0)
-	{// 常量且非0
-	    curr_op = loopaddr;//取消生成的常量指令
-	    get_token();
-	    if (tok.name[0]!=')') serror(12,tok.line);
-	    ifaddr = 0;
-	    if (val == 0)
-	    {
-	        *(opcode+curr_op++)=TK_JMP;
-    	    ifaddr=curr_op;
-    	    curr_op+=3;
-	    }
+	{						// 常量且非0
+		curr_op = loopaddr; // 取消生成的常量指令
+		get_token();
+		if (tok.name[0] != ')')
+			serror(12, tok.line);
+		ifaddr = 0;
+		if (val == 0)
+		{
+			*(opcode + curr_op++) = TK_JMP;
+			ifaddr = curr_op;
+			curr_op += 3;
+		}
 	}
 	else
 	{
-	    //eval(); //赋值语句
-	    *(opcode+curr_op++)=TK_pop;
-	    get_token();
-	    if (tok.name[0]!=')') serror(12,tok.line);
-	    val = 0;
-    	*(opcode+curr_op++)=TK_JMPE;
-    	ifaddr=curr_op;
-    	curr_op+=3;
+		// eval(); //赋值语句
+		*(opcode + curr_op++) = TK_pop;
+		get_token();
+		if (tok.name[0] != ')')
+			serror(12, tok.line);
+		val = 0;
+		*(opcode + curr_op++) = TK_JMPE;
+		ifaddr = curr_op;
+		curr_op += 3;
 	}
-	clabel[cur_label][0]=0;
-	blabel[cur_label][0]=0;
+	clabel[cur_label][0] = 0;
+	blabel[cur_label][0] = 0;
 	cur_label++;
 	code();
 	last_goto = curr_op;
-	*(opcode+curr_op++)=TK_JMP;
-	*(opcode+curr_op++)=loopaddr;
-	*(opcode+curr_op++)=loopaddr>>8;
-	*(opcode+curr_op++)=loopaddr>>16;
+	*(opcode + curr_op++) = TK_JMP;
+	*(opcode + curr_op++) = loopaddr;
+	*(opcode + curr_op++) = loopaddr >> 8;
+	*(opcode + curr_op++) = loopaddr >> 16;
 	if (ifaddr)
 	{
-	    *(opcode+ifaddr)=curr_op;
-	    *(opcode+ifaddr+1)=curr_op>>8;
-	    *(opcode+ifaddr+2)=curr_op>>16;
+		*(opcode + ifaddr) = curr_op;
+		*(opcode + ifaddr + 1) = curr_op >> 8;
+		*(opcode + ifaddr + 2) = curr_op >> 16;
 	}
 	cur_label--;
-	t=clabel[cur_label][0];
-	for (i=1;i<=t;i++) {
-		*(opcode+clabel[cur_label][i])=loopaddr;
-		*(opcode+clabel[cur_label][i]+1)=loopaddr>>8;
-		*(opcode+clabel[cur_label][i]+2)=loopaddr>>16;
+	t = clabel[cur_label][0];
+	for (i = 1; i <= t; i++)
+	{
+		*(opcode + clabel[cur_label][i]) = loopaddr;
+		*(opcode + clabel[cur_label][i] + 1) = loopaddr >> 8;
+		*(opcode + clabel[cur_label][i] + 2) = loopaddr >> 16;
 	}
-	t=blabel[cur_label][0];
-	for (i=1;i<=t;i++) {
-		*(opcode+blabel[cur_label][i])=curr_op;
-		*(opcode+blabel[cur_label][i]+1)=curr_op>>8;
-		*(opcode+blabel[cur_label][i]+2)=curr_op>>16;
+	t = blabel[cur_label][0];
+	for (i = 1; i <= t; i++)
+	{
+		*(opcode + blabel[cur_label][i]) = curr_op;
+		*(opcode + blabel[cur_label][i] + 1) = curr_op >> 8;
+		*(opcode + blabel[cur_label][i] + 2) = curr_op >> 16;
 	}
 	if (ifaddr || t >= 1)
 	{
-    	if (last_addr < curr_op)
-    	{
-    		last_addr = curr_op;
-    	}
-    }
+		if (last_addr < curr_op)
+		{
+			last_addr = curr_op;
+		}
+	}
 }
 
 void keydo()
 {
-	int loopaddr,cmpaddr,i,t;
+	int loopaddr, cmpaddr, i, t;
 	int val, rec_addr;
-	
-	loopaddr=curr_op;
-	clabel[cur_label][0]=0;
-	blabel[cur_label][0]=0;
+
+	loopaddr = curr_op;
+	clabel[cur_label][0] = 0;
+	blabel[cur_label][0] = 0;
 	cur_label++;
 	code();
-	cmpaddr=curr_op;
+	cmpaddr = curr_op;
 	get_token();
-	if (tok.name[0]!=WHILE) serror(7,tok.line);
+	if (tok.name[0] != WHILE)
+		serror(7, tok.line);
 	get_token();
-	if (tok.name[0]!='(') serror(7,tok.line);
+	if (tok.name[0] != '(')
+		serror(7, tok.line);
 	//
 	rec_addr = curr_op;
 	if (get_const_eval(&val, 1) == 0)
-	{// 常量
-	    curr_op = rec_addr;//取消生成的常量指令
-	    get_token();
-	    if (tok.name[0]!=')') serror(12,tok.line);
-	    if (val)
-	    {
-	        last_goto = curr_op;
-	        *(opcode+curr_op++)=TK_JMP;
-    	    *(opcode+curr_op++)=loopaddr;
-    	    *(opcode+curr_op++)=loopaddr>>8;
-    	    *(opcode+curr_op++)=loopaddr>>16;
-	    }
+	{						// 常量
+		curr_op = rec_addr; // 取消生成的常量指令
+		get_token();
+		if (tok.name[0] != ')')
+			serror(12, tok.line);
+		if (val)
+		{
+			last_goto = curr_op;
+			*(opcode + curr_op++) = TK_JMP;
+			*(opcode + curr_op++) = loopaddr;
+			*(opcode + curr_op++) = loopaddr >> 8;
+			*(opcode + curr_op++) = loopaddr >> 16;
+		}
 	}
 	else
 	{
-	    //eval(); //赋值语句
-	    *(opcode+curr_op++)=TK_pop;
-	    get_token();
-    	if (tok.name[0]!=')') serror(12,tok.line);
-    	val = 0;
-    	*(opcode+curr_op++)=TK_JMPN;
-    	*(opcode+curr_op++)=loopaddr;
-    	*(opcode+curr_op++)=loopaddr>>8;
-    	*(opcode+curr_op++)=loopaddr>>16;
+		// eval(); //赋值语句
+		*(opcode + curr_op++) = TK_pop;
+		get_token();
+		if (tok.name[0] != ')')
+			serror(12, tok.line);
+		val = 0;
+		*(opcode + curr_op++) = TK_JMPN;
+		*(opcode + curr_op++) = loopaddr;
+		*(opcode + curr_op++) = loopaddr >> 8;
+		*(opcode + curr_op++) = loopaddr >> 16;
 	}
 	//
 	cur_label--;
-	t=clabel[cur_label][0];
-	for (i=1;i<=t;i++) {
-		*(opcode+clabel[cur_label][i])=cmpaddr;
-		*(opcode+clabel[cur_label][i]+1)=cmpaddr>>8;
-		*(opcode+clabel[cur_label][i]+2)=cmpaddr>>16;
+	t = clabel[cur_label][0];
+	for (i = 1; i <= t; i++)
+	{
+		*(opcode + clabel[cur_label][i]) = cmpaddr;
+		*(opcode + clabel[cur_label][i] + 1) = cmpaddr >> 8;
+		*(opcode + clabel[cur_label][i] + 2) = cmpaddr >> 16;
 	}
-	t=blabel[cur_label][0];
-	for (i=1;i<=t;i++) {
-		*(opcode+blabel[cur_label][i])=curr_op;
-		*(opcode+blabel[cur_label][i]+1)=curr_op>>8;
-		*(opcode+blabel[cur_label][i]+2)=curr_op>>16;
+	t = blabel[cur_label][0];
+	for (i = 1; i <= t; i++)
+	{
+		*(opcode + blabel[cur_label][i]) = curr_op;
+		*(opcode + blabel[cur_label][i] + 1) = curr_op >> 8;
+		*(opcode + blabel[cur_label][i] + 2) = curr_op >> 16;
 	}
 	if (val == 0 || t >= 1)
 	{
-    	if (last_addr < curr_op)
-    	{
-    		last_addr = curr_op;
-    	}
-    }
+		if (last_addr < curr_op)
+		{
+			last_addr = curr_op;
+		}
+	}
 }
 
 void keyif()
 {
-	int ifaddr,elseaddr;
+	int ifaddr, elseaddr;
 
 	get_token();
-	if (tok.name[0]!='(') serror(7,tok.line);
-	eval(); //赋值语句
-	if (tok.name[0]!=')') serror(12,tok.line);
-	*(opcode+curr_op++)=TK_JMPE;
-	ifaddr=curr_op;
-	curr_op+=3;
+	if (tok.name[0] != '(')
+		serror(7, tok.line);
+	eval(); // 赋值语句
+	if (tok.name[0] != ')')
+		serror(12, tok.line);
+	*(opcode + curr_op++) = TK_JMPE;
+	ifaddr = curr_op;
+	curr_op += 3;
 	code();
 	get_token();
-	if (tok.name[0]==ELSE) {
-		*(opcode+curr_op++)=TK_JMP;
-		elseaddr=curr_op;
-		curr_op+=3;
-		*(opcode+ifaddr)=curr_op;
-		*(opcode+ifaddr+1)=curr_op>>8;
-		*(opcode+ifaddr+2)=curr_op>>16;
+	if (tok.name[0] == ELSE)
+	{
+		*(opcode + curr_op++) = TK_JMP;
+		elseaddr = curr_op;
+		curr_op += 3;
+		*(opcode + ifaddr) = curr_op;
+		*(opcode + ifaddr + 1) = curr_op >> 8;
+		*(opcode + ifaddr + 2) = curr_op >> 16;
 		code();
-		*(opcode+elseaddr)=curr_op;
-		*(opcode+elseaddr+1)=curr_op>>8;
-		*(opcode+elseaddr+2)=curr_op>>16;
-	} else {
+		*(opcode + elseaddr) = curr_op;
+		*(opcode + elseaddr + 1) = curr_op >> 8;
+		*(opcode + elseaddr + 2) = curr_op >> 16;
+	}
+	else
+	{
 		put_token();
-		*(opcode+ifaddr)=curr_op;
-		*(opcode+ifaddr+1)=curr_op>>8;
-		*(opcode+ifaddr+2)=curr_op>>16;
+		*(opcode + ifaddr) = curr_op;
+		*(opcode + ifaddr + 1) = curr_op >> 8;
+		*(opcode + ifaddr + 2) = curr_op >> 16;
 	}
 	//
 	if (last_addr < curr_op)
@@ -545,28 +599,33 @@ void keygoto()
 {
 	int t;
 	get_token();
-	if (tok.type!=ID) serror(7,tok.line);
-	*(opcode+curr_op++)=TK_JMP;
-	t=find_xvar((char *)tok.name);
-	if (t==-1) {//向后跳
-		strcpy(xlabel[cur_xlabel].name,(char *)tok.name);
-		xlabel[cur_xlabel].addr=curr_op;
-		xlabel[cur_xlabel].param[0]=tok.line;
+	if (tok.type != ID)
+		serror(7, tok.line);
+	*(opcode + curr_op++) = TK_JMP;
+	t = find_xvar((char *)tok.name);
+	if (t == -1)
+	{ // 向后跳
+		strcpy(xlabel[cur_xlabel].name, (char *)tok.name);
+		xlabel[cur_xlabel].addr = curr_op;
+		xlabel[cur_xlabel].param[0] = tok.line;
 		cur_xlabel++;
-		curr_op+=3;
-	} else {//向前跳
-	    last_goto = curr_op - 1;
-		*(opcode+curr_op++)=xvar[t].addr;
-		*(opcode+curr_op++)=xvar[t].addr>>8;
-		*(opcode+curr_op++)=xvar[t].addr>>16;
+		curr_op += 3;
+	}
+	else
+	{ // 向前跳
+		last_goto = curr_op - 1;
+		*(opcode + curr_op++) = xvar[t].addr;
+		*(opcode + curr_op++) = xvar[t].addr >> 8;
+		*(opcode + curr_op++) = xvar[t].addr >> 16;
 		//
 		if (last_addr < xvar[t].addr)
 		{
-		    last_addr = xvar[t].addr;
+			last_addr = xvar[t].addr;
 		}
 	}
 	get_token();
-	if (tok.name[0]!=';') serror(12,tok.line);
+	if (tok.name[0] != ';')
+		serror(12, tok.line);
 }
 
 void code()
@@ -574,67 +633,90 @@ void code()
 	int t;
 	get_token();
 
-	if (tok.name[0]=='{') {
-		while (1) {
+	if (tok.name[0] == '{')
+	{
+		while (1)
+		{
 			get_token();
-			if (tok.name[0]=='}') break;
-			else put_token();
+			if (tok.name[0] == '}')
+				break;
+			else
+				put_token();
 			code();
-			if (endcode) serror(19,tok.line);
+			if (endcode)
+				serror(19, tok.line);
 		}
-	} else {
-		if (tok.type==FEND) {
-			endcode=1;
-			return; //源文件结束
+	}
+	else
+	{
+		if (tok.type == FEND)
+		{
+			endcode = 1;
+			return; // 源文件结束
 		}
-		if (tok.name[0]==';') return; //空语句
-		curr_line=tok.line;
+		if (tok.name[0] == ';')
+			return; // 空语句
+		curr_line = tok.line;
 		if (tok.type == TYPE || (tok.type == KEYWORD || tok.name[0] == STRUCT))
-		{// 留空
+		{ // 留空
 		}
 		else
 		{
-		    if (can_local_var != 2)
-		        can_local_var = 0;
+			if (can_local_var != 2)
+				can_local_var = 0;
 		}
-		switch (tok.type) {
+		switch (tok.type)
+		{
 		case DELIMITER:
 		case ICON:
 		case ID:
-			if (!in_func) serror(25,tok.line);
-			if (tok.type==ID) {
+			if (!in_func)
+				serror(25, tok.line);
+			if (tok.type == ID)
+			{
 				get_token();
 				put_token();
-				if (tok.name[0]==':') {
+				if (tok.name[0] == ':')
+				{
 					put_token();
 					get_token();
-					if (find_xvar((char *)tok.name)!=-1) serror(46,tok.line);
-					strcpy(xvar[cur_xvar].name,(char *)tok.name);
-					xvar[cur_xvar].addr=curr_op;
+					if (find_xvar((char *)tok.name) != -1)
+						serror(46, tok.line);
+					strcpy(xvar[cur_xvar].name, (char *)tok.name);
+					xvar[cur_xvar].addr = curr_op;
 					cur_xvar++;
 					get_token();
 					break;
 				}
 				put_token();
 				get_token();
-				t=find_var((char *)tok.name);
-				if (t==-1) {
-					if (t=sys_func((char *)tok.name)) {
-						if (sysvoid[t-TK_PUTCHAR]) {
+				t = find_var((char *)tok.name);
+				if (t == -1)
+				{
+					if (t = sys_func((char *)tok.name))
+					{
+						if (sysvoid[t - TK_PUTCHAR])
+						{
 							debugline();
-							void_in_func(t); //内部void函数
+							void_in_func(t); // 内部void函数
 							get_token();
-							if (tok.name[0]!=';') serror(12,tok.line);
+							if (tok.name[0] != ';')
+								serror(12, tok.line);
 							break;
 						}
-					} else
-						serror(17,tok.line);	
-				} else if (t<0x4000) {
-					if (var[t].param[0]>=0x100 && var[t].type==0) {
+					}
+					else
+						serror(17, tok.line);
+				}
+				else if (t < 0x4000)
+				{
+					if (var[t].param[0] >= 0x100 && var[t].type == 0)
+					{
 						debugline();
-						void_out_func(t); //外部void函数
+						void_out_func(t); // 外部void函数
 						get_token();
-						if (tok.name[0]!=';') serror(12,tok.line);
+						if (tok.name[0] != ';')
+							serror(12, tok.line);
 						break;
 					}
 				}
@@ -642,208 +724,241 @@ void code()
 			put_token();
 			debugline();
 			do
-    		{
-        		is_eval_alone = 1;  //最终值不用来判断
-        		eval(); //赋值语句
-        		is_eval_alone = 0;
-    		} while (tok.name[0]==',');
-			if (tok.name[0]!=';') serror(12,tok.line);
+			{
+				is_eval_alone = 1; // 最终值不用来判断
+				eval();			   // 赋值语句
+				is_eval_alone = 0;
+			} while (tok.name[0] == ',');
+			if (tok.name[0] != ';')
+				serror(12, tok.line);
 			break;
 		case TYPE:
 			if (in_func)
-			{// 允许局部变量任意位置定义
-			    if (!can_local_var)
-			    {
-			        serror(39,tok.line);
-			    }
-        	    declvar(0);
-        		if (tok.name[0]!=';') serror(12,tok.line);
+			{ // 允许局部变量任意位置定义
+				if (!can_local_var)
+				{
+					serror(39, tok.line);
+				}
+				declvar(0);
+				if (tok.name[0] != ';')
+					serror(12, tok.line);
 			}
 			else
-			    declare();
+				declare();
 			break;
 		case KEYWORD:
-			switch (tok.name[0]) {
+			switch (tok.name[0])
+			{
 			case SWITCH:
-			    if (!in_func) serror(25,tok.line);
+				if (!in_func)
+					serror(25, tok.line);
 				_switch();
 				break;
 			case CASE:
-			    if (!in_func) serror(25,tok.line);
+				if (!in_func)
+					serror(25, tok.line);
 				_case();
 				break;
 			case DEFAULT:
-			    if (!in_func) serror(25,tok.line);
+				if (!in_func)
+					serror(25, tok.line);
 				_default();
 				break;
 			case FOR:
-				if (!in_func) serror(25,tok.line);
+				if (!in_func)
+					serror(25, tok.line);
 				keyfor();
 				break;
 			case WHILE:
-				if (!in_func) serror(25,tok.line);
+				if (!in_func)
+					serror(25, tok.line);
 				keywhile();
 				break;
 			case DO:
-				if (!in_func) serror(25,tok.line);
+				if (!in_func)
+					serror(25, tok.line);
 				keydo();
 				break;
 			case RETURN:
-				if (!in_func) serror(25,tok.line);
-				if (var[cur_func].type) {
+				if (!in_func)
+					serror(25, tok.line);
+				if (var[cur_func].type)
+				{
 					get_token();
-					if (tok.name[0]==';') serror(41,tok.line);
+					if (tok.name[0] == ';')
+						serror(41, tok.line);
 					put_token();
 					eval0();
 					get_token();
-					if (tok.name[0]!=';') serror(12,tok.line);
-					if (!strcmp(var[cur_func].name,"main"))
-						*(opcode+curr_op++)=TK_EXIT;
+					if (tok.name[0] != ';')
+						serror(12, tok.line);
+					if (!strcmp(var[cur_func].name, "main"))
+						*(opcode + curr_op++) = TK_EXIT;
 					else
-						*(opcode+curr_op++)=TK_SUBBP;
-				} else { //void
+						*(opcode + curr_op++) = TK_SUBBP;
+				}
+				else
+				{ // void
 					get_token();
-					if (tok.name[0]!=';') serror(40,tok.line);
-					if (!strcmp(var[cur_func].name,"main"))
-						*(opcode+curr_op++)=TK_EXIT;
+					if (tok.name[0] != ';')
+						serror(40, tok.line);
+					if (!strcmp(var[cur_func].name, "main"))
+						*(opcode + curr_op++) = TK_EXIT;
 					else
-						*(opcode+curr_op++)=TK_SUBBP;
+						*(opcode + curr_op++) = TK_SUBBP;
 				}
 				break;
 			case CONTINUE:
-				if (!in_func) serror(25,tok.line);
-				if (cur_label<1) serror(31,tok.line);
-				if (switch_check > 0 && switch_check == cur_label) serror(31,tok.line);
-				*(opcode+curr_op++)=TK_JMP;
-				t=++clabel[cur_label-1][0];
-				clabel[cur_label-1][t]=curr_op;
-				curr_op+=3;
+				if (!in_func)
+					serror(25, tok.line);
+				if (cur_label < 1)
+					serror(31, tok.line);
+				if (switch_check > 0 && switch_check == cur_label)
+					serror(31, tok.line);
+				*(opcode + curr_op++) = TK_JMP;
+				t = ++clabel[cur_label - 1][0];
+				clabel[cur_label - 1][t] = curr_op;
+				curr_op += 3;
 				get_token();
-				if (tok.name[0]!=';') serror(12,tok.line);
+				if (tok.name[0] != ';')
+					serror(12, tok.line);
 				break;
 			case BREAK:
-				if (!in_func) serror(25,tok.line);
-				if (cur_label<1) serror(67,tok.line);
-				*(opcode+curr_op++)=TK_JMP;
-				t=++blabel[cur_label-1][0];
-				blabel[cur_label-1][t]=curr_op;
-				curr_op+=3;
+				if (!in_func)
+					serror(25, tok.line);
+				if (cur_label < 1)
+					serror(67, tok.line);
+				*(opcode + curr_op++) = TK_JMP;
+				t = ++blabel[cur_label - 1][0];
+				blabel[cur_label - 1][t] = curr_op;
+				curr_op += 3;
 				get_token();
-				if (tok.name[0]!=';') serror(12,tok.line);
+				if (tok.name[0] != ';')
+					serror(12, tok.line);
 				break;
 			case IF:
-				if (!in_func) serror(25,tok.line);
+				if (!in_func)
+					serror(25, tok.line);
 				keyif();
 				break;
 			case GOTO:
-				if (!in_func) serror(25,tok.line);
+				if (!in_func)
+					serror(25, tok.line);
 				keygoto();
 				break;
 			case STRUCT:
 				if (in_func)
 				{
-				    if (!can_local_var)
-    			    {
-    			        serror(39,tok.line);
-    			    }
-    			    keystruct(1);
-        		}
-        		else
-        		{
-				    keystruct(0);
+					if (!can_local_var)
+					{
+						serror(39, tok.line);
+					}
+					keystruct(1);
+				}
+				else
+				{
+					keystruct(0);
 				}
 				break;
-    		case PUSH_ARGS:
-    		    get_token();
-                if (tok.name[0]!='(') serror(7,tok.line);
-                do
-        		{
-            		eval0(); //赋值语句
-            		get_token();
-        		} while (tok.name[0]==',');
-        		if (tok.name[0]!=')') serror(6,tok.line);
-        		get_token();
-        		if (tok.name[0]!=';') serror(12,tok.line);
-    		    break;
-    		case PFUNC:
-    		    if (in_func)
-    		    {
-    		        serror(45,tok.line);
-    		    }
-    		    else
-    		    {
-    		        get_token();
-    		        is_pfunc = 1;
-    		        declare();
-    		        is_pfunc = 0;
-    		    }
-    		    break;
-    		case EXTERN:
-    		    break;
+			case PUSH_ARGS:
+				get_token();
+				if (tok.name[0] != '(')
+					serror(7, tok.line);
+				do
+				{
+					eval0(); // 赋值语句
+					get_token();
+				} while (tok.name[0] == ',');
+				if (tok.name[0] != ')')
+					serror(6, tok.line);
+				get_token();
+				if (tok.name[0] != ';')
+					serror(12, tok.line);
+				break;
+			case PFUNC:
+				if (in_func)
+				{
+					serror(45, tok.line);
+				}
+				else
+				{
+					get_token();
+					is_pfunc = 1;
+					declare();
+					is_pfunc = 0;
+				}
+				break;
+			case EXTERN:
+				break;
 			default:
-				serror(7,tok.line);
+				serror(7, tok.line);
 			}
 			break;
 		default:
-			serror(5,tok.line);
+			serror(5, tok.line);
 		}
 	}
 }
 
-byte *cmd_line(int argc,char *argv[])
+byte *cmd_line(int argc, char *argv[])
 {
 	FILE *fp;
-	int i,file_len,name_len;
+	int i, file_len, name_len;
 	byte *p;
-{/*
-char exe_path[512];
-exe_path[0] = 0;
-GetModuleFileName(0, exe_path, sizeof(exe_path));
-printf("exe路径:%s\n",exe_path);
-getchar();*/
-}
-	p=NULL;
-	if (argc<2) {
+	{ /*
+	 char exe_path[512];
+	 exe_path[0] = 0;
+	 GetModuleFileName(0, exe_path, sizeof(exe_path));
+	 printf("exe路径:%s\n",exe_path);
+	 getchar();*/
+	}
+	p = NULL;
+	if (argc < 2)
+	{
 		printf("错误：没有指定输入文件\n");
 		return NULL;
 	}
 	SrcName[0] = 0;
-	strcpy(SrcName,argv[1]);
+	strcpy(SrcName, argv[1]);
 	// 加入调用cpp.exe
 	{
-	    char exe_path[512];
-	    char cmd[2048];
-	    char* find;
-	    //
-	    name_len=strlen(SrcName);
-    	strcpy(CppName,SrcName);
-    	for (i=name_len-1;i>=0;i--) {
-    		if (CppName[i]=='.') {
-    			strcpy(CppName+i,".i");
-    			break;
-    		} else if (CppName[i]=='\\' || CppName[i]=='/' || CppName[i]==':' || i==0) {
-    			strcat(CppName,".i");
-    			break;
-    		}
-    	}
-	    //
-	    exe_path[0] = 0;
-        GetModuleFileName(exe_path, sizeof(exe_path));
-        if (exe_path[0] != 0 && (find = strrchr(exe_path, '/')))
-        {
-            *find = 0;
+		char exe_path[512];
+		char cmd[2048];
+		char *find;
+		//
+		name_len = strlen(SrcName);
+		strcpy(CppName, SrcName);
+		for (i = name_len - 1; i >= 0; i--)
+		{
+			if (CppName[i] == '.')
+			{
+				strcpy(CppName + i, ".i");
+				break;
+			}
+			else if (CppName[i] == '\\' || CppName[i] == '/' || CppName[i] == ':' || i == 0)
+			{
+				strcat(CppName, ".i");
+				break;
+			}
+		}
+		//
+		exe_path[0] = 0;
+		GetModuleFileName(exe_path, sizeof(exe_path));
+		if (exe_path[0] != 0 && (find = strrchr(exe_path, '/')))
+		{
+			*find = 0;
 			// 使用 which 命令查找 cpp 预处理器
 			char cpp_cmd[512];
-			FILE* cpp_check = popen("which cpp", "r");
+			FILE *cpp_check = popen("which cpp", "r");
 			if (cpp_check != NULL)
 			{
 				if (fgets(cpp_cmd, sizeof(cpp_cmd), cpp_check) != NULL)
 				{
 					// 移除换行符
 					size_t len = strlen(cpp_cmd);
-					if (len > 0 && cpp_cmd[len-1] == '\n')
+					if (len > 0 && cpp_cmd[len - 1] == '\n')
 					{
-						cpp_cmd[len-1] = '\0';
+						cpp_cmd[len - 1] = '\0';
 					}
 					// 创建临时文件名
 					char temp_src_name[512];
@@ -854,45 +969,50 @@ getchar();*/
 					// 步骤1: 把 LavaX 特有指令转成注释形式，让 cpp 忽略
 					// LavaX 特有指令: #width, #height, #color, #pen, #autoscreen, #watch, #secret, #loadall, #bigram
 					sprintf(cmd,
-						"sed -E 's/^#[ \t]*(width|height|color|pen|autoscreen|watch|secret|loadall|bigram|encoding)([ \t]|$)/\\/\\/LAVA_DIRECTIVE:\\1\\2/g' < \"%s\" > \"%s\"",
-						SrcName,
-						temp_src_name);
+							"sed -E 's/^#[ \t]*(width|height|color|pen|autoscreen|watch|secret|loadall|bigram|encoding)([ \t]|$)/\\/\\/LAVA_DIRECTIVE:\\1\\2/g' < \"%s\" > \"%s\"",
+							SrcName,
+							temp_src_name);
 					int error_no = system(cmd);
-					if (error_no != 0) {
+					if (error_no != 0)
+					{
 						printf("Failed to prepare source for cpp, error code: %d\n", error_no);
 						CppName[0] = 0;
 					}
 
-					if (CppName[0]) {
+					if (CppName[0])
+					{
 						// 步骤2: 调用 cpp 预处理
 						// -C 保留注释，-nostdinc 不搜索系统头文件
 						// std=c99 支持 // 注释
 						sprintf(cmd,
-							"%s \"%s\" -std=c99 -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"",
-							cpp_cmd,
-							temp_src_name,
-							temp_cpp_name);
+								"%s \"%s\" -std=c99 -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"",
+								cpp_cmd,
+								temp_src_name,
+								temp_cpp_name);
 
 						printf("C Preprocessor: %s ...\n", SrcName);
 						error_no = system(cmd);
 						// 检查是否生成了输出文件（cpp 即使有警告也可能生成有效输出）
-						FILE* fcheck = fopen(temp_cpp_name, "r");
-						if (!fcheck && error_no != 0) {
+						FILE *fcheck = fopen(temp_cpp_name, "r");
+						if (!fcheck && error_no != 0)
+						{
 							printf("Exec Failed, error code: %d\n", error_no);
 							// 保留临时文件便于调试
 							printf("Preprocessor output saved: %s\n", temp_cpp_name);
 							CppName[0] = 0;
 						}
-						if (fcheck) fclose(fcheck);
+						if (fcheck)
+							fclose(fcheck);
 
 						// 步骤3: 后处理 - 恢复 LavaX 指令，转换 cpp 输出格式
-						if (CppName[0]) {
+						if (CppName[0])
+						{
 							// 恢复 LavaX 指令: //LAVA_DIRECTIVE:xxx -> #xxx
 							// 转换 cpp 输出格式: # 行号 "file" -> #line 行号 "file"
 							sprintf(cmd,
-								"sed -E 's/^\\/\\/LAVA_DIRECTIVE:(width|height|color|pen|autoscreen|watch|secret|loadall|bigram|encoding) /#\\1 /g; s/^\\/\\/LAVA_DIRECTIVE:(width|height|color|pen|autoscreen|watch|secret|loadall|bigram|encoding)$/#\\1/g; /^# [0-9]+ \"<built-in>\"/d; /^# [0-9]+ \"<command-line>\"/d; s/^# 0 \"/#line 1 \"/g; s/^# ([1-9][0-9]*) \"/#line \\1 \"/g; s/\" [0-9]+$/\"/g' < '%s' > '%s'",
-								temp_cpp_name,
-								CppName);
+									"sed -E 's/^\\/\\/LAVA_DIRECTIVE:(width|height|color|pen|autoscreen|watch|secret|loadall|bigram|encoding) /#\\1 /g; s/^\\/\\/LAVA_DIRECTIVE:(width|height|color|pen|autoscreen|watch|secret|loadall|bigram|encoding)$/#\\1/g; /^# [0-9]+ \"<built-in>\"/d; /^# [0-9]+ \"<command-line>\"/d; s/^# 0 \"/#line 1 \"/g; s/^# ([1-9][0-9]*) \"/#line \\1 \"/g; s/\" [0-9]+$/\"/g' < '%s' > '%s'",
+									temp_cpp_name,
+									CppName);
 							error_no = system(cmd);
 							if (error_no != 0)
 							{
@@ -921,36 +1041,44 @@ getchar();*/
 				printf("Warning: failed to run 'which cpp' command\n");
 				CppName[0] = 0;
 			}
-        }
+		}
 	}
 	//
-	fp=fopen(CppName[0] ? CppName : SrcName, "rb");
-	if (fp==NULL) {
-		printf("错误：无法打开输入文件 %s\n",SrcName);
+	fp = fopen(CppName[0] ? CppName : SrcName, "rb");
+	if (fp == NULL)
+	{
+		printf("错误：无法打开输入文件 %s\n", SrcName);
 		return NULL;
 	}
-	name_len=strlen(SrcName);
-	strcpy(ObjName,SrcName);
-	for (i=name_len-1;i>=0;i--) {
-		if (ObjName[i]=='.') {
-			strcpy(ObjName+i,".lav");
+	name_len = strlen(SrcName);
+	strcpy(ObjName, SrcName);
+	for (i = name_len - 1; i >= 0; i--)
+	{
+		if (ObjName[i] == '.')
+		{
+			strcpy(ObjName + i, ".lav");
 			break;
-		} else if (ObjName[i]=='\\' || ObjName[i]=='/' || ObjName[i]==':' || i==0) {
-			strcat(ObjName,".lav");
+		}
+		else if (ObjName[i] == '\\' || ObjName[i] == '/' || ObjName[i] == ':' || i == 0)
+		{
+			strcat(ObjName, ".lav");
 			break;
 		}
 	}
 
-	debug=0;
-	for (i=2;i<argc;i++) {
-		if (argv[i][0]=='-') { //非-开始的参数忽略
-			switch (argv[i][1]) {
+	debug = 0;
+	for (i = 2; i < argc; i++)
+	{
+		if (argv[i][0] == '-')
+		{ // 非-开始的参数忽略
+			switch (argv[i][1])
+			{
 			case 'o':
-				if (i+1<argc)
-					strcpy(ObjName,argv[i+1]);
+				if (i + 1 < argc)
+					strcpy(ObjName, argv[i + 1]);
 				break;
 			case 'd':
-				debug=argv[i][1]&0xf;
+				debug = argv[i][1] & 0xf;
 				break;
 			case 'a':
 				allow_local_anywhere = 1;
@@ -958,164 +1086,187 @@ getchar();*/
 			}
 		}
 	}
-	fseek(fp,0,SEEK_END);
-	file_len=ftell(fp);
+	fseek(fp, 0, SEEK_END);
+	file_len = ftell(fp);
 	rewind(fp);
-	p=malloc(file_len+1024);
-	if (p==NULL) {
+	p = malloc(file_len + 1024);
+	if (p == NULL)
+	{
 		printf("错误：内存不足\n");
 		fclose(fp);
 		return NULL;
 	}
-	*p=0xa;
-	fread(p+1,1,file_len,fp);
+	*p = 0xa;
+	fread(p + 1, 1, file_len, fp);
 	fclose(fp);
-	*(p+1+file_len)=0;
+	*(p + 1 + file_len) = 0;
 
 	return p;
 }
 
-int main(int argc,char *argv[])
+int main(int argc, char *argv[])
 {
 	FILE *fp;
-	int i,t;
-	long load_addr;	
+	int i, t;
+	long load_addr;
 	char *ta;
 
 	printf("LavaX编译器 3.5版\n");
 	printf("版权所有 (C) 2003-2006 LeeSoft\n");
-	prog=cmd_line(argc,argv);
-	if (prog==NULL) return 1;
-	opcode=0;
-	printf("编译 %s ...\n",SrcName);
+	prog = cmd_line(argc, argv);
+	if (prog == NULL)
+		return 1;
+	opcode = 0;
+	printf("编译 %s ...\n", SrcName);
 	token_init();
-	all_in_ram=0; //全部程序载入内存 0:否 非0:是
-	ScreenWidth=0;
-	ScreenHeight=0;
-	ColorBit=0;
-	PenType=0;
-	AutoScreen=0;
-	RamBits=16;
-	have_set_graph=0;
-	if ((opcode=(char *)malloc(MAX_CODE))==NULL) {
+	all_in_ram = 0; // 全部程序载入内存 0:否 非0:是
+	ScreenWidth = 0;
+	ScreenHeight = 0;
+	ColorBit = 0;
+	PenType = 0;
+	AutoScreen = 0;
+	RamBits = 16;
+	have_set_graph = 0;
+	if ((opcode = (char *)malloc(MAX_CODE)) == NULL)
+	{
 		printf("内存分配错误!\n");
 		cexit();
 	}
-	if ((initvar=(char *)malloc(VAR_END_ADDR - VAR_START_ADDR))==NULL) {
+	if ((initvar = (char *)malloc(VAR_END_ADDR - VAR_START_ADDR)) == NULL)
+	{
 		printf("内存分配错误!\n");
 		cexit();
 	}
-	var_addr=VAR_START_ADDR;
-	cur_var=0;cur_struct=0;
-	cur_for=0;
-	//labelnum=0;
-	cur_label=0;
-	cur_bblank=0;
-	//InitTemp();
-	endcode=0;have_func=0;in_func=0;
-	curr_op=0;
-	*(opcode+curr_op++)='L';
-	*(opcode+curr_op++)='A';
-	*(opcode+curr_op++)='V';
-	*(opcode+curr_op++)=18;
-	for (i=0;i<12;i++) *(opcode+curr_op++)=0;
-	if (debug) curr_op=0x16;
-	while (1) {
+	var_addr = VAR_START_ADDR;
+	cur_var = 0;
+	cur_struct = 0;
+	cur_for = 0;
+	// labelnum=0;
+	cur_label = 0;
+	cur_bblank = 0;
+	// InitTemp();
+	endcode = 0;
+	have_func = 0;
+	in_func = 0;
+	curr_op = 0;
+	*(opcode + curr_op++) = 'L';
+	*(opcode + curr_op++) = 'A';
+	*(opcode + curr_op++) = 'V';
+	*(opcode + curr_op++) = 18;
+	for (i = 0; i < 12; i++)
+		*(opcode + curr_op++) = 0;
+	if (debug)
+		curr_op = 0x16;
+	while (1)
+	{
 		code();
-		if (endcode) break;
+		if (endcode)
+			break;
 	}
 	//
-	{// 更新全局变量末尾地址
-	    extern void golbal_var_update();
-	    golbal_var_update();
+	{ // 更新全局变量末尾地址
+		extern void golbal_var_update();
+		golbal_var_update();
 	}
 	//
-	if (RamBits>16) *(opcode+8)|=0x90;
-	*(opcode+9)=ScreenWidth;
-	*(opcode+10)=ScreenHeight;
-	for (i=0;i<cur_bblank;i++) {
-		ta=bblank[i].blank+opcode;
-		t=var[bblank[i].var].addr;
-		if (t==0)
-			serrors(65,0,var[bblank[i].var].name);
-		*ta++=t;
-		*ta++=t>>8;
-		*ta++=t>>16;
+	if (RamBits > 16)
+		*(opcode + 8) |= 0x90;
+	*(opcode + 9) = ScreenWidth;
+	*(opcode + 10) = ScreenHeight;
+	for (i = 0; i < cur_bblank; i++)
+	{
+		ta = bblank[i].blank + opcode;
+		t = var[bblank[i].var].addr;
+		if (t == 0)
+			serrors(65, 0, var[bblank[i].var].name);
+		*ta++ = t;
+		*ta++ = t >> 8;
+		*ta++ = t >> 16;
 	}
-	if (all_in_ram) {
-		load_addr=RAM_END_ADDR+0x800-(curr_op-load_blank)-16;
-		//printf("警告:(%0x)\n", load_addr);
-		if (load_addr<var_addr+0x400) serror(55,tok.line);
-		load_addr&=0xff00;
-		*(opcode+5)=(char)(load_addr>>8);
-		*(opcode+6)=load_blank&0xff;
-		*(opcode+7)=load_blank>>8;
+	if (all_in_ram)
+	{
+		load_addr = RAM_END_ADDR + 0x800 - (curr_op - load_blank) - 16;
+		// printf("警告:(%0x)\n", load_addr);
+		if (load_addr < var_addr + 0x400)
+			serror(55, tok.line);
+		load_addr &= 0xff00;
+		*(opcode + 5) = (char)(load_addr >> 8);
+		*(opcode + 6) = load_blank & 0xff;
+		*(opcode + 7) = load_blank >> 8;
 	}
-	switch (ColorBit) {
+	switch (ColorBit)
+	{
 	case 0:
-		if (have_set_graph) *(opcode+8)|=0x40;
+		if (have_set_graph)
+			*(opcode + 8) |= 0x40;
 		break;
 	case 1:
 		break;
 	case 4:
-		*(opcode+8)|=0x40;
+		*(opcode + 8) |= 0x40;
 		break;
 	case 8:
-		*(opcode+8)|=0x60;
+		*(opcode + 8) |= 0x60;
 		break;
 	}
-	switch (PenType) {
+	switch (PenType)
+	{
 	case 1:
-		*(opcode+8)|=1;
+		*(opcode + 8) |= 1;
 		break;
 	}
-    if (AutoScreen == 1)
-    {
-        *(opcode+8)|=2;
-    }
-	if (debug) {
-		*(opcode+0x10)=CONLONG;
-		curr_op=(curr_op+15)&0xfffffff0;
-		*(long *)(opcode+0x11)=curr_op;
-		*(opcode+0x15)=TK_pop;
-		*(long *)(opcode+curr_op)=cur_var;
-		*(long *)(opcode+curr_op+4)=cur_struct;
-		curr_op+=16;
-		if (cur_var) {
-			memcpy(opcode+curr_op,var,sizeof(VAR)*cur_var);
-			curr_op+=sizeof(VAR)*cur_var;
+	if (AutoScreen == 1)
+	{
+		*(opcode + 8) |= 2;
+	}
+	if (debug)
+	{
+		*(opcode + 0x10) = CONLONG;
+		curr_op = (curr_op + 15) & 0xfffffff0;
+		*(long *)(opcode + 0x11) = curr_op;
+		*(opcode + 0x15) = TK_pop;
+		*(long *)(opcode + curr_op) = cur_var;
+		*(long *)(opcode + curr_op + 4) = cur_struct;
+		curr_op += 16;
+		if (cur_var)
+		{
+			memcpy(opcode + curr_op, var, sizeof(VAR) * cur_var);
+			curr_op += sizeof(VAR) * cur_var;
 		}
-		if (cur_struct) {
-			memcpy(opcode+curr_op,dstruct,sizeof(struct sstruct)*cur_struct);
-			curr_op+=sizeof(struct sstruct)*cur_struct;
+		if (cur_struct)
+		{
+			memcpy(opcode + curr_op, dstruct, sizeof(struct sstruct) * cur_struct);
+			curr_op += sizeof(struct sstruct) * cur_struct;
 		}
 	}
-	if ((fp=fopen(ObjName,"wb"))!=NULL) {
-		fwrite(opcode,1,curr_op,fp);
+	if ((fp = fopen(ObjName, "wb")) != NULL)
+	{
+		fwrite(opcode, 1, curr_op, fp);
 		fclose(fp);
 	}
-	have_err=0;
+	have_err = 0;
 	//
 	strcat(ObjName, ".var");
 	if (cur_watch > 0)
 	{
-    	if ((fp=fopen(ObjName,"wb"))!=NULL) {
-    	    for (i = 0; i < cur_watch; i++)
-    	    {
-    	        char buf[256];
-    	        if (watch[i].addr)
-    	        {
-    	            sprintf(buf, "0x%0x\t%s\t%s\t%d\r\n", watch[i].addr, watch[i].name, watch[i].format, watch[i].bytes);
-    	            fwrite(buf, 1, strlen(buf), fp);
-    	        }
-    	    }
-    		fclose(fp);
-    	}
-    }
-    else
-    {
-        remove(ObjName);
-    }
+		if ((fp = fopen(ObjName, "wb")) != NULL)
+		{
+			for (i = 0; i < cur_watch; i++)
+			{
+				char buf[256];
+				if (watch[i].addr)
+				{
+					sprintf(buf, "0x%0x\t%s\t%s\t%d\r\n", watch[i].addr, watch[i].name, watch[i].format, watch[i].bytes);
+					fwrite(buf, 1, strlen(buf), fp);
+				}
+			}
+			fclose(fp);
+		}
+	}
+	else
+	{
+		remove(ObjName);
+	}
 	//
 	printf("PASS OK!\n");
 	cexit();

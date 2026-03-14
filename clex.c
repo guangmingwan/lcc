@@ -1,26 +1,32 @@
 ﻿#include <stdio.h>
 #include "code.h"
 
-#define MAX_INCLUDE	16		//include文件最大嵌套深度
-#define MAX_TOK		1024	//token窗大小
+#define MAX_INCLUDE 16 // include文件最大嵌套深度
+#define MAX_TOK 1024   // token窗大小
 
 extern char SrcName[MAX_PATH];
 
 byte *prog;
 TOKEN tok;
 static TOKEN toks[MAX_TOK];
-int cur_tok,tok_num;
+int cur_tok, tok_num;
 byte *rcp;
 
 static char IncName[MAX_INCLUDE][MAX_PATH];
 static int IncLine[MAX_INCLUDE];
-static byte *rcps[MAX_INCLUDE],*progs[MAX_INCLUDE];
+static byte *rcps[MAX_INCLUDE], *progs[MAX_INCLUDE];
 static int cur_inc;
 static int line;
 
-enum {
-	BLANK=1,NEWLINE=2,LETTER=4,DIGIT=8,HEX=0x10};
-static unsigned char map[256] = { 
+enum
+{
+	BLANK = 1,
+	NEWLINE = 2,
+	LETTER = 4,
+	DIGIT = 8,
+	HEX = 0x10
+};
+static unsigned char map[256] = {
 	/* 000 nul */ 0,
 	/* 001 soh */ 0,
 	/* 002 stx */ 0,
@@ -148,79 +154,99 @@ static unsigned char map[256] = {
 	/* 174 |   */ 0,
 	/* 175 }   */ 0,
 	/* 176 ~   */ 0,
-	/* 177 del */ 0
-};
+	/* 177 del */ 0};
 
 static int is_char(byte c)
 {
-	if (c>=' ') return 1;
+	if (c >= ' ')
+		return 1;
 	return 0;
 }
 
 static int is_hex(byte c)
 {
-	if (c >= '0' && c <= '9') return c - '0';
-	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
 	return -1;
 }
 
 static int is_oct(byte c)
 {
-	if (c >= '0' && c <= '7') return c - '0';
+	if (c >= '0' && c <= '7')
+		return c - '0';
 	return -1;
 }
 
 extern int is_include;
 extern int preset_length;
 extern char preset_string[0x10000];
-extern int utf8_to_gb(char* utf8, char* gb);
+extern int utf8_to_gb(char *utf8, char *gb);
 extern int source_encoding;
-//从rcp开始读一个token，到toks[i]
-//忽略最开始遇到的BLANK（空格或跳格）
-//遇到注释会自动忽略
-//遇到换行会返回（注释中的换行例外）
+// 从rcp开始读一个token，到toks[i]
+// 忽略最开始遇到的BLANK（空格或跳格）
+// 遇到注释会自动忽略
+// 遇到换行会返回（注释中的换行例外）
 static int read_token(int i)
 {
-	int j,esc, str_len;
+	int j, esc, str_len;
 	byte *temp;
-	double f,dd;
+	double f, dd;
 	float ff;
 	byte *sss;
 	int fu;
 
-	toks[i].cur_inc=cur_inc;
-	toks[i].name[0]=0;
-	toks[i].name[1]=0;
-	toks[i].val=0;
-	for (;;) {
-		for (;;) {
-			if (*rcp==0) {
-				toks[i].type=FEND;
-				toks[i].line=line;
+	toks[i].cur_inc = cur_inc;
+	toks[i].name[0] = 0;
+	toks[i].name[1] = 0;
+	toks[i].val = 0;
+	for (;;)
+	{
+		for (;;)
+		{
+			if (*rcp == 0)
+			{
+				toks[i].type = FEND;
+				toks[i].line = line;
 				return FEND;
 			}
-			if (map[*rcp]&BLANK) rcp++; //仅空格和TAB是BLANK
-			else break;
+			if (map[*rcp] & BLANK)
+				rcp++; // 仅空格和TAB是BLANK
+			else
+				break;
 		}
-		switch (*rcp++) {
+		switch (*rcp++)
+		{
 		case '/':
-			if (*rcp == '*') {
+			if (*rcp == '*')
+			{
 				int c = 0;
-				for (rcp++; *rcp != '/' || c != '*';) {
-					if (*rcp==0) serror(4,line);
-					if (map[*rcp] & NEWLINE) line++;			
+				for (rcp++; *rcp != '/' || c != '*';)
+				{
+					if (*rcp == 0)
+						serror(4, line);
+					if (map[*rcp] & NEWLINE)
+						line++;
 					c = *rcp++;
 				}
 				rcp++;
 				continue;
-			} else if (*rcp == '/') {
-				for (rcp++;;rcp++) {
-					if (*rcp==0) break;
-					if (map[*rcp] & NEWLINE) break;
+			}
+			else if (*rcp == '/')
+			{
+				for (rcp++;; rcp++)
+				{
+					if (*rcp == 0)
+						break;
+					if (map[*rcp] & NEWLINE)
+						break;
 				}
 				continue;
-			} else	
+			}
+			else
 				goto delim;
 		case '0':
 		case '1':
@@ -232,12 +258,14 @@ static int read_token(int i)
 		case '7':
 		case '8':
 		case '9':
-			{
+		{
 			unsigned int n = 0;
-			temp=rcp-1;
-			if (*temp=='0' && (*rcp=='x' || *rcp=='X')) {
+			temp = rcp - 1;
+			if (*temp == '0' && (*rcp == 'x' || *rcp == 'X'))
+			{
 				int d;
-				while (*++rcp) {
+				while (*++rcp)
+				{
 					if (map[*rcp] & DIGIT)
 						d = *rcp - '0';
 					else if (*rcp >= 'a' && *rcp <= 'f')
@@ -248,98 +276,127 @@ static int read_token(int i)
 						break;
 					n = (n << 4) + d;
 				}
-				if (rcp-temp<=2) serror(1,line);
-			} else if (*temp=='0') {
-				int err=0;
-				if (*rcp=='.') goto xxx;
-				for (; map[*rcp] & DIGIT; rcp++) {
+				if (rcp - temp <= 2)
+					serror(1, line);
+			}
+			else if (*temp == '0')
+			{
+				int err = 0;
+				if (*rcp == '.')
+					goto xxx;
+				for (; map[*rcp] & DIGIT; rcp++)
+				{
 					if (*rcp == '8' || *rcp == '9')
 						err = 1;
 					n = (n << 3) + (*rcp - '0');
 				}
-				if (err) serror(2,line);
-			} else {
-xxx:
-				sss=rcp;
-				f=*temp - '0';
-				for (n = *temp - '0'; map[*rcp] & DIGIT;) {
+				if (err)
+					serror(2, line);
+			}
+			else
+			{
+			xxx:
+				sss = rcp;
+				f = *temp - '0';
+				for (n = *temp - '0'; map[*rcp] & DIGIT;)
+				{
 					int d = *rcp++ - '0';
 					n = 10 * n + d;
 					f = 10 * f + d;
 				}
-				if (*rcp=='e' || *rcp=='E') {
+				if (*rcp == 'e' || *rcp == 'E')
+				{
 					goto xxx2;
-				} else if (*rcp=='.') {
-					rcp=sss;
-					for (f=*(rcp-1)-'0'; map[*rcp] & DIGIT;) {
+				}
+				else if (*rcp == '.')
+				{
+					rcp = sss;
+					for (f = *(rcp - 1) - '0'; map[*rcp] & DIGIT;)
+					{
 						int d = *rcp++ - '0';
 						f = 10 * f + d;
 					}
 					rcp++;
-					for (dd=0.1; map[*rcp] & DIGIT;) {
+					for (dd = 0.1; map[*rcp] & DIGIT;)
+					{
 						int d = *rcp++ - '0';
-						f = f + d*dd;
-						dd/=10.0;
+						f = f + d * dd;
+						dd /= 10.0;
 					}
-					if (*rcp=='e' || *rcp=='E') {
-xxx2:
-						fu=0;
+					if (*rcp == 'e' || *rcp == 'E')
+					{
+					xxx2:
+						fu = 0;
 						rcp++;
-						if (*rcp=='+') rcp++;
-						else if (*rcp=='-') {
+						if (*rcp == '+')
 							rcp++;
-							fu=1;
+						else if (*rcp == '-')
+						{
+							rcp++;
+							fu = 1;
 						}
-						if (!(map[*rcp] & DIGIT)) serror(61,line);
-						for (n = 0; map[*rcp] & DIGIT;) {
+						if (!(map[*rcp] & DIGIT))
+							serror(61, line);
+						for (n = 0; map[*rcp] & DIGIT;)
+						{
 							int d = *rcp++ - '0';
 							n = 10 * n + d;
 						}
-						if (fu) {
-							while (n) {f/=10;n--;}
-						} else {
-							while (n) {f*=10;n--;}
+						if (fu)
+						{
+							while (n)
+							{
+								f /= 10;
+								n--;
+							}
+						}
+						else
+						{
+							while (n)
+							{
+								f *= 10;
+								n--;
+							}
 						}
 					}
-					ff=(float)f;
-					n=*(int *)(&ff);
-					if (((((unsigned int)n)>>23)&0xff)==0xff) serror(60,line);
-					toks[i].name[1]=1;
+					ff = (float)f;
+					n = *(int *)(&ff);
+					if (((((unsigned int)n) >> 23) & 0xff) == 0xff)
+						serror(60, line);
+					toks[i].name[1] = 1;
 				}
 			}
-			toks[i].type=ICON;
-			toks[i].val=n;
-			toks[i].line=line;
-			}
-			break;	
+			toks[i].type = ICON;
+			toks[i].val = n;
+			toks[i].line = line;
+		}
+		break;
 		case 'a':
 			if (rcp[0] == 'd' &&
-						rcp[1] == 'd' &&
-						rcp[2] == 'r' &&
-						!(map[rcp[3]] & (DIGIT | LETTER))) {
-				rcp+=3;
-				toks[i].type=TYPE;
-				toks[i].name[0]=P_CHAR;//debug:XLONG -> P_CHAR
-				toks[i].line=line;
+				rcp[1] == 'd' &&
+				rcp[2] == 'r' &&
+				!(map[rcp[3]] & (DIGIT | LETTER)))
+			{
+				rcp += 3;
+				toks[i].type = TYPE;
+				toks[i].name[0] = P_CHAR; // debug:XLONG -> P_CHAR
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'b':
-			if (rcp[0] == 'r'
-					&& rcp[1] == 'e'
-					&& rcp[2] == 'a'
-					&& rcp[3] == 'k'
-					&& !(map[rcp[4]] & (DIGIT | LETTER))) {
-				rcp+=4;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=BREAK;
-				toks[i].line=line;
+			if (rcp[0] == 'r' && rcp[1] == 'e' && rcp[2] == 'a' && rcp[3] == 'k' && !(map[rcp[4]] & (DIGIT | LETTER)))
+			{
+				rcp += 4;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = BREAK;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'c':
-		    //deubg:加入char*和char *
-		    /*if (rcp[0] == 'h' && rcp[1] == 'a' && rcp[2] == 'r' && rcp[3] == '*' &&
+			// deubg:加入char*和char *
+			/*if (rcp[0] == 'h' && rcp[1] == 'a' && rcp[2] == 'r' && rcp[3] == '*' &&
 						!(map[rcp[4]] & (DIGIT | LETTER))) {
 				rcp+=4;
 				toks[i].type=TYPE;
@@ -347,7 +404,7 @@ xxx2:
 				toks[i].line=line;
 				break;
 			}
-		    if (rcp[0] == 'h' && rcp[1] == 'a' && rcp[2] == 'r' && (rcp[3] == ' ' || rcp[3] == '\t') && rcp[4] == '*' &&
+			if (rcp[0] == 'h' && rcp[1] == 'a' && rcp[2] == 'r' && (rcp[3] == ' ' || rcp[3] == '\t') && rcp[4] == '*' &&
 						!(map[rcp[5]] & (DIGIT | LETTER))) {
 				rcp+=5;
 				toks[i].type=TYPE;
@@ -356,267 +413,223 @@ xxx2:
 				break;
 			}*/
 			if (rcp[0] == 'h' &&
-						rcp[1] == 'a' &&
-						rcp[2] == 'r' &&
-						!(map[rcp[3]] & (DIGIT | LETTER))) {
-				rcp+=3;
-				toks[i].type=TYPE;
-				toks[i].name[0]=XCHAR;
-				toks[i].line=line;
+				rcp[1] == 'a' &&
+				rcp[2] == 'r' &&
+				!(map[rcp[3]] & (DIGIT | LETTER)))
+			{
+				rcp += 3;
+				toks[i].type = TYPE;
+				toks[i].name[0] = XCHAR;
+				toks[i].line = line;
 				break;
 			}
 			if (rcp[0] == 'a' &&
-						rcp[1] == 's' &&
-						rcp[2] == 'e' &&
-						!(map[rcp[3]] & (DIGIT | LETTER))) {
-				rcp+=3;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=CASE;
-				toks[i].line=line;
+				rcp[1] == 's' &&
+				rcp[2] == 'e' &&
+				!(map[rcp[3]] & (DIGIT | LETTER)))
+			{
+				rcp += 3;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = CASE;
+				toks[i].line = line;
 				break;
 			}
-			if (rcp[0] == 'o'
-					&& rcp[1] == 'n'
-					&& rcp[2] == 't'
-					&& rcp[3] == 'i'
-					&& rcp[4] == 'n'
-					&& rcp[5] == 'u'
-					&& rcp[6] == 'e'
-					&& !(map[rcp[7]] & (DIGIT | LETTER))) {
-				rcp+=7;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=CONTINUE;
-				toks[i].line=line;
+			if (rcp[0] == 'o' && rcp[1] == 'n' && rcp[2] == 't' && rcp[3] == 'i' && rcp[4] == 'n' && rcp[5] == 'u' && rcp[6] == 'e' && !(map[rcp[7]] & (DIGIT | LETTER)))
+			{
+				rcp += 7;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = CONTINUE;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'd':
-			if (rcp[0] == 'o'
-					&& !(map[rcp[1]] & (DIGIT | LETTER))) {
+			if (rcp[0] == 'o' && !(map[rcp[1]] & (DIGIT | LETTER)))
+			{
 				rcp++;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=DO;
-				toks[i].line=line;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = DO;
+				toks[i].line = line;
 				break;
 			}
-			if (rcp[0] == 'e'
-					&& rcp[1] == 'f'
-					&& rcp[2] == 'a'
-					&& rcp[3] == 'u'
-					&& rcp[4] == 'l'
-					&& rcp[5] == 't'
-					&& !(map[rcp[6]] & (DIGIT | LETTER))) {
-				rcp+=6;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=DEFAULT;
-				toks[i].line=line;
+			if (rcp[0] == 'e' && rcp[1] == 'f' && rcp[2] == 'a' && rcp[3] == 'u' && rcp[4] == 'l' && rcp[5] == 't' && !(map[rcp[6]] & (DIGIT | LETTER)))
+			{
+				rcp += 6;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = DEFAULT;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'e':
-			if (rcp[0] == 'l'
-					&& rcp[1] == 's'
-					&& rcp[2] == 'e'
-					&& !(map[rcp[3]] & (DIGIT | LETTER))) {
-				rcp+=3;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=ELSE;
-				toks[i].line=line;
+			if (rcp[0] == 'l' && rcp[1] == 's' && rcp[2] == 'e' && !(map[rcp[3]] & (DIGIT | LETTER)))
+			{
+				rcp += 3;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = ELSE;
+				toks[i].line = line;
 				break;
 			}
-			if (rcp[0] == 'x'
-					&& rcp[1] == 't'
-					&& rcp[2] == 'e'
-					&& rcp[3] == 'r'
-					&& rcp[4] == 'n'
-					&& !(map[rcp[5]] & (DIGIT | LETTER))) {
-				rcp+=5;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=EXTERN;
-				toks[i].line=line;
+			if (rcp[0] == 'x' && rcp[1] == 't' && rcp[2] == 'e' && rcp[3] == 'r' && rcp[4] == 'n' && !(map[rcp[5]] & (DIGIT | LETTER)))
+			{
+				rcp += 5;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = EXTERN;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'f':
 			if (rcp[0] == 'o' &&
-						rcp[1] == 'r' &&
-						!(map[rcp[2]] & (DIGIT | LETTER))) {
-				rcp+=2;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=FOR;
-				toks[i].line=line;
+				rcp[1] == 'r' &&
+				!(map[rcp[2]] & (DIGIT | LETTER)))
+			{
+				rcp += 2;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = FOR;
+				toks[i].line = line;
 				break;
 			}
-			if (rcp[0] == 'l'
-					&& rcp[1] == 'o'
-					&& rcp[2] == 'a'
-					&& rcp[3] == 't'
-					&& !(map[rcp[4]] & (DIGIT | LETTER))) {
-				rcp+=4;
-				toks[i].type=TYPE;
-				toks[i].name[0]=XFLOAT;
-				toks[i].line=line;
+			if (rcp[0] == 'l' && rcp[1] == 'o' && rcp[2] == 'a' && rcp[3] == 't' && !(map[rcp[4]] & (DIGIT | LETTER)))
+			{
+				rcp += 4;
+				toks[i].type = TYPE;
+				toks[i].name[0] = XFLOAT;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'g':
 			if (rcp[0] == 'o' &&
-						rcp[1] == 't' &&
-						rcp[2] == 'o' &&
-						!(map[rcp[3]] & (DIGIT | LETTER))) {
-				rcp+=3;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=GOTO;
-				toks[i].line=line;
+				rcp[1] == 't' &&
+				rcp[2] == 'o' &&
+				!(map[rcp[3]] & (DIGIT | LETTER)))
+			{
+				rcp += 3;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = GOTO;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'i':
-			if (rcp[0] == 'f'
-					&& !(map[rcp[1]] & (DIGIT | LETTER))) {
-				rcp+=1;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=IF;
-				toks[i].line=line;
+			if (rcp[0] == 'f' && !(map[rcp[1]] & (DIGIT | LETTER)))
+			{
+				rcp += 1;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = IF;
+				toks[i].line = line;
 				break;
 			}
 			if (rcp[0] == 'n' &&
-						rcp[1] == 't' &&
-						!(map[rcp[2]] & (DIGIT | LETTER))) {
-				rcp+=2;
-				toks[i].type=TYPE;
-				toks[i].name[0]=XINT;
-				toks[i].line=line;
+				rcp[1] == 't' &&
+				!(map[rcp[2]] & (DIGIT | LETTER)))
+			{
+				rcp += 2;
+				toks[i].type = TYPE;
+				toks[i].name[0] = XINT;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'l':
 			if (rcp[0] == 'o' &&
-						rcp[1] == 'n' &&
-						rcp[2] == 'g' &&
-						!(map[rcp[3]] & (DIGIT | LETTER))) {
-				rcp+=3;
-				toks[i].type=TYPE;
-				toks[i].name[0]=XLONG;
-				toks[i].line=line;
+				rcp[1] == 'n' &&
+				rcp[2] == 'g' &&
+				!(map[rcp[3]] & (DIGIT | LETTER)))
+			{
+				rcp += 3;
+				toks[i].type = TYPE;
+				toks[i].name[0] = XLONG;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'r':
-			if (rcp[0] == 'e'
-					&& rcp[1] == 't'
-					&& rcp[2] == 'u'
-					&& rcp[3] == 'r'
-					&& rcp[4] == 'n'
-					&& !(map[rcp[5]] & (DIGIT | LETTER))) {
-				rcp+=5;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=RETURN;
-				toks[i].line=line;
+			if (rcp[0] == 'e' && rcp[1] == 't' && rcp[2] == 'u' && rcp[3] == 'r' && rcp[4] == 'n' && !(map[rcp[5]] & (DIGIT | LETTER)))
+			{
+				rcp += 5;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = RETURN;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 's':
-			if (rcp[0] == 't'
-					&& rcp[1] == 'r'
-					&& rcp[2] == 'u'
-					&& rcp[3] == 'c'
-					&& rcp[4] == 't'
-					&& !(map[rcp[5]] & (DIGIT | LETTER))) {
-				rcp+=5;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=STRUCT;
-				toks[i].line=line;
+			if (rcp[0] == 't' && rcp[1] == 'r' && rcp[2] == 'u' && rcp[3] == 'c' && rcp[4] == 't' && !(map[rcp[5]] & (DIGIT | LETTER)))
+			{
+				rcp += 5;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = STRUCT;
+				toks[i].line = line;
 				break;
 			}
-			if (rcp[0] == 'i'
-					&& rcp[1] == 'z'
-					&& rcp[2] == 'e'
-					&& rcp[3] == 'o'
-					&& rcp[4] == 'f'
-					&& !(map[rcp[5]] & (DIGIT | LETTER))) {
-				rcp+=5;
-				toks[i].type=DELIMITER;
-				toks[i].name[0]=SIZEOF;
-				toks[i].line=line;
+			if (rcp[0] == 'i' && rcp[1] == 'z' && rcp[2] == 'e' && rcp[3] == 'o' && rcp[4] == 'f' && !(map[rcp[5]] & (DIGIT | LETTER)))
+			{
+				rcp += 5;
+				toks[i].type = DELIMITER;
+				toks[i].name[0] = SIZEOF;
+				toks[i].line = line;
 				break;
 			}
-			if (rcp[0] == 't'
-					&& rcp[1] == 'a'
-					&& rcp[2] == 't'
-					&& rcp[3] == 'i'
-					&& rcp[4] == 'c'
-					&& !(map[rcp[5]] & (DIGIT | LETTER))) {
-				rcp+=5;
-				toks[i].type=TYPE;
-				toks[i].name[0]=STATIC;
-				toks[i].line=line;
+			if (rcp[0] == 't' && rcp[1] == 'a' && rcp[2] == 't' && rcp[3] == 'i' && rcp[4] == 'c' && !(map[rcp[5]] & (DIGIT | LETTER)))
+			{
+				rcp += 5;
+				toks[i].type = TYPE;
+				toks[i].name[0] = STATIC;
+				toks[i].line = line;
 				break;
 			}
-			if (rcp[0] == 'w'
-					&& rcp[1] == 'i'
-					&& rcp[2] == 't'
-					&& rcp[3] == 'c'
-					&& rcp[4] == 'h'
-					&& !(map[rcp[5]] & (DIGIT | LETTER))) {
-				rcp+=5;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=SWITCH;
-				toks[i].line=line;
+			if (rcp[0] == 'w' && rcp[1] == 'i' && rcp[2] == 't' && rcp[3] == 'c' && rcp[4] == 'h' && !(map[rcp[5]] & (DIGIT | LETTER)))
+			{
+				rcp += 5;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = SWITCH;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'v':
 			if (rcp[0] == 'o' &&
-						rcp[1] == 'i' &&
-						rcp[2] == 'd' &&
-						!(map[rcp[3]] & (DIGIT | LETTER))) {
-				rcp+=3;
-				toks[i].type=TYPE;
-				toks[i].name[0]=XVOID;
-				toks[i].line=line;
+				rcp[1] == 'i' &&
+				rcp[2] == 'd' &&
+				!(map[rcp[3]] & (DIGIT | LETTER)))
+			{
+				rcp += 3;
+				toks[i].type = TYPE;
+				toks[i].name[0] = XVOID;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
 		case 'w':
-			if (rcp[0] == 'h'
-					&& rcp[1] == 'i'
-					&& rcp[2] == 'l'
-					&& rcp[3] == 'e'
-					&& !(map[rcp[4]] & (DIGIT | LETTER))) {
-				rcp+=4;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=WHILE;
-				toks[i].line=line;
+			if (rcp[0] == 'h' && rcp[1] == 'i' && rcp[2] == 'l' && rcp[3] == 'e' && !(map[rcp[4]] & (DIGIT | LETTER)))
+			{
+				rcp += 4;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = WHILE;
+				toks[i].line = line;
 				break;
 			}
 			goto id;
-		case '_'://__PFUNC
-		    if (rcp[0] == '_'
-		            && rcp[1] == 'P'
-					&& rcp[2] == 'F'
-					&& rcp[3] == 'U'
-					&& rcp[4] == 'N'
-					&& rcp[5] == 'C'
-					&& !(map[rcp[6]] & (DIGIT | LETTER))) {
-				rcp+=6;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=PFUNC;
-				toks[i].line=line;
+		case '_': //__PFUNC
+			if (rcp[0] == '_' && rcp[1] == 'P' && rcp[2] == 'F' && rcp[3] == 'U' && rcp[4] == 'N' && rcp[5] == 'C' && !(map[rcp[6]] & (DIGIT | LETTER)))
+			{
+				rcp += 6;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = PFUNC;
+				toks[i].line = line;
 				break;
 			}
-			if (rcp[0] == 'P'
-					&& rcp[1] == 'U'
-					&& rcp[2] == 'S'
-					&& rcp[3] == 'H'
-					&& !(map[rcp[4]] & (DIGIT | LETTER))) {
-				rcp+=4;
-				toks[i].type=KEYWORD;
-				toks[i].name[0]=PUSH_ARGS;
-				toks[i].line=line;
+			if (rcp[0] == 'P' && rcp[1] == 'U' && rcp[2] == 'S' && rcp[3] == 'H' && !(map[rcp[4]] & (DIGIT | LETTER)))
+			{
+				rcp += 4;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = PUSH_ARGS;
+				toks[i].line = line;
 				break;
 			}
-		    /*if (rcp[0] == 'T'
+			/*if (rcp[0] == 'T'
 					&& rcp[1] == 'E'
 					&& rcp[2] == 'X'
 					&& rcp[3] == 'T'
@@ -650,31 +663,31 @@ xxx2:
 				toks[i].line=line;
 				break;
 			}*/
-	    /*case 'p':
-	        if (rcp[0] == 'l' && rcp[1] == 'o' && rcp[2] == 'n' && rcp[3] == 'g' &&
-						!(map[rcp[4]] & (DIGIT | LETTER))) {
-				rcp+=4;
-				toks[i].type=TYPE;
-				toks[i].name[0]=P_LONG;
-				toks[i].line=line;
-				break;
-			}
-			if (rcp[0] == 'i' && rcp[1] == 'n' && rcp[2] == 't' &&
-						!(map[rcp[3]] & (DIGIT | LETTER))) {
-				rcp+=3;
-				toks[i].type=TYPE;
-				toks[i].name[0]=P_INT;
-				toks[i].line=line;
-				break;
-			}*/
-	        goto id;
+			/*case 'p':
+				if (rcp[0] == 'l' && rcp[1] == 'o' && rcp[2] == 'n' && rcp[3] == 'g' &&
+							!(map[rcp[4]] & (DIGIT | LETTER))) {
+					rcp+=4;
+					toks[i].type=TYPE;
+					toks[i].name[0]=P_LONG;
+					toks[i].line=line;
+					break;
+				}
+				if (rcp[0] == 'i' && rcp[1] == 'n' && rcp[2] == 't' &&
+							!(map[rcp[3]] & (DIGIT | LETTER))) {
+					rcp+=3;
+					toks[i].type=TYPE;
+					toks[i].name[0]=P_INT;
+					toks[i].line=line;
+					break;
+				}*/
+			goto id;
 		case 'h':
 		case 'j':
 		case 'k':
 		case 'm':
 		case 'n':
 		case 'o':
-		case 'p'://debug:已加入P_INT和P_LONG
+		case 'p': // debug:已加入P_INT和P_LONG
 		case 'q':
 		case 't':
 		case 'u':
@@ -707,324 +720,363 @@ xxx2:
 		case 'X':
 		case 'Y':
 		case 'Z':
-id:
-			toks[i].name[0]=*(rcp-1);
-			j=1;
-			while (map[*rcp] & (DIGIT | LETTER)) {
-				if (j<31) toks[i].name[j++]=*rcp;
+		id:
+			toks[i].name[0] = *(rcp - 1);
+			j = 1;
+			while (map[*rcp] & (DIGIT | LETTER))
+			{
+				if (j < 31)
+					toks[i].name[j++] = *rcp;
 				rcp++;
 			}
-			toks[i].name[j]=0;
-			toks[i].type=ID;
-			toks[i].line=line;
+			toks[i].name[j] = 0;
+			toks[i].type = ID;
+			toks[i].line = line;
 			break;
 		case '<':
-			if (*rcp=='=') {
+			if (*rcp == '=')
+			{
 				rcp++;
-				toks[i].name[0]=LEQ;
+				toks[i].name[0] = LEQ;
 				goto delim2;
 			}
-			if (*rcp=='<') {
+			if (*rcp == '<')
+			{
 				rcp++;
-				if (*rcp=='=') {
-    				rcp++;
-    				toks[i].name[0]='=';
-    				toks[i].name[1]=TK_LSHIFT;
-    				goto delim2;
-    			}
-				toks[i].name[0]=LSHIFT;
+				if (*rcp == '=')
+				{
+					rcp++;
+					toks[i].name[0] = '=';
+					toks[i].name[1] = TK_LSHIFT;
+					goto delim2;
+				}
+				toks[i].name[0] = LSHIFT;
 				goto delim2;
 			}
 			goto delim;
 		case '>':
-			if (*rcp=='=') {
+			if (*rcp == '=')
+			{
 				rcp++;
-				toks[i].name[0]=GEQ;
+				toks[i].name[0] = GEQ;
 				goto delim2;
 			}
-			if (*rcp=='>') {
+			if (*rcp == '>')
+			{
 				rcp++;
-				if (*rcp=='=') {
-    				rcp++;
-    				toks[i].name[0]='=';
-    				toks[i].name[1]=TK_RSHIFT;
-    				goto delim2;
-    			}
-				toks[i].name[0]=RSHIFT;
+				if (*rcp == '=')
+				{
+					rcp++;
+					toks[i].name[0] = '=';
+					toks[i].name[1] = TK_RSHIFT;
+					goto delim2;
+				}
+				toks[i].name[0] = RSHIFT;
 				goto delim2;
 			}
 			goto delim;
 		case '=':
-			if (*rcp=='=') {
+			if (*rcp == '=')
+			{
 				rcp++;
-				toks[i].name[0]=EQL;
+				toks[i].name[0] = EQL;
 				goto delim2;
 			}
 			goto delim;
 		case '!':
-			if (*rcp=='=') {
+			if (*rcp == '=')
+			{
 				rcp++;
-				toks[i].name[0]=NEQ;
+				toks[i].name[0] = NEQ;
 				goto delim2;
 			}
 			goto delim;
 		case '&':
-			if (*rcp=='&') {
+			if (*rcp == '&')
+			{
 				rcp++;
-				toks[i].name[0]=AND;
+				toks[i].name[0] = AND;
 				goto delim2;
 			}
-			if (*rcp=='=') {
+			if (*rcp == '=')
+			{
 				rcp++;
-				toks[i].name[0]='=';
-				toks[i].name[1]=TK_and;
+				toks[i].name[0] = '=';
+				toks[i].name[1] = TK_and;
 				goto delim2;
 			}
 			goto delim;
 		case '|':
-			if (*rcp=='|') {
+			if (*rcp == '|')
+			{
 				rcp++;
-				toks[i].name[0]=OR;
+				toks[i].name[0] = OR;
 				goto delim2;
 			}
-			if (*rcp=='=') {
+			if (*rcp == '=')
+			{
 				rcp++;
-				toks[i].name[0]='=';
-				toks[i].name[1]=TK_or;
+				toks[i].name[0] = '=';
+				toks[i].name[1] = TK_or;
 				goto delim2;
 			}
 			goto delim;
 		case '+':
-			if (*rcp=='+') {
+			if (*rcp == '+')
+			{
 				rcp++;
-				toks[i].name[0]=INC;
+				toks[i].name[0] = INC;
 				goto delim2;
 			}
-			if (*rcp=='=') {
+			if (*rcp == '=')
+			{
 				rcp++;
-				toks[i].name[0]='=';
-				toks[i].name[1]=TK_ADD;
+				toks[i].name[0] = '=';
+				toks[i].name[1] = TK_ADD;
 				goto delim2;
 			}
 			goto delim;
 		case '-':
-			if (*rcp=='-') {
+			if (*rcp == '-')
+			{
 				rcp++;
-				toks[i].name[0]=DEC;
+				toks[i].name[0] = DEC;
 				goto delim2;
 			}
-			if (*rcp=='=') {
+			if (*rcp == '=')
+			{
 				rcp++;
-				toks[i].name[0]='=';
-				toks[i].name[1]=TK_SUB;
+				toks[i].name[0] = '=';
+				toks[i].name[1] = TK_SUB;
 				goto delim2;
 			}
 			goto delim;
 		case '\'':
-			if (*rcp=='\'') serror(9,line);
-			esc=0;
-			if (*rcp=='\\') {
+			if (*rcp == '\'')
+				serror(9, line);
+			esc = 0;
+			if (*rcp == '\\')
+			{
 				rcp++;
-				switch (*rcp) {
+				switch (*rcp)
+				{
 				case 'n':
-					esc='\n';
+					esc = '\n';
 					break;
 				case 't':
-					esc='\t';
+					esc = '\t';
 					break;
 				case 'r':
-					esc='\r';
+					esc = '\r';
 					break;
 				case '\\':
 				case '\'':
 				case '\"':
-				    esc=*rcp;
-				    break;
+					esc = *rcp;
+					break;
 				/*case '0'://实际应该是8进制
-    			    esc = 0x100;
-    			    break;*/
-			    case 'x':
-    			{
-    			    int c;
-    			    if ((c = is_hex(*(rcp + 1))) >= 0)
-    			    {
-    			        esc = c;
-    			        rcp++;
-    			        if ((c = is_hex(*(rcp + 1))) >= 0)
-    			        {
-    			            esc = esc << 4 | c;
-    			            rcp++;
-    			        }
-    			        if (esc == 0) esc = 0x100;
-    			    }
-    			    break;
-    			}
+					esc = 0x100;
+					break;*/
+				case 'x':
+				{
+					int c;
+					if ((c = is_hex(*(rcp + 1))) >= 0)
+					{
+						esc = c;
+						rcp++;
+						if ((c = is_hex(*(rcp + 1))) >= 0)
+						{
+							esc = esc << 4 | c;
+							rcp++;
+						}
+						if (esc == 0)
+							esc = 0x100;
+					}
+					break;
+				}
 				default:
-    				{
-        			    int c;
-        			    if ((c = is_oct(*rcp)) >= 0)
-        			    {
-        			        esc = c;
-        			        if ((c = is_oct(*(rcp + 1))) >= 0)
-        			        {
-        			            esc = esc << 3 | c;
-        			            rcp++;
-        			            if ((c = is_oct(*(rcp + 1))) >= 0)
-            			        {
-            			            esc = esc << 3 | c;
-            			            rcp++;
-            			        }
-        			        }
-        			        if (esc == 0) esc = 0x100;
-        			    }
-        			    break;
-        			}
-					if (!is_char(*rcp)) serror(3,line);
+				{
+					int c;
+					if ((c = is_oct(*rcp)) >= 0)
+					{
+						esc = c;
+						if ((c = is_oct(*(rcp + 1))) >= 0)
+						{
+							esc = esc << 3 | c;
+							rcp++;
+							if ((c = is_oct(*(rcp + 1))) >= 0)
+							{
+								esc = esc << 3 | c;
+								rcp++;
+							}
+						}
+						if (esc == 0)
+							esc = 0x100;
+					}
+					break;
+				}
+					if (!is_char(*rcp))
+						serror(3, line);
 				}
 			}
-			if (esc) toks[i].val=esc & 0xff;	
-			else {
-				if (!is_char(*rcp)) serror(3,line); 
-				toks[i].val=*rcp;
+			if (esc)
+				toks[i].val = esc & 0xff;
+			else
+			{
+				if (!is_char(*rcp))
+					serror(3, line);
+				toks[i].val = *rcp;
 			}
 			rcp++;
-			toks[i].type=ICON;
-			toks[i].line=line;
-			if (*rcp++!='\'') serror(18,line);
+			toks[i].type = ICON;
+			toks[i].line = line;
+			if (*rcp++ != '\'')
+				serror(18, line);
 			break;
 		case '"':
-		    if (!is_include && preset_length == -1)
-		    {
-		        preset_string[0]=0;
-		    }
-			toks[i].name[0]='"';
-			str_len=0;
-			j=1;
-			for (;;) {
-				if (*rcp=='"')
+			if (!is_include && preset_length == -1)
+			{
+				preset_string[0] = 0;
+			}
+			toks[i].name[0] = '"';
+			str_len = 0;
+			j = 1;
+			for (;;)
+			{
+				if (*rcp == '"')
 				{
-				    if (!is_include)
-				    {
-    				    int rcp_add = 0;
-    				    int line_add = 0;
-    				    while (rcp[1]==' ' || rcp[1]=='\t' || rcp[1]=='\\' || rcp[1]=='\r' || rcp[1]=='\n')
-    				    {
-    				        if (rcp[1]=='\n')
-    				        {
-    				            line++;
-    				            line_add++;
-    				        }
-    				        rcp++;
-    				        rcp_add++;
-    				    }
-    				    if (rcp[1]=='"')
-    				    {
-    				        rcp += 2;
-    				        continue;
-    				    }
-    				    rcp -= rcp_add;
-    				    line -= line_add;
-    				}
-				    break;
+					if (!is_include)
+					{
+						int rcp_add = 0;
+						int line_add = 0;
+						while (rcp[1] == ' ' || rcp[1] == '\t' || rcp[1] == '\\' || rcp[1] == '\r' || rcp[1] == '\n')
+						{
+							if (rcp[1] == '\n')
+							{
+								line++;
+								line_add++;
+							}
+							rcp++;
+							rcp_add++;
+						}
+						if (rcp[1] == '"')
+						{
+							rcp += 2;
+							continue;
+						}
+						rcp -= rcp_add;
+						line -= line_add;
+					}
+					break;
 				}
-				esc=0;
-				if (*rcp=='\\') {
+				esc = 0;
+				if (*rcp == '\\')
+				{
 					rcp++;
-					switch (*rcp) {
+					switch (*rcp)
+					{
 					case 'n':
-						esc='\n';
+						esc = '\n';
 						break;
 					case 't':
-						esc='\t';
+						esc = '\t';
 						break;
 					case 'r':
-						esc='\r';
+						esc = '\r';
 						break;
-				    case '\\':
-				    case '\'':
-				    case '\"':
-				        esc=*rcp;
-				        break;
-				    /*case '0'://实际应该是8进制
-        			    esc = 0x100;
-        			    break;*/
-				    case 'x':
-    			    {
-    			        int c;
-    			        if ((c = is_hex(*(rcp + 1))) >= 0)
-    			        {
-    			            esc = c;
-    			            rcp++;
-    			            if ((c = is_hex(*(rcp + 1))) >= 0)
-    			            {
-    			                esc = esc << 4 | c;
-    			                rcp++;
-    			            }
-    			            if (esc == 0) esc = 0x100;
-    			        }
-    			        break;
-    			    }
+					case '\\':
+					case '\'':
+					case '\"':
+						esc = *rcp;
+						break;
+					/*case '0'://实际应该是8进制
+						esc = 0x100;
+						break;*/
+					case 'x':
+					{
+						int c;
+						if ((c = is_hex(*(rcp + 1))) >= 0)
+						{
+							esc = c;
+							rcp++;
+							if ((c = is_hex(*(rcp + 1))) >= 0)
+							{
+								esc = esc << 4 | c;
+								rcp++;
+							}
+							if (esc == 0)
+								esc = 0x100;
+						}
+						break;
+					}
 					default:
-					    {
-            			    int c;
-            			    if ((c = is_oct(*rcp)) >= 0)
-            			    {
-            			        esc = c;
-            			        if ((c = is_oct(*(rcp + 1))) >= 0)
-            			        {
-            			            esc = esc << 3 | c;
-            			            rcp++;
-            			            if ((c = is_oct(*(rcp + 1))) >= 0)
-                			        {
-                			            esc = esc << 3 | c;
-                			            rcp++;
-                			        }
-            			        }
-            			        if (esc == 0) esc = 0x100;
-            			    }
-            			    break;
-            			}
-						if (!is_char(*rcp)) serror(3,line);
+					{
+						int c;
+						if ((c = is_oct(*rcp)) >= 0)
+						{
+							esc = c;
+							if ((c = is_oct(*(rcp + 1))) >= 0)
+							{
+								esc = esc << 3 | c;
+								rcp++;
+								if ((c = is_oct(*(rcp + 1))) >= 0)
+								{
+									esc = esc << 3 | c;
+									rcp++;
+								}
+							}
+							if (esc == 0)
+								esc = 0x100;
+						}
+						break;
+					}
+						if (!is_char(*rcp))
+							serror(3, line);
 					}
 				}
 				if ((*rcp == 0 || esc == 0x100) && str_len == 0)
 				{
-				    str_len = j;
+					str_len = j;
 				}
 				if (j <= 251)
-				{// 只允许250长度字串+结尾0
-    				if (esc) toks[i].name[j]=esc & 0xff;
-    				else {
-    					if (!is_char(*rcp)) serror(3,line);
-    					toks[i].name[j]=*rcp;
-    				}
-    			}
-    			if (!is_include && preset_length == -1)
-    			{
-    			    preset_string[(j - 1) & 0xffff] = esc ? (esc & 0xff) : *rcp;
-    			}
-				else if (j>=251) serror(37,line); //原本是j++后if (j > 251)
+				{ // 只允许250长度字串+结尾0
+					if (esc)
+						toks[i].name[j] = esc & 0xff;
+					else
+					{
+						if (!is_char(*rcp))
+							serror(3, line);
+						toks[i].name[j] = *rcp;
+					}
+				}
+				if (!is_include && preset_length == -1)
+				{
+					preset_string[(j - 1) & 0xffff] = esc ? (esc & 0xff) : *rcp;
+				}
+				else if (j >= 251)
+					serror(37, line); // 原本是j++后if (j > 251)
 				j++;
 				rcp++;
 			}
 			rcp++;
 			if (!is_include && preset_length == -1)
 			{
-			    preset_length = j & 0xffff;
-			    preset_string[preset_length - 1] = 0;
+				preset_length = j & 0xffff;
+				preset_string[preset_length - 1] = 0;
 			}
-			if (str_len) j = str_len;
+			if (str_len)
+				j = str_len;
 			if (j <= 252)
 			{
-			    toks[i].name[j]=0;
+				toks[i].name[j] = 0;
 			}
 			else
 			{
-			    toks[i].name[252]=0;
+				toks[i].name[252] = 0;
 			}
-			toks[i].type=STRING;
-			toks[i].line=line;
-			toks[i].val=j;
+			toks[i].type = STRING;
+			toks[i].line = line;
+			toks[i].val = j;
 			is_include = 0;
 			break;
 		case '*':
@@ -1043,67 +1095,71 @@ id:
 		case '.':
 		case '~':
 		case '?':
-delim:
-        {
-            char ch = *(rcp - 1);
-            if (ch == '/')
-            {
-                if (*rcp=='=') {
-    				rcp++;
-    				toks[i].name[0]='=';
-    				toks[i].name[1]=TK_DIV;
-    				goto delim2;
-    			}
-            }
-            else if (ch == '*')
-            {
-                if (*rcp=='=') {
-    				rcp++;
-    				toks[i].name[0]='=';
-    				toks[i].name[1]=TK_MUL;
-    				goto delim2;
-    			}
-            }
-            else if (ch == '%')
-            {
-                if (*rcp=='=') {
-    				rcp++;
-    				toks[i].name[0]='=';
-    				toks[i].name[1]=TK_MOD;
-    				goto delim2;
-    			}
-            }
-            else if (ch == '^')
-            {
-                if (*rcp=='=') {
-    				rcp++;
-    				toks[i].name[0]='=';
-    				toks[i].name[1]=TK_xor;
-    				goto delim2;
-    			}
-            }
-            else if (ch == '{')
-            {
-                extern int can_local_var;
-                extern int allow_local_anywhere;
-                can_local_var = 1;
-                if (allow_local_anywhere)
-                    can_local_var = 2;  // 标记为允许任意位置定义
-            }
-        }
-			toks[i].name[0]=*(rcp-1);
-delim2:
-			toks[i].type=DELIMITER;
-			toks[i].line=line;
+		delim:
+		{
+			char ch = *(rcp - 1);
+			if (ch == '/')
+			{
+				if (*rcp == '=')
+				{
+					rcp++;
+					toks[i].name[0] = '=';
+					toks[i].name[1] = TK_DIV;
+					goto delim2;
+				}
+			}
+			else if (ch == '*')
+			{
+				if (*rcp == '=')
+				{
+					rcp++;
+					toks[i].name[0] = '=';
+					toks[i].name[1] = TK_MUL;
+					goto delim2;
+				}
+			}
+			else if (ch == '%')
+			{
+				if (*rcp == '=')
+				{
+					rcp++;
+					toks[i].name[0] = '=';
+					toks[i].name[1] = TK_MOD;
+					goto delim2;
+				}
+			}
+			else if (ch == '^')
+			{
+				if (*rcp == '=')
+				{
+					rcp++;
+					toks[i].name[0] = '=';
+					toks[i].name[1] = TK_xor;
+					goto delim2;
+				}
+			}
+			else if (ch == '{')
+			{
+				extern int can_local_var;
+				extern int allow_local_anywhere;
+				can_local_var = 1;
+				if (allow_local_anywhere)
+					can_local_var = 2; // 标记为允许任意位置定义
+			}
+		}
+			toks[i].name[0] = *(rcp - 1);
+		delim2:
+			toks[i].type = DELIMITER;
+			toks[i].line = line;
 			break;
 		case '\r':
 			continue;
 		case '\n':
-			toks[i].type=LINEHEAD;
-			toks[i].line=line;
+			toks[i].type = LINEHEAD;
+			toks[i].line = line;
 			break;
 		default:
-			serror(3,line);
+			serror(3, line);
 		}
 		break;
 	}
@@ -1112,13 +1168,13 @@ delim2:
 
 void token_init()
 {
-	rcp=prog;
-	cur_inc=0;
-	cur_tok=0;
-	tok_num=0;
-	line=0;
+	rcp = prog;
+	cur_inc = 0;
+	cur_tok = 0;
+	tok_num = 0;
+	line = 0;
 	con_init();
-	strcpy(IncName[cur_inc],SrcName);
+	strcpy(IncName[cur_inc], SrcName);
 }
 
 void put_token()
@@ -1128,8 +1184,10 @@ void put_token()
 
 void del_token()
 {
-	if (cur_tok) {
-		if (cur_tok==tok_num) {
+	if (cur_tok)
+	{
+		if (cur_tok == tok_num)
+		{
 			cur_tok--;
 			tok_num--;
 		}
@@ -1141,29 +1199,35 @@ void get_tokenx()
 	int ret;
 
 xxx:
-	if (cur_tok>=tok_num) {
-		ret=read_token(cur_tok);
-		if (ret==FEND && cur_inc) { //include文件结束
+	if (cur_tok >= tok_num)
+	{
+		ret = read_token(cur_tok);
+		if (ret == FEND && cur_inc)
+		{ // include文件结束
 			free(progs[cur_inc]);
 			cur_inc--;
-			line=IncLine[cur_inc];
-			rcp=rcps[cur_inc];
+			line = IncLine[cur_inc];
+			rcp = rcps[cur_inc];
 			goto xxx;
 		}
-		if (ret==LINEHEAD) line++;
+		if (ret == LINEHEAD)
+			line++;
 		tok_num++;
 	}
-	memcpy(&tok,&toks[cur_tok],sizeof(TOKEN));
-	if (tok.type==ID) {
-		if (con_token()) { //处理预定义的常量
-			memcpy(&toks[cur_tok],&tok,sizeof(TOKEN));
+	memcpy(&tok, &toks[cur_tok], sizeof(TOKEN));
+	if (tok.type == ID)
+	{
+		if (con_token())
+		{ // 处理预定义的常量
+			memcpy(&toks[cur_tok], &tok, sizeof(TOKEN));
 		}
 	}
 	cur_tok++;
-	if (cur_tok>=MAX_TOK) {
-		memcpy(&toks[0],&toks[MAX_TOK/2],sizeof(TOKEN)*MAX_TOK/2);
-		cur_tok=MAX_TOK/2;
-		tok_num=MAX_TOK/2;
+	if (cur_tok >= MAX_TOK)
+	{
+		memcpy(&toks[0], &toks[MAX_TOK / 2], sizeof(TOKEN) * MAX_TOK / 2);
+		cur_tok = MAX_TOK / 2;
+		tok_num = MAX_TOK / 2;
 	}
 }
 
@@ -1171,18 +1235,24 @@ void get_token()
 {
 	get_tokenx();
 xxx:
-	if (tok.type==LINEHEAD) {
-		do {
+	if (tok.type == LINEHEAD)
+	{
+		do
+		{
 			del_token();
 			get_tokenx();
-		} while (tok.type==LINEHEAD);
-		if (tok.name[0]=='#') { //编译预处理
+		} while (tok.type == LINEHEAD);
+		if (tok.name[0] == '#')
+		{ // 编译预处理
 			del_token();
 			pre_ctrl();
 			get_tokenx();
-			if (tok.type==LINEHEAD) goto xxx;
-			else if (tok.type==FEND) return;
-			else serror(7,line);
+			if (tok.type == LINEHEAD)
+				goto xxx;
+			else if (tok.type == FEND)
+				return;
+			else
+				serror(7, line);
 		}
 	}
 }
@@ -1191,8 +1261,10 @@ void get_tokenv()
 {
 	extern int in_pre;
 
-	if (in_pre) get_tokenx();
-	else get_token();
+	if (in_pre)
+		get_tokenx();
+	else
+		get_token();
 }
 
 char *getIncName()
@@ -1204,7 +1276,8 @@ void IncFree()
 {
 	int i;
 
-	for (i=1;i<=cur_inc;i++) {
+	for (i = 1; i <= cur_inc; i++)
+	{
 		free(progs[i]);
 	}
 }
@@ -1217,36 +1290,41 @@ void include()
 	byte *p;
 
 	get_tokenv();
-	if (tok.type==STRING) {
-		strcpy(fname,&tok.name[1]);
-	} else serror(7,tok.line);
+	if (tok.type == STRING)
+	{
+		strcpy(fname, &tok.name[1]);
+	}
+	else
+		serror(7, tok.line);
 	del_token();
-	fp=fopen(fname,"rb");
-	if (fp==NULL) serrors(66,tok.line,fname);
-	IncLine[cur_inc]=line;
-	rcps[cur_inc]=rcp;
+	fp = fopen(fname, "rb");
+	if (fp == NULL)
+		serrors(66, tok.line, fname);
+	IncLine[cur_inc] = line;
+	rcps[cur_inc] = rcp;
 	cur_inc++;
-	strcpy(IncName[cur_inc],fname);
+	strcpy(IncName[cur_inc], fname);
 
-	fseek(fp,0,SEEK_END);
-	file_len=ftell(fp);
+	fseek(fp, 0, SEEK_END);
+	file_len = ftell(fp);
 	rewind(fp);
-	p=malloc(file_len+1024);
-	if (p==NULL) {
+	p = malloc(file_len + 1024);
+	if (p == NULL)
+	{
 		printf("错误：内存不足\n");
 		fclose(fp);
 		cexit();
 	}
-	*p=0xa;
-	fread(p+1,1,file_len,fp);
+	*p = 0xa;
+	fread(p + 1, 1, file_len, fp);
 	fclose(fp);
-	*(p+1+file_len)=0;
-	rcp=p;
-	progs[cur_inc]=p;
-	line=0;
+	*(p + 1 + file_len) = 0;
+	rcp = p;
+	progs[cur_inc] = p;
+	line = 0;
 }
 
 void set_line(long new_line)
 {
-    line = new_line;
+	line = new_line;
 }

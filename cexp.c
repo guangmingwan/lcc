@@ -1198,9 +1198,13 @@ lv0x:
 		TEMP[total_sym].val=tok.val;
 		if (source_encoding == 1) {
 			// UTF-8 转 GBK
-			char temp[256];
-			utf8_to_gb((char *)tok.name, temp);
-			strcpy(TEMP[total_sym].name, temp);
+			char tempStr[256];
+			int gbLen = 0;
+			memset(tempStr, 0, sizeof(tempStr));
+			utf8_to_gb((char *)tok.name, tempStr);
+			gbLen = strlen(tempStr);
+			TEMP[total_sym].val = gbLen;  // 使用转换后的实际长度
+			strcpy(TEMP[total_sym].name, tempStr);
 		} else {
 			strcpy(TEMP[total_sym].name,(char *)tok.name);
 		}

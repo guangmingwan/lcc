@@ -1,0 +1,4809 @@
+LavaX编译器 3.5版
+版权所有 (C) 2003-2006 LeeSoft
+C Preprocessor: /home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c ...
+编译 /home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c ...
+/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c:481: [33m警告[0m:函数必须有返回值
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：517
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：517
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：519
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 生成 %d 个走法, 深度=%d
+"
+字符串长度 (tok.val): 54 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E7 94 9F E6 88 90 20 25 64 20 E4 B8 AA E8 B5 B0 E6 B3 95 2C 20 E6 B7 B1 E5 BA A6 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] ���� %d ���߷�, ���=%d
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 C9 FA B3 C9 20 25 64 20 B8 F6 D7 DF B7 A8 2C 20 C9 EE B6 C8 3D 25 64 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：539
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ROOK"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 52 4F 4F 4B 
+GBK 转换结果：""RED_ROOK"
+GBK 字节序列：22 52 45 44 5F 52 4F 4F 4B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：540
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_KNIGHT"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 52 45 44 5F 4B 4E 49 47 48 54 
+GBK 转换结果：""RED_KNIGHT"
+GBK 字节序列：22 52 45 44 5F 4B 4E 49 47 48 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：541
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ELEPHANT"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 52 45 44 5F 45 4C 45 50 48 41 4E 54 
+GBK 转换结果：""RED_ELEPHANT"
+GBK 字节序列：22 52 45 44 5F 45 4C 45 50 48 41 4E 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：542
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ADVISOR"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 52 45 44 5F 41 44 56 49 53 4F 52 
+GBK 转换结果：""RED_ADVISOR"
+GBK 字节序列：22 52 45 44 5F 41 44 56 49 53 4F 52 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：543
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_KING"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 4B 49 4E 47 
+GBK 转换结果：""RED_KING"
+GBK 字节序列：22 52 45 44 5F 4B 49 4E 47 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：544
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_CANNON"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 52 45 44 5F 43 41 4E 4E 4F 4E 
+GBK 转换结果：""RED_CANNON"
+GBK 字节序列：22 52 45 44 5F 43 41 4E 4E 4F 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：545
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_PAWN"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 50 41 57 4E 
+GBK 转换结果：""RED_PAWN"
+GBK 字节序列：22 52 45 44 5F 50 41 57 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：546
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ROOK"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 52 4F 4F 4B 
+GBK 转换结果：""BLK_ROOK"
+GBK 字节序列：22 42 4C 4B 5F 52 4F 4F 4B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：547
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_KNIGHT"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 42 4C 4B 5F 4B 4E 49 47 48 54 
+GBK 转换结果：""BLK_KNIGHT"
+GBK 字节序列：22 42 4C 4B 5F 4B 4E 49 47 48 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：548
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ELEPHANT"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 42 4C 4B 5F 45 4C 45 50 48 41 4E 54 
+GBK 转换结果：""BLK_ELEPHANT"
+GBK 字节序列：22 42 4C 4B 5F 45 4C 45 50 48 41 4E 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：549
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ADVISOR"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 42 4C 4B 5F 41 44 56 49 53 4F 52 
+GBK 转换结果：""BLK_ADVISOR"
+GBK 字节序列：22 42 4C 4B 5F 41 44 56 49 53 4F 52 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：550
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_KING"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 4B 49 4E 47 
+GBK 转换结果：""BLK_KING"
+GBK 字节序列：22 42 4C 4B 5F 4B 49 4E 47 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：551
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_CANNON"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 42 4C 4B 5F 43 41 4E 4E 4F 4E 
+GBK 转换结果：""BLK_CANNON"
+GBK 字节序列：22 42 4C 4B 5F 43 41 4E 4E 4F 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：552
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_PAWN"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 50 41 57 4E 
+GBK 转换结果：""BLK_PAWN"
+GBK 字节序列：22 42 4C 4B 5F 50 41 57 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：553
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""EMPTY"
+字符串长度 (tok.val): 6 字节
+UTF-8 字节序列：22 45 4D 50 54 59 
+GBK 转换结果：""EMPTY"
+GBK 字节序列：22 45 4D 50 54 59 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：587
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：587
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：589
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 新最佳: (%d,%d)->(%d,%d), 分数=%d
+"
+字符串长度 (tok.val): 62 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E6 96 B0 E6 9C 80 E4 BD B3 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] �����: (%d,%d)->(%d,%d), ����=%d
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 D0 C2 D7 EE BC D1 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 20 B7 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：639
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：639
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：641
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [ID] 开始深度 %d
+"
+字符串长度 (tok.val): 39 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 E5 BC 80 E5 A7 8B E6 B7 B1 E5 BA A6 20 25 64 0A 
+GBK 转换结果：""[%02d:%02d:%02d] [ID] ��ʼ��� %d
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 BF AA CA BC C9 EE B6 C8 20 25 64 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：658
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：658
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：660
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [ID] 深度 %d: (%d,%d)->(%d,%d), 分数=%d, 评估=%d
+"
+字符串长度 (tok.val): 73 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 E6 B7 B1 E5 BA A6 20 25 64 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 
+GBK 转换结果：""[%02d:%02d:%02d] [ID] ��� %d: (%d,%d)->(%d,%d), ����=%d, ����=%d
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 C9 EE B6 C8 20 25 64 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 20 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：674
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：674
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：676
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [ID] 可信度=%d%%, 提前终止
+"
+字符串长度 (tok.val): 52 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 E5 8F AF E4 BF A1 E5 BA A6 3D 25 64 25 25 2C 20 E6 8F 90 E5 89 8D E7 BB 88 E6 AD 
+GBK 转换结果：""[%02d:%02d:%02d] [ID] ���Ŷ�=%d%%, ��ǰ��ֹ
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 BF C9 D0 C5 B6 C8 3D 25 64 25 25 2C 20 CC E1 C7 B0 D6 D5 D6 B9 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：686
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：686
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：688
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [ID] 深度 %d: 无有效走法, 停止
+"
+字符串长度 (tok.val): 58 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 E6 B7 B1 E5 BA A6 20 25 64 3A 20 E6 97 A0 E6 9C 89 E6 95 88 E8 B5 B0 E6 B3 95 2C 
+GBK 转换结果：""[%02d:%02d:%02d] [ID] ��� %d: ����Ч�߷�, ֹͣ
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 C9 EE B6 C8 20 25 64 3A 20 CE DE D3 D0 D0 A7 D7 DF B7 A8 2C 20 CD A3 D6 B9 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：699
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：699
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_search.c, 行号：701
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [ID] 完成, 最终深度=%d, 可信度=%d%%
+"
+字符串长度 (tok.val): 63 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 E5 AE 8C E6 88 90 2C 20 E6 9C 80 E7 BB 88 E6 B7 B1 E5 BA A6 3D 25 64 2C 20 E5 8F 
+GBK 转换结果：""[%02d:%02d:%02d] [ID] ���, �������=%d, ���Ŷ�=%d%%
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 49 44 5D 20 CD EA B3 C9 2C 20 D7 EE D6 D5 C9 EE B6 C8 3D 25 64 2C 20 BF C9 D0 C5 B6 C8 3D 25 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_interface.c, 行号：39
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_interface.c, 行号：39
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_interface.c, 行号：41
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 开始思考, 深度=%d
+"
+字符串长度 (tok.val): 47 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E5 BC 80 E5 A7 8B E6 80 9D E8 80 83 2C 20 E6 B7 B1 E5 BA A6 3D 25 64 0A 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] ��ʼ˼��, ���=%d
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 BF AA CA BC CB BC BF BC 2C 20 C9 EE B6 C8 3D 25 64 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_interface.c, 行号：51
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_interface.c, 行号：51
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/ai_cchess_interface.c, 行号：53
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 搜索完成: (%d,%d)->(%d,%d)
+"
+字符串长度 (tok.val): 54 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E6 90 9C E7 B4 A2 E5 AE 8C E6 88 90 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] �������: (%d,%d)->(%d,%d)
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 CB D1 CB F7 CD EA B3 C9 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：492
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Red Chariot"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 52 65 64 20 43 68 61 72 69 6F 74 
+GBK 转换结果：""Red Chariot"
+GBK 字节序列：22 52 65 64 20 43 68 61 72 69 6F 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：493
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Red Horse"
+字符串长度 (tok.val): 10 字节
+UTF-8 字节序列：22 52 65 64 20 48 6F 72 73 65 
+GBK 转换结果：""Red Horse"
+GBK 字节序列：22 52 65 64 20 48 6F 72 73 65 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：494
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Red Elephant"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 52 65 64 20 45 6C 65 70 68 61 6E 74 
+GBK 转换结果：""Red Elephant"
+GBK 字节序列：22 52 65 64 20 45 6C 65 70 68 61 6E 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：495
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Red Advisor"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 52 65 64 20 41 64 76 69 73 6F 72 
+GBK 转换结果：""Red Advisor"
+GBK 字节序列：22 52 65 64 20 41 64 76 69 73 6F 72 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：496
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Red General"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 52 65 64 20 47 65 6E 65 72 61 6C 
+GBK 转换结果：""Red General"
+GBK 字节序列：22 52 65 64 20 47 65 6E 65 72 61 6C 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：497
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Red Cannon"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 52 65 64 20 43 61 6E 6E 6F 6E 
+GBK 转换结果：""Red Cannon"
+GBK 字节序列：22 52 65 64 20 43 61 6E 6E 6F 6E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：498
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Red Pawn"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 65 64 20 50 61 77 6E 
+GBK 转换结果：""Red Pawn"
+GBK 字节序列：22 52 65 64 20 50 61 77 6E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：499
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Black Chariot"
+字符串长度 (tok.val): 14 字节
+UTF-8 字节序列：22 42 6C 61 63 6B 20 43 68 61 72 69 6F 74 
+GBK 转换结果：""Black Chariot"
+GBK 字节序列：22 42 6C 61 63 6B 20 43 68 61 72 69 6F 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：500
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Black Horse"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 42 6C 61 63 6B 20 48 6F 72 73 65 
+GBK 转换结果：""Black Horse"
+GBK 字节序列：22 42 6C 61 63 6B 20 48 6F 72 73 65 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：501
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Black Elephant"
+字符串长度 (tok.val): 15 字节
+UTF-8 字节序列：22 42 6C 61 63 6B 20 45 6C 65 70 68 61 6E 74 
+GBK 转换结果：""Black Elephant"
+GBK 字节序列：22 42 6C 61 63 6B 20 45 6C 65 70 68 61 6E 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：502
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Black Advisor"
+字符串长度 (tok.val): 14 字节
+UTF-8 字节序列：22 42 6C 61 63 6B 20 41 64 76 69 73 6F 72 
+GBK 转换结果：""Black Advisor"
+GBK 字节序列：22 42 6C 61 63 6B 20 41 64 76 69 73 6F 72 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：503
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Black General"
+字符串长度 (tok.val): 14 字节
+UTF-8 字节序列：22 42 6C 61 63 6B 20 47 65 6E 65 72 61 6C 
+GBK 转换结果：""Black General"
+GBK 字节序列：22 42 6C 61 63 6B 20 47 65 6E 65 72 61 6C 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：504
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Black Cannon"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 42 6C 61 63 6B 20 43 61 6E 6E 6F 6E 
+GBK 转换结果：""Black Cannon"
+GBK 字节序列：22 42 6C 61 63 6B 20 43 61 6E 6E 6F 6E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：505
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Black Pawn"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 42 6C 61 63 6B 20 50 61 77 6E 
+GBK 转换结果：""Black Pawn"
+GBK 字节序列：22 42 6C 61 63 6B 20 50 61 77 6E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：507
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Unknown(%d)"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 55 6E 6B 6E 6F 77 6E 28 25 64 29 
+GBK 转换结果：""Unknown(%d)"
+GBK 字节序列：22 55 6E 6B 6E 6F 77 6E 28 25 64 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：509
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""%s moved from(%d,%d) to(%d,%d)
+"
+字符串长度 (tok.val): 32 字节
+UTF-8 字节序列：22 25 73 20 6D 6F 76 65 64 20 66 72 6F 6D 28 25 64 2C 25 64 29 20 74 6F 28 25 64 2C 25 64 29 0A 
+GBK 转换结果：""%s moved from(%d,%d) to(%d,%d)
+"
+GBK 字节序列：22 25 73 20 6D 6F 76 65 64 20 66 72 6F 6D 28 25 64 2C 25 64 29 20 74 6F 28 25 64 2C 25 64 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：510
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：510
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：530
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Ping"
+字符串长度 (tok.val): 5 字节
+UTF-8 字节序列：22 50 69 6E 67 
+GBK 转换结果：""Ping"
+GBK 字节序列：22 50 69 6E 67 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：542
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Jin"
+字符串长度 (tok.val): 4 字节
+UTF-8 字节序列：22 4A 69 6E 
+GBK 转换结果：""Jin"
+GBK 字节序列：22 4A 69 6E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：543
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Tui"
+字符串长度 (tok.val): 4 字节
+UTF-8 字节序列：22 54 75 69 
+GBK 转换结果：""Tui"
+GBK 字节序列：22 54 75 69 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：546
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Jin"
+字符串长度 (tok.val): 4 字节
+UTF-8 字节序列：22 4A 69 6E 
+GBK 转换结果：""Jin"
+GBK 字节序列：22 4A 69 6E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：547
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Tui"
+字符串长度 (tok.val): 4 字节
+UTF-8 字节序列：22 54 75 69 
+GBK 转换结果：""Tui"
+GBK 字节序列：22 54 75 69 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：569
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""%s%d%s%d"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 25 73 25 64 25 73 25 64 
+GBK 转换结果：""%s%d%s%d"
+GBK 字节序列：22 25 73 25 64 25 73 25 64 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：573
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""%s (%d,%d)->(%d,%d)
+"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 25 73 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 0A 
+GBK 转换结果：""%s (%d,%d)->(%d,%d)
+"
+GBK 字节序列：22 25 73 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：575
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：575
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：822
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ROOK"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 52 4F 4F 4B 
+GBK 转换结果：""RED_ROOK"
+GBK 字节序列：22 52 45 44 5F 52 4F 4F 4B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：823
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_KNIGHT"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 52 45 44 5F 4B 4E 49 47 48 54 
+GBK 转换结果：""RED_KNIGHT"
+GBK 字节序列：22 52 45 44 5F 4B 4E 49 47 48 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：824
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ELEPHANT"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 52 45 44 5F 45 4C 45 50 48 41 4E 54 
+GBK 转换结果：""RED_ELEPHANT"
+GBK 字节序列：22 52 45 44 5F 45 4C 45 50 48 41 4E 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：825
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ADVISOR"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 52 45 44 5F 41 44 56 49 53 4F 52 
+GBK 转换结果：""RED_ADVISOR"
+GBK 字节序列：22 52 45 44 5F 41 44 56 49 53 4F 52 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：826
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_KING"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 4B 49 4E 47 
+GBK 转换结果：""RED_KING"
+GBK 字节序列：22 52 45 44 5F 4B 49 4E 47 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：827
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_CANNON"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 52 45 44 5F 43 41 4E 4E 4F 4E 
+GBK 转换结果：""RED_CANNON"
+GBK 字节序列：22 52 45 44 5F 43 41 4E 4E 4F 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：828
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_PAWN"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 50 41 57 4E 
+GBK 转换结果：""RED_PAWN"
+GBK 字节序列：22 52 45 44 5F 50 41 57 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：829
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ROOK"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 52 4F 4F 4B 
+GBK 转换结果：""BLK_ROOK"
+GBK 字节序列：22 42 4C 4B 5F 52 4F 4F 4B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：830
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_KNIGHT"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 42 4C 4B 5F 4B 4E 49 47 48 54 
+GBK 转换结果：""BLK_KNIGHT"
+GBK 字节序列：22 42 4C 4B 5F 4B 4E 49 47 48 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：831
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ELEPHANT"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 42 4C 4B 5F 45 4C 45 50 48 41 4E 54 
+GBK 转换结果：""BLK_ELEPHANT"
+GBK 字节序列：22 42 4C 4B 5F 45 4C 45 50 48 41 4E 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：832
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ADVISOR"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 42 4C 4B 5F 41 44 56 49 53 4F 52 
+GBK 转换结果：""BLK_ADVISOR"
+GBK 字节序列：22 42 4C 4B 5F 41 44 56 49 53 4F 52 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：833
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_KING"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 4B 49 4E 47 
+GBK 转换结果：""BLK_KING"
+GBK 字节序列：22 42 4C 4B 5F 4B 49 4E 47 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：834
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_CANNON"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 42 4C 4B 5F 43 41 4E 4E 4F 4E 
+GBK 转换结果：""BLK_CANNON"
+GBK 字节序列：22 42 4C 4B 5F 43 41 4E 4E 4F 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：835
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_PAWN"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 50 41 57 4E 
+GBK 转换结果：""BLK_PAWN"
+GBK 字节序列：22 42 4C 4B 5F 50 41 57 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：836
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""EMPTY"
+字符串长度 (tok.val): 6 字节
+UTF-8 字节序列：22 45 4D 50 54 59 
+GBK 转换结果：""EMPTY"
+GBK 字节序列：22 45 4D 50 54 59 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：839
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：839
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：839
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Checking: (%d,%d)->(%d,%d), piece=%s
+"
+字符串长度 (tok.val): 49 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 43 68 65 63 6B 69 6E 67 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 20 70 69 65 63 65 3D 25 73 0A 
+GBK 转换结果：""[can_move] Checking: (%d,%d)->(%d,%d), piece=%s
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 43 68 65 63 6B 69 6E 67 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 20 70 69 65 63 65 3D 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：843
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：843
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：843
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (target position out of bounds)
+"
+字符串长度 (tok.val): 60 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 74 61 72 67 65 74 20 70 6F 73 69 74 69 6F 6E 20 6F 75 74 20 6F 
+GBK 转换结果：""[can_move] Result: INVALID (target position out of bounds)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 74 61 72 67 65 74 20 70 6F 73 69 74 69 6F 6E 20 6F 75 74 20 6F 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：849
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：849
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：849
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (source position is empty)
+"
+字符串长度 (tok.val): 55 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 73 6F 75 72 63 65 20 70 6F 73 69 74 69 6F 6E 20 69 73 20 65 6D 
+GBK 转换结果：""[can_move] Result: INVALID (source position is empty)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 73 6F 75 72 63 65 20 70 6F 73 69 74 69 6F 6E 20 69 73 20 65 6D 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：859
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：859
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：859
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (cannot capture own piece)
+"
+字符串长度 (tok.val): 55 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 63 61 6E 6E 6F 74 20 63 61 70 74 75 72 65 20 6F 77 6E 20 70 69 
+GBK 转换结果：""[can_move] Result: INVALID (cannot capture own piece)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 63 61 6E 6E 6F 74 20 63 61 70 74 75 72 65 20 6F 77 6E 20 70 69 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：877
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：877
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：877
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Rook check: (%d,%d)->(%d,%d), dcol=%d, drow=%d
+"
+字符串长度 (tok.val): 59 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 6F 6F 6B 20 63 68 65 63 6B 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 20 64 63 6F 6C 3D 25 64 2C 
+GBK 转换结果：""[can_move] Rook check: (%d,%d)->(%d,%d), dcol=%d, drow=%d
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 6F 6F 6B 20 63 68 65 63 6B 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 20 64 63 6F 6C 3D 25 64 2C 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：879
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：879
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：879
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (rook must move in straight line)
+"
+字符串长度 (tok.val): 62 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 72 6F 6F 6B 20 6D 75 73 74 20 6D 6F 76 65 20 69 6E 20 73 74 72 
+GBK 转换结果：""[can_move] Result: INVALID (rook must move in straight line)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 72 6F 6F 6B 20 6D 75 73 74 20 6D 6F 76 65 20 69 6E 20 73 74 72 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：883
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：883
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：883
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: VALID (rook move)
+"
+字符串长度 (tok.val): 38 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 56 41 4C 49 44 20 28 72 6F 6F 6B 20 6D 6F 76 65 29 0A 
+GBK 转换结果：""[can_move] Result: VALID (rook move)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 56 41 4C 49 44 20 28 72 6F 6F 6B 20 6D 6F 76 65 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：886
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：886
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：886
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (rook path blocked)
+"
+字符串长度 (tok.val): 48 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 72 6F 6F 6B 20 70 61 74 68 20 62 6C 6F 63 6B 65 64 29 0A 
+GBK 转换结果：""[can_move] Result: INVALID (rook path blocked)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 72 6F 6F 6B 20 70 61 74 68 20 62 6C 6F 63 6B 65 64 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：941
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：941
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：941
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Red Pawn check: (%d,%d)->(%d,%d), dcol=%d, drow=%d, row1=%d
+"
+字符串长度 (tok.val): 72 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 64 20 50 61 77 6E 20 63 68 65 63 6B 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 20 64 63 6F 6C 
+GBK 转换结果：""[can_move] Red Pawn check: (%d,%d)->(%d,%d), dcol=%d, drow=%d, row1=%d
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 64 20 50 61 77 6E 20 63 68 65 63 6B 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 20 64 63 6F 6C 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：944
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：944
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：944
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (cannot move down)
+"
+字符串长度 (tok.val): 47 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 63 61 6E 6E 6F 74 20 6D 6F 76 65 20 64 6F 77 6E 29 0A 
+GBK 转换结果：""[can_move] Result: INVALID (cannot move down)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 63 61 6E 6E 6F 74 20 6D 6F 76 65 20 64 6F 77 6E 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：948
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：948
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：948
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (cannot move diagonally)
+"
+字符串长度 (tok.val): 53 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 63 61 6E 6E 6F 74 20 6D 6F 76 65 20 64 69 61 67 6F 6E 61 6C 6C 
+GBK 转换结果：""[can_move] Result: INVALID (cannot move diagonally)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 63 61 6E 6E 6F 74 20 6D 6F 76 65 20 64 69 61 67 6F 6E 61 6C 6C 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：955
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：955
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：955
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: VALID (pawn move after river)
+"
+字符串长度 (tok.val): 50 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 56 41 4C 49 44 20 28 70 61 77 6E 20 6D 6F 76 65 20 61 66 74 65 72 20 72 69 76 65 72 29 0A 
+GBK 转换结果：""[can_move] Result: VALID (pawn move after river)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 56 41 4C 49 44 20 28 70 61 77 6E 20 6D 6F 76 65 20 61 66 74 65 72 20 72 69 76 65 72 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：958
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：958
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：958
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (invalid pawn move after river)
+"
+字符串长度 (tok.val): 60 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 69 6E 76 61 6C 69 64 20 70 61 77 6E 20 6D 6F 76 65 20 61 66 74 
+GBK 转换结果：""[can_move] Result: INVALID (invalid pawn move after river)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 69 6E 76 61 6C 69 64 20 70 61 77 6E 20 6D 6F 76 65 20 61 66 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：963
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：963
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：963
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: VALID (pawn forward move)
+"
+字符串长度 (tok.val): 46 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 56 41 4C 49 44 20 28 70 61 77 6E 20 66 6F 72 77 61 72 64 20 6D 6F 76 65 29 0A 
+GBK 转换结果：""[can_move] Result: VALID (pawn forward move)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 56 41 4C 49 44 20 28 70 61 77 6E 20 66 6F 72 77 61 72 64 20 6D 6F 76 65 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：966
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：966
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：966
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[can_move] Result: INVALID (pawn can only move forward)
+"
+字符串长度 (tok.val): 57 字节
+UTF-8 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 70 61 77 6E 20 63 61 6E 20 6F 6E 6C 79 20 6D 6F 76 65 20 66 6F 
+GBK 转换结果：""[can_move] Result: INVALID (pawn can only move forward)
+"
+GBK 字节序列：22 5B 63 61 6E 5F 6D 6F 76 65 5D 20 52 65 73 75 6C 74 3A 20 49 4E 56 41 4C 49 44 20 28 70 61 77 6E 20 63 61 6E 20 6F 6E 6C 79 20 6D 6F 76 65 20 66 6F 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1858
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1858
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1858
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1884
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1884
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1884
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1962
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1962
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：1962
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c:1985: [33m警告[0m:函数必须有返回值
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2127
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2127
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2127
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2138
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2138
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2138
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2150
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2151
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2151
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2196
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2196
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2196
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2295
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2295
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2295
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2350
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2350
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2350
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2361
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2361
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2361
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2371
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2371
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2371
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2404
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2404
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2404
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2413
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2413
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2413
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2423
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2423
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2423
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2441
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2441
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2441
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2461
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2461
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2461
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2488
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2488
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2488
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2510
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2510
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2510
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2529
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2529
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2529
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2549
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2549
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2549
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2557
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2557
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2557
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2579
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2579
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2579
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2602
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2602
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2602
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2610
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2610
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2610
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2621
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2621
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2621
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2640
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2640
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2640
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2668
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2668
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2668
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2676
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2676
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2676
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2686
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2686
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2686
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2880
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2880
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2880
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2916
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红方走棋..."
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E7 BA A2 E6 96 B9 E8 B5 B0 E6 A3 8B 2E 2E 2E 
+GBK 转换结果：""�췽����..."
+GBK 字节序列：22 BA EC B7 BD D7 DF C6 E5 2E 2E 2E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2918
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑方思考..."
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E9 BB 91 E6 96 B9 E6 80 9D E8 80 83 2E 2E 2E 
+GBK 转换结果：""�ڷ�˼��..."
+GBK 字节序列：22 BA DA B7 BD CB BC BF BC 2E 2E 2E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2950
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[DEBUG %02d:%02d:%02d] %s
+"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+GBK 转换结果：""[DEBUG %02d:%02d:%02d] %s
+"
+GBK 字节序列：22 5B 44 45 42 55 47 20 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 25 73 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2950
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2950
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2960
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2960
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：2960
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [玩家] 尝试走棋: (%d,%d)->(%d,%d), 棋子=%d
+"
+字符串长度 (tok.val): 69 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B E7 8E A9 E5 AE B6 5D 20 E5 B0 9D E8 AF 95 E8 B5 B0 E6 A3 8B 3A 20 28 25 64 2C 25 64 29 2D 3E 
+GBK 转换结果：""[%02d:%02d:%02d] [���] ��������: (%d,%d)->(%d,%d), ����=%d
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B CD E6 BC D2 5D 20 B3 A2 CA D4 D7 DF C6 E5 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3017
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3017
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3019
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""
+[%02d:%02d:%02d] ========== [黑方回合] ==========
+"
+字符串长度 (tok.val): 56 字节
+UTF-8 字节序列：22 0A 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 20 5B E9 BB 91 E6 96 B9 E5 9B 9E E5 90 88 5D 20 3D 3D 3D 3D 3D 
+GBK 转换结果：""
+[%02d:%02d:%02d] ========== [�ڷ��غ�] ==========
+"
+GBK 字节序列：22 0A 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 20 5B BA DA B7 BD BB D8 BA CF 5D 20 3D 3D 3D 3D 3D 3D 3D 3D 3D 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3043
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""AI:(%d,%d)->(%d,%d)"
+字符串长度 (tok.val): 20 字节
+UTF-8 字节序列：22 41 49 3A 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 
+GBK 转换结果：""AI:(%d,%d)->(%d,%d)"
+GBK 字节序列：22 41 49 3A 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3045
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""AI:NO_MOVE"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 41 49 3A 4E 4F 5F 4D 4F 56 45 
+GBK 转换结果：""AI:NO_MOVE"
+GBK 字节序列：22 41 49 3A 4E 4F 5F 4D 4F 56 45 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3052
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3052
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3054
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 结果: (%d,%d)->(%d,%d)
+"
+字符串长度 (tok.val): 48 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E7 BB 93 E6 9E 9C 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 0A 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] ���: (%d,%d)->(%d,%d)
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 BD E1 B9 FB 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3062
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ROOK"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 52 4F 4F 4B 
+GBK 转换结果：""RED_ROOK"
+GBK 字节序列：22 52 45 44 5F 52 4F 4F 4B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3063
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_KNIGHT"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 52 45 44 5F 4B 4E 49 47 48 54 
+GBK 转换结果：""RED_KNIGHT"
+GBK 字节序列：22 52 45 44 5F 4B 4E 49 47 48 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3064
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ELEPHANT"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 52 45 44 5F 45 4C 45 50 48 41 4E 54 
+GBK 转换结果：""RED_ELEPHANT"
+GBK 字节序列：22 52 45 44 5F 45 4C 45 50 48 41 4E 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3065
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_ADVISOR"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 52 45 44 5F 41 44 56 49 53 4F 52 
+GBK 转换结果：""RED_ADVISOR"
+GBK 字节序列：22 52 45 44 5F 41 44 56 49 53 4F 52 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3066
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_KING"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 4B 49 4E 47 
+GBK 转换结果：""RED_KING"
+GBK 字节序列：22 52 45 44 5F 4B 49 4E 47 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3067
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_CANNON"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 52 45 44 5F 43 41 4E 4E 4F 4E 
+GBK 转换结果：""RED_CANNON"
+GBK 字节序列：22 52 45 44 5F 43 41 4E 4E 4F 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3068
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""RED_PAWN"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 52 45 44 5F 50 41 57 4E 
+GBK 转换结果：""RED_PAWN"
+GBK 字节序列：22 52 45 44 5F 50 41 57 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3069
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ROOK"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 52 4F 4F 4B 
+GBK 转换结果：""BLK_ROOK"
+GBK 字节序列：22 42 4C 4B 5F 52 4F 4F 4B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3070
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_KNIGHT"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 42 4C 4B 5F 4B 4E 49 47 48 54 
+GBK 转换结果：""BLK_KNIGHT"
+GBK 字节序列：22 42 4C 4B 5F 4B 4E 49 47 48 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3071
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ELEPHANT"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 42 4C 4B 5F 45 4C 45 50 48 41 4E 54 
+GBK 转换结果：""BLK_ELEPHANT"
+GBK 字节序列：22 42 4C 4B 5F 45 4C 45 50 48 41 4E 54 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3072
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_ADVISOR"
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 42 4C 4B 5F 41 44 56 49 53 4F 52 
+GBK 转换结果：""BLK_ADVISOR"
+GBK 字节序列：22 42 4C 4B 5F 41 44 56 49 53 4F 52 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3073
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_KING"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 4B 49 4E 47 
+GBK 转换结果：""BLK_KING"
+GBK 字节序列：22 42 4C 4B 5F 4B 49 4E 47 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3074
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_CANNON"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 42 4C 4B 5F 43 41 4E 4E 4F 4E 
+GBK 转换结果：""BLK_CANNON"
+GBK 字节序列：22 42 4C 4B 5F 43 41 4E 4E 4F 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3075
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""BLK_PAWN"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 42 4C 4B 5F 50 41 57 4E 
+GBK 转换结果：""BLK_PAWN"
+GBK 字节序列：22 42 4C 4B 5F 50 41 57 4E 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3076
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""EMPTY"
+字符串长度 (tok.val): 6 字节
+UTF-8 字节序列：22 45 4D 50 54 59 
+GBK 转换结果：""EMPTY"
+GBK 字节序列：22 45 4D 50 54 59 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3079
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3079
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3079
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 验证走法: (%d,%d)->(%d,%d), 棋子=%s
+"
+字符串长度 (tok.val): 65 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E9 AA 8C E8 AF 81 E8 B5 B0 E6 B3 95 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] ��֤�߷�: (%d,%d)->(%d,%d), ����=%s
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 D1 E9 D6 A4 D7 DF B7 A8 3A 20 28 25 64 2C 25 64 29 2D 3E 28 25 64 2C 25 64 29 2C 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3101
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3101
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3101
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 走法接受
+"
+字符串长度 (tok.val): 36 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E8 B5 B0 E6 B3 95 E6 8E A5 E5 8F 97 0A 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] �߷�����
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 D7 DF B7 A8 BD D3 CA DC 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3125
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3125
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3127
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 走法拒绝 (非法走法)
+"
+字符串长度 (tok.val): 51 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E8 B5 B0 E6 B3 95 E6 8B 92 E7 BB 9D 20 28 E9 9D 9E E6 B3 95 E8 B5 B0 E6 B3 95 29 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] �߷��ܾ� (�Ƿ��߷�)
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 D7 DF B7 A8 BE DC BE F8 20 28 B7 C7 B7 A8 D7 DF B7 A8 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3138
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3138
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3140
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""[%02d:%02d:%02d] [AI] 未找到走法! (ai_from_x=0)
+"
+字符串长度 (tok.val): 54 字节
+UTF-8 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 E6 9C AA E6 89 BE E5 88 B0 E8 B5 B0 E6 B3 95 21 20 28 61 69 5F 66 72 6F 6D 5F 78 
+GBK 转换结果：""[%02d:%02d:%02d] [AI] δ�ҵ��߷�! (ai_from_x=0)
+"
+GBK 字节序列：22 5B 25 30 32 64 3A 25 30 32 64 3A 25 30 32 64 5D 20 5B 41 49 5D 20 CE B4 D5 D2 B5 BD D7 DF B7 A8 21 20 28 61 69 5F 66 72 6F 6D 5F 78 3D 30 29 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：21
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：36
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""w+"
+字符串长度 (tok.val): 3 字节
+UTF-8 字节序列：22 77 2B 
+GBK 转换结果：""w+"
+GBK 字节序列：22 77 2B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：41
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""========================================
+"
+字符串长度 (tok.val): 42 字节
+UTF-8 字节序列：22 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 0A 
+GBK 转换结果：""========================================
+"
+GBK 字节序列：22 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：43
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""LavaX 中国象棋 AI 单元测试报告
+"
+字符串长度 (tok.val): 42 字节
+UTF-8 字节序列：22 4C 61 76 61 58 20 E4 B8 AD E5 9B BD E8 B1 A1 E6 A3 8B 20 41 49 20 E5 8D 95 E5 85 83 E6 B5 8B E8 AF 95 E6 8A A5 E5 91 8A 0A 
+GBK 转换结果：""LavaX �й����� AI ��Ԫ���Ա���
+"
+GBK 字节序列：22 4C 61 76 61 58 20 D6 D0 B9 FA CF F3 C6 E5 20 41 49 20 B5 A5 D4 AA B2 E2 CA D4 B1 A8 B8 E6 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：45
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""========================================
+"
+字符串长度 (tok.val): 42 字节
+UTF-8 字节序列：22 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 0A 
+GBK 转换结果：""========================================
+"
+GBK 字节序列：22 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：52
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""
+["
+字符串长度 (tok.val): 3 字节
+UTF-8 字节序列：22 0A 5B 
+GBK 转换结果：""
+["
+GBK 字节序列：22 0A 5B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：54
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""]
+"
+字符串长度 (tok.val): 3 字节
+UTF-8 字节序列：22 5D 0A 
+GBK 转换结果：""]
+"
+GBK 字节序列：22 5D 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：65
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""  [PASS] "
+字符串长度 (tok.val): 10 字节
+UTF-8 字节序列：22 20 20 5B 50 41 53 53 5D 20 
+GBK 转换结果：""  [PASS] "
+GBK 字节序列：22 20 20 5B 50 41 53 53 5D 20 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：68
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""  [FAIL] "
+字符串长度 (tok.val): 10 字节
+UTF-8 字节序列：22 20 20 5B 46 41 49 4C 5D 20 
+GBK 转换结果：""  [FAIL] "
+GBK 字节序列：22 20 20 5B 46 41 49 4C 5D 20 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：73
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): "" - "
+字符串长度 (tok.val): 4 字节
+UTF-8 字节序列：22 20 2D 20 
+GBK 转换结果："" - "
+GBK 字节序列：22 20 2D 20 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：76
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""
+"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 0A 
+GBK 转换结果：""
+"
+GBK 字节序列：22 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：89
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""expected=%d, actual=%d"
+字符串长度 (tok.val): 23 字节
+UTF-8 字节序列：22 65 78 70 65 63 74 65 64 3D 25 64 2C 20 61 63 74 75 61 6C 3D 25 64 
+GBK 转换结果：""expected=%d, actual=%d"
+GBK 字节序列：22 65 78 70 65 63 74 65 64 3D 25 64 2C 20 61 63 74 75 61 6C 3D 25 64 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：91
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""value=%d"
+字符串长度 (tok.val): 9 字节
+UTF-8 字节序列：22 76 61 6C 75 65 3D 25 64 
+GBK 转换结果：""value=%d"
+GBK 字节序列：22 76 61 6C 75 65 3D 25 64 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：107
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""range=[%d,%d], actual=%d"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 72 61 6E 67 65 3D 5B 25 64 2C 25 64 5D 2C 20 61 63 74 75 61 6C 3D 25 64 
+GBK 转换结果：""range=[%d,%d], actual=%d"
+GBK 字节序列：22 72 61 6E 67 65 3D 5B 25 64 2C 25 64 5D 2C 20 61 63 74 75 61 6C 3D 25 64 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：109
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""value=%d (in range)"
+字符串长度 (tok.val): 20 字节
+UTF-8 字节序列：22 76 61 6C 75 65 3D 25 64 20 28 69 6E 20 72 61 6E 67 65 29 
+GBK 转换结果：""value=%d (in range)"
+GBK 字节序列：22 76 61 6C 75 65 3D 25 64 20 28 69 6E 20 72 61 6E 67 65 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：128
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""
+========================================
+"
+字符串长度 (tok.val): 43 字节
+UTF-8 字节序列：22 0A 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 0A 
+GBK 转换结果：""
+========================================
+"
+GBK 字节序列：22 0A 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：131
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""测试总结: 总计 %d, 通过 %d, 失败 %d
+"
+字符串长度 (tok.val): 47 字节
+UTF-8 字节序列：22 E6 B5 8B E8 AF 95 E6 80 BB E7 BB 93 3A 20 E6 80 BB E8 AE A1 20 25 64 2C 20 E9 80 9A E8 BF 87 20 25 64 2C 20 E5 A4 B1 E8 B4 A5 20 25 64 0A 
+GBK 转换结果：""�����ܽ�: �ܼ� %d, ͨ�� %d, ʧ�� %d
+"
+GBK 字节序列：22 B2 E2 CA D4 D7 DC BD E1 3A 20 D7 DC BC C6 20 25 64 2C 20 CD A8 B9 FD 20 25 64 2C 20 CA A7 B0 DC 20 25 64 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：137
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""状态: 所有测试通过!
+"
+字符串长度 (tok.val): 29 字节
+UTF-8 字节序列：22 E7 8A B6 E6 80 81 3A 20 E6 89 80 E6 9C 89 E6 B5 8B E8 AF 95 E9 80 9A E8 BF 87 21 0A 
+GBK 转换结果：""״̬: ���в���ͨ��!
+"
+GBK 字节序列：22 D7 B4 CC AC 3A 20 CB F9 D3 D0 B2 E2 CA D4 CD A8 B9 FD 21 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：139
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""状态: 存在失败的测试!
+"
+字符串长度 (tok.val): 32 字节
+UTF-8 字节序列：22 E7 8A B6 E6 80 81 3A 20 E5 AD 98 E5 9C A8 E5 A4 B1 E8 B4 A5 E7 9A 84 E6 B5 8B E8 AF 95 21 0A 
+GBK 转换结果：""״̬: ����ʧ�ܵĲ���!
+"
+GBK 字节序列：22 D7 B4 CC AC 3A 20 B4 E6 D4 DA CA A7 B0 DC B5 C4 B2 E2 CA D4 21 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_log.c, 行号：143
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""========================================
+"
+字符串长度 (tok.val): 42 字节
+UTF-8 字节序列：22 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 0A 
+GBK 转换结果：""========================================
+"
+GBK 字节序列：22 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 3D 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：12
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""棋子价值表测试"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E6 A3 8B E5 AD 90 E4 BB B7 E5 80 BC E8 A1 A8 E6 B5 8B E8 AF 95 
+GBK 转换结果：""���Ӽ�ֵ������"
+GBK 字节序列：22 C6 E5 D7 D3 BC DB D6 B5 B1 ED B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：15
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红车价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E8 BD A6 E4 BB B7 E5 80 BC 
+GBK 转换结果：""�쳵��ֵ"
+GBK 字节序列：22 BA EC B3 B5 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：16
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红马价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E9 A9 AC E4 BB B7 E5 80 BC 
+GBK 转换结果：""������ֵ"
+GBK 字节序列：22 BA EC C2 ED BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：17
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红象价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E8 B1 A1 E4 BB B7 E5 80 BC 
+GBK 转换结果：""�����ֵ"
+GBK 字节序列：22 BA EC CF F3 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：18
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红士价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E5 A3 AB E4 BB B7 E5 80 BC 
+GBK 转换结果：""��ʿ��ֵ"
+GBK 字节序列：22 BA EC CA BF BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：19
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红帅价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E5 B8 85 E4 BB B7 E5 80 BC 
+GBK 转换结果：""��˧��ֵ"
+GBK 字节序列：22 BA EC CB A7 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：20
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红炮价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E7 82 AE E4 BB B7 E5 80 BC 
+GBK 转换结果：""���ڼ�ֵ"
+GBK 字节序列：22 BA EC C5 DA BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：21
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红兵价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E5 85 B5 E4 BB B7 E5 80 BC 
+GBK 转换结果：""�����ֵ"
+GBK 字节序列：22 BA EC B1 F8 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：24
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑车价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E8 BD A6 E4 BB B7 E5 80 BC 
+GBK 转换结果：""�ڳ���ֵ"
+GBK 字节序列：22 BA DA B3 B5 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：25
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑马价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E9 A9 AC E4 BB B7 E5 80 BC 
+GBK 转换结果：""������ֵ"
+GBK 字节序列：22 BA DA C2 ED BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：26
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑象价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E8 B1 A1 E4 BB B7 E5 80 BC 
+GBK 转换结果：""�����ֵ"
+GBK 字节序列：22 BA DA CF F3 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：27
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑士价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E5 A3 AB E4 BB B7 E5 80 BC 
+GBK 转换结果：""��ʿ��ֵ"
+GBK 字节序列：22 BA DA CA BF BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：28
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑将价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E5 B0 86 E4 BB B7 E5 80 BC 
+GBK 转换结果：""�ڽ���ֵ"
+GBK 字节序列：22 BA DA BD AB BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：29
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑炮价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E7 82 AE E4 BB B7 E5 80 BC 
+GBK 转换结果：""���ڼ�ֵ"
+GBK 字节序列：22 BA DA C5 DA BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：30
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑卒价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E5 8D 92 E4 BB B7 E5 80 BC 
+GBK 转换结果：""�����ֵ"
+GBK 字节序列：22 BA DA D7 E4 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：33
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""空位价值"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 A9 BA E4 BD 8D E4 BB B7 E5 80 BC 
+GBK 转换结果：""��λ��ֵ"
+GBK 字节序列：22 BF D5 CE BB BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：40
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""位置加权表测试"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E4 BD 8D E7 BD AE E5 8A A0 E6 9D 83 E8 A1 A8 E6 B5 8B E8 AF 95 
+GBK 转换结果：""λ�ü�Ȩ������"
+GBK 字节序列：22 CE BB D6 C3 BC D3 C8 A8 B1 ED B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：44
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""车中心位置(4,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E8 BD A6 E4 B8 AD E5 BF 83 E4 BD 8D E7 BD AE 28 34 2C 34 29 
+GBK 转换结果：""������λ��(4,4)"
+GBK 字节序列：22 B3 B5 D6 D0 D0 C4 CE BB D6 C3 28 34 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：46
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""车边缘位置(0,0)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E8 BD A6 E8 BE B9 E7 BC 98 E4 BD 8D E7 BD AE 28 30 2C 30 29 
+GBK 转换结果：""����Եλ��(0,0)"
+GBK 字节序列：22 B3 B5 B1 DF D4 B5 CE BB D6 C3 28 30 2C 30 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：50
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""马活跃位置(4,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E9 A9 AC E6 B4 BB E8 B7 83 E4 BD 8D E7 BD AE 28 34 2C 34 29 
+GBK 转换结果：""����Ծλ��(4,4)"
+GBK 字节序列：22 C2 ED BB EE D4 BE CE BB D6 C3 28 34 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：52
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""马边缘位置(0,0)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E9 A9 AC E8 BE B9 E7 BC 98 E4 BD 8D E7 BD AE 28 30 2C 30 29 
+GBK 转换结果：""����Եλ��(0,0)"
+GBK 字节序列：22 C2 ED B1 DF D4 B5 CE BB D6 C3 28 30 2C 30 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：56
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""炮河界位置(4,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E7 82 AE E6 B2 B3 E7 95 8C E4 BD 8D E7 BD AE 28 34 2C 34 29 
+GBK 转换结果：""�ںӽ�λ��(4,4)"
+GBK 字节序列：22 C5 DA BA D3 BD E7 CE BB D6 C3 28 34 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：58
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""炮过河位置(2,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E7 82 AE E8 BF 87 E6 B2 B3 E4 BD 8D E7 BD AE 28 32 2C 34 29 
+GBK 转换结果：""�ڹ���λ��(2,4)"
+GBK 字节序列：22 C5 DA B9 FD BA D3 CE BB D6 C3 28 32 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：63
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红兵未过河(7,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E7 BA A2 E5 85 B5 E6 9C AA E8 BF 87 E6 B2 B3 28 37 2C 34 29 
+GBK 转换结果：""���δ����(7,4)"
+GBK 字节序列：22 BA EC B1 F8 CE B4 B9 FD BA D3 28 37 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：65
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红兵过河后(4,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E7 BA A2 E5 85 B5 E8 BF 87 E6 B2 B3 E5 90 8E 28 34 2C 34 29 
+GBK 转换结果：""������Ӻ�(4,4)"
+GBK 字节序列：22 BA EC B1 F8 B9 FD BA D3 BA F3 28 34 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：69
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""将九宫中心(9,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E5 B0 86 E4 B9 9D E5 AE AB E4 B8 AD E5 BF 83 28 39 2C 34 29 
+GBK 转换结果：""���Ź�����(9,4)"
+GBK 字节序列：22 BD AB BE C5 B9 AC D6 D0 D0 C4 28 39 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：71
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""将边缘位置(9,0)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E5 B0 86 E8 BE B9 E7 BC 98 E4 BD 8D E7 BD AE 28 39 2C 30 29 
+GBK 转换结果：""����Եλ��(9,0)"
+GBK 字节序列：22 BD AB B1 DF D4 B5 CE BB D6 C3 28 39 2C 30 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：75
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""象活跃位置(2,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E8 B1 A1 E6 B4 BB E8 B7 83 E4 BD 8D E7 BD AE 28 32 2C 34 29 
+GBK 转换结果：""���Ծλ��(2,4)"
+GBK 字节序列：22 CF F3 BB EE D4 BE CE BB D6 C3 28 32 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：79
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""士中心位置(1,4)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E5 A3 AB E4 B8 AD E5 BF 83 E4 BD 8D E7 BD AE 28 31 2C 34 29 
+GBK 转换结果：""ʿ����λ��(1,4)"
+GBK 字节序列：22 CA BF D6 D0 D0 C4 CE BB D6 C3 28 31 2C 34 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：81
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""士边缘位置(0,0)"
+字符串长度 (tok.val): 21 字节
+UTF-8 字节序列：22 E5 A3 AB E8 BE B9 E7 BC 98 E4 BD 8D E7 BD AE 28 30 2C 30 29 
+GBK 转换结果：""ʿ��Եλ��(0,0)"
+GBK 字节序列：22 CA BF B1 DF D4 B5 CE BB D6 C3 28 30 2C 30 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：87
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""棋子类型映射测试"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 E6 A3 8B E5 AD 90 E7 B1 BB E5 9E 8B E6 98 A0 E5 B0 84 E6 B5 8B E8 AF 95 
+GBK 转换结果：""��������ӳ�����"
+GBK 字节序列：22 C6 E5 D7 D3 C0 E0 D0 CD D3 B3 C9 E4 B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：90
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红车类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E8 BD A6 E7 B1 BB E5 9E 8B 
+GBK 转换结果：""�쳵����"
+GBK 字节序列：22 BA EC B3 B5 C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：91
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红马类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E9 A9 AC E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��������"
+GBK 字节序列：22 BA EC C2 ED C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：92
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红象类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E8 B1 A1 E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��������"
+GBK 字节序列：22 BA EC CF F3 C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：93
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红士类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E5 A3 AB E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��ʿ����"
+GBK 字节序列：22 BA EC CA BF C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：94
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红帅类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E5 B8 85 E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��˧����"
+GBK 字节序列：22 BA EC CB A7 C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：95
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红炮类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E7 82 AE E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��������"
+GBK 字节序列：22 BA EC C5 DA C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：96
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红兵类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 BA A2 E5 85 B5 E7 B1 BB E5 9E 8B 
+GBK 转换结果：""�������"
+GBK 字节序列：22 BA EC B1 F8 C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：99
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑车类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E8 BD A6 E7 B1 BB E5 9E 8B 
+GBK 转换结果：""�ڳ�����"
+GBK 字节序列：22 BA DA B3 B5 C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：100
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑马类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E9 A9 AC E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��������"
+GBK 字节序列：22 BA DA C2 ED C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：101
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑象类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E8 B1 A1 E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��������"
+GBK 字节序列：22 BA DA CF F3 C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：102
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑士类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E5 A3 AB E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��ʿ����"
+GBK 字节序列：22 BA DA CA BF C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：103
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑将类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E5 B0 86 E7 B1 BB E5 9E 8B 
+GBK 转换结果：""�ڽ�����"
+GBK 字节序列：22 BA DA BD AB C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：104
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑炮类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E7 82 AE E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��������"
+GBK 字节序列：22 BA DA C5 DA C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：105
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑卒类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E9 BB 91 E5 8D 92 E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��������"
+GBK 字节序列：22 BA DA D7 E4 C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：108
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""空位类型"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E7 A9 BA E4 BD 8D E7 B1 BB E5 9E 8B 
+GBK 转换结果：""��λ����"
+GBK 字节序列：22 BF D5 CE BB C0 E0 D0 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：117
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""评估函数基础测试"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 E8 AF 84 E4 BC B0 E5 87 BD E6 95 B0 E5 9F BA E7 A1 80 E6 B5 8B E8 AF 95 
+GBK 转换结果：""����������������"
+GBK 字节序列：22 C6 C0 B9 C0 BA AF CA FD BB F9 B4 A1 B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：128
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""空棋盘评估"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E7 A9 BA E6 A3 8B E7 9B 98 E8 AF 84 E4 BC B0 
+GBK 转换结果：""����������"
+GBK 字节序列：22 BF D5 C6 E5 C5 CC C6 C0 B9 C0 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：133
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""单红车评估>0"
+字符串长度 (tok.val): 18 字节
+UTF-8 字节序列：22 E5 8D 95 E7 BA A2 E8 BD A6 E8 AF 84 E4 BC B0 3E 30 
+GBK 转换结果：""���쳵����>0"
+GBK 字节序列：22 B5 A5 BA EC B3 B5 C6 C0 B9 C0 3E 30 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：133
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：139
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红黑车对称评估接近0"
+字符串长度 (tok.val): 29 字节
+UTF-8 字节序列：22 E7 BA A2 E9 BB 91 E8 BD A6 E5 AF B9 E7 A7 B0 E8 AF 84 E4 BC B0 E6 8E A5 E8 BF 91 30 
+GBK 转换结果：""��ڳ��Գ������ӽ�0"
+GBK 字节序列：22 BA EC BA DA B3 B5 B6 D4 B3 C6 C6 C0 B9 C0 BD D3 BD FC 30 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：139
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：148
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红帅评估>0"
+字符串长度 (tok.val): 15 字节
+UTF-8 字节序列：22 E7 BA A2 E5 B8 85 E8 AF 84 E4 BC B0 3E 30 
+GBK 转换结果：""��˧����>0"
+GBK 字节序列：22 BA EC CB A7 C6 C0 B9 C0 3E 30 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：148
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：157
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""攻击检测测试"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E6 94 BB E5 87 BB E6 A3 80 E6 B5 8B E6 B5 8B E8 AF 95 
+GBK 转换结果：""����������"
+GBK 字节序列：22 B9 A5 BB F7 BC EC B2 E2 B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：172
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""车横向攻击"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E8 BD A6 E6 A8 AA E5 90 91 E6 94 BB E5 87 BB 
+GBK 转换结果：""�����򹥻�"
+GBK 字节序列：22 B3 B5 BA E1 CF F2 B9 A5 BB F7 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：172
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：174
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""车纵向攻击"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E8 BD A6 E7 BA B5 E5 90 91 E6 94 BB E5 87 BB 
+GBK 转换结果：""�����򹥻�"
+GBK 字节序列：22 B3 B5 D7 DD CF F2 B9 A5 BB F7 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：174
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：176
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""车不能斜向攻击"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E8 BD A6 E4 B8 8D E8 83 BD E6 96 9C E5 90 91 E6 94 BB E5 87 BB 
+GBK 转换结果：""������б�򹥻�"
+GBK 字节序列：22 B3 B5 B2 BB C4 DC D0 B1 CF F2 B9 A5 BB F7 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：176
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：184
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""马日字攻击1"
+字符串长度 (tok.val): 17 字节
+UTF-8 字节序列：22 E9 A9 AC E6 97 A5 E5 AD 97 E6 94 BB E5 87 BB 31 
+GBK 转换结果：""�����ֹ���1"
+GBK 字节序列：22 C2 ED C8 D5 D7 D6 B9 A5 BB F7 31 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：184
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：186
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""马日字攻击2"
+字符串长度 (tok.val): 17 字节
+UTF-8 字节序列：22 E9 A9 AC E6 97 A5 E5 AD 97 E6 94 BB E5 87 BB 32 
+GBK 转换结果：""�����ֹ���2"
+GBK 字节序列：22 C2 ED C8 D5 D7 D6 B9 A5 BB F7 32 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：186
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：188
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""马不能直线攻击"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E9 A9 AC E4 B8 8D E8 83 BD E7 9B B4 E7 BA BF E6 94 BB E5 87 BB 
+GBK 转换结果：""������ֱ�߹���"
+GBK 字节序列：22 C2 ED B2 BB C4 DC D6 B1 CF DF B9 A5 BB F7 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：188
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：198
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""炮隔子攻击"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E7 82 AE E9 9A 94 E5 AD 90 E6 94 BB E5 87 BB 
+GBK 转换结果：""�ڸ��ӹ���"
+GBK 字节序列：22 C5 DA B8 F4 D7 D3 B9 A5 BB F7 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：198
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：211
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""将军检测测试"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E5 B0 86 E5 86 9B E6 A3 80 E6 B5 8B E6 B5 8B E8 AF 95 
+GBK 转换结果：""����������"
+GBK 字节序列：22 BD AB BE FC BC EC B2 E2 B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：231
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑车将军红帅"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E9 BB 91 E8 BD A6 E5 B0 86 E5 86 9B E7 BA A2 E5 B8 85 
+GBK 转换结果：""�ڳ�������˧"
+GBK 字节序列：22 BA DA B3 B5 BD AB BE FC BA EC CB A7 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：231
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：244
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""走法生成测试"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E8 B5 B0 E6 B3 95 E7 94 9F E6 88 90 E6 B5 8B E8 AF 95 
+GBK 转换结果：""�߷����ɲ���"
+GBK 字节序列：22 D7 DF B7 A8 C9 FA B3 C9 B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：265
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红兵有走法"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E7 BA A2 E5 85 B5 E6 9C 89 E8 B5 B0 E6 B3 95 
+GBK 转换结果：""������߷�"
+GBK 字节序列：22 BA EC B1 F8 D3 D0 D7 DF B7 A8 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：265
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：277
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑卒有走法"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E9 BB 91 E5 8D 92 E6 9C 89 E8 B5 B0 E6 B3 95 
+GBK 转换结果：""�������߷�"
+GBK 字节序列：22 BA DA D7 E4 D3 D0 D7 DF B7 A8 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：277
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：285
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""位置价值获取测试"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 E4 BD 8D E7 BD AE E4 BB B7 E5 80 BC E8 8E B7 E5 8F 96 E6 B5 8B E8 AF 95 
+GBK 转换结果：""λ�ü�ֵ��ȡ����"
+GBK 字节序列：22 CE BB D6 C3 BC DB D6 B5 BB F1 C8 A1 B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：289
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红车中心位置价值"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 E7 BA A2 E8 BD A6 E4 B8 AD E5 BF 83 E4 BD 8D E7 BD AE E4 BB B7 E5 80 BC 
+GBK 转换结果：""�쳵����λ�ü�ֵ"
+GBK 字节序列：22 BA EC B3 B5 D6 D0 D0 C4 CE BB D6 C3 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：289
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：293
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑车对称位置价值"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 E9 BB 91 E8 BD A6 E5 AF B9 E7 A7 B0 E4 BD 8D E7 BD AE E4 BB B7 E5 80 BC 
+GBK 转换结果：""�ڳ��Գ�λ�ü�ֵ"
+GBK 字节序列：22 BA DA B3 B5 B6 D4 B3 C6 CE BB D6 C3 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：293
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：297
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红兵未过河位置价值"
+字符串长度 (tok.val): 28 字节
+UTF-8 字节序列：22 E7 BA A2 E5 85 B5 E6 9C AA E8 BF 87 E6 B2 B3 E4 BD 8D E7 BD AE E4 BB B7 E5 80 BC 
+GBK 转换结果：""���δ����λ�ü�ֵ"
+GBK 字节序列：22 BA EC B1 F8 CE B4 B9 FD BA D3 CE BB D6 C3 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：301
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红兵过河位置价值>0"
+字符串长度 (tok.val): 27 字节
+UTF-8 字节序列：22 E7 BA A2 E5 85 B5 E8 BF 87 E6 B2 B3 E4 BD 8D E7 BD AE E4 BB B7 E5 80 BC 3E 30 
+GBK 转换结果：""�������λ�ü�ֵ>0"
+GBK 字节序列：22 BA EC B1 F8 B9 FD BA D3 CE BB D6 C3 BC DB D6 B5 3E 30 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：301
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：305
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""红帅九宫中心价值"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 E7 BA A2 E5 B8 85 E4 B9 9D E5 AE AB E4 B8 AD E5 BF 83 E4 BB B7 E5 80 BC 
+GBK 转换结果：""��˧�Ź����ļ�ֵ"
+GBK 字节序列：22 BA EC CB A7 BE C5 B9 AC D6 D0 D0 C4 BC DB D6 B5 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：313
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""长将检测测试"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E9 95 BF E5 B0 86 E6 A3 80 E6 B5 8B E6 B5 8B E8 AF 95 
+GBK 转换结果：""����������"
+GBK 字节序列：22 B3 A4 BD AB BC EC B2 E2 B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：324
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""空棋盘哈希"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E7 A9 BA E6 A3 8B E7 9B 98 E5 93 88 E5 B8 8C 
+GBK 转换结果：""�����̹�ϣ"
+GBK 字节序列：22 BF D5 C6 E5 C5 CC B9 FE CF A3 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：329
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""有棋子哈希变化"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E6 9C 89 E6 A3 8B E5 AD 90 E5 93 88 E5 B8 8C E5 8F 98 E5 8C 96 
+GBK 转换结果：""�����ӹ�ϣ�仯"
+GBK 字节序列：22 D3 D0 C6 E5 D7 D3 B9 FE CF A3 B1 E4 BB AF 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：329
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：336
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""历史记录重置"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E5 8E 86 E5 8F B2 E8 AE B0 E5 BD 95 E9 87 8D E7 BD AE 
+GBK 转换结果：""��ʷ��¼����"
+GBK 字节序列：22 C0 FA CA B7 BC C7 C2 BC D6 D8 D6 C3 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：340
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""记录局面后count=1"
+字符串长度 (tok.val): 23 字节
+UTF-8 字节序列：22 E8 AE B0 E5 BD 95 E5 B1 80 E9 9D A2 E5 90 8E 63 6F 75 6E 74 3D 31 
+GBK 转换结果：""��¼�����count=1"
+GBK 字节序列：22 BC C7 C2 BC BE D6 C3 E6 BA F3 63 6F 75 6E 74 3D 31 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：343
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""记录局面后count=2"
+字符串长度 (tok.val): 23 字节
+UTF-8 字节序列：22 E8 AE B0 E5 BD 95 E5 B1 80 E9 9D A2 E5 90 8E 63 6F 75 6E 74 3D 32 
+GBK 转换结果：""��¼�����count=2"
+GBK 字节序列：22 BC C7 C2 BC BE D6 C3 E6 BA F3 63 6F 75 6E 74 3D 32 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：354
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""黑车将军红帅"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E9 BB 91 E8 BD A6 E5 B0 86 E5 86 9B E7 BA A2 E5 B8 85 
+GBK 转换结果：""�ڳ�������˧"
+GBK 字节序列：22 BA DA B3 B5 BD AB BE FC BA EC CB A7 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：354
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：357
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""非长将(少于3次)"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E9 9D 9E E9 95 BF E5 B0 86 28 E5 B0 91 E4 BA 8E 33 E6 AC A1 29 
+GBK 转换结果：""�ǳ���(����3��)"
+GBK 字节序列：22 B7 C7 B3 A4 BD AB 28 C9 D9 D3 DA 33 B4 CE 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：357
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：369
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""搜索功能测试"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E6 90 9C E7 B4 A2 E5 8A 9F E8 83 BD E6 B5 8B E8 AF 95 
+GBK 转换结果：""�������ܲ���"
+GBK 字节序列：22 CB D1 CB F7 B9 A6 C4 DC B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：375
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""走法计数初始化"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E8 B5 B0 E6 B3 95 E8 AE A1 E6 95 B0 E5 88 9D E5 A7 8B E5 8C 96 
+GBK 转换结果：""�߷�������ʼ��"
+GBK 字节序列：22 D7 DF B7 A8 BC C6 CA FD B3 F5 CA BC BB AF 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：383
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""可信度加权测试"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E5 8F AF E4 BF A1 E5 BA A6 E5 8A A0 E6 9D 83 E6 B5 8B E8 AF 95 
+GBK 转换结果：""���Ŷȼ�Ȩ����"
+GBK 字节序列：22 BF C9 D0 C5 B6 C8 BC D3 C8 A8 B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：387
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""重置后分数数量"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E9 87 8D E7 BD AE E5 90 8E E5 88 86 E6 95 B0 E6 95 B0 E9 87 8F 
+GBK 转换结果：""���ú��������"
+GBK 字节序列：22 D6 D8 D6 C3 BA F3 B7 D6 CA FD CA FD C1 BF 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：388
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""重置后最佳分数"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E9 87 8D E7 BD AE E5 90 8E E6 9C 80 E4 BD B3 E5 88 86 E6 95 B0 
+GBK 转换结果：""���ú���ѷ���"
+GBK 字节序列：22 D6 D8 D6 C3 BA F3 D7 EE BC D1 B7 D6 CA FD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：392
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""记录深度1分数"
+字符串长度 (tok.val): 20 字节
+UTF-8 字节序列：22 E8 AE B0 E5 BD 95 E6 B7 B1 E5 BA A6 31 E5 88 86 E6 95 B0 
+GBK 转换结果：""��¼���1����"
+GBK 字节序列：22 BC C7 C2 BC C9 EE B6 C8 31 B7 D6 CA FD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：393
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""记录后计数"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E8 AE B0 E5 BD 95 E5 90 8E E8 AE A1 E6 95 B0 
+GBK 转换结果：""��¼�����"
+GBK 字节序列：22 BC C7 C2 BC BA F3 BC C6 CA FD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：396
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""记录深度2分数"
+字符串长度 (tok.val): 20 字节
+UTF-8 字节序列：22 E8 AE B0 E5 BD 95 E6 B7 B1 E5 BA A6 32 E5 88 86 E6 95 B0 
+GBK 转换结果：""��¼���2����"
+GBK 字节序列：22 BC C7 C2 BC C9 EE B6 C8 32 B7 D6 CA FD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：397
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""记录后计数"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E8 AE B0 E5 BD 95 E5 90 8E E8 AE A1 E6 95 B0 
+GBK 转换结果：""��¼�����"
+GBK 字节序列：22 BC C7 C2 BC BA F3 BC C6 CA FD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：400
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""记录深度3分数"
+字符串长度 (tok.val): 20 字节
+UTF-8 字节序列：22 E8 AE B0 E5 BD 95 E6 B7 B1 E5 BA A6 33 E5 88 86 E6 95 B0 
+GBK 转换结果：""��¼���3����"
+GBK 字节序列：22 BC C7 C2 BC C9 EE B6 C8 33 B7 D6 CA FD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：404
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""分数稳定可信度高"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 E5 88 86 E6 95 B0 E7 A8 B3 E5 AE 9A E5 8F AF E4 BF A1 E5 BA A6 E9 AB 98 
+GBK 转换结果：""�����ȶ����Ŷȸ�"
+GBK 字节序列：22 B7 D6 CA FD CE C8 B6 A8 BF C9 D0 C5 B6 C8 B8 DF 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：404
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：412
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""分数波动可信度低"
+字符串长度 (tok.val): 25 字节
+UTF-8 字节序列：22 E5 88 86 E6 95 B0 E6 B3 A2 E5 8A A8 E5 8F AF E4 BF A1 E5 BA A6 E4 BD 8E 
+GBK 转换结果：""�����������Ŷȵ�"
+GBK 字节序列：22 B7 D6 CA FD B2 A8 B6 AF BF C9 D0 C5 B6 C8 B5 CD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：412
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：417
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""深度不足可信度0"
+字符串长度 (tok.val): 23 字节
+UTF-8 字节序列：22 E6 B7 B1 E5 BA A6 E4 B8 8D E8 B6 B3 E5 8F AF E4 BF A1 E5 BA A6 30 
+GBK 转换结果：""��Ȳ�����Ŷ�0"
+GBK 字节序列：22 C9 EE B6 C8 B2 BB D7 E3 BF C9 D0 C5 B6 C8 30 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：424
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""稳定局面不提前终止(深度3)"
+字符串长度 (tok.val): 37 字节
+UTF-8 字节序列：22 E7 A8 B3 E5 AE 9A E5 B1 80 E9 9D A2 E4 B8 8D E6 8F 90 E5 89 8D E7 BB 88 E6 AD A2 28 E6 B7 B1 E5 BA A6 33 29 
+GBK 转换结果：""�ȶ����治��ǰ��ֹ(���3)"
+GBK 字节序列：22 CE C8 B6 A8 BE D6 C3 E6 B2 BB CC E1 C7 B0 D6 D5 D6 B9 28 C9 EE B6 C8 33 29 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：424
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：499
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""冒烟测试"
+字符串长度 (tok.val): 13 字节
+UTF-8 字节序列：22 E5 86 92 E7 83 9F E6 B5 8B E8 AF 95 
+GBK 转换结果：""ð�̲���"
+GBK 字节序列：22 C3 B0 D1 CC B2 E2 CA D4 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：502
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""棋子价值表存在"
+字符串长度 (tok.val): 22 字节
+UTF-8 字节序列：22 E6 A3 8B E5 AD 90 E4 BB B7 E5 80 BC E8 A1 A8 E5 AD 98 E5 9C A8 
+GBK 转换结果：""���Ӽ�ֵ������"
+GBK 字节序列：22 C6 E5 D7 D3 BC DB D6 B5 B1 ED B4 E6 D4 DA 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：503
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""位置表存在"
+字符串长度 (tok.val): 16 字节
+UTF-8 字节序列：22 E4 BD 8D E7 BD AE E8 A1 A8 E5 AD 98 E5 9C A8 
+GBK 转换结果：""λ�ñ�����"
+GBK 字节序列：22 CE BB D6 C3 B1 ED B4 E6 D4 DA 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：503
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): """
+字符串长度 (tok.val): 1 字节
+UTF-8 字节序列：22 
+GBK 转换结果："""
+GBK 字节序列：22 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/test_unit.c, 行号：504
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""棋子类型函数"
+字符串长度 (tok.val): 19 字节
+UTF-8 字节序列：22 E6 A3 8B E5 AD 90 E7 B1 BB E5 9E 8B E5 87 BD E6 95 B0 
+GBK 转换结果：""�������ͺ���"
+GBK 字节序列：22 C6 E5 D7 D3 C0 E0 D0 CD BA AF CA FD 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3199
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/debug_cmdline.log"
+字符串长度 (tok.val): 28 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 64 65 62 75 67 5F 63 6D 64 6C 69 6E 65 2E 6C 6F 67 
+GBK 转换结果：""/LavaData/debug_cmdline.log"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 64 65 62 75 67 5F 63 6D 64 6C 69 6E 65 2E 6C 6F 67 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3199
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""w"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 77 
+GBK 转换结果：""w"
+GBK 字节序列：22 77 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3201
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""CMDLINE: "
+字符串长度 (tok.val): 10 字节
+UTF-8 字节序列：22 43 4D 44 4C 49 4E 45 3A 20 
+GBK 转换结果：""CMDLINE: "
+GBK 字节序列：22 43 4D 44 4C 49 4E 45 3A 20 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3203
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""
+"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 0A 
+GBK 转换结果：""
+"
+GBK 字节序列：22 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3242
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/debug_cmdline.log"
+字符串长度 (tok.val): 28 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 64 65 62 75 67 5F 63 6D 64 6C 69 6E 65 2E 6C 6F 67 
+GBK 转换结果：""/LavaData/debug_cmdline.log"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 64 65 62 75 67 5F 63 6D 64 6C 69 6E 65 2E 6C 6F 67 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3242
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""a"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 61 
+GBK 转换结果：""a"
+GBK 字节序列：22 61 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3244
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""FUNC_NAME: "
+字符串长度 (tok.val): 12 字节
+UTF-8 字节序列：22 46 55 4E 43 5F 4E 41 4D 45 3A 20 
+GBK 转换结果：""FUNC_NAME: "
+GBK 字节序列：22 46 55 4E 43 5F 4E 41 4D 45 3A 20 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3246
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""
+"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 0A 
+GBK 转换结果：""
+"
+GBK 字节序列：22 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3251
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""test_"
+字符串长度 (tok.val): 6 字节
+UTF-8 字节序列：22 74 65 73 74 5F 
+GBK 转换结果：""test_"
+GBK 字节序列：22 74 65 73 74 5F 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3256
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""test_unit1"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 74 65 73 74 5F 75 6E 69 74 31 
+GBK 转换结果：""test_unit1"
+GBK 字节序列：22 74 65 73 74 5F 75 6E 69 74 31 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3258
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""test_unit2"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 74 65 73 74 5F 75 6E 69 74 32 
+GBK 转换结果：""test_unit2"
+GBK 字节序列：22 74 65 73 74 5F 75 6E 69 74 32 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3260
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""test_unit3"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 74 65 73 74 5F 75 6E 69 74 33 
+GBK 转换结果：""test_unit3"
+GBK 字节序列：22 74 65 73 74 5F 75 6E 69 74 33 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3262
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""test_unit4"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 74 65 73 74 5F 75 6E 69 74 34 
+GBK 转换结果：""test_unit4"
+GBK 字节序列：22 74 65 73 74 5F 75 6E 69 74 34 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3264
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""test_unit_all"
+字符串长度 (tok.val): 14 字节
+UTF-8 字节序列：22 74 65 73 74 5F 75 6E 69 74 5F 61 6C 6C 
+GBK 转换结果：""test_unit_all"
+GBK 字节序列：22 74 65 73 74 5F 75 6E 69 74 5F 61 6C 6C 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3266
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""test_smoke"
+字符串长度 (tok.val): 11 字节
+UTF-8 字节序列：22 74 65 73 74 5F 73 6D 6F 6B 65 
+GBK 转换结果：""test_smoke"
+GBK 字节序列：22 74 65 73 74 5F 73 6D 6F 6B 65 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3270
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/test_result.log"
+字符串长度 (tok.val): 26 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 74 65 73 74 5F 72 65 73 75 6C 74 2E 6C 6F 67 
+GBK 转换结果：""/LavaData/test_result.log"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 74 65 73 74 5F 72 65 73 75 6C 74 2E 6C 6F 67 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3270
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""w+"
+字符串长度 (tok.val): 3 字节
+UTF-8 字节序列：22 77 2B 
+GBK 转换结果：""w+"
+GBK 字节序列：22 77 2B 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3272
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""Unknown test function: "
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 55 6E 6B 6E 6F 77 6E 20 74 65 73 74 20 66 75 6E 63 74 69 6F 6E 3A 20 
+GBK 转换结果：""Unknown test function: "
+GBK 字节序列：22 55 6E 6B 6E 6F 77 6E 20 74 65 73 74 20 66 75 6E 63 74 69 6F 6E 3A 20 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3274
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""
+"
+字符串长度 (tok.val): 2 字节
+UTF-8 字节序列：22 0A 
+GBK 转换结果：""
+"
+GBK 字节序列：22 0A 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3283
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""/LavaData/chess_log.txt"
+字符串长度 (tok.val): 24 字节
+UTF-8 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+GBK 转换结果：""/LavaData/chess_log.txt"
+GBK 字节序列：22 2F 4C 61 76 61 44 61 74 61 2F 63 68 65 73 73 5F 6C 6F 67 2E 74 78 74 
+====================================
+
+
+========== 编码转换调试信息 ==========
+文件：/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c, 行号：3283
+source_encoding: 1 (1=UTF-8 转 GBK)
+原始字符串 (tok.name): ""w+"
+字符串长度 (tok.val): 3 字节
+UTF-8 字节序列：22 77 2B 
+GBK 转换结果：""w+"
+GBK 字节序列：22 77 2B 
+====================================
+
+PASS OK!

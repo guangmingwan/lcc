@@ -45,15 +45,17 @@ lvm2:
 	$(MAKE) -C lavaVM
 
 # 调试版本
-debug: $(TARGET_DEBUG)
-	@echo "Debug build complete: $(TARGET_DEBUG)"
+debug: lc_debug
+	@echo "Debug build complete: lc_debug"
+
+# lc_debug - 直接用 -g 编译调试版本 (不经过中间目标文件)
+lc_debug: $(SRCS) $(HEADERS)
+	$(CC) $(DEBUG_CFLAGS) $(LDFLAGS) -o $@ $(SRCS) -lm
+	@echo "Build complete: $@"
 
 # 链接目标文件
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
-
-$(TARGET_DEBUG): $(OBJS_DEBUG)
-	$(CC) $(DEBUG_CFLAGS) $(LDFLAGS) -o $@ $^
 
 # 编译源文件
 %.o: %.c $(HEADERS)
