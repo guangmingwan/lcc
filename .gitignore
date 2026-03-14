@@ -35,3 +35,6 @@ bin/
 # Debug files
 *.log
 log.txt
+
+# LAV files
+*.lav

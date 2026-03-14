@@ -3,7 +3,6 @@
 /* 字符串函数测试 */
 char s1[] = "Hello";
 char s2[] = "World";
-#include "a.h";
 void main()
 {
     char buf[50];
