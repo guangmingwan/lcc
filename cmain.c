@@ -890,6 +890,12 @@ void code()
 				break;
 			case EXTERN:
 				break;
+			case TYPEDEF:
+				keytypedef();
+				break;
+			case ENUM:
+				keyenum();
+				break;
 			default:
 				serror(7, tok.line);
 			}

@@ -478,6 +478,14 @@ static int read_token(int i)
 				toks[i].line = line;
 				break;
 			}
+			if (rcp[0] == 'n' && rcp[1] == 'u' && rcp[2] == 'm' && !(map[rcp[3]] & (DIGIT | LETTER)))
+			{
+				rcp += 3;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = ENUM;
+				toks[i].line = line;
+				break;
+			}
 			goto id;
 		case 'f':
 			if (rcp[0] == 'o' &&
@@ -589,6 +597,16 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+		case 't':
+			if (rcp[0] == 'y' && rcp[1] == 'p' && rcp[2] == 'e' && rcp[3] == 'd' && rcp[4] == 'e' && rcp[5] == 'f' && !(map[rcp[6]] & (DIGIT | LETTER)))
+			{
+				rcp += 6;
+				toks[i].type = KEYWORD;
+				toks[i].name[0] = TYPEDEF;
+				toks[i].line = line;
+				break;
+			}
+			goto id;
 		case 'v':
 			if (rcp[0] == 'o' &&
 				rcp[1] == 'i' &&
@@ -689,7 +707,6 @@ static int read_token(int i)
 		case 'o':
 		case 'p': // debug:已加入P_INT和P_LONG
 		case 'q':
-		case 't':
 		case 'u':
 		case 'x':
 		case 'y':
@@ -1220,6 +1237,37 @@ xxx:
 		if (con_token())
 		{ // 处理预定义的常量
 			memcpy(&toks[cur_tok], &tok, sizeof(TOKEN));
+		}
+		else
+		{
+			// 检查是否是 typedef 定义的类型名
+			extern int find_dtype(char *name);
+			int dtype_idx = find_dtype((char *)tok.name);
+			if (dtype_idx != -1)
+			{
+				extern struct stype dtype[];
+				tok.type = TYPE;
+				// 将 typedef 类型信息编码到 name 中
+				// name[0] 存储一个特殊标记表示这是 typedef 类型
+				// name[1] 存储 dtype 索引
+				tok.name[0] = 0xFF; // 特殊标记
+				tok.name[1] = dtype_idx;
+				memcpy(&toks[cur_tok], &tok, sizeof(TOKEN));
+			}
+			else
+			{
+				// 检查是否是 enum 常量
+				extern int find_enum_const(char *name);
+				extern struct senum_const enum_const[];
+				int enum_idx = find_enum_const((char *)tok.name);
+				if (enum_idx != -1)
+				{
+					tok.type = ICON;
+					tok.val = enum_const[enum_idx].value;
+					tok.name[1] = 0;  // 清除，避免被误认为浮点数
+					memcpy(&toks[cur_tok], &tok, sizeof(TOKEN));
+				}
+			}
 		}
 	}
 	cur_tok++;

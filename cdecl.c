@@ -12,6 +12,10 @@ VAR xvar[256 * 8];		// 局部标号
 VAR xlabel[256 * 8];	// 尚未确定的标号
 BACKBLANK bblank[1024]; // 尚未确定的函数地址
 struct sstruct dstruct[50];
+struct stype dtype[100];
+int cur_dtype = 0;
+struct senum_const enum_const[500];
+int cur_enum_const = 0;
 
 int declvar(int flag);
 
@@ -54,6 +58,24 @@ int find_struct(char *name)
 	int i;
 	for (i = 0; i < cur_struct; i++)
 		if (strcmp(dstruct[i].name, name) == 0)
+			return i;
+	return -1;
+}
+
+int find_dtype(char *name)
+{
+	int i;
+	for (i = 0; i < cur_dtype; i++)
+		if (strcmp(dtype[i].name, name) == 0)
+			return i;
+	return -1;
+}
+
+int find_enum_const(char *name)
+{
+	int i;
+	for (i = 0; i < cur_enum_const; i++)
+		if (strcmp(enum_const[i].name, name) == 0)
 			return i;
 	return -1;
 }
@@ -470,6 +492,7 @@ void decvar()
 	int type0, bytes0;
 	char *pcode, *rec_opcode;
 	int op, rec_op;
+	int dtype_idx = -1; // typedef 类型索引
 	preset_length = -1;
 	if (golbal_var_op == 0)
 	{
@@ -489,43 +512,64 @@ void decvar()
 			serror(7, tok.line);
 	}
 
-	switch (tt = tok.name[0])
+	// 检查是否是 typedef 定义的类型
+	if ((unsigned char)tok.name[0] == 0xFF && tok.type == TYPE)
 	{
-	case XCHAR:
-		bytes = 1;
-		type = VCHAR;
-		break;
-	case XINT:
-		bytes = 2;
-		type = VINT;
-		break;
-	case XLONG:
-		bytes = 4;
-		type = VLONG;
-		break;
-	case XFLOAT:
-		bytes = 4;
-		type = VFLOAT;
-		break;
-	case P_CHAR:
-		tt2 = VCHAR; // debug:
-		bytes = 4;
-		type = VLONG;
-		break;
-	case P_INT:
-		tt2 = VINT; // debug:
-		bytes = 4;
-		type = VLONG;
-		break;
-	case P_LONG:
-		tt2 = VLONG; // debug:
-		bytes = 4;
-		type = VLONG;
-		break;
-	case XVOID:
-		bytes = 4;
-		type = VLONG;
-		break;
+		dtype_idx = (unsigned char)tok.name[1];
+		tt = dtype[dtype_idx].base_type;
+		type = dtype[dtype_idx].type;
+		bytes = dtype[dtype_idx].bytes;
+		tt2 = 0;
+		tt3 = 0;
+
+		// 如果有指针级别
+		if (dtype[dtype_idx].ptr_level > 0)
+		{
+			tt3 = type; // 保存基础类型
+			type = VLONG;
+			bytes = 4;
+		}
+	}
+	else
+	{
+		switch (tt = tok.name[0])
+		{
+		case XCHAR:
+			bytes = 1;
+			type = VCHAR;
+			break;
+		case XINT:
+			bytes = 2;
+			type = VINT;
+			break;
+		case XLONG:
+			bytes = 4;
+			type = VLONG;
+			break;
+		case XFLOAT:
+			bytes = 4;
+			type = VFLOAT;
+			break;
+		case P_CHAR:
+			tt2 = VCHAR; // debug:
+			bytes = 4;
+			type = VLONG;
+			break;
+		case P_INT:
+			tt2 = VINT; // debug:
+			bytes = 4;
+			type = VLONG;
+			break;
+		case P_LONG:
+			tt2 = VLONG; // debug:
+			bytes = 4;
+			type = VLONG;
+			break;
+		case XVOID:
+			bytes = 4;
+			type = VLONG;
+			break;
+		}
 	}
 	type0 = type;
 	bytes0 = bytes;
@@ -955,6 +999,7 @@ int declvar(int flag)
 	int tt3;
 	int type0, bytes0;
 	int is_array;
+	int dtype_idx = -1; // typedef 类型索引
 
 	if (flag == 0 && tok.name[0] == STATIC)
 	{
@@ -965,45 +1010,75 @@ int declvar(int flag)
 		return 0;
 	}
 
-	switch (tt = tok.name[0])
+	// 检查是否是 typedef 定义的类型
+	if ((unsigned char)tok.name[0] == 0xFF && tok.type == TYPE)
 	{
-	case XCHAR:
-		bytes = 1;
-		type = LVCHAR;
-		break;
-	case XINT:
-		bytes = 2;
-		type = LVINT;
-		break;
-	case XLONG:
-		bytes = 4;
-		type = LVLONG;
-		break;
-	case XFLOAT:
-		bytes = 4;
-		type = LVFLOAT;
-		break;
-	case P_CHAR:	  // addr相当于P_CHAR
-		tt2 = LVCHAR; // debug:
-		bytes = 4;
-		type = LVLONG;
-		break;
-	case P_INT:		 // 暂不存在, 未来typedef后才有
-		tt2 = LVINT; // debug:
-		bytes = 4;
-		type = LVLONG;
-		break;
-	case P_LONG:	  // 暂不存在, 未来typedef后才有
-		tt2 = LVLONG; // debug:
-		bytes = 4;
-		type = LVLONG;
-		break;
-	case XVOID:
-		bytes = 4;
-		type = LVLONG;
-		break;
-	default:
-		serror(7, tok.line);
+		dtype_idx = (unsigned char)tok.name[1];
+		tt = dtype[dtype_idx].base_type;
+		type = dtype[dtype_idx].type;
+		bytes = dtype[dtype_idx].bytes;
+		tt2 = 0;
+		tt3 = 0;
+
+		// 转换为局部变量类型
+		if (type == VCHAR) type = LVCHAR;
+		else if (type == VINT) type = LVINT;
+		else if (type == VLONG) type = LVLONG;
+		else if (type == VFLOAT) type = LVFLOAT;
+		else if (type & 0x100) {
+			// struct 类型，保持不变
+		}
+
+		// 如果有指针级别
+		if (dtype[dtype_idx].ptr_level > 0)
+		{
+			tt3 = type; // 保存基础类型
+			type = LVLONG;
+			bytes = 4;
+		}
+	}
+	else
+	{
+		switch (tt = tok.name[0])
+		{
+		case XCHAR:
+			bytes = 1;
+			type = LVCHAR;
+			break;
+		case XINT:
+			bytes = 2;
+			type = LVINT;
+			break;
+		case XLONG:
+			bytes = 4;
+			type = LVLONG;
+			break;
+		case XFLOAT:
+			bytes = 4;
+			type = LVFLOAT;
+			break;
+		case P_CHAR:	  // addr相当于P_CHAR
+			tt2 = LVCHAR; // debug:
+			bytes = 4;
+			type = LVLONG;
+			break;
+		case P_INT:		 // 暂不存在, 未来typedef后才有
+			tt2 = LVINT; // debug:
+			bytes = 4;
+			type = LVLONG;
+			break;
+		case P_LONG:	  // 暂不存在, 未来typedef后才有
+			tt2 = LVLONG; // debug:
+			bytes = 4;
+			type = LVLONG;
+			break;
+		case XVOID:
+			bytes = 4;
+			type = LVLONG;
+			break;
+		default:
+			serror(7, tok.line);
+		}
 	}
 	type0 = type;
 	bytes0 = bytes;
@@ -1165,36 +1240,56 @@ void declare()
 	int type, t;
 	int is_star = 0;
 	int tt, tt0, tt2 = 0, tt3, type0;
+	int dtype_idx = -1; // typedef 类型索引
 
-	switch (tt = tok.name[0])
+	// 检查是否是 typedef 定义的类型
+	if ((unsigned char)tok.name[0] == 0xFF && tok.type == TYPE)
 	{
-	case XCHAR:
-		type = VCHAR;
-		break;
-	case XINT:
-		type = VINT;
-		break;
-	case XLONG:
-		type = VLONG;
-		break;
-	case XFLOAT:
-		type = VFLOAT;
-		break;
-	case XVOID:
-		type = 0;
-		break;
-	case P_CHAR:
-		tt2 = VCHAR;
-		type = VLONG;
-		break;
-	case P_INT:
-		tt2 = VINT;
-		type = VLONG;
-		break;
-	case P_LONG:
-		tt2 = VLONG;
-		type = VLONG;
-		break;
+		dtype_idx = (unsigned char)tok.name[1];
+		tt = dtype[dtype_idx].base_type;
+		type = dtype[dtype_idx].type;
+		tt2 = 0;
+		tt3 = 0;
+
+		// 如果有指针级别
+		if (dtype[dtype_idx].ptr_level > 0)
+		{
+			tt3 = type;
+			type = VLONG;
+		}
+	}
+	else
+	{
+		switch (tt = tok.name[0])
+		{
+		case XCHAR:
+			type = VCHAR;
+			break;
+		case XINT:
+			type = VINT;
+			break;
+		case XLONG:
+			type = VLONG;
+			break;
+		case XFLOAT:
+			type = VFLOAT;
+			break;
+		case XVOID:
+			type = 0;
+			break;
+		case P_CHAR:
+			tt2 = VCHAR;
+			type = VLONG;
+			break;
+		case P_INT:
+			tt2 = VINT;
+			type = VLONG;
+			break;
+		case P_LONG:
+			tt2 = VLONG;
+			type = VLONG;
+			break;
+		}
 	}
 	type0 = type;
 	// bytes0 = bytes;
@@ -1296,6 +1391,7 @@ void sdefine()
 	int s_offset, bytes, cur_member, type, num, t;
 	char ff;
 	int tt;
+	int dtype_idx;
 
 	if (in_func)
 		serror(50, tok.line);
@@ -1314,47 +1410,66 @@ void sdefine()
 		int tt2 = 0;
 		if (tok.type == TYPE || tok.name[0] == STRUCT)
 		{
-			switch (tt = tok.name[0])
+			// 检查是否是 typedef 定义的类型
+			if ((unsigned char)tok.name[0] == 0xFF && tok.type == TYPE)
 			{
-			case XCHAR:
-				type = VCHAR;
-				bytes = 1;
-				break;
-			case XINT:
-				type = VINT;
-				bytes = 2;
-				break;
-			case XLONG:
-				type = VLONG;
-				bytes = 4;
-				break;
-			case XFLOAT:
-				type = VFLOAT;
-				bytes = 4;
-				break;
-			case P_CHAR:
-				tt2 = VCHAR;
-				type = VLONG;
-				bytes = 4;
-				break;
-			case P_INT:
-				tt2 = VINT;
-				type = VLONG; // VLONG;
-				bytes = 4;
-				break;
-			case P_LONG:
-				tt2 = VLONG;
-				type = VLONG;
-				bytes = 4;
-				break;
-			case STRUCT:
-				get_token();
-				t = find_struct((char *)tok.name);
-				if (t == -1)
-					serror(53, tok.line);
-				type = t | 0x100;
-				bytes = dstruct[t].bytes;
-				break;
+				dtype_idx = (unsigned char)tok.name[1];
+				tt = dtype[dtype_idx].base_type;
+				type = dtype[dtype_idx].type;
+				bytes = dtype[dtype_idx].bytes;
+
+				// 如果有指针级别
+				if (dtype[dtype_idx].ptr_level > 0)
+				{
+					tt2 = type;
+					type = VLONG;
+					bytes = 4;
+				}
+			}
+			else
+			{
+				switch (tt = tok.name[0])
+				{
+				case XCHAR:
+					type = VCHAR;
+					bytes = 1;
+					break;
+				case XINT:
+					type = VINT;
+					bytes = 2;
+					break;
+				case XLONG:
+					type = VLONG;
+					bytes = 4;
+					break;
+				case XFLOAT:
+					type = VFLOAT;
+					bytes = 4;
+					break;
+				case P_CHAR:
+					tt2 = VCHAR;
+					type = VLONG;
+					bytes = 4;
+					break;
+				case P_INT:
+					tt2 = VINT;
+					type = VLONG; // VLONG;
+					bytes = 4;
+					break;
+				case P_LONG:
+					tt2 = VLONG;
+					type = VLONG;
+					bytes = 4;
+					break;
+				case STRUCT:
+					get_token();
+					t = find_struct((char *)tok.name);
+					if (t == -1)
+						serror(53, tok.line);
+					type = t | 0x100;
+					bytes = dstruct[t].bytes;
+					break;
+				}
 			}
 			do
 			{
@@ -1581,8 +1696,460 @@ int keystruct(int flag)
 			put_token();
 			eval();
 		}
-	} while (tok.name[0] == ',');
-	if (tok.name[0] != ';')
-		serror(12, tok.line);
-	return type;
-}
+		} while (tok.name[0] == ',');
+		if (tok.name[0] != ';')
+			serror(12, tok.line);
+		return type;
+	}
+	
+	// 处理 enum 定义
+	void keyenum()
+	{
+		int enum_value = 0;
+		int have_name = 0;
+		char enum_name[32] = {0};
+	
+		get_token();
+	
+		// 检查是否有 enum 名称
+		if (tok.type == ID)
+		{
+			strcpy(enum_name, (char *)tok.name);
+			have_name = 1;
+			get_token();
+		}
+	
+		// 必须有 { 开始枚举列表
+		if (tok.name[0] != '{')
+		{
+			serror(7, tok.line);
+		}
+	
+		get_token();
+	
+		// 解析枚举成员
+		while (tok.name[0] != '}')
+		{
+			if (tok.type != ID)
+				serror(7, tok.line);
+	
+			// 检查是否重复定义
+			if (find_enum_const((char *)tok.name) != -1)
+				serror(16, tok.line);
+	
+			// 存储枚举常量名称
+			strcpy(enum_const[cur_enum_const].name, (char *)tok.name);
+	
+			get_token();
+	
+			// 检查是否有显式赋值
+			if (tok.name[0] == '=')
+			{
+				char ff;
+				extern int in_pre;
+				int saved_in_pre = in_pre;
+				in_pre = 1;  // 使用 get_tokenx 而不是 get_token
+				// coneval 会读取表达式
+				enum_value = coneval(&ff);
+				in_pre = saved_in_pre;
+				if (ff)
+					serror(62, tok.line);
+				// coneval 后需要重新读取当前 token
+				get_token();
+			}
+	
+			// 存储枚举值
+			enum_const[cur_enum_const].value = enum_value;
+			cur_enum_const++;
+	
+			// 递增下一个枚举值
+			enum_value++;
+	
+			// 检查逗号或结束
+			if (tok.name[0] == ',')
+			{
+				get_token();
+			}
+			else if (tok.name[0] != '}')
+			{
+				serror(7, tok.line);
+			}
+		}
+	
+		get_token();
+	
+		// 检查分号
+		if (tok.name[0] != ';')
+			serror(12, tok.line);
+	}
+	
+	// 处理 typedef 定义
+	void keytypedef()
+	{
+		int base_type = 0;
+		int ptr_level = 0;
+		int struct_idx = -1;
+		int type = 0;
+		int bytes = 0;
+		int tt = 0;
+		int parsed_enum_def = 0;  // 标记是否解析了 enum 定义
+	
+		get_token();
+	
+		// 解析基础类型
+		if (tok.type == TYPE)
+		{
+			// 检查是否是 typedef 定义的类型（特殊标记 0xFF）
+			if ((unsigned char)tok.name[0] == 0xFF)
+			{
+				int idx = (unsigned char)tok.name[1];
+				base_type = dtype[idx].base_type;
+				ptr_level = dtype[idx].ptr_level;
+				struct_idx = dtype[idx].struct_idx;
+				type = dtype[idx].type;
+				bytes = dtype[idx].bytes;
+			}
+			else
+			{
+				tt = tok.name[0];
+				switch (tt)
+				{
+				case XCHAR:
+					base_type = XCHAR;
+					type = VCHAR;
+					bytes = 1;
+					break;
+				case XINT:
+					base_type = XINT;
+					type = VINT;
+					bytes = 2;
+					break;
+				case XLONG:
+					base_type = XLONG;
+					type = VLONG;
+					bytes = 4;
+					break;
+				case XFLOAT:
+					base_type = XFLOAT;
+					type = VFLOAT;
+					bytes = 4;
+					break;
+				case XVOID:
+					base_type = XVOID;
+					type = VLONG; // void* 作为 long
+					bytes = 4;
+					break;
+				case P_CHAR:
+					base_type = XCHAR;
+					ptr_level = 1;
+					type = VLONG;
+					bytes = 4;
+					break;
+				case P_INT:
+					base_type = XINT;
+					ptr_level = 1;
+					type = VLONG;
+					bytes = 4;
+					break;
+				case P_LONG:
+					base_type = XLONG;
+					ptr_level = 1;
+					type = VLONG;
+					bytes = 4;
+					break;
+				}
+			}
+		}
+		else if (tok.name[0] == STRUCT)
+		{
+			get_token();
+			if (tok.type != ID)
+			{
+				// 匿名 struct 定义: typedef struct { ... } Name;
+				// 需要解析 struct 定义
+				if (tok.name[0] == '{')
+				{
+					int s_offset = 0;
+					int cur_member = 0;
+					
+					parsed_enum_def = 1;  // 标记解析了定义，后面不需要再 get_token
+					
+					// 创建匿名 struct
+					sprintf(dstruct[cur_struct].name, "__anon_struct_%d", cur_struct);
+					dstruct[cur_struct].members = 0;
+					
+					get_token();
+					
+					do
+					{
+						int member_type = 0, member_bytes = 0, member_tt = 0;
+						int tt2 = 0;
+						int is_dtype = 0;  // 标记是否是 typedef 类型
+						
+						if (tok.type == TYPE || tok.name[0] == STRUCT)
+						{
+							// 首先检查是否是 typedef 类型（特殊标记 0xFF）
+							if ((unsigned char)tok.name[0] == 0xFF && tok.type == TYPE)
+							{
+								int idx = (unsigned char)tok.name[1];
+								member_type = dtype[idx].type;
+								member_bytes = dtype[idx].bytes;
+								member_tt = dtype[idx].base_type;
+								is_dtype = 1;
+								if (dtype[idx].ptr_level > 0)
+								{
+									tt2 = member_type;
+									member_type = VLONG;
+									member_bytes = 4;
+								}
+							}
+							else
+							{
+								switch (member_tt = tok.name[0])
+								{
+								case XCHAR:
+									member_type = VCHAR;
+									member_bytes = 1;
+									break;
+								case XINT:
+									member_type = VINT;
+									member_bytes = 2;
+									break;
+								case XLONG:
+									member_type = VLONG;
+									member_bytes = 4;
+									break;
+								case XFLOAT:
+									member_type = VFLOAT;
+									member_bytes = 4;
+									break;
+								case P_CHAR:
+									tt2 = VCHAR;
+									member_type = VLONG;
+									member_bytes = 4;
+									break;
+								case P_INT:
+									tt2 = VINT;
+									member_type = VLONG;
+									member_bytes = 4;
+									break;
+								case P_LONG:
+									tt2 = VLONG;
+									member_type = VLONG;
+									member_bytes = 4;
+									break;
+								case STRUCT:
+									get_token();
+									{
+										int t = find_struct((char *)tok.name);
+										if (t == -1)
+											serror(53, tok.line);
+										member_type = t | 0x100;
+										member_bytes = dstruct[t].bytes;
+									}
+									break;
+								default:
+									serror(7, tok.line);
+								}
+							}
+							
+							do
+							{
+								int num = 1;
+								char ff;
+								
+								get_token();
+								if (tok.type != ID)
+									serror(7, tok.line);
+									
+								if (cur_member >= 32)
+									serror(58, tok.line);
+									
+								strcpy(dstruct[cur_struct].member[cur_member].name, (char *)tok.name);
+								dstruct[cur_struct].member[cur_member].type = member_type;
+								dstruct[cur_struct].member[cur_member].bytes = member_bytes;
+								
+								edit_addr(&s_offset, member_bytes);
+								dstruct[cur_struct].member[cur_member].addr = s_offset;
+								
+								{
+									int t = 0;
+									get_token();
+									while (tok.name[0] == '[')
+									{
+										tok.val = coneval(&ff);
+										if (tok.val < 0)
+											serror(7, tok.line);
+										num *= tok.val;
+										t++;
+										if (t > 8)
+											serror(34, tok.line);
+										dstruct[cur_struct].member[cur_member].param[t] = tok.val;
+										get_token();
+										if (tok.name[0] != ']')
+											serror(7, tok.line);
+										get_token();
+									}
+									dstruct[cur_struct].member[cur_member].param[0] = t;
+								}
+								
+								s_offset += member_bytes * num;
+								dstruct[cur_struct].members = ++cur_member;
+							} while (tok.name[0] == ',');
+							
+							if (tok.name[0] != ';')
+								serror(7, tok.line);
+							get_token();
+						}
+						else
+							serror(7, tok.line);
+					} while (tok.name[0] != '}');
+					
+					edit_addr(&s_offset, 4);
+					dstruct[cur_struct].bytes = s_offset;
+					
+					struct_idx = cur_struct;
+					base_type = STRUCT;
+					type = struct_idx | 0x100;
+					bytes = s_offset;
+					cur_struct++;
+					
+					get_token();  // 读取 } 后面的 token（应该是别名）
+				}
+				else
+					serror(7, tok.line);
+			}
+			else
+			{
+				// 查找或定义 struct
+				struct_idx = find_struct((char *)tok.name);
+				if (struct_idx == -1)
+				{
+					// 如果 struct 未定义，报错
+					serror(53, tok.line);
+				}
+	
+				base_type = STRUCT;
+				type = struct_idx | 0x100;
+				bytes = dstruct[struct_idx].bytes;
+			}
+		}
+		else if (tok.name[0] == ENUM)
+		{
+			// typedef enum { ... } Name; 或 typedef enum Name alias;
+			get_token();
+	
+			// 检查是否有 enum 名称或定义
+			if (tok.type == ID)
+			{
+				get_token();
+			}
+	
+			// 如果有 {，解析 enum 定义
+			if (tok.name[0] == '{')
+			{
+				int enum_value = 0;
+				extern int in_pre;
+				int saved_in_pre = in_pre;
+				
+				parsed_enum_def = 1;  // 标记解析了 enum 定义
+				get_token();
+	
+				while (tok.name[0] != '}')
+				{
+					if (tok.type != ID)
+						serror(7, tok.line);
+	
+					if (find_enum_const((char *)tok.name) != -1)
+						serror(16, tok.line);
+	
+					strcpy(enum_const[cur_enum_const].name, (char *)tok.name);
+	
+					get_token();
+	
+					if (tok.name[0] == '=')
+					{
+						char ff;
+						in_pre = 1;
+						enum_value = coneval(&ff);
+						in_pre = saved_in_pre;
+						if (ff)
+							serror(62, tok.line);
+						get_token();
+					}
+	
+					enum_const[cur_enum_const].value = enum_value;
+					cur_enum_const++;
+					enum_value++;
+	
+					if (tok.name[0] == ',')
+						get_token();
+					else if (tok.name[0] != '}')
+						serror(7, tok.line);
+				}
+				get_token();  // 读取 } 后面的 token（应该是别名）
+			}
+	
+			// enum 类型本质上等同于 int
+			base_type = XINT;
+			type = VINT;
+			bytes = 2;
+			
+			// 如果解析了 enum 定义，当前 tok 已经指向别名，不需要再 get_token
+			// 否则需要继续处理
+			if (!parsed_enum_def)
+			{
+				// typedef enum Name alias; 的情况
+				// 当前 tok 指向 enum 名称，需要继续
+			}
+		}
+		else
+		{
+			serror(7, tok.line);
+		}
+	
+		// 处理指针级别
+		// 对于 enum 定义（有 {}），当前 tok 已经指向别名
+		// 对于其他类型，需要先 get_token
+		if (!parsed_enum_def)
+		{
+			get_token();
+		}
+		while (tok.name[0] == '*')
+		{
+			ptr_level++;
+			get_token();
+		}
+	
+		// 更新类型信息
+		if (ptr_level > 0)
+		{
+			type = VLONG; // 指针类型作为 long 处理
+			bytes = 4;
+		}
+	
+		// 现在应该是别名
+		if (tok.type != ID)
+			serror(7, tok.line);
+	
+		// 检查是否重复定义
+		if (find_dtype((char *)tok.name) != -1)
+			serror(16, tok.line);
+	
+		// 存储 typedef 别名
+		strcpy(dtype[cur_dtype].name, (char *)tok.name);
+		dtype[cur_dtype].base_type = base_type;
+		dtype[cur_dtype].ptr_level = ptr_level;
+		dtype[cur_dtype].struct_idx = struct_idx;
+		dtype[cur_dtype].type = type;
+		dtype[cur_dtype].bytes = bytes;
+		cur_dtype++;
+	
+		get_token();
+	
+		// 检查分号
+		if (tok.name[0] != ';')
+			serror(12, tok.line);
+	}
+	
+	

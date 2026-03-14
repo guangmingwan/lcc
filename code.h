@@ -67,6 +67,8 @@ enum
 	PFUNC,
 	PUSH_ARGS,
 	EXTERN,
+	TYPEDEF,
+	ENUM,
 	// debuf:恢复_TEXT,_GRAPH,_GBUF
 	// TEXT, GRAPH, GBUF,
 	// debug:加入两个新类型 (154,155,156)
@@ -113,6 +115,24 @@ struct sstruct
 	char name[32];
 };
 
+// typedef 类型别名结构
+struct stype
+{
+	char name[32];		// 别名名称
+	int base_type;		// 基础类型 (XCHAR, XINT, XLONG, XFLOAT, XVOID, STRUCT)
+	int ptr_level;		// 指针级别 (0=非指针, 1=一级指针, 2=二级指针)
+	int struct_idx;		// 如果是 struct 类型，存储 struct 索引，否则为 -1
+	int type;			// 完整类型编码 (如 VCHAR, VINT, P_CHAR 等)
+	int bytes;			// 类型大小
+};
+
+// enum 枚举常量结构
+struct senum_const
+{
+	char name[32];		// 枚举常量名称
+	int value;			// 枚举值
+};
+
 struct sbackblank
 {
 	int blank;
@@ -153,6 +173,10 @@ extern VAR xlabel[256 * 8];
 extern BACKBLANK bblank[1024];
 extern SYMBOL TEMP[256];
 extern struct sstruct dstruct[50];
+extern struct stype dtype[100];
+extern int cur_dtype;
+extern struct senum_const enum_const[500];
+extern int cur_enum_const;
 extern int labelnum;
 extern int have_func, in_func;
 extern char all_in_ram;
@@ -193,5 +217,9 @@ extern int find_var(char *name);
 extern int find_xvar(char *name);
 extern int find_member(char *name, int snum);
 extern int find_struct(char *name);
+extern int find_dtype(char *name);
+extern int find_enum_const(char *name);
+extern void keyenum();
+extern void keytypedef();
 extern int sys_func(char *name);
 extern void keyfunc();

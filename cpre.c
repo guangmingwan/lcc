@@ -354,7 +354,19 @@ lv0x:
 	}
 	else if (tok.type == ID)
 	{
-		serror(42, tok.line);
+		// 检查是否是枚举常量
+		int enum_idx = find_enum_const((char *)tok.name);
+		if (enum_idx != -1)
+		{
+			TEMP[total_sym].type = CONLONG;
+			TEMP[total_sym].val = enum_const[enum_idx].value;
+			TEMP[total_sym].name[1] = 0; // 不是浮点数
+			total_sym++;
+		}
+		else
+		{
+			serror(42, tok.line);
+		}
 	}
 	else if (tok.name[0] == '+')
 	{
