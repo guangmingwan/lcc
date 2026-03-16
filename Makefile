@@ -24,6 +24,13 @@ TARGET = lc
 TARGET_DEBUG = lc_debug
 LVM = lvm
 
+# LPP 预处理器
+LPP = lpp
+LPP_DEBUG = lpp_debug
+LPP_SRCS = lpp.c lpp_utils.c lpp_preproc.c
+LPP_OBJS = $(LPP_SRCS:.c=.o)
+LPP_HEADERS = lpp.h lpp_tok.h
+
 # 源文件
 SRCS = cmain.c cpre.c clex.c cexp.c cdecl.c cerror.c platform_posix.c lavaVM/utf8gb.c
 OBJS = $(SRCS:.c=.o)
@@ -37,8 +44,8 @@ GRAPH_SRCS = src/graph_vw.c src/lcd.c src/font.c
 GRAPH_OBJS = $(GRAPH_SRCS:.c=.o)
 
 # 默认目标
-all: $(TARGET) $(LVM) lvm2
-	@echo "Build complete: $(TARGET), $(LVM), lvm2"
+all: $(TARGET) $(LVM) lvm2 $(LPP)
+	@echo "Build complete: $(TARGET), $(LVM), lvm2, $(LPP)"
 
 # 编译 lavaVM 目录中的 lvm2
 lvm2:
@@ -52,6 +59,23 @@ debug: lc_debug
 lc_debug: $(SRCS) $(HEADERS)
 	$(CC) $(DEBUG_CFLAGS) $(LDFLAGS) -o $@ $(SRCS) -lm
 	@echo "Build complete: $@"
+
+# lpp - LavaX 预处理器 (基于 tinycc 预处理器)
+$(LPP): $(LPP_OBJS) $(LPP_HEADERS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(LPP_OBJS)
+	@echo "Build complete: $@"
+
+# lpp_debug - 预处理器调试版本
+$(LPP_DEBUG): $(LPP_SRCS) $(LPP_HEADERS)
+	$(CC) $(DEBUG_CFLAGS) $(LDFLAGS) -o $@ $(LPP_SRCS)
+	@echo "Build complete: $@"
+
+# lpp 目标文件编译
+lpp_%.o: lpp_%.c $(LPP_HEADERS)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+lpp.o: lpp.c $(LPP_HEADERS)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 # 链接目标文件
 $(TARGET): $(OBJS)
@@ -67,22 +91,25 @@ $(TARGET): $(OBJS)
 # 清理
 clean:
 	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET_DEBUG) $(INTERPRETER) $(LVM)
+	rm -f $(LPP_OBJS) $(LPP) $(LPP_DEBUG)
 	$(MAKE) -C lavaVM clean
 	@echo "Clean complete"
 
 # 安装（可选）
-install: $(TARGET) $(LVM)
+install: $(TARGET) $(LVM) $(LPP)
 	install -m 755 $(TARGET) /usr/local/bin/
 	install -m 755 $(LVM) /usr/local/bin/
+	install -m 755 $(LPP) /usr/local/bin/
 	$(MAKE) -C lavaVM install
-	@echo "Installed to /usr/local/bin/$(TARGET), $(LVM), lvm2"
+	@echo "Installed to /usr/local/bin/$(TARGET), $(LVM), lvm2, $(LPP)"
 
 # 卸载
 uninstall:
 	rm -f /usr/local/bin/$(TARGET)
 	rm -f /usr/local/bin/$(LVM)
 	rm -f /usr/local/bin/lvm2
-	@echo "Uninstalled /usr/local/bin/$(TARGET), $(LVM), lvm2"
+	rm -f /usr/local/bin/$(LPP)
+	@echo "Uninstalled /usr/local/bin/$(TARGET), $(LVM), lvm2, $(LPP)"
 
 # 显示帮助
 help:
@@ -91,6 +118,9 @@ help:
 	@echo "Targets:"
 	@echo "  all      - 编译发布版本 (默认)"
 	@echo "  debug    - 编译调试版本"
+	@echo "  lpp      - 编译 LavaX 预处理器"
+	@echo "  lpp_debug- 编译预处理器调试版本"
+	@echo "  test_lpp - 运行 LPP 预处理器单元测试"
 	@echo "  clean    - 清理编译产物"
 	@echo "  install  - 安装到 /usr/local/bin"
 	@echo "  uninstall- 从 /usr/local/bin 卸载"
@@ -195,4 +225,17 @@ test/test_draw_mode: test/test_draw_mode.c src/graph_vw.c src/font.c
 test/test_font: test/test_font.c src/font.c
 	$(CC) $(CFLAGS) -I. -o $@ test/test_font.c src/font.c -lm
 
-.PHONY: all debug clean install uninstall help test interpreter lvm2 run_tests build_tests unit_tests
+# ============== LPP 预处理器测试 ==============
+
+# LPP 测试程序
+TEST_LPP_BIN = test_lpp_bin
+
+# 编译并运行 LPP 测试
+test_lpp: $(LPP) $(TEST_LPP_BIN)
+	@./$(TEST_LPP_BIN)
+
+# 编译 LPP 测试程序
+$(TEST_LPP_BIN): test_lpp.c
+	$(CC) $(CFLAGS) -o $@ test_lpp.c
+
+.PHONY: all debug clean install uninstall help test interpreter lvm2 run_tests build_tests unit_tests lpp lpp_debug test_lpp
