@@ -22,7 +22,7 @@ DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
 # 目标文件
 TARGET = lc
 TARGET_DEBUG = lc_debug
-LVM = lvm
+LVM = lvm1
 
 # LPP 预处理器
 LPP = lpp
@@ -86,18 +86,20 @@ clean:
 	@echo "Clean complete"
 
 # 安装（可选）
-install: $(TARGET) $(LVM)
+install: $(TARGET) $(LVM) lpp
 	install -m 755 $(TARGET) /usr/local/bin/
 	install -m 755 $(LVM) /usr/local/bin/
+	install -m 755 $(LPP) /usr/local/bin/
 	$(MAKE) -C lavaVM install
-	@echo "Installed to /usr/local/bin/$(TARGET), $(LVM), lvm2"
+	@echo "Installed to /usr/local/bin/$(TARGET), $(LVM), lvm2, $(LPP)"
 
 # 卸载
 uninstall:
 	rm -f /usr/local/bin/$(TARGET)
 	rm -f /usr/local/bin/$(LVM)
 	rm -f /usr/local/bin/lvm2
-	@echo "Uninstalled /usr/local/bin/$(TARGET), $(LVM), lvm2"
+	rm -f /usr/local/bin/$(LPP)
+	@echo "Uninstalled /usr/local/bin/$(TARGET), $(LVM), lvm2, $(LPP)"
 
 # 显示帮助
 help:
