@@ -906,6 +906,13 @@ void code()
 	}
 }
 
+char *get_filename(char *path)
+{
+	char *p = path + strlen(path);
+	while (p > path && *p != '\\' && *p != '/')
+		p--;
+	return (*p == '\\' || *p == '/') ? p + 1 : path;
+}
 byte *cmd_line(int argc, char *argv[])
 {
 	FILE *fp;
@@ -997,8 +1004,9 @@ byte *cmd_line(int argc, char *argv[])
 								cpp_cmd,
 								temp_src_name,
 								temp_cpp_name);
-
-						printf("C Preprocessor[%s]: %s ...\n", cpp_cmd, SrcName);
+						// 转换cpp文件为只含文件名的字符串
+						char *cpp_filename = get_filename(cpp_cmd);
+						printf("C Preprocessor[%s]: %s ...\n", cpp_filename, SrcName);
 						error_no = system(cmd);
 						// 检查是否生成了输出文件（cpp 即使有警告也可能生成有效输出）
 						FILE *fcheck = fopen(temp_cpp_name, "r");
