@@ -25,7 +25,6 @@ config*.h
 *_.h
 config*.mak
 config.texi
-conftest*
 c2str
 tags
 TAGS
