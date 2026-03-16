@@ -6,6 +6,7 @@ int debug;
 char SrcName[MAX_PATH];
 char ObjName[MAX_PATH];
 char CppName[MAX_PATH];
+char CppNameNoSpec[MAX_PATH];
 
 char *initvar;
 char *opcode; // 伪代码的缓冲区首地址
@@ -694,7 +695,8 @@ void code()
 				t = find_var((char *)tok.name);
 				if (t == -1)
 				{
-					if (t = sys_func((char *)tok.name))
+					t = sys_func((char *)tok.name);
+					if (t)
 					{
 						if (sysvoid[t - TK_PUTCHAR])
 						{
@@ -915,16 +917,18 @@ char *get_filename(char *path)
 	return (*p == '\\' || *p == '/') ? p + 1 : path;
 }
 // 辅助函数：转换 LavaX 特有指令为注释形式
-static int convert_lava_directives(const char *infile, const char *outfile)
+static int convert_lava_directives(const char *infile, const char *outfile,int debug_verbose)
 {
+	
 	FILE *fin = fopen(infile, "r");
 	FILE *fout = fopen(outfile, "w");
 	if (!fin || !fout) {
+		printf("Error: Failed to open files\n");
 		if (fin) fclose(fin);
 		if (fout) fclose(fout);
 		return -1;
 	}
-	
+	if(debug_verbose) printf("Converting %s to %s ,debug_verbose[%d]\n", get_filename(infile), get_filename(outfile), debug_verbose);
 	char line[1024];
 	const char *directives[] = {"width", "height", "color", "pen", "autoscreen", 
 	                             "watch", "secret", "loadall", "bigram", "encoding", NULL};
@@ -943,7 +947,7 @@ static int convert_lava_directives(const char *infile, const char *outfile)
 				if (strncmp(p, directives[i], len) == 0 && 
 				    (p[len] == ' ' || p[len] == '\t' || p[len] == '\n' || p[len] == '\0')) {
 					// 转换为注释: //LAVA_DIRECTIVE:directive ...
-					fprintf(fout, "//LAVA_DIRECTIVE:%s%s", directives[i], p + len);
+					fprintf(fout, "#pragma LAVA_DIRECTIVE:%s%s", directives[i], p + len);
 					matched = 1;
 					break;
 				}
@@ -958,11 +962,13 @@ static int convert_lava_directives(const char *infile, const char *outfile)
 	
 	fclose(fin);
 	fclose(fout);
+	if(debug_verbose) printf("Conversion completed\n");
+	//exit(0);
 	return 0;
 }
 
 // 辅助函数：恢复 LavaX 指令并转换行号格式
-static int restore_lava_directives(const char *infile, const char *outfile)
+static int restore_lava_directives(const char *infile, const char *outfile, int debug_verbose)
 {
 	FILE *fin = fopen(infile, "r");
 	FILE *fout = fopen(outfile, "w");
@@ -971,17 +977,19 @@ static int restore_lava_directives(const char *infile, const char *outfile)
 		if (fout) fclose(fout);
 		return -1;
 	}
-	
+	if(debug_verbose) printf("Reverting %s to %s ,debug_verbose[%d]\n", get_filename(infile), get_filename(outfile), debug_verbose);
+
 	char line[2048];
 	
 	while (fgets(line, sizeof(line), fin)) {
-		// 恢复 LavaX 指令: //LAVA_DIRECTIVE:xxx -> #xxx
-		if (strncmp(line, "//LAVA_DIRECTIVE:", 17) == 0) {
-			fprintf(fout, "#%s", line + 17);
+		// 恢复 LavaX 指令: #pragma LAVA_DIRECTIVE:xxx -> #xxx
+		#define LAVA_DIRECTIVE "#pragma LAVA_DIRECTIVE:"
+		if (strncmp(line, LAVA_DIRECTIVE, strlen(LAVA_DIRECTIVE)) == 0) {
+			fprintf(fout, "#%s", line + strlen(LAVA_DIRECTIVE));
 		}
-		// 跳过 <built-in> 和 <command-line> 行
+		// 跳过 <built-in> 和 <command line> 行
 		else if (strncmp(line, "# ", 2) == 0 && 
-		         (strstr(line, "<built-in>") || strstr(line, "<command-line>"))) {
+		         (strstr(line, "<built-in>") || strstr(line, "<command line>"))) {
 			continue;
 		}
 		// 转换行号格式: # 123 "file" -> #line 123 "file"
@@ -1070,22 +1078,25 @@ byte *cmd_line(int argc, char *argv[])
 		//
 		name_len = strlen(SrcName);
 		strcpy(CppName, SrcName);
+		strcpy(CppNameNoSpec, SrcName);
 		for (i = name_len - 1; i >= 0; i--)
 		{
 			if (CppName[i] == '.')
 			{
 				strcpy(CppName + i, ".i");
+				strcpy(CppNameNoSpec+i,"_nospec.c");
 				break;
 			}
 			else if (CppName[i] == '\\' || CppName[i] == '/' || CppName[i] == ':' || i == 0)
 			{
 				strcat(CppName, ".i");
+				strcat(CppNameNoSpec, "_nospec.c");
 				break;
 			}
 		}
 		//
 		exe_path[0] = 0;
-		GetModuleFileName(NULL, exe_path, sizeof(exe_path));
+		GetModuleFileName(exe_path, sizeof(exe_path));
 		// Windows 使用 '\'，MSYS/Git Bash 使用 '/'
 		find = strrchr(exe_path, '/');
 		if (!find) find = strrchr(exe_path, '\\');
@@ -1094,6 +1105,11 @@ byte *cmd_line(int argc, char *argv[])
 			*find = 0;
 			// 调用lpp预处理
 			char cpp_cmd[512];
+			char tmp_file[L_tmpnam];//中间临时文件
+			char tmp_name[L_tmpnam];
+			tmpnam(tmp_name);
+			snprintf(tmp_file, sizeof(tmp_file), "%s.c", tmp_name);
+
 			if (debug_verbose) printf("[DEBUG] exe_path after find: %s\n", exe_path);
 			FILE *cpp_check = popen("realpath ./lpp", "r");
 			if (debug_verbose) printf("[DEBUG] popen result: %p\n", (void*)cpp_check);
@@ -1120,15 +1136,11 @@ byte *cmd_line(int argc, char *argv[])
 						// 移动剩余字符
 						memmove(cpp_cmd + 2, cpp_cmd + 2, len - 2);
 					}
-					// 创建临时文件名
-					char temp_src_name[512];
-					char temp_cpp_name[512];
-					sprintf(temp_src_name, "%s.lava_tmp", SrcName);
-					sprintf(temp_cpp_name, "%s.tmp", CppName);
-
+					
+					if (debug_verbose) printf("Remove Spec token  \"%s\" => \"%s\"\n", SrcName, CppNameNoSpec);
 					// 步骤1: 把 LavaX 特有指令转成注释形式，让 lpp 忽略
 					// LavaX 特有指令: #width, #height, #color, #pen, #autoscreen, #watch, #secret, #loadall, #bigram, #encoding
-					int error_no = convert_lava_directives(SrcName, temp_src_name);
+					int error_no = convert_lava_directives(SrcName, CppNameNoSpec,debug_verbose);
 					if (error_no != 0)
 					{
 						printf("Failed to prepare source for cpp, error code: %d\n", error_no);
@@ -1142,22 +1154,22 @@ byte *cmd_line(int argc, char *argv[])
 						// std=c99 支持 // 注释
 						sprintf(cmd,
 								//"%s \"%s\" -std=c99 -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"", //for cpp
-								"%s \"%s\" -nostdinc -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"", // for lpp
+								"%s %s -nostdinc -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"", // for lpp: 选项在输入文件之前
 								cpp_cmd,
-								temp_src_name,
-								temp_cpp_name);
+								CppNameNoSpec,
+								tmp_file);
 						// 转换cpp文件为只含文件名的字符串
 						char *cpp_filename = get_filename(cpp_cmd);
 						printf("C Preprocessor[%s]: %s ...\n", cpp_filename, SrcName);
 						if (debug_verbose) printf("[DEBUG] CMD: %s\n", cmd);
-								error_no = system(cmd);
+						error_no = system(cmd);
 						// 检查是否生成了输出文件（cpp 即使有警告也可能生成有效输出）
-						FILE *fcheck = fopen(temp_cpp_name, "r");
+						FILE *fcheck = fopen(CppName, "r");
 						if (!fcheck && error_no != 0)
 						{
 							printf("Exec Failed, error code: %d\n", error_no);
 							// 保留临时文件便于调试
-							printf("Preprocessor output saved: %s\n", temp_cpp_name);
+							printf("Preprocessor output saved: %s\n", CppName);
 							CppName[0] = 0;
 						}
 						if (fcheck)
@@ -1166,18 +1178,18 @@ byte *cmd_line(int argc, char *argv[])
 						// 步骤3: 后处理 - 恢复 LavaX 指令，转换 lpp 输出格式
 						if (CppName[0])
 						{
-							error_no = restore_lava_directives(temp_cpp_name, CppName);
+							error_no = restore_lava_directives(tmp_file, CppName, debug_verbose);
 							if (error_no != 0)
 							{
 								printf("Sed processing failed, error code: %d\n", error_no);
-								printf("Preprocessor output saved: %s\n", temp_cpp_name);
+								printf("Preprocessor output saved: %s\n", CppName);
 								CppName[0] = 0;
 							}
 							else
 							{
 								// 成功，删除临时文件
-								remove(temp_src_name);
-								remove(temp_cpp_name);
+								remove(CppNameNoSpec);
+								//remove(CppName);
 							}
 						}
 					}
@@ -1187,7 +1199,6 @@ byte *cmd_line(int argc, char *argv[])
 					printf("Warning: GNU/CPP C Preprocessor not found\n");
 					CppName[0] = 0;
 				}
-				pclose(cpp_check);
 			}
 			else
 			{
@@ -1196,6 +1207,7 @@ byte *cmd_line(int argc, char *argv[])
 			}
 		}
 	}
+	
 	//
 	// ===== DEBUG: 文件打开调试 =====
 	if (debug_verbose) {

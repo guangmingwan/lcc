@@ -14,7 +14,13 @@
 # 编译器设置 (可被 Makefile.config 覆盖)
 CC ?= gcc
 CFLAGS ?= -Wall -O2 -D_LINUX
-LDFLAGS ?= -lws2_32
+ifeq ($(OS),Windows_NT)
+    # Windows 平台：添加 ws2_32 库
+    LDFLAGS ?= -lws2_32
+else
+    # Linux / macOS 平台：不添加任何额外链接库
+    LDFLAGS ?=
+endif
 
 # 调试版本
 DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
@@ -180,7 +186,7 @@ $(INTERPRETER): $(INTERPRETER_SRC)
 
 # SDL1 图形版本解释器 (lvm) - 包含新的图形模块
 $(LVM): $(INTERPRETER_SRC) $(GRAPH_SRC)
-	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS) -lws2_32
+	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS) $(LDFLAGS)
 	@echo "Build complete: $(LVM) (SDL1 + 有标准输出版本)"
 
 # 运行 test 目录所有.lav 文件

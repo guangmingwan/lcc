@@ -1,5 +1,7 @@
+#color 3
 void main() { 
-    int x; x = yyy; 
-    printf("x = %d\n", b);
-    int y =0
+    int y =0;
+    int x; x = 1; 
+    printf("x = %d\n", x);
+    
 }
