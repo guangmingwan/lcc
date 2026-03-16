@@ -1096,7 +1096,7 @@ byte *cmd_line(int argc, char *argv[])
 		}
 		//
 		exe_path[0] = 0;
-		GetModuleFileName(exe_path, sizeof(exe_path));
+		GetModuleFileName(exe_path, sizeof(exe_path));  // 使用 platform.h 中的包装函数
 		// Windows 使用 '\'，MSYS/Git Bash 使用 '/'
 		find = strrchr(exe_path, '/');
 		if (!find) find = strrchr(exe_path, '\\');
@@ -1111,15 +1111,32 @@ byte *cmd_line(int argc, char *argv[])
 			snprintf(tmp_file, sizeof(tmp_file), "%s.c", tmp_name);
 
 			if (debug_verbose) printf("[DEBUG] exe_path after find: %s\n", exe_path);
-			FILE *cpp_check = popen("realpath ./lpp", "r");
+			// 检查 lpp 是否存在（跨平台方式）
+			FILE *cpp_check = NULL;
+#ifdef _WIN32
+			// Windows: 直接检查文件是否存在
+			char lpp_path[MAX_PATH];
+			snprintf(lpp_path, sizeof(lpp_path), "%s\\lpp.exe", exe_path);
+			if (GetFileAttributes(lpp_path) != INVALID_FILE_ATTRIBUTES) {
+				strncpy(cpp_cmd, lpp_path, sizeof(cpp_cmd) - 1);
+				cpp_cmd[sizeof(cpp_cmd) - 1] = '\0';
+				cpp_check = (FILE*)1;  // 标记为找到
+			}
+#else
+			// POSIX: 使用 realpath
+			cpp_check = popen("realpath ./lpp", "r");
+#endif
 			if (debug_verbose) printf("[DEBUG] popen result: %p\n", (void*)cpp_check);
-			// FILE *cpp_check = popen("wich cpp", "r");
 			if (cpp_check != NULL)
 			{
+#ifdef _WIN32
+				char *fgets_result = NULL;  // Windows 不需要读取
+#else
 				char *fgets_result = fgets(cpp_cmd, sizeof(cpp_cmd), cpp_check);
 				if (debug_verbose) printf("[DEBUG] fgets result: %p, cpp_cmd: '%s'\n", (void*)fgets_result, fgets_result ? cpp_cmd : "(null)");
 				pclose(cpp_check);
-				if (fgets_result != NULL)
+#endif
+				if (fgets_result != NULL || cpp_check == (FILE*)1)
 				{
 					// 移除换行符
 					size_t len = strlen(cpp_cmd);

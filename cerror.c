@@ -180,10 +180,17 @@ void serror(int error, int line)
 	init_color();
 	// VSCode 终端可点击格式: 文件名:行号:列号: error: 消息
 	// 同时保留颜色输出便于阅读
-	if (line > 0)
-		printf("%s:%d:1: " COLOR_RED "error" COLOR_RESET ": %s\n", getIncName(), line, e[error]);
-	else
-		printf(COLOR_RED "error" COLOR_RESET ": %s\n", e[error]);
+	char error_msg[256];
+	//char* gbk_error = utf8_to_gb_static("出错1"); // Windows 平台将错误消息转换为 GBK 编码，确保在终端正确显示中文
+	if (line > 0) {
+		sprintf(error_msg,"%s:%d:1: %serror%s: %s\n", getIncName(), line, COLOR_RED, COLOR_RESET,  e[error]);
+    	//printf("%s:%d:1: %serror%s: %s\n", getIncName(), line, COLOR_RED, COLOR_RESET, gbk_error);
+		
+	} else {
+		sprintf(error_msg,"%serror%s: %s\n", COLOR_RED, COLOR_RESET, e[error]);
+	}
+	printf(error_msg);
+
 	have_err++;
 	cexit();
 }
@@ -192,10 +199,13 @@ void serrors(int error, int line, char *name)
 {
 	init_color();
 	// VSCode 终端可点击格式
+	char error_msg[256];
 	if (line > 0)
-		printf("%s:%d:1: " COLOR_RED "error" COLOR_RESET ": %s \"%s\"\n", getIncName(), line, e[error], name);
+		sprintf(error_msg,"%s:%d:1: %serror%s: %s \"%s\"\n", getIncName(), line, COLOR_RED, COLOR_RESET, e[error], name);
 	else
-		printf(COLOR_RED "error" COLOR_RESET ": %s \"%s\"\n", e[error], name);
+		sprintf(error_msg,"%serror%s: %s \"%s\"\n", COLOR_RED, COLOR_RESET, e[error], name);
+	printf(error_msg);
+	
 	have_err++;
 	cexit();
 }

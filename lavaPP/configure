@@ -156,6 +156,8 @@ for opt do
   ;;
   --enable-static) confvars_set static
   ;;
+  --disable-cross) confvars_set cross=no
+  ;;
   --disable-rpath) confvars_set rpath=no
   ;;
   --debug) confvars_set debug
@@ -406,6 +408,7 @@ case $targetos in
   WIN32)
     mingw32="yes"
     confvars="WIN32 $confvars"  # WIN32 intentionally first (commit 729918ef)
+    default_conf "static"
     default prefix "C:/Program Files/tcc"
     default tccdir "${prefix}"
     default bindir "${tccdir}"
