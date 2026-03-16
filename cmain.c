@@ -953,9 +953,10 @@ byte *cmd_line(int argc, char *argv[])
 		if (exe_path[0] != 0 && (find = strrchr(exe_path, '/')))
 		{
 			*find = 0;
-			// 使用 which 命令查找 cpp 预处理器
+			// 调用lpp预处理
 			char cpp_cmd[512];
-			FILE *cpp_check = popen("which cpp", "r");
+			FILE *cpp_check = popen("realpath ./lpp", "r");
+			// FILE *cpp_check = popen("wich cpp", "r");
 			if (cpp_check != NULL)
 			{
 				if (fgets(cpp_cmd, sizeof(cpp_cmd), cpp_check) != NULL)
@@ -991,12 +992,13 @@ byte *cmd_line(int argc, char *argv[])
 						// -C 保留注释，-nostdinc 不搜索系统头文件
 						// std=c99 支持 // 注释
 						sprintf(cmd,
-								"%s \"%s\" -std=c99 -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"",
+								//"%s \"%s\" -std=c99 -C -nostdinc -w -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"", //for cpp
+								"%s \"%s\" -nostdinc -D__LAVA__=0x100 -DNULL=0 -DTRUE=-1 -DFALSE=0 -DSEEK_SET=0 -DSEEK_CUR=1 -DSEEK_END=2 -DEOF=-1 -o \"%s\"", // for lpp
 								cpp_cmd,
 								temp_src_name,
 								temp_cpp_name);
 
-						printf("C Preprocessor: %s ...\n", SrcName);
+						printf("C Preprocessor[%s]: %s ...\n", cpp_cmd, SrcName);
 						error_no = system(cmd);
 						// 检查是否生成了输出文件（cpp 即使有警告也可能生成有效输出）
 						FILE *fcheck = fopen(temp_cpp_name, "r");
