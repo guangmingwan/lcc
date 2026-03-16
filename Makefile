@@ -1,41 +1,78 @@
-# Makefile for LavaX C Compiler (Linux/POSIX)
+# Makefile for LavaX C Compiler (Cross-Platform: Linux/POSIX/Windows)
 #
 # 使用方法:
-#   ./configure     - 配置编译选项
+#   ./configure     - 配置编译选项 (Linux/macOS)
 #   make            - 编译
 #   make clean      - 清理
 #   make debug      - 调试版本
 #   make test       - 编译并运行单元测试
 #
+# Windows 使用方法:
+#   mingw32-make    - 编译 (MinGW/MSYS2)
+#   或使用 UCRT64:  make -f Makefile UCRT64=1
+#
 
 # 包含 configure 生成的配置文件 (如果存在)
 -include Makefile.config
 
+# 检测操作系统
+ifeq ($(OS),Windows_NT)
+    IS_WINDOWS = 1
+else
+    UNAME_S := $(shell uname -s 2>/dev/null)
+    ifeq ($(findstring MINGW,$(UNAME_S)),MINGW)
+        IS_WINDOWS = 1
+    else ifeq ($(findstring MSYS,$(UNAME_S)),MSYS)
+        IS_WINDOWS = 1
+    else
+        IS_WINDOWS = 0
+    endif
+endif
+
+# UCRT64 支持 (无 MSYS2 依赖)
+ifdef UCRT64
+    CC = D:/msys64/ucrt64/bin/gcc
+    IS_WINDOWS = 1
+endif
+
 # 编译器设置 (可被 Makefile.config 覆盖)
 CC ?= gcc
-CFLAGS ?= -Wall -O2 -D_LINUX
-ifeq ($(OS),Windows_NT)
-    # Windows 平台：添加 ws2_32 库
-    LDFLAGS ?= -lws2_32
+
+# Windows 平台库文件
+WINDOWS_LIBS = -lws2_32
+
+ifeq ($(IS_WINDOWS),1)
+    # Windows 平台 (MinGW/MSYS2)
+    CFLAGS ?= -Wall -O2 -D_WIN32
+    LDFLAGS ?= $(WINDOWS_LIBS)
+    PLATFORM_SRC = platform_win.c
+    EXESUF = .exe
 else
-    # Linux / macOS 平台：不添加任何额外链接库
+    # Linux / macOS 平台
+    CFLAGS ?= -Wall -O2 -D_LINUX
     LDFLAGS ?=
+    PLATFORM_SRC = platform_posix.c
+    EXESUF =
 endif
 
 # 调试版本
-DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
+ifeq ($(IS_WINDOWS),1)
+    DEBUG_CFLAGS ?= -Wall -g -D_WIN32 -DDEBUG
+else
+    DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
+endif
 
 # 目标文件
-TARGET = lc
-TARGET_DEBUG = lc_debug
-LVM = lvm1
+TARGET = lc$(EXESUF)
+TARGET_DEBUG = lc_debug$(EXESUF)
+LVM = lvm1$(EXESUF)
 
 # LPP 预处理器
-LPP = lpp
-LPP_DEBUG = lpp_debug
+LPP = lpp$(EXESUF)
+LPP_DEBUG = lpp_debug$(EXESUF)
 
 # 源文件
-SRCS = cmain.c cpre.c clex.c cexp.c cdecl.c cerror.c platform_posix.c lavaVM/utf8gb.c
+SRCS = cmain.c cpre.c clex.c cexp.c cdecl.c cerror.c $(PLATFORM_SRC) lavaVM/utf8gb.c
 OBJS = $(SRCS:.c=.o)
 OBJS_DEBUG = $(SRCS:.c=_debug.o)
 
@@ -106,7 +143,11 @@ lpp_debug:
 
 # 链接目标文件
 $(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
+ifeq ($(IS_WINDOWS),1)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
+else
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
+endif
 
 # 编译源文件
 %.o: %.c $(HEADERS)
@@ -117,8 +158,14 @@ $(TARGET): $(OBJS)
 
 # 清理
 clean:
+ifeq ($(IS_WINDOWS),1)
+	del /Q *.o 2>nul || rm -f $(OBJS) $(OBJS_DEBUG) 2>nul
+	del /Q $(TARGET) $(TARGET_DEBUG) $(LVM) 2>nul || rm -f $(TARGET) $(TARGET_DEBUG) $(LVM) 2>nul
+	del /Q $(LPP) $(LPP_DEBUG) 2>nul || rm -f $(LPP) $(LPP_DEBUG) 2>nul
+else
 	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET_DEBUG) $(INTERPRETER) $(LVM)
 	rm -f $(LPP) $(LPP_DEBUG)
+endif
 	$(MAKE) -C lavaVM clean
 	@echo "Clean complete"
 
@@ -186,7 +233,11 @@ $(INTERPRETER): $(INTERPRETER_SRC)
 
 # SDL1 图形版本解释器 (lvm) - 包含新的图形模块
 $(LVM): $(INTERPRETER_SRC) $(GRAPH_SRC)
+ifeq ($(IS_WINDOWS),1)
+	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS) $(LDFLAGS) $(WINDOWS_LIBS)
+else
 	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS) $(LDFLAGS)
+endif
 	@echo "Build complete: $(LVM) (SDL1 + 有标准输出版本)"
 
 # 运行 test 目录所有.lav 文件
