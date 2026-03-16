@@ -454,9 +454,9 @@ const char *get_tok_str(int v, CValue *cv)
         /* fall through */
     case TOK_STR:
         cstr_ccat(&cstr_buf, '\"');
-        len = cv->str.size - 1;
+        len = cv->str.size;
         for (i = 0; i < len; i++)
-            add_char(&cstr_buf, ((unsigned char *)cv->str.data)[i]);
+            cstr_ccat(&cstr_buf, ((unsigned char *)cv->str.data)[i]);
         cstr_ccat(&cstr_buf, '\"');
         cstr_ccat(&cstr_buf, '\0');
         break;
@@ -474,8 +474,37 @@ const char *get_tok_str(int v, CValue *cv)
         return strcpy(p, "<no name>");
     default:
         if (v < TOK_IDENT) {
-            *p++ = v;
-            *p = '\0';
+            /* Handle special tokens (operators, etc.) */
+            switch (v) {
+            case TOK_INC: strcpy(p, "++"); break;
+            case TOK_DEC: strcpy(p, "--"); break;
+            case TOK_LE: strcpy(p, "<="); break;
+            case TOK_GE: strcpy(p, ">="); break;
+            case TOK_NE: strcpy(p, "!="); break;
+            case TOK_EQ: strcpy(p, "=="); break;
+            case TOK_LAND: strcpy(p, "&&"); break;
+            case TOK_LOR: strcpy(p, "||"); break;
+            case TOK_SHL: strcpy(p, "<<"); break;
+            case TOK_SAR: strcpy(p, ">>"); break;
+            case TOK_ARROW: strcpy(p, "->"); break;
+            case TOK_TWODOTS: strcpy(p, ".."); break;
+            case TOK_TWOSHARPS: strcpy(p, "##"); break;
+            case TOK_A_ADD: strcpy(p, "+="); break;
+            case TOK_A_SUB: strcpy(p, "-="); break;
+            case TOK_A_MUL: strcpy(p, "*="); break;
+            case TOK_A_DIV: strcpy(p, "/="); break;
+            case TOK_A_MOD: strcpy(p, "%="); break;
+            case TOK_A_AND: strcpy(p, "&="); break;
+            case TOK_A_XOR: strcpy(p, "^="); break;
+            case TOK_A_OR: strcpy(p, "|="); break;
+            case TOK_A_SHL: strcpy(p, "<<="); break;
+            case TOK_A_SAR: strcpy(p, ">>="); break;
+            default:
+                /* Single character token */
+                *p++ = v;
+                *p = '\0';
+                break;
+            }
         } else if (v <= TOK_SIZEOF) {
             /* Keyword */
             return table_ident[v - TOK_IDENT]->str;
