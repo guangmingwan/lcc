@@ -178,10 +178,12 @@ void serror(int error, int line)
 {
 #endif
 	init_color();
+	// VSCode 终端可点击格式: 文件名:行号:列号: error: 消息
+	// 同时保留颜色输出便于阅读
 	if (line > 0)
-		printf("%s:%d: " COLOR_RED "错误" COLOR_RESET ":%s\n", getIncName(), line, e[error]);
+		printf("%s:%d:1: " COLOR_RED "error" COLOR_RESET ": %s\n", getIncName(), line, e[error]);
 	else
-		printf(COLOR_RED "错误" COLOR_RESET ":%s\n", e[error]);
+		printf(COLOR_RED "error" COLOR_RESET ": %s\n", e[error]);
 	have_err++;
 	cexit();
 }
@@ -189,10 +191,11 @@ void serror(int error, int line)
 void serrors(int error, int line, char *name)
 {
 	init_color();
+	// VSCode 终端可点击格式
 	if (line > 0)
-		printf("%s:%d: " COLOR_RED "错误" COLOR_RESET ":%s\"%s\"\n", getIncName(), line, e[error], name);
+		printf("%s:%d:1: " COLOR_RED "error" COLOR_RESET ": %s \"%s\"\n", getIncName(), line, e[error], name);
 	else
-		printf(COLOR_RED "错误" COLOR_RESET ":%s\"%s\"\n", e[error], name);
+		printf(COLOR_RED "error" COLOR_RESET ": %s \"%s\"\n", e[error], name);
 	have_err++;
 	cexit();
 }
@@ -200,8 +203,9 @@ void serrors(int error, int line, char *name)
 void swarning(int error, int line)
 {
 	init_color();
+	// VSCode 终端可点击格式
 	if (line > 0)
-		printf("%s:%d: " COLOR_YELLOW "警告" COLOR_RESET ":%s\n", getIncName(), line, e[error]);
+		printf("%s:%d:1: " COLOR_YELLOW "warning" COLOR_RESET ": %s\n", getIncName(), line, e[error]);
 	else
-		printf(COLOR_YELLOW "警告" COLOR_RESET ":%s\n", e[error]);
+		printf(COLOR_YELLOW "warning" COLOR_RESET ": %s\n", e[error]);
 }

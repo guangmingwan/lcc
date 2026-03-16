@@ -97,6 +97,7 @@ LDFLAGS_P = $(LDFLAGS)
 DEF-i386           = -DTCC_TARGET_I386
 DEF-x86_64         = -DTCC_TARGET_X86_64
 DEF-arm64          = -DTCC_TARGET_ARM64
+DEF-arm64-wince    = -DTCC_TARGET_ARM64
 
 ifeq ($(INCLUDED),no)
 # --------------------------------------------------------------------------
@@ -151,24 +152,35 @@ endif
 
 CORE_FILES = lpp.c tcctools.c libtcc.c tccpp.c tccgen.c tccdbg.c tccelf.c tccasm.c tccrun.c
 CORE_FILES += lpp.h config.h libtcc.h tcctok.h
+x86_64_FILES = $(CORE_FILES) x86_64-gen.c x86_64-link.c i386-asm.c
+x86_64-win32_FILES = $(CORE_FILES) x86_64-gen.c x86_64-link.c i386-asm.c tccpe.c
+i386_FILES = $(CORE_FILES) i386-gen.c i386-link.c i386-asm.c
+i386-win32_FILES = $(CORE_FILES) i386-gen.c i386-link.c i386-asm.c tccpe.c
 arm64_FILES = $(CORE_FILES) arm64-gen.c arm64-link.c arm64-asm.c
+arm64-wince_FILES = $(CORE_FILES) arm64-gen.c arm64-link.c arm64-asm.c
 
 TCCDEFS_H = tccdefs_.h
 
 # libtcc sources
 LIBTCC_SRC = $(filter-out tcc.c tcctools.c,$(filter %.c,$($T_FILES)))
+$(info T=$(T))
+$(info T_FILES=$($T_FILES))
+$(info LIBTCC_SRC=$(LIBTCC_SRC))
 
 ifeq ($(ONE_SOURCE),yes)
 LIBTCC_OBJ = $(X)libtcc.o
 LIBTCC_INC = $($T_FILES)
 TCC_FILES = $(X)tcc.o
 $(X)tcc.o $(X)libtcc.o : $(TCCDEFS_H)
+# Ensure tccdefs_.h is built before libtcc.c
+$(X)libtcc.o : c2str.exe $(TCCDEFS_H)
 else
 LIBTCC_OBJ = $(patsubst %.c,$(X)%.o,$(LIBTCC_SRC))
 LIBTCC_INC = $(filter %.h %-gen.c %-link.c,$($T_FILES))
 TCC_FILES = $(X)tcc.o $(LIBTCC_OBJ)
 $(X)tccpp.o : $(TCCDEFS_H)
 $(X)libtcc.o : DEFINES += -DONE_SOURCE=0
+$(X)libtcc.o : c2str.exe $(TCCDEFS_H)
 $(CROSS_TARGET)-tcc.o : DEFINES += -DONE_SOURCE=0
 endif
 # native tcc always made from tcc.o and libtcc.[so|a]

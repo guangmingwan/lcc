@@ -14,7 +14,7 @@
 # 编译器设置 (可被 Makefile.config 覆盖)
 CC ?= gcc
 CFLAGS ?= -Wall -O2 -D_LINUX
-LDFLAGS ?=
+LDFLAGS ?= -lws2_32
 
 # 调试版本
 DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
@@ -44,6 +44,37 @@ GRAPH_OBJS = $(GRAPH_SRCS:.c=.o)
 all: $(TARGET) $(LVM) lvm2 lpp
 	@echo "Build complete: $(TARGET), $(LVM), lvm2, $(LPP)"
 
+# ============== Windows 打包 ==============
+# 打包文件名 (带日期)
+DATE := $(shell date +%Y%m%d)
+PACKAGE_NAME = lavax-$(DATE).zip
+
+# 打包目录
+PACKAGE_DIR = release
+
+# 需要打包的文件
+PACKAGE_FILES = lc.exe lvm2.exe lpp.exe SDL.dll SDL2.dll README.md
+
+# Windows 打包目标
+package:
+	@mkdir -p $(PACKAGE_DIR)
+	@cp -f lc.exe $(PACKAGE_DIR)/
+	@cp -f lavaVM/lvm2.exe $(PACKAGE_DIR)/ 2>/dev/null || cp -f lvm2.exe $(PACKAGE_DIR)/ 2>/dev/null || echo "lvm2.exe not found"
+	@cp -f lpp.exe $(PACKAGE_DIR)/ 2>/dev/null || echo "lpp.exe not found"
+	@cp -f SDL.dll $(PACKAGE_DIR)/ 2>/dev/null || echo "SDL.dll not found"
+	@cp -f SDL2.dll $(PACKAGE_DIR)/ 2>/dev/null || echo "SDL2.dll not found"
+	@cp -f README.md $(PACKAGE_DIR)/
+	@cd $(PACKAGE_DIR) && zip -r $(PACKAGE_NAME) lc.exe lvm2.exe lpp.exe SDL.dll SDL2.dll README.md 2>/dev/null || powershell Compress-Archive -Force lc.exe,lvm2.exe,lpp.exe,SDL.dll,SDL2.dll,README.md $(PACKAGE_NAME)
+	@echo ""
+	@echo "=========================================="
+	@echo "打包完成: $(PACKAGE_DIR)/$(PACKAGE_NAME)"
+	@echo "包含文件: lc.exe, lvm2.exe, lpp.exe, SDL.dll, SDL2.dll, README.md"
+	@echo "=========================================="
+
+# 清理打包目录
+package-clean:
+	@rm -rf $(PACKAGE_DIR)
+	@echo "清理完成"
 # 编译 lavaVM 目录中的 lvm2
 lvm2:
 	$(MAKE) -C lavaVM
@@ -149,8 +180,8 @@ $(INTERPRETER): $(INTERPRETER_SRC)
 
 # SDL1 图形版本解释器 (lvm) - 包含新的图形模块
 $(LVM): $(INTERPRETER_SRC) $(GRAPH_SRC)
-	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS)
-	@echo "Build complete: $(LVM) (SDL1 + 新图形模块)"
+	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS) -lws2_32
+	@echo "Build complete: $(LVM) (SDL1 + 有标准输出版本)"
 
 # 运行 test 目录所有.lav 文件
 LAV_FILES = $(wildcard $(TEST_DIR)/*.lav)
@@ -227,4 +258,4 @@ test/test_font: test/test_font.c src/font.c
 # $(TEST_LPP_BIN): test_lpp.c
 # 	$(CC) $(CFLAGS) -o $@ test_lpp.c
 
-.PHONY: all debug clean install uninstall help test interpreter lvm2 run_tests build_tests unit_tests lpp lpp_debug
+.PHONY: all debug clean install uninstall help test interpreter lvm2 run_tests build_tests unit_tests lpp lpp_debug package package-clean

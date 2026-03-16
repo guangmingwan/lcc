@@ -12,7 +12,12 @@
 #include <time.h>
 #include <ctype.h>
 #include <math.h>
-#include <sys/select.h>
+#ifdef _WIN32
+#include <winsock2.h>   // Windows 用这个
+#include <windows.h>
+#else
+#include <sys/select.h> // Linux/macOS 用原来的
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -1991,7 +1996,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             {
                 const char *path = (const char*)resolve_addr(interp, args[0]);
                 if (path) {
-                    result = mkdir(path, 0755) == 0 ? -1 : 0;
+                    #ifdef _WIN32
+                        result = mkdir(path) == 0 ? -1 : 0;
+                    #else
+                        result = mkdir(path, 0755) == 0 ? -1 : 0;
+                    #endif
                 } else {
                     result = 0;
                 }
@@ -3787,7 +3796,16 @@ int main(int argc, char *argv[]) {
     Interpreter interp;
     int result;
     char *filename = NULL;
-    
+
+#ifdef _WIN32
+    /* Windows: 初始化 Winsock (select 需要) */
+    WSADATA wsaData;
+    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
+        fprintf(stderr, "WSAStartup 失败\n");
+        return 1;
+    }
+#endif
+
     /* 解析命令行参数 */
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-s") == 0 || strcmp(argv[i], "--step") == 0) {
@@ -3853,7 +3871,7 @@ int main(int argc, char *argv[]) {
     result = interpreter_run(&interp);
     
     interpreter_cleanup(&interp);
-    
+
 #ifdef USE_SDL
     if (gui_mode) {
         printf("\n按任意键关闭窗口...\n");
@@ -3865,6 +3883,10 @@ int main(int argc, char *argv[]) {
         gui_cleanup();
     }
 #endif
-    
+
+#ifdef _WIN32
+    WSACleanup();
+#endif
+
     return result;
 }

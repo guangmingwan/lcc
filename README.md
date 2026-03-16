@@ -1,18 +1,71 @@
-# LavaX VM (lvm2)
+# LavaX 编译器与虚拟机
 
-LavaX 虚拟机，用于运行 .lav 格式的 LavaX 程序。
+LavaX 是一个嵌入式 C 语言编译器和虚拟机系统，用于编译和运行 .lav 格式的 LavaX 程序。
+
+## 项目组成
+
+- **lc** - LavaX 编译器，将 C 源码编译为 .lav 字节码
+- **lpp** - LPP 预处理器（基于 tinycc 移植）
+- **lvm2** - SDL2 版 LavaX 虚拟机
+- **lvm1** - SDL1 版 LavaX 虚拟机（兼容旧环境）
+
+## lc 编译器新功能
+
+### 语法新特性
+
+| 特性 | 说明 |
+|------|------|
+| `typedef` | 支持 typedef 类型定义 |
+| `enum` | 支持枚举类型 |
+| `#encoding utf8` | 支持 UTF-8 编码声明指令 |
+| 局部变量任意位置定义 | 使用 `-a` 参数允许在代码任意位置定义局部变量 |
+| 变参函数 | 支持可变参数函数 |
+| 指针 | 支持指针操作 |
+| `switch` 语句 | 支持 switch 分支语句 |
+
+### 预处理器
+
+- **LPP 预处理器**：基于 tinycc 预处理器移植，替代 GNU cpp
+- 支持 LavaX 特殊指令：`#width`, `#height`, `#color`, `#pen`, `#autoscreen`, `#watch`, `#secret`, `#loadall`, `#bigram`, `#encoding`
+
+### 编译器功能
+
+- **彩色错误输出**：编译错误和警告支持颜色显示
+- **调试模式**：使用 `-v` 参数显示详细调试信息
+- **configure 脚本**：支持 `./configure` 配置编译
 
 ## 编译
 
 ```bash
-cd lavaVM
+# 完整编译
 ./configure
 make
+
+# 单独编译
+make lc      # 编译 LavaX 编译器
+make lvm2    # 编译 SDL2 虚拟机
+make lpp     # 编译预处理器
 ```
 
-编译后会生成 `lvm2` 可执行文件。
-
 ## 使用方法
+
+### lc 编译器
+
+```bash
+# 基本编译
+./lc source.c -o output.lav
+
+# 允许任意位置定义局部变量
+./lc source.c -o output.lav -a
+
+# 显示调试信息
+./lc source.c -o output.lav -v
+
+# 显示帮助
+./lc --help
+```
+
+### lvm2 虚拟机
 
 ```bash
 # 打开指定的 .lav 文件

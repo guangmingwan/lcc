@@ -1,10 +1,16 @@
-#ifndef PLATFORM_H
+﻿#ifndef PLATFORM_H
 #define PLATFORM_H
 
 #ifdef _WIN32
     /* Windows 平台 */
     #include <windows.h>
+    #include <stdio.h>
     #define PATH_SEP '\\'
+    
+    /* Windows: printf 字符串转码为 GBK */
+    int utf8_to_gb(char* utf8, char* gb);
+    char* utf8_to_gb_static(const char* utf8_str);
+    #define printf(fmt, ...) printf(utf8_to_gb_static(fmt), ##__VA_ARGS__)
 #else
     /* POSIX/Linux 平台 */
     #ifndef MAX_PATH

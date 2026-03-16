@@ -1,4 +1,4 @@
-typedef unsigned short u16;
+﻿typedef unsigned short u16;
 #include "utf16togb.h"
 #include "mb_gbk2uni.h"
 
@@ -118,4 +118,12 @@ int gb_to_utf8(char* gb, char* utf8)
 	}
 	*utf8++ = 0;
 	return 0;
+}
+
+/* 静态缓冲区版本，用于 printf 宏 */
+char* utf8_to_gb_static(const char* utf8_str)
+{
+	static char gb_buf[4096];
+	utf8_to_gb((char*)utf8_str, gb_buf);
+	return gb_buf;
 }
