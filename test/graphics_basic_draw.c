@@ -1,5 +1,5 @@
 #encoding utf8
-
+#color 4
 /* 基本绘图测试 - Point/Line/Box/Block (160x100 屏幕) */
 
 void main()
@@ -13,20 +13,22 @@ void main()
 
     /* Point - 点 (160x100) */
     ClearScreen();
+    Refresh();
     printf("测试：Point\n");
     for (i = 0; i < 40; i++) {
-        Point(i + 5, 15, 1);
+        //Point(i + 5, 15, 2);
+        Point(rand()%160,rand()%80,1);
     }
     TextOut(5, 20, "Point", 0x81);
-    Refresh();
+    //Refresh();
     getchar();
 
     /* Line - 线 (160x100) */
     ClearScreen();
     printf("测试：Line\n");
-    Line(5, 30, 80, 30, 1);
-    Line(5, 30, 5, 60, 1);
-    Line(5, 60, 80, 30, 1);
+    Line(5, 30, 80, 30, 2);
+    Line(5, 30, 5, 60, 2);
+    Line(5, 60, 80, 30, 2);
     TextOut(85, 40, "Line", 0x81);
     Refresh();
     getchar();
@@ -34,7 +36,7 @@ void main()
     /* Box - 空心矩形 (160x100) */
     ClearScreen();
     printf("测试：Box\n");
-    Box(90, 20, 140, 45, 0, 1);
+    Box(90, 20, 140, 45, 0, 2);
     TextOut(95, 50, "Box", 0x81);
     Refresh();
     getchar();
@@ -42,7 +44,7 @@ void main()
     /* Block - 实心矩形 (160x100) */
     ClearScreen();
     printf("测试：Block\n");
-    Block(90, 55, 140, 85, 1);
+    Block(90, 55, 140, 85, 2);
     TextOut(95, 88, "Block", 0x81);
     Refresh();
     getchar();
