@@ -15,11 +15,14 @@
 #ifdef _WIN32
 #include <winsock2.h>   // Windows 用这个
 #include <windows.h>
+#include <fcntl.h>      // _open_osfhandle
+#include <io.h>         // _fdopen
 #else
 #include <sys/select.h> // Linux/macOS 用原来的
 #endif
 #include <sys/stat.h>
 #include <unistd.h>
+#include "platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
 
 /* 文件句柄管理 */
 #define MAX_FILES 16
@@ -27,10 +30,18 @@ static FILE *file_handles[MAX_FILES] = {NULL};
 
 /* SDL1 图形支持 (条件编译) */
 #ifdef USE_SDL
+
+/* 在 SDL 加载前设置环境变量，禁用 stdout/stderr 重定向到文件 */
+#if defined(_WIN32)
+__attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
+    _putenv("SDL_STDIO_REDIRECT=0");
+}
+#endif
+
 #include <SDL/SDL.h>
-#include "src/graph_vw.h"
-#include "src/lcd.h"
-#include "src/font.h"
+#include "graph_vw.h"
+#include "lcd.h"
+#include "font.h"
 
 /* 图形状态 - 使用新的 VDC 结构 */
 static SDL_Surface *gui_surface = NULL;
@@ -148,9 +159,15 @@ int gui_init(int width, int height) {
     if (gui_initialized) return 0;
     
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
-        fprintf(stderr, "SDL初始化失败: %s\n", SDL_GetError());
+        eprintf("SDL初始化失败: %s\n", SDL_GetError());
         return -1;
     }
+    
+#ifdef _WIN32
+    /* SDL1 在 Windows 上会重定向 stdout/stderr 到文件，这里恢复到控制台 */
+    freopen("CON", "w", stdout);
+    freopen("CON", "w", stderr);
+#endif
     
     gui_width = width;
     gui_height = height;
@@ -160,7 +177,7 @@ int gui_init(int width, int height) {
         SDL_SWSURFACE | SDL_DOUBLEBUF);
 
     if (!gui_surface) {
-        fprintf(stderr, "SDL视频模式设置失败: %s\n", SDL_GetError());
+        eprintf("SDL视频模式设置失败: %s\n", SDL_GetError());
         SDL_Quit();
         return -1;
     }
@@ -172,7 +189,7 @@ int gui_init(int width, int height) {
     /* 创建 VDC 虚拟设备上下文 */
     gui_vdc = vw_CreateVDC(gui_width, gui_height);
     if (!gui_vdc) {
-        fprintf(stderr, "VDC 创建失败\n");
+        eprintf("VDC 创建失败\n");
         SDL_Quit();
         return -1;
     }
@@ -546,6 +563,11 @@ typedef struct {
  * 0x2000-0xFFFF: 全局变量区域（数据段）
  */
 static inline uint8_t* resolve_addr(Interpreter *interp, int32_t addr) {
+    /* 优先使用 lRam 统一内存（Lvm-linux 兼容方式） */
+    if (interp->lRam && addr >= 0 && addr < (int32_t)interp->lRam_size) {
+        return interp->lRam + addr;
+    }
+    /* 后备方案：分离的内存区域 */
     if (addr >= 0x2000 && addr < 0x2000 + (int32_t)interp->data_size) {
         /* 全局变量区域 */
         return interp->data + addr - 0x2000;
@@ -636,8 +658,7 @@ static inline void put_val8(Interpreter *interp, uint8_t val) {
 int32_t stack_pop(Interpreter *interp) {
     /* 新架构：从表达式栈弹出 */
     if (interp->eval_top < 4) {
-        fprintf(stderr, "错误：表达式栈下溢! eval_top=%d, IP=0x%04X\n", 
-                interp->eval_top, interp->ip);
+                    eprintf("错误：表达式栈下溢! eval_top=%d, IP=0x%04X\n",                interp->eval_top, interp->ip);
         interp->running = 0;
         return 0;
     }
@@ -651,8 +672,7 @@ void stack_push(Interpreter *interp, int32_t value) {
      * 使用 eval_stack_size 来检查边界
      */
     if (interp->eval_top + 4 > 0x20000) {  /* 表达式栈最大 128KB */
-        fprintf(stderr, "错误：表达式栈溢出! eval_top=%d\n", interp->eval_top);
-        interp->running = 0;
+                    eprintf("错误：表达式栈溢出! eval_top=%d\n", interp->eval_top);        interp->running = 0;
         return;
     }
     put_val(interp, value);
@@ -664,8 +684,7 @@ int32_t data_read(Interpreter *interp, int32_t addr, int32_t type) {
     int32_t data_offset = (addr >= 0x2000) ? (addr - 0x2000) : addr;
     
     if (data_offset < 0 || data_offset >= (int32_t)interp->data_size) {
-        fprintf(stderr, "警告：data_read 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);
-        return 0;
+                    eprintf("警告：data_read 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);        return 0;
     }
     switch (type & 0xFF) {
         case TYPE_CHAR:
@@ -685,8 +704,7 @@ void data_write(Interpreter *interp, int32_t addr, int32_t value, int32_t type) 
     int32_t data_offset = (addr >= 0x2000) ? (addr - 0x2000) : addr;
     
     if (data_offset < 0 || data_offset >= (int32_t)interp->data_size) {
-        fprintf(stderr, "警告：data_write 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);
-        return;
+                    eprintf("警告：data_write 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);        return;
     }
     switch (type & 0xFF) {
         case TYPE_CHAR:
@@ -906,13 +924,13 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
     /* 对于非变参函数，从栈中获取参数 */
     if (param_count > 0) {
         if (debug_mode) {
-            fprintf(stderr, "[SYSCALL] 获取 %d 个参数, eval_top=%d\n", param_count, interp->eval_top);
+            eprintf("[SYSCALL] 获取 %d 个参数, eval_top=%d\n", param_count, interp->eval_top);
         }
         for (i = param_count - 1; i >= 0; i--) {
             args[i] = stack_pop(interp);
         }
         if (debug_mode) {
-            fprintf(stderr, "[SYSCALL] 参数获取后 eval_top=%d\n", interp->eval_top);
+            eprintf("[SYSCALL] 参数获取后 eval_top=%d\n", interp->eval_top);
         }
     }
     
@@ -968,33 +986,50 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_PRINTF:
             {
-                /* 调试：显示调用前的栈状态 */
-                if (debug_mode) {
-                    fprintf(stderr, "[printf] 调用前栈状态: SP=%d\n", interp->sp);
-                    for (int i = -2; i < 5 && interp->sp + i >= 0 && interp->sp + i < (int)interp->stack_size; i++) {
-                        fprintf(stderr, "  stack[SP%+d]=%d (0x%x)\n", i, interp->stack[interp->sp + i], interp->stack[interp->sp + i]);
-                    }
-                }
-                
-                int param_count = stack_pop(interp);
-                int extra_params = param_count - 1;
+                /* Lvm-linux 兼容的参数获取方式 */
+                int32_t param_count = get_val(interp);  /* 获取参数个数 */
+                int extra_params = param_count - 1;      /* 除了 fmt_str 外的参数个数 */
                 int32_t params[10];
                 int32_t fmt_addr;
                 const char *fmt;
                 int param_idx = 0;
                 
-                /* 参数从栈弹出是反序的，需要反转 */
-                for (int i = 0; i < extra_params && i < 10; i++) {
-                    params[extra_params - 1 - i] = stack_pop(interp);
+                /* 调试：打印 get_val 后的栈状态 */
+                if (debug_mode) {
+                    eprintf("[printf] get_val 后: eval_top=%u, param_count=%d\n", 
+                            interp->eval_top, param_count);
+                    eprintf("  eval_stack[eval_top]=0x%x\n", 
+                            *(int32_t*)(interp->eval_stack + interp->eval_top));
                 }
                 
-                fmt_addr = stack_pop(interp);
+                /* 跳过参数区域，让 eval_top 指向 fmt_str */
+                /* lvm2: eval_top -= (param_count << 2) */
+                interp->eval_top -= (param_count << 2);
+                
+                /* 获取 fmt_str 地址 */
+                fmt_addr = *(int32_t*)(interp->eval_stack + interp->eval_top);
+                
+                /* 设置参数读取位置 */
+                int func_x = interp->eval_top;
                 
                 /* 调试输出 */
                 if (debug_mode) {
-                    fprintf(stderr, "[printf] fmt_addr=0x%x, param_count=%d, extra_params=%d\n", fmt_addr, param_count, extra_params);
-                    for (int i = 0; i < extra_params; i++) {
-                        fprintf(stderr, "  params[%d]=0x%x (%d)\n", i, params[i], params[i]);
+                    eprintf("[printf] fmt_addr=0x%x, param_count=%d, extra_params=%d, func_x=0x%x\n", 
+                            fmt_addr, param_count, extra_params, func_x);
+                    eprintf("  eval_top 调整后=%u\n", interp->eval_top);
+                    /* 打印栈上所有元素 */
+                    for (int j = 0; j < param_count + 2 && j < 8; j++) {
+                        int32_t val = *(int32_t*)(interp->eval_stack + interp->eval_top + j * 4);
+                        eprintf("  stack[%d]=0x%x (%d)\n", j, val, val);
+                    }
+                }
+                
+                /* 预读取所有参数 */
+                for (int i = 0; i < extra_params && i < 10; i++) {
+                    func_x += 4;
+                    params[i] = *(int32_t*)(interp->eval_stack + func_x);
+                    if (debug_mode) {
+                        eprintf("  params[%d]=0x%x (%d)\n", i, params[i], params[i]);
                     }
                 }
                 
@@ -1003,7 +1038,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                     fmt = (const char*)(interp->code + fmt_addr);
                 } else {
                     fmt = "";  /* 无效地址 */
-                    if (debug_mode) fprintf(stderr, "[printf] 无效的格式字符串地址: 0x%x\n", fmt_addr);
+                    eprintf("[printf] 无效的格式字符串地址: 0x%x\n", fmt_addr);
                 }
                 
                 while (*fmt) {
@@ -1087,7 +1122,32 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                             case 's':
                                 if (param_idx < extra_params) {
                                     int32_t str_addr = params[param_idx++];
+                                    /* lvm2 的做法：直接使用栈上的值作为 lRam 地址 */
+                                    /* 栈上的值已经是正确的 lRam 偏移 */
+                                    /* 但编译器生成的局部变量偏移是相对于 local_bp 的 */
+                                    /* 判断规则：
+                                     * - >= 0x10 且 < code_size: 代码段地址，直接用
+                                     * - < 0x10 或 >= local_bp 但 < lRam_size: 直接用（已经是完整地址）
+                                     * - >= 0x10 但 >= code_size: 可能是局部变量，加 local_bp
+                                     * - < 0x10: 局部变量偏移，加 local_bp
+                                     */
+                                    if (str_addr >= 0x10 && str_addr < (int32_t)interp->code_size) {
+                                        /* 代码段地址，直接使用 */
+                                    } else if (str_addr >= (int32_t)interp->local_bp && str_addr < (int32_t)interp->lRam_size) {
+                                        /* 已经是完整的 lRam 地址 */
+                                    } else {
+                                        /* 局部变量偏移，加上 local_bp */
+                                        str_addr += interp->local_bp;
+                                    }
                                     const char *str = (const char*)resolve_addr(interp, str_addr);
+                                    if (debug_mode) {
+                                        eprintf("[printf %%s] str_addr=0x%x, str=%p, lRam=%p, lRam_size=%zu\n", 
+                                                str_addr, str, (void*)interp->lRam, interp->lRam_size);
+                                        if (str) {
+                                            eprintf("  str[0]=0x%02x, str[1]=0x%02x, str[2]=0x%02x\n", 
+                                                    (unsigned char)str[0], (unsigned char)str[1], (unsigned char)str[2]);
+                                        }
+                                    }
                                     if (str) {
                                         fputs(str, stdout);
                                     }
@@ -1156,7 +1216,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 fflush(stdout);
                 result = 0;
                 if (debug_mode) {
-                    fprintf(stderr, "[printf] 调用后栈状态: SP=%d\n", interp->sp);
+                    eprintf("[printf] 调用后栈状态: SP=%d\n", interp->sp);
                 }
             }
             break;
@@ -1520,7 +1580,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
                 if (gui_mode) {
                     if (verbose_mode) {
-                        fprintf(stderr, "[TextOut] 坐标(%d,%d), 文本=\"%s\", mode=0x%02X\n",
+                        eprintf("[TextOut] 坐标(%d,%d), 文本=\"%s\", mode=0x%02X\n",
                                 x, y, str, mode);
                     }
                     /* mode: 0x81=反白(黑底白字), 0x41=正常(白底黑字) 等 */
@@ -1552,7 +1612,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 if (verbose_mode) {
-                    fprintf(stderr, "[Line] (%d,%d)->(%d,%d), color=%d\n",
+                    eprintf( "[Line] (%d,%d)->(%d,%d), color=%d\n",
                             args[0], args[1], args[2], args[3], args[4]);
                 }
                 gui_draw_line(args[0], args[1], args[2], args[3], args[4]);
@@ -1566,7 +1626,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 if (verbose_mode) {
-                    fprintf(stderr, "[Point] (%d,%d), color=%d\n",
+                    eprintf( "[Point] (%d,%d), color=%d\n",
                             args[0], args[1], args[2]);
                 }
                 gui_draw_point(args[0], args[1], args[2]);
@@ -1580,7 +1640,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 if (verbose_mode) {
-                    fprintf(stderr, "[Circle] 中心(%d,%d), 半径=%d, color=%d\n",
+                    eprintf("[Circle] 中心(%d,%d), 半径=%d, color=%d\n",
                             args[0], args[1], args[2], args[4]);
                 }
                 gui_draw_circle(args[0], args[1], args[2], args[4]);
@@ -1594,7 +1654,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 if (verbose_mode) {
-                    fprintf(stderr, "[Fill] 区域(%d,%d)-(%d,%d), color=%d\n",
+                    eprintf("[Fill] 区域(%d,%d)-(%d,%d), color=%d\n",
                             args[0], args[1], args[2], args[3], args[4]);
                 }
                 gui_draw_fill(args[0], args[1], args[2], args[3], args[4]);
@@ -1608,7 +1668,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 if (verbose_mode) {
-                    fprintf(stderr, "[ClearScreen] 清除屏幕\n");
+                    eprintf("[ClearScreen] 清除屏幕\n");
                 }
                 gui_clear_screen();
             } else
@@ -1655,7 +1715,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 /* 调试：打印所有参数 */
-                fprintf(stderr, "[WriteBlock] args: [%d,%d,%d,%d,%d,0x%04X]\n",
+                eprintf( "[WriteBlock] args: [%d,%d,%d,%d,%d,0x%04X]\n",
                         args[0], args[1], args[2], args[3], args[4], args[5]);
                 
                 int bx = args[0], by = args[1];
@@ -1674,16 +1734,16 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                     data_ptr = interp->local_vars + data_addr;
                 } else {
                     data_ptr = NULL;
-                    fprintf(stderr, "[WriteBlock] 无效地址 0x%04X\n", data_addr);
+                    eprintf("[WriteBlock] 无效地址 0x%04X\n", data_addr);
                 }
-                fprintf(stderr, "  data_offset=0x%lx, data_size=%ld, local_vars_size=%ld\n",
+                eprintf("  data_offset=0x%lx, data_size=%ld, local_vars_size=%ld\n",
                         (unsigned long)data_offset, interp->data_size, interp->local_vars_size);
                 if (data_ptr) {
-                    fprintf(stderr, "  data[0:8] = %02X %02X %02X %02X %02X %02X %02X %02X\n",
+                    eprintf( "  data[0:8] = %02X %02X %02X %02X %02X %02X %02X %02X\n",
                             data_ptr[0], data_ptr[1], data_ptr[2], data_ptr[3],
                             data_ptr[4], data_ptr[5], data_ptr[6], data_ptr[7]);
                 } else {
-                    fprintf(stderr, "  ERROR: data_ptr is NULL!\n");
+                    eprintf( "  ERROR: data_ptr is NULL!\n");
                 }
                 
                 if (data_ptr && bw > 0 && bh > 0) {
@@ -1693,7 +1753,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                     int pixels_drawn = 0;
 
                     if (verbose_mode) {
-                        fprintf(stderr, "[WriteBlock] 开始绘制: data_offset=0x%x, size=%dx%d, mode=%d, invert=%d\n",
+                        eprintf("[WriteBlock] 开始绘制: data_offset=0x%x, size=%dx%d, mode=%d, invert=%d\n",
                                 data_offset, bw, bh, draw_mode, invert);
                     }
 
@@ -1701,11 +1761,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                         /* 读取一行数据（2字节） */
                         uint16_t row_data = (data_ptr[py * row_bytes] << 8) | data_ptr[py * row_bytes + 1];
                         if (verbose_mode && py < 4) {  /* 只打印前4行 */
-                            fprintf(stderr, "[WriteBlock] 行%d: 0x%04X -> 二进制: ", py, row_data);
+                            eprintf("[WriteBlock] 行%d: 0x%04X -> 二进制: ", py, row_data);
                             for (int bit = 15; bit >= 15 - bw; bit--) {
-                                fprintf(stderr, "%d", (row_data >> bit) & 1);
+                                eprintf( "%d", (row_data >> bit) & 1);
                             }
-                            fprintf(stderr, "\n");
+                            eprintf( "\n");
                         }
 
                         for (int px = 0; px < bw && px < 16; px++) {
@@ -1749,7 +1809,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                     }
 
                     if (verbose_mode) {
-                        fprintf(stderr, "[WriteBlock] 完成: 共绘制 %d 个像素\n", pixels_drawn);
+                        eprintf( "[WriteBlock] 完成: 共绘制 %d 个像素\n", pixels_drawn);
                     }
                     /* 刷新屏幕 */
                     gui_refresh();
@@ -1767,7 +1827,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 if (verbose_mode) {
-                    fprintf(stderr, "[Refresh] 刷新屏幕显示\n");
+                    eprintf( "[Refresh] 刷新屏幕显示\n");
                 }
                 gui_refresh();
             }
@@ -2043,7 +2103,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
 
                 if (verbose_mode) {
-                    fprintf(stderr, "[Block] 实心矩形: (%d,%d)-(%d,%d), type=%d, 大小=%dx%d\n",
+                    eprintf( "[Block] 实心矩形: (%d,%d)-(%d,%d), type=%d, 大小=%dx%d\n",
                             x1, y1, x2, y2, type, x2-x1+1, y2-y1+1);
                 }
 
@@ -2067,7 +2127,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
 
                 if (verbose_mode) {
-                    fprintf(stderr, "[Rectangle] 空心矩形: (%d,%d)-(%d,%d), type=%d\n",
+                    eprintf( "[Rectangle] 空心矩形: (%d,%d)-(%d,%d), type=%d\n",
                             x1, y1, x2, y2, type);
                 }
 
@@ -2395,7 +2455,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             }
             break;
         default:
-            fprintf(stderr, "未实现的系统调用：%d\n", func_id);
+            eprintf( "未实现的系统调用：%d\n", func_id);
     }
     
     return result;
@@ -2413,11 +2473,11 @@ int execute_instruction(Interpreter *interp) {
     static int call_count = 0;
     call_count++;
     if (debug_mode && call_count <= 5) {
-        fprintf(stderr, "[DEBUG] execute_instruction 第%d次调用, interp->ip=0x%04X\n", call_count, interp->ip);
+        eprintf( "[DEBUG] execute_instruction 第%d次调用, interp->ip=0x%04X\n", call_count, interp->ip);
     }
 
     if (ip >= (int32_t)interp->code_size) {
-        fprintf(stderr, "错误：指令指针超出范围!\n");
+        eprintf( "错误：指令指针超出范围!\n");
         interp->running = 0;
         return -1;
     }
@@ -2512,7 +2572,7 @@ int execute_instruction(Interpreter *interp) {
             {
                 int8_t val = data_read(interp, operand, TYPE_CHAR);
                 if (debug_mode && operand >= 0x2000 && operand < 0x2500) {
-                    fprintf(stderr, "  [GCHAR] addr=0x%04X, value=%d\n", operand, val);
+                    eprintf( "  [GCHAR] addr=0x%04X, value=%d\n", operand, val);
                 }
                 stack_push(interp, val);
             }
@@ -2549,7 +2609,7 @@ int execute_instruction(Interpreter *interp) {
                 int8_t val = (int8_t)lRamRead(interp, addr);
                 put_val(interp, val);  /* 压入表达式栈 */
                 if (debug_mode && operand < 20) {
-                    fprintf(stderr, "  [LVCHAR] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
+                    eprintf( "  [LVCHAR] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
                             operand, interp->local_bp, addr, val);
                 }
             }
@@ -2561,7 +2621,7 @@ int execute_instruction(Interpreter *interp) {
                 int16_t val = (int16_t)(lRamRead(interp, addr) | (lRamRead(interp, addr + 1) << 8));
                 put_val(interp, val);
                 if (debug_mode) {
-                    fprintf(stderr, "  [LVINT] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
+                    eprintf( "  [LVINT] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
                             operand, interp->local_bp, addr, val);
                 }
             }
@@ -2576,7 +2636,7 @@ int execute_instruction(Interpreter *interp) {
                               (lRamRead(interp, addr + 3) << 24);
                 put_val(interp, val);
                 if (debug_mode && operand < 20) {
-                    fprintf(stderr, "  [LVLONG] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
+                    eprintf( "  [LVLONG] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
                             operand, interp->local_bp, addr, val);
                 }
             }
@@ -2613,7 +2673,7 @@ int execute_instruction(Interpreter *interp) {
                  */
                 stack_push(interp, addr | 0x800000);
                 if (debug_mode) {
-                    fprintf(stderr, "  [LACHAR/LAINT/LALONG] operand=%d, index=%d, local_bp=0x%04X, addr=0x%04X, pushed=0x%08X\n",
+                    eprintf( "  [LACHAR/LAINT/LALONG] operand=%d, index=%d, local_bp=0x%04X, addr=0x%04X, pushed=0x%08X\n",
                             operand, index, interp->local_bp, addr, addr | 0x800000);
                 }
             }
@@ -2647,7 +2707,7 @@ int execute_instruction(Interpreter *interp) {
                 int current_val;
                 
                 if (debug_mode) {
-                    fprintf(stderr, "  [TK_INC] encoding=0x%08X, var_type=%d, offset=%d, is_local=%d\n",
+                    eprintf( "  [TK_INC] encoding=0x%08X, var_type=%d, offset=%d, is_local=%d\n",
                             a, var_type, var_offset, is_local);
                 }
                 
@@ -2680,7 +2740,7 @@ int execute_instruction(Interpreter *interp) {
                             break;
                     }
                     if (debug_mode) {
-                        fprintf(stderr, "  [TK_INC] 局部变量递增: addr=0x%04X, 新值=%d\n", addr, current_val);
+                        eprintf( "  [TK_INC] 局部变量递增: addr=0x%04X, 新值=%d\n", addr, current_val);
                     }
                     stack_push(interp, current_val - 1);  /* 后置递增返回旧值 */
                 } else {
@@ -2762,7 +2822,7 @@ int execute_instruction(Interpreter *interp) {
             b = stack_pop(interp);
             a = stack_pop(interp);
             if (b == 0) {
-                fprintf(stderr, "错误：除零!\n");
+                eprintf( "错误：除零!\n");
                 interp->running = 0;
                 return -1;
             }
@@ -2772,7 +2832,7 @@ int execute_instruction(Interpreter *interp) {
             b = stack_pop(interp);
             a = stack_pop(interp);
             if (b == 0) {
-                fprintf(stderr, "错误：模零!\n");
+                eprintf( "错误：模零!\n");
                 interp->running = 0;
                 return -1;
             }
@@ -2869,11 +2929,11 @@ int execute_instruction(Interpreter *interp) {
             operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
             ip += 3;
             if (debug_mode) {
-                fprintf(stderr, "[TK_JMP] 从 0x%04X 跳转到 0x%04X\n", instruction_start_ip, operand);
+                eprintf( "[TK_JMP] 从 0x%04X 跳转到 0x%04X\n", instruction_start_ip, operand);
             }
             ip = operand;
             if (debug_mode) {
-                fprintf(stderr, "[TK_JMP] 跳转后 ip=0x%04X, code[ip]=0x%02X\n", ip, code[ip]);
+                eprintf( "[TK_JMP] 跳转后 ip=0x%04X, code[ip]=0x%02X\n", ip, code[ip]);
             }
             break;
 
@@ -2898,7 +2958,7 @@ int execute_instruction(Interpreter *interp) {
                 uint32_t addr;
                 
                 if (debug_mode) {
-                    fprintf(stderr, "  [TK_LET] b=0x%08X, var_type=0x%02X, offset=%d, is_local=%d, val=%d\n",
+                    eprintf( "  [TK_LET] b=0x%08X, var_type=0x%02X, offset=%d, is_local=%d, val=%d\n",
                             b, var_type, var_offset, is_local, a);
                 }
                 
@@ -2968,7 +3028,7 @@ int execute_instruction(Interpreter *interp) {
             /* 使用 last_popped_value（编译器在 JMPE 前生成 pop） */
             a = last_popped_value;
             if (debug_mode) {
-                fprintf(stderr, "[TK_JMPE] test value=%d, jump to 0x%04X if zero\n", a, operand);
+                eprintf( "[TK_JMPE] test value=%d, jump to 0x%04X if zero\n", a, operand);
             }
             if (a == 0) {
                 ip = operand;
@@ -2981,7 +3041,7 @@ int execute_instruction(Interpreter *interp) {
             /* 使用 last_popped_value（编译器在 JMPN 前生成 pop） */
             a = last_popped_value;
             if (debug_mode) {
-                fprintf(stderr, "[TK_JMPN] test value=%d, jump to 0x%04X if non-zero\n", a, operand);
+                eprintf( "[TK_JMPN] test value=%d, jump to 0x%04X if non-zero\n", a, operand);
             }
             if (a != 0) {
                 ip = operand;
@@ -3006,9 +3066,9 @@ int execute_instruction(Interpreter *interp) {
                 lRamWrite(interp, interp->local_sp + 2, (return_addr >> 16) & 0xFF);
                 
                 if (debug_mode && operand > 0x1000) {
-                    fprintf(stderr, "  [TK_CALL] 调用函数 0x%04X, 返回地址=0x%04X, local_sp=0x%04X\n",
+                    eprintf( "  [TK_CALL] 调用函数 0x%04X, 返回地址=0x%04X, local_sp=0x%04X\n",
                             operand, return_addr, interp->local_sp);
-                    fprintf(stderr, "  [TK_CALL] eval_top=%d, eval_stack 前 3 个值: %d %d %d\n",
+                    eprintf( "  [TK_CALL] eval_top=%d, eval_stack 前 3 个值: %d %d %d\n",
                             interp->eval_top,
                             interp->eval_top >= 4 ? *(int32_t*)(interp->eval_stack + interp->eval_top - 4) : 0,
                             interp->eval_top >= 8 ? *(int32_t*)(interp->eval_stack + interp->eval_top - 8) : 0,
@@ -3020,12 +3080,12 @@ int execute_instruction(Interpreter *interp) {
             } else {
                 /* 系统调用 */
                 if (debug_mode) {
-                    fprintf(stderr, "[TK_CALL] 系统调用: func_id=%d (0x%x), eval_top=%d\n", operand, operand, interp->eval_top);
+                    eprintf( "[TK_CALL] 系统调用: func_id=%d (0x%x), eval_top=%d\n", operand, operand, interp->eval_top);
                 }
                 result = execute_syscall(interp, operand);
                 put_val(interp, result);
                 if (debug_mode) {
-                    fprintf(stderr, "[TK_CALL] 系统调用返回: result=%d, eval_top=%d\n", result, interp->eval_top);
+                    eprintf( "[TK_CALL] 系统调用返回: result=%d, eval_top=%d\n", result, interp->eval_top);
                 }
             }
             break;
@@ -3098,9 +3158,9 @@ int execute_instruction(Interpreter *interp) {
                     int dest_offset = (RamBits > 16) ? (RamBits == 32 ? 8 : 6) : 5;
                     
                     if (debug_mode) {
-                        fprintf(stderr, "  [TK_ADDBP] local_bp=0x%04X, local_sp=0x%04X, lvs=%d, many=%d\n",
+                        eprintf( "  [TK_ADDBP] local_bp=0x%04X, local_sp=0x%04X, lvs=%d, many=%d\n",
                                 interp->local_bp, interp->local_sp, local_var_size, many);
-                        fprintf(stderr, "  [TK_ADDBP] 复制 %d 字节参数从 eval_stack[%d] 到 lRam[0x%04X]\n",
+                        eprintf( "  [TK_ADDBP] 复制 %d 字节参数从 eval_stack[%d] 到 lRam[0x%04X]\n",
                                 num_bytes, src_pos, interp->local_bp + dest_offset);
                     }
                     
@@ -3113,7 +3173,7 @@ int execute_instruction(Interpreter *interp) {
                         /* 打印参数值 */
                         for (int p = 0; p < many && p < 4; p++) {
                             int32_t val = *(int32_t*)(interp->eval_stack + src_pos + p * 4);
-                            fprintf(stderr, "    param[%d] = %d (0x%08X)\n", p, val, val);
+                            eprintf( "    param[%d] = %d (0x%08X)\n", p, val, val);
                         }
                     }
                 }
@@ -3149,7 +3209,7 @@ int execute_instruction(Interpreter *interp) {
                 interp->local_bp = old_local_bp;
                 
                 if (debug_mode) {
-                    fprintf(stderr, "  [TK_SUBBP] 返回: IP=0x%04X, local_bp=0x%04X, eval_top=%d\n", 
+                    eprintf( "  [TK_SUBBP] 返回: IP=0x%04X, local_bp=0x%04X, eval_top=%d\n", 
                             return_addr, interp->local_bp, interp->eval_top);
                 }
                 
@@ -3172,12 +3232,12 @@ int execute_instruction(Interpreter *interp) {
             interp->local_sp = operand;
             interp->local_bp = 0;  /* 初始 local_bp */
             if (debug_mode) {
-                fprintf(stderr, "  [TK_SETSP] local_sp=0x%04X\n", operand);
+                eprintf( "  [TK_SETSP] local_sp=0x%04X\n", operand);
             }
             break;
         case TK_pop:
             if (debug_mode) {
-                fprintf(stderr, "[TK_pop] eval_top=%d -> %d\n", interp->eval_top, interp->eval_top - 4);
+                eprintf( "[TK_pop] eval_top=%d -> %d\n", interp->eval_top, interp->eval_top - 4);
             }
             a = stack_pop(interp);
             last_popped_value = a;  /* 保存弹出的值供 TK_JMPE/TK_JMPN 使用 */
@@ -3214,7 +3274,7 @@ int execute_instruction(Interpreter *interp) {
             break;
         case TK_DEBUG:
             /* 调试断点 - 可以在这里添加调试输出 */
-            fprintf(stderr, "DEBUG: ip=0x%X, sp=%d, bp=%d\n", ip, interp->sp, interp->bp);
+            eprintf( "DEBUG: ip=0x%X, sp=%d, bp=%d\n", ip, interp->sp, interp->bp);
             break;
         case TK_FUNCID:
             /* 函数 ID - 读取操作数并忽略或存储 */
@@ -3360,7 +3420,7 @@ int execute_instruction(Interpreter *interp) {
             b = stack_pop(interp);
             a = stack_pop(interp);
             if (b == 0) {
-                fprintf(stderr, "错误：浮点除零!\n");
+                eprintf( "错误：浮点除零!\n");
                 stack_push(interp, 0);
             } else {
                 stack_push(interp, a / b);
@@ -3413,7 +3473,7 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t result_val = a + (int16_t)operand;
                 if (debug_mode && (operand >= 0x2000 || operand > 100)) {
-                    fprintf(stderr, "  [TK_QADD] %d + %d (0x%04X) = %d (0x%04X)\n", 
+                    eprintf( "  [TK_QADD] %d + %d (0x%04X) = %d (0x%04X)\n", 
                             a, (int16_t)operand, operand, result_val, result_val);
                 }
                 stack_push(interp, result_val);
@@ -3430,7 +3490,7 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t result_val = a * (int16_t)operand;
                 if (debug_mode && operand == 40) {
-                    fprintf(stderr, "  [TK_QMUL] %d * %d = %d (iObjectID calculation)\n", a, (int16_t)operand, result_val);
+                    eprintf( "  [TK_QMUL] %d * %d = %d (iObjectID calculation)\n", a, (int16_t)operand, result_val);
                 }
                 stack_push(interp, result_val);
             }
@@ -3476,7 +3536,7 @@ int execute_instruction(Interpreter *interp) {
             result = a < (int16_t)operand ? 1 : 0;
             stack_push(interp, result);
             if (debug_mode) {
-                fprintf(stderr, "  [TK_QLESS] %d < %d = %d\n", a, (int16_t)operand, result);
+                eprintf( "  [TK_QLESS] %d < %d = %d\n", a, (int16_t)operand, result);
             }
             break;
         case TK_QGE:  /* 80 */
@@ -3495,20 +3555,20 @@ int execute_instruction(Interpreter *interp) {
             if (opcode >= TK_PUTCHAR) {
                 /* 直接执行系统调用 */
                 if (debug_mode) {
-                    fprintf(stderr, "[SYSCALL] opcode=0x%02X (%d), eval_top=%d\n", opcode, opcode, interp->eval_top);
+                    eprintf( "[SYSCALL] opcode=0x%02X (%d), eval_top=%d\n", opcode, opcode, interp->eval_top);
                 }
                 result = execute_syscall(interp, opcode);
                 if (debug_mode) {
-                    fprintf(stderr, "[SYSCALL] 返回 result=%d, eval_top=%d\n", result, interp->eval_top);
+                    eprintf( "[SYSCALL] 返回 result=%d, eval_top=%d\n", result, interp->eval_top);
                 }
                 stack_push(interp, result);  /* 将返回值压栈 */
                 if (debug_mode) {
-                    fprintf(stderr, "[SYSCALL] 压栈后 eval_top=%d\n", interp->eval_top);
+                    eprintf( "[SYSCALL] 压栈后 eval_top=%d\n", interp->eval_top);
                 }
             } else if (opcode == 0x00) {
                 /* 0x00 可能是编译器生成的填充字节，作为 NOP 处理 */
             } else {
-                fprintf(stderr, "警告：未知操作码 0x%02X (%d) 在地址 %d\n", opcode, opcode, ip - 1);
+                eprintf( "警告：未知操作码 0x%02X (%d) 在地址 %d\n", opcode, opcode, ip - 1);
             }
             break;
     }
@@ -3517,12 +3577,12 @@ int execute_instruction(Interpreter *interp) {
     
     /* 指令追踪调试 - 显示栈变化 */
     if (verbose_mode && interp->eval_top != old_eval_top) {
-        fprintf(stderr, "[TRACE] IP=0x%04X, opcode=0x%02X, eval_top: %d -> %d (delta=%+d)\n", 
+        eprintf( "[TRACE] IP=0x%04X, opcode=0x%02X, eval_top: %d -> %d (delta=%+d)\n", 
                 instruction_start_ip, opcode, old_eval_top, interp->eval_top, (int)(interp->eval_top - old_eval_top));
     }
     
     if (debug_mode && opcode == TK_JMP) {
-        fprintf(stderr, "[DEBUG] 保存 ip=0x%04X 到 interp->ip\n", ip);
+        eprintf( "[DEBUG] 保存 ip=0x%04X 到 interp->ip\n", ip);
     }
     interp->ip = ip;
     return 0;
@@ -3538,21 +3598,21 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     
     fp = fopen(filename, "rb");
     if (!fp) {
-        fprintf(stderr, "错误：无法打开文件 '%s'\n", filename);
+        eprintf( "错误：无法打开文件 '%s'\n", filename);
         return -1;
     }
     
     /* 读取文件头 */
     bytes_read = fread(header, 1, 16, fp);
     if (bytes_read < 16) {
-        fprintf(stderr, "错误：文件头不完整\n");
+        eprintf( "错误：文件头不完整\n");
         fclose(fp);
         return -1;
     }
     
     /* 验证魔数 "LAV\0x12" */
     if (header[0] != 'L' || header[1] != 'A' || header[2] != 'V' || header[3] != 0x12) {
-        fprintf(stderr, "错误：无效的 LAV 文件格式 (魔数不匹配)\n");
+        eprintf( "错误：无效的 LAV 文件格式 (魔数不匹配)\n");
         fclose(fp);
         return -1;
     }
@@ -3572,7 +3632,7 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     /* 分配代码段内存 */
     interp->code = (uint8_t*)malloc(interp->code_size);
     if (!interp->code) {
-        fprintf(stderr, "错误：内存分配失败\n");
+        eprintf( "错误：内存分配失败\n");
         fclose(fp);
         return -1;
     }
@@ -3591,9 +3651,17 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     interp->lRam_size = 0x40000;  /* 256KB */
     interp->lRam = (uint8_t*)calloc(1, interp->lRam_size);
     if (!interp->lRam) {
-        fprintf(stderr, "错误：lRam 内存分配失败\n");
+        eprintf( "错误：lRam 内存分配失败\n");
         free(interp->code);
         return -1;
+    }
+    
+    /* 将代码段复制到 lRam 开头（用于字符串常量访问）*/
+    if (interp->code_size > 0 && interp->code_size < interp->lRam_size) {
+        memcpy(interp->lRam, interp->code, interp->code_size);
+        if (debug_mode) {
+            eprintf("[init] 复制 %zu 字节代码段到 lRam[0]\n", interp->code_size);
+        }
     }
     
     /* 设置数据段指针指向 lRam + 0x2000 */
@@ -3653,18 +3721,18 @@ int interpreter_init(Interpreter *interp, const char *filename) {
                 memcpy(interp->data + data_offset, interp->code + scan_ip, preset_len);
                 preset_count++;
                 if (debug_mode) {
-                    fprintf(stderr, "[TK_PRESET] 复制 %d 字节到 data[0x%x] (虚拟地址 0x%x)\n", 
+                    eprintf( "[TK_PRESET] 复制 %d 字节到 data[0x%x] (虚拟地址 0x%x)\n", 
                             preset_len, data_offset, preset_addr);
                     /* 打印前16字节数据内容 */
-                    fprintf(stderr, "[TK_PRESET] 数据内容(前16字节): ");
+                    eprintf( "[TK_PRESET] 数据内容(前16字节): ");
                     int debug_print_len = preset_len < 16 ? preset_len : 16;
                     for (int i = 0; i < debug_print_len; i++) {
-                        fprintf(stderr, "%02X ", interp->code[scan_ip + i]);
+                        eprintf( "%02X ", interp->code[scan_ip + i]);
                     }
-                    fprintf(stderr, "\n");
+                    eprintf( "\n");
                 }
             } else {
-                fprintf(stderr, "[TK_PRESET] 警告：地址超出数据段范围! offset=0x%x, len=%d, size=0x%x\n",
+                eprintf( "[TK_PRESET] 警告：地址超出数据段范围! offset=0x%x, len=%d, size=0x%x\n",
                         data_offset, preset_len, (int)interp->data_size);
             }
             
@@ -3686,7 +3754,7 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     uint32_t main_addr;
     
     if (code_start_addr == 0) {
-        fprintf(stderr, "错误：找不到 TK_SETSP 指令\n");
+        eprintf( "错误：找不到 TK_SETSP 指令\n");
         free(interp->code);
         if (interp->lRam) free(interp->lRam);
         return -1;
@@ -3711,7 +3779,7 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     interp->stack_size = 0x10000;
     interp->stack = (int32_t*)calloc(1, interp->stack_size * sizeof(int32_t));
     if (!interp->stack) {
-        fprintf(stderr, "错误：栈内存分配失败\n");
+        eprintf( "错误：栈内存分配失败\n");
         free(interp->code);
         if (interp->lRam) free(interp->lRam);
         return -1;
@@ -3721,7 +3789,7 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     interp->local_vars_size = 0x4000;  /* 16KB，支持更大的结构体数组 */
     interp->local_vars = (uint8_t*)calloc(1, interp->local_vars_size);
     if (!interp->local_vars) {
-        fprintf(stderr, "错误：局部变量内存分配失败\n");
+        eprintf( "错误：局部变量内存分配失败\n");
         free(interp->code);
         if (interp->lRam) free(interp->lRam);
         free(interp->stack);
@@ -3839,7 +3907,7 @@ int interpreter_run(Interpreter *interp) {
     }
     
     if (count >= max_instructions) {
-        fprintf(stderr, "警告：达到最大指令数限制，程序可能陷入无限循环\n");
+        eprintf( "警告：达到最大指令数限制，程序可能陷入无限循环\n");
     }
 
     clock_t end_time = clock();
@@ -3865,7 +3933,7 @@ int main(int argc, char *argv[]) {
     /* Windows: 初始化 Winsock (select 需要) */
     WSADATA wsaData;
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
-        fprintf(stderr, "WSAStartup 失败\n");
+        eprintf( "WSAStartup 失败\n");
         return 1;
     }
 #endif
@@ -3885,7 +3953,7 @@ int main(int argc, char *argv[]) {
 #ifdef USE_SDL
             printf("GUI模式已启用 (SDL2)\n");
 #else
-            fprintf(stderr, "警告：解释器未编译SDL支持，-g 选项无效\n");
+            eprintf( "警告：解释器未编译SDL支持，-g 选项无效\n");
             gui_mode = 0;
 #endif
         } else if (strcmp(argv[i], "-b") == 0 || strcmp(argv[i], "--break") == 0) {
@@ -3926,7 +3994,7 @@ int main(int argc, char *argv[]) {
     /* GUI模式自动初始化窗口 */
     if (gui_mode) {
         if (gui_init(320, 240) < 0) {
-            fprintf(stderr, "图形初始化失败，回退到终端模式\n");
+            eprintf( "图形初始化失败，回退到终端模式\n");
             gui_mode = 0;
         }
     }

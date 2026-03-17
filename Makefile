@@ -65,7 +65,6 @@ endif
 # 目标文件
 TARGET = lc$(EXESUF)
 TARGET_DEBUG = lc_debug$(EXESUF)
-LVM = lvm1$(EXESUF)
 
 # LPP 预处理器
 LPP = lpp$(EXESUF)
@@ -79,13 +78,9 @@ OBJS_DEBUG = $(SRCS:.c=_debug.o)
 # 头文件依赖
 HEADERS = platform.h comm.h code.h
 
-# 图形模块源文件
-GRAPH_SRCS = src/graph_vw.c src/lcd.c src/font.c
-GRAPH_OBJS = $(GRAPH_SRCS:.c=.o)
-
 # 默认目标
-all: $(TARGET) $(LVM) lvm2 lpp
-	@echo "Build complete: $(TARGET), $(LVM), lvm2, $(LPP)"
+all: $(TARGET) lvm1 lvm2 lpp
+	@echo "Build complete: $(TARGET), lvm1.exe, lvm2, $(LPP)"
 
 # ============== Windows 打包 ==============
 # 打包文件名 (带日期)
@@ -121,6 +116,10 @@ package-clean:
 # 编译 lavaVM 目录中的 lvm2
 lvm2:
 	$(MAKE) -C lavaVM
+
+# 编译 lavaInterpreter 目录中的 lvm1
+lvm1:
+	$(MAKE) -C lavaInterpreter
 
 # 调试版本
 debug: lc_debug
@@ -160,47 +159,50 @@ endif
 clean:
 ifeq ($(IS_WINDOWS),1)
 	del /Q *.o 2>nul || rm -f $(OBJS) $(OBJS_DEBUG) 2>nul
-	del /Q $(TARGET) $(TARGET_DEBUG) $(LVM) 2>nul || rm -f $(TARGET) $(TARGET_DEBUG) $(LVM) 2>nul
+	del /Q $(TARGET) $(TARGET_DEBUG) 2>nul || rm -f $(TARGET) $(TARGET_DEBUG) 2>nul
 	del /Q $(LPP) $(LPP_DEBUG) 2>nul || rm -f $(LPP) $(LPP_DEBUG) 2>nul
 else
-	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET_DEBUG) $(INTERPRETER) $(LVM)
+	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET_DEBUG) $(INTERPRETER)
 	rm -f $(LPP) $(LPP_DEBUG)
 endif
 	$(MAKE) -C lavaVM clean
+	$(MAKE) -C lavaInterpreter clean
 	@echo "Clean complete"
 
 # 安装（可选）
-install: $(TARGET) $(LVM) lpp
+install: $(TARGET) lvm1 lpp
 	install -m 755 $(TARGET) /usr/local/bin/
-	install -m 755 $(LVM) /usr/local/bin/
+	install -m 755 lvm1.exe /usr/local/bin/
 	install -m 755 $(LPP) /usr/local/bin/
 	$(MAKE) -C lavaVM install
-	@echo "Installed to /usr/local/bin/$(TARGET), $(LVM), lvm2, $(LPP)"
+	@echo "Installed to /usr/local/bin/$(TARGET), lvm1.exe, lvm2, $(LPP)"
 
 # 卸载
 uninstall:
 	rm -f /usr/local/bin/$(TARGET)
-	rm -f /usr/local/bin/$(LVM)
+	rm -f /usr/local/bin/lvm1.exe
 	rm -f /usr/local/bin/lvm2
 	rm -f /usr/local/bin/$(LPP)
-	@echo "Uninstalled /usr/local/bin/$(TARGET), $(LVM), lvm2, $(LPP)"
+	@echo "Uninstalled /usr/local/bin/$(TARGET), lvm1.exe, lvm2, $(LPP)"
 
 # 显示帮助
 help:
 	@echo "LavaX C Compiler Makefile"
 	@echo ""
 	@echo "Targets:"
-	@echo "  all      - 编译发布版本 (默认)"
-	@echo "  debug    - 编译调试版本"
-	@echo "  lpp      - 编译 LavaX 预处理器"
-	@echo "  lpp_debug- 编译 LavaX 预处理器 (调试版本)"
-	@echo "  clean    - 清理编译产物"
-	@echo "  install  - 安装到 /usr/local/bin"
-	@echo "  uninstall- 从 /usr/local/bin 卸载"
-	@echo "  help     - 显示此帮助信息"
-	@echo "  build_tests - 编译 test 目录中的测试文件"
-	@echo "  run_tests   - 运行 test 目录所有.lav 文件"
-	@echo "  interpreter - 编译 LAV 字节码解释器"
+	@echo "  all      - Build release version (default: lc, lvm1, lvm2, lpp)"
+	@echo "  debug    - Build debug version"
+	@echo "  lvm1     - Build LAV interpreter v1 (SDL1 graphics)"
+	@echo "  lvm2     - Build LAV interpreter v2 (SDL2 graphics)"
+	@echo "  lpp      - Build LavaX preprocessor"
+	@echo "  lpp_debug- Build LavaX preprocessor (debug)"
+	@echo "  clean    - Clean build artifacts"
+	@echo "  install  - Install to /usr/local/bin"
+	@echo "  uninstall- Uninstall from /usr/local/bin"
+	@echo "  help     - Show this help"
+	@echo "  build_tests - Build test files in test/"
+	@echo "  run_tests   - Run all .lav files in test/"
+	@echo "  interpreter - Build LAV interpreter (no graphics)"
 
 # 测试目标
 TEST_DIR = test
@@ -214,12 +216,9 @@ $(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
 	./$(TARGET) $< -o $@ -a
 	@echo "Compiled: $<"
 
-# LAV 字节码解释器
+# LAV 字节码解释器 (无图形版本)
 INTERPRETER = lav_interpreter
 INTERPRETER_SRC = lav_interpreter.c
-
-# 图形模块源文件
-GRAPH_SRC = src/graph_vw.c src/lcd.c src/font.c
 
 # SDL 编译选项 (如果 Makefile.config 存在则使用其中的值)
 SDL_CFLAGS ?= $(shell pkg-config --cflags sdl 2>/dev/null || echo "-DUSE_SDL -I/usr/include/SDL")
@@ -231,19 +230,10 @@ interpreter: $(INTERPRETER)
 $(INTERPRETER): $(INTERPRETER_SRC)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lm
 
-# SDL1 图形版本解释器 (lvm) - 包含新的图形模块
-$(LVM): $(INTERPRETER_SRC) $(GRAPH_SRC)
-ifeq ($(IS_WINDOWS),1)
-	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS) $(LDFLAGS) $(WINDOWS_LIBS)
-else
-	$(CC) $(CFLAGS) -DUSE_SDL $(SDL_CFLAGS) -I. -o $@ $(INTERPRETER_SRC) $(GRAPH_SRC) -lm $(SDL_LIBS) $(LDFLAGS)
-endif
-	@echo "Build complete: $(LVM) (SDL1 + 有标准输出版本)"
-
 # 运行 test 目录所有.lav 文件
 LAV_FILES = $(wildcard $(TEST_DIR)/*.lav)
 
-run_tests: $(TARGET) $(LVM) build_tests
+run_tests: $(TARGET) lvm1 build_tests
 	@$(MAKE) -C lavaVM
 	@echo "Running all .lav files..."
 	@for lav in $(LAV_FILES); do \

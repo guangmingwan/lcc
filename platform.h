@@ -17,6 +17,9 @@
     char* utf8_to_gb_static(const char* utf8_str);
     #define printf(fmt, ...) printf(utf8_to_gb_static(fmt), ##__VA_ARGS__)
     
+    /* Windows: fprintf stderr 也转码为 GBK */
+    #define eprintf(fmt, ...) fprintf(stderr, utf8_to_gb_static(fmt), ##__VA_ARGS__)
+    
     /* Windows 版 GetModuleFileName
      * 获取当前可执行文件的完整路径
      * 参数：buffer - 输出缓冲区，size - 缓冲区大小
@@ -33,6 +36,9 @@
     #include <string.h>
     #include <stdio.h>
     #include <stdlib.h>
+    
+    /* Linux 不需要转码 */
+    #define eprintf(fmt, ...) fprintf(stderr, fmt, ##__VA_ARGS__)
 
     /* POSIX 版 GetModuleFileName
      * 获取当前可执行文件的完整路径
