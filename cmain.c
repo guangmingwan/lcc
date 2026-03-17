@@ -945,7 +945,7 @@ static int convert_lava_directives(const char *infile, const char *outfile,int d
 			for (int i = 0; directives[i]; i++) {
 				int len = strlen(directives[i]);
 				if (strncmp(p, directives[i], len) == 0 && 
-				    (p[len] == ' ' || p[len] == '\t' || p[len] == '\n' || p[len] == '\0')) {
+				    (p[len] == ' ' || p[len] == '\t' || p[len] == '\n' || p[len] == '\r' || p[len] == '\0')) {
 					// 转换为注释: //LAVA_DIRECTIVE:directive ...
 					fprintf(fout, "#pragma LAVA_DIRECTIVE:%s%s", directives[i], p + len);
 					matched = 1;
@@ -1113,9 +1113,9 @@ byte *cmd_line(int argc, char *argv[])
 			if (debug_verbose) printf("[DEBUG] exe_path after find: %s\n", exe_path);
 			// 检查 lpp 是否存在（跨平台方式）
 			FILE *cpp_check = NULL;
+			char lpp_path[MAX_PATH];
 #ifdef _WIN32
 			// Windows: 直接检查文件是否存在
-			char lpp_path[MAX_PATH];
 			snprintf(lpp_path, sizeof(lpp_path), "%s\\lpp.exe", exe_path);
 			if (GetFileAttributes(lpp_path) != INVALID_FILE_ATTRIBUTES) {
 				strncpy(cpp_cmd, lpp_path, sizeof(cpp_cmd) - 1);
@@ -1123,20 +1123,20 @@ byte *cmd_line(int argc, char *argv[])
 				cpp_check = (FILE*)1;  // 标记为找到
 			}
 #else
-			// POSIX: 使用 realpath
-			cpp_check = popen("realpath ./lpp", "r");
+			// POSIX: 在 lc 所在目录查找 lpp
+			snprintf(lpp_path, sizeof(lpp_path), "%s/lpp", exe_path);
+			cpp_check = fopen(lpp_path, "r");
+			if (cpp_check != NULL) {
+				fclose(cpp_check);
+				strncpy(cpp_cmd, lpp_path, sizeof(cpp_cmd) - 1);
+				cpp_cmd[sizeof(cpp_cmd) - 1] = '\0';
+				cpp_check = (FILE*)1;  // 标记为找到
+			}
 #endif
-			if (debug_verbose) printf("[DEBUG] popen result: %p\n", (void*)cpp_check);
+			if (debug_verbose) printf("[DEBUG] lpp check result: %p, path: %s\n", (void*)cpp_check, lpp_path);
 			if (cpp_check != NULL)
 			{
-#ifdef _WIN32
-				char *fgets_result = NULL;  // Windows 不需要读取
-#else
-				char *fgets_result = fgets(cpp_cmd, sizeof(cpp_cmd), cpp_check);
-				if (debug_verbose) printf("[DEBUG] fgets result: %p, cpp_cmd: '%s'\n", (void*)fgets_result, fgets_result ? cpp_cmd : "(null)");
-				pclose(cpp_check);
-#endif
-				if (fgets_result != NULL || cpp_check == (FILE*)1)
+				if (cpp_check == (FILE*)1)
 				{
 					// 移除换行符
 					size_t len = strlen(cpp_cmd);

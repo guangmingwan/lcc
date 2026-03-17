@@ -250,13 +250,7 @@ run_tests: $(TARGET) $(LVM) build_tests
 		if [ -f "$$lav" ]; then \
 			filename=$$(basename "$$lav"); \
 			echo "=== Running $$lav ==="; \
-			if echo "$$filename" | grep -q "^cli"; then \
-				echo "" | ./$(LVM) "$$lav"; \
-			elif echo "$$filename" | grep -q "^gui"; then \
-				./lvm2 "$$lav" -g; \
-			else \
-				echo "" | ./$(LVM) "$$lav"; \
-			fi; \
+			./lvm2 "$$lav" ; \
 			echo ""; \
 		fi; \
 	done

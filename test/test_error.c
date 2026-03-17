@@ -5,4 +5,5 @@ void main() {
     printf("x = %d\n", x);
     int z = 0;
     
+    getchar();
 }
