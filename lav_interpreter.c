@@ -443,11 +443,13 @@ int gui_check_key(int mode) {
 
 #endif /* USE_SDL2 */
 
-/* 字节码定义 (与 comm.h 完全一致) */
+/* 字节码定义 (与 lvm2 的 codes 数组完全一致) */
 enum { CONCHAR=1,CONINT,CONLONG,VCHAR,VINT,VLONG,GCHAR,GINT,GLONG,
 		ACHAR,AINT,ALONG,CONSTRING,LVCHAR,LVINT,LVLONG,
 		LGCHAR,LGINT,LGLONG,LACHAR,LAINT,LALONG,
-		OFFSET,LOFFSET,LLONG,TK_TEXT,TK_GRAPH,
+		/* 注意: lvm2 codes[23]=push_along(重复), codes[24]=push_lalong(重复) */
+		/* lvm1 原来定义为 OFFSET=23, LOFFSET=24，这是错误的！ */
+		ALONG_ALIAS,LALONG_ALIAS,LLONG,TK_TEXT,TK_GRAPH,
 		TK_sub,TK_inc,TK_dec,TK_INC,TK_DEC,TK_ADD,TK_SUB,
 		TK_and,TK_or,TK_not,TK_xor,TK_AND,TK_OR,TK_NOT,
 		TK_MUL,TK_DIV,TK_MOD,TK_LSHIFT,TK_RSHIFT,
@@ -644,9 +646,12 @@ int32_t stack_pop(Interpreter *interp) {
 
 /* 压入值到栈 */
 void stack_push(Interpreter *interp, int32_t value) {
-    /* 新架构：压入表达式栈 */
-    if (interp->eval_top + 4 > interp->stack_size) {
-        fprintf(stderr, "错误：表达式栈溢出!\n");
+    /* 新架构：压入表达式栈
+     * 表达式栈大小为 0x20000 字节 (lRam_size - 0x20000)
+     * 使用 eval_stack_size 来检查边界
+     */
+    if (interp->eval_top + 4 > 0x20000) {  /* 表达式栈最大 128KB */
+        fprintf(stderr, "错误：表达式栈溢出! eval_top=%d\n", interp->eval_top);
         interp->running = 0;
         return;
     }
@@ -848,7 +853,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_SIN:
         case TK_COS:
             param_count = 1; break;
-        case TK_SETSCREEN: param_count = 3; break;  /* width, height, color */
+        case TK_SETSCREEN: param_count = 1; break;  /* 只需要 color 参数 */
         case TK_UPDATELCD: param_count = 0; break;  /* 更新LCD显示 */
         case TK_WRITEBLOCK: param_count = 6; break; /* x, y, w, h, mode, data_addr */
         case TK_REFRESH: param_count = 0; break;    /* 刷新屏幕 */
@@ -1630,10 +1635,10 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             }
             break;
         case TK_SETSCREEN:
-            /* SetScreen(width, height, color) - 设置屏幕大小 */
+            /* SetScreen(color) - 只需要一个参数 */
 #ifdef USE_SDL
             if (gui_mode && !gui_initialized) {
-                gui_init(args[0], args[1]);
+                gui_init(LCD_WIDTH, LCD_HEIGHT);  /* 使用默认屏幕大小 */
             }
 #endif
             result = 0;
@@ -2403,6 +2408,13 @@ int execute_instruction(Interpreter *interp) {
     uint8_t opcode;
     int32_t operand;
     int32_t a, b, result;
+    uint32_t instruction_start_ip = ip;  /* 记录指令起始地址用于 trace */
+    
+    static int call_count = 0;
+    call_count++;
+    if (debug_mode && call_count <= 5) {
+        fprintf(stderr, "[DEBUG] execute_instruction 第%d次调用, interp->ip=0x%04X\n", call_count, interp->ip);
+    }
 
     if (ip >= (int32_t)interp->code_size) {
         fprintf(stderr, "错误：指令指针超出范围!\n");
@@ -2411,6 +2423,9 @@ int execute_instruction(Interpreter *interp) {
     }
 
     opcode = code[ip++];
+    
+    /* 指令追踪调试 - 显示栈变化 */
+    uint32_t old_eval_top = interp->eval_top;
     
     /* 读取操作数 (根据 RamBits 决定 2 或 3 字节) */
     #define READ_OPERAND() do { \
@@ -2455,18 +2470,30 @@ int execute_instruction(Interpreter *interp) {
             stack_push(interp, operand);
             break;
 
-        /* 变量存储指令 - 从栈顶弹出值存储到全局变量 */
+        /* 全局变量加载指令 - 从全局变量地址读取值并压栈
+         * 注意：VCHAR/VINT/VLONG 在 lvm2 中是 push_vchar/push_vint/push_vlong
+         * 它们是加载指令，不是存储指令！
+         */
         case VCHAR:
             READ_OPERAND();
-            data_write(interp, operand, stack_pop(interp), TYPE_CHAR);
+            {
+                int8_t val = data_read(interp, operand, TYPE_CHAR);
+                stack_push(interp, val);
+            }
             break;
         case VINT:
             READ_OPERAND();
-            data_write(interp, operand, stack_pop(interp), TYPE_INT);
+            {
+                int16_t val = data_read(interp, operand, TYPE_INT);
+                stack_push(interp, val);
+            }
             break;
         case VLONG:
             READ_OPERAND();
-            data_write(interp, operand, stack_pop(interp), TYPE_LONG);
+            {
+                int32_t val = data_read(interp, operand, TYPE_LONG);
+                stack_push(interp, val);
+            }
             break;
 
         /* 字符串常量加载 - 字符串嵌入在代码流中 */
@@ -2533,7 +2560,7 @@ int execute_instruction(Interpreter *interp) {
                 uint32_t addr = interp->local_bp + operand;
                 int16_t val = (int16_t)(lRamRead(interp, addr) | (lRamRead(interp, addr + 1) << 8));
                 put_val(interp, val);
-                if (debug_mode && operand < 20) {
+                if (debug_mode) {
                     fprintf(stderr, "  [LVINT] offset=%d, local_bp=0x%04X, addr=0x%04X, val=%d\n",
                             operand, interp->local_bp, addr, val);
                 }
@@ -2564,26 +2591,40 @@ int execute_instruction(Interpreter *interp) {
             stack_push(interp, operand);
             break;
 
-        /* 地址加载指令 */
+        /* 地址加载指令 - 用于数组访问
+         * LACHAR/LAINT/LALONG 计算地址并压入带标志的地址值
+         * 在 lvm2 的 get_lgaddr() 中：
+         * 1. 读取偏移操作数
+         * 2. 地址 = 偏移 + local_bp + 栈顶索引值（弹出）
+         * 然后压入地址，格式为 offset | (1 << 16) 或其他标志
+         */
         case LACHAR:
         case LAINT:
         case LALONG:
-            READ_OPERAND();
-            stack_push(interp, operand);
+            {
+                READ_OPERAND();
+                /* 从栈上弹出索引值 */
+                int32_t index = stack_pop(interp);
+                uint32_t addr = interp->local_bp + operand + index;
+                /* 压入带标志的地址值
+                 * 格式：地址 | 0x800000
+                 * bit 23 = 1 表示这是局部变量地址
+                 * 低 23 位是实际偏移
+                 */
+                stack_push(interp, addr | 0x800000);
+                if (debug_mode) {
+                    fprintf(stderr, "  [LACHAR/LAINT/LALONG] operand=%d, index=%d, local_bp=0x%04X, addr=0x%04X, pushed=0x%08X\n",
+                            operand, index, interp->local_bp, addr, addr | 0x800000);
+                }
+            }
             break;
 
-        /* 偏移量计算指令 (用于指针运算) */
-        case OFFSET:
+        /* 别名指令 (lvm2 codes[23]=push_along, codes[24]=push_lalong) */
+        case ALONG_ALIAS:
+        case LALONG_ALIAS:
             READ_OPERAND();
-            /* 将偏移量加到栈顶地址 */
-            a = stack_pop(interp);
-            stack_push(interp, a + operand);
-            break;
-        case LOFFSET:
-            READ_OPERAND();
-            /* 将偏移量加到栈顶地址，结果作为 long 地址 */
-            a = stack_pop(interp);
-            stack_push(interp, a + operand);
+            /* 压入地址 (与 ALONG/LALONG 行为相同) */
+            stack_push(interp, operand);
             break;
         case LLONG:
             /* LLONG 用于加载地址偏移，用于指针操作
@@ -2600,37 +2641,46 @@ int execute_instruction(Interpreter *interp) {
             /* 检查是否是存储编码 (高位有类型标志) */
             if ((a & 0xFF000000) != 0 || (a & 0x00FF0000) != 0) {
                 /* 是存储编码，递增对应的变量 */
-                int var_type = (a >> 16) & 0xFF;
+                int var_type = (a >> 16) & 0x7F;  /* 类型在 bit 16-22 */
                 int var_offset = a & 0xFFFF;
-                int is_local = var_type & 0x80;
+                int is_local = (a & 0x800000) != 0;  /* bit 23 = 1 表示局部变量 */
                 int current_val;
                 
+                if (debug_mode) {
+                    fprintf(stderr, "  [TK_INC] encoding=0x%08X, var_type=%d, offset=%d, is_local=%d\n",
+                            a, var_type, var_offset, is_local);
+                }
+                
                 if (is_local) {
-                    /* 读取局部变量当前值 */
+                    /* 读取局部变量当前值 (从 lRam) */
+                    uint32_t addr = interp->local_bp + var_offset;
                     switch (var_type) {
-                        case 0x81:  /* LVCHAR */
-                            current_val = (int8_t)interp->local_vars[var_offset];
+                        case 1:  /* CHAR */
+                            current_val = (int8_t)lRamRead(interp, addr);
                             current_val++;
-                            interp->local_vars[var_offset] = (int8_t)current_val;
+                            lRamWrite(interp, addr, (uint8_t)current_val);
                             break;
-                        case 0x82:  /* LVINT */
-                            current_val = (int16_t)(interp->local_vars[var_offset] | (interp->local_vars[var_offset+1] << 8));
+                        case 2:  /* INT */
+                            current_val = (int16_t)(lRamRead(interp, addr) | (lRamRead(interp, addr + 1) << 8));
                             current_val++;
-                            interp->local_vars[var_offset] = current_val & 0xFF;
-                            interp->local_vars[var_offset+1] = (current_val >> 8) & 0xFF;
+                            lRamWrite(interp, addr, current_val & 0xFF);
+                            lRamWrite(interp, addr + 1, (current_val >> 8) & 0xFF);
                             break;
-                        case 0x84:  /* LVLONG */
+                        case 4:  /* LONG */
                         default:
-                            current_val = interp->local_vars[var_offset] | 
-                                          (interp->local_vars[var_offset+1] << 8) |
-                                          (interp->local_vars[var_offset+2] << 16) |
-                                          (interp->local_vars[var_offset+3] << 24);
+                            current_val = lRamRead(interp, addr) | 
+                                          (lRamRead(interp, addr + 1) << 8) |
+                                          (lRamRead(interp, addr + 2) << 16) |
+                                          (lRamRead(interp, addr + 3) << 24);
                             current_val++;
-                            interp->local_vars[var_offset] = current_val & 0xFF;
-                            interp->local_vars[var_offset+1] = (current_val >> 8) & 0xFF;
-                            interp->local_vars[var_offset+2] = (current_val >> 16) & 0xFF;
-                            interp->local_vars[var_offset+3] = (current_val >> 24) & 0xFF;
+                            lRamWrite(interp, addr, current_val & 0xFF);
+                            lRamWrite(interp, addr + 1, (current_val >> 8) & 0xFF);
+                            lRamWrite(interp, addr + 2, (current_val >> 16) & 0xFF);
+                            lRamWrite(interp, addr + 3, (current_val >> 24) & 0xFF);
                             break;
+                    }
+                    if (debug_mode) {
+                        fprintf(stderr, "  [TK_INC] 局部变量递增: addr=0x%04X, 新值=%d\n", addr, current_val);
                     }
                     stack_push(interp, current_val - 1);  /* 后置递增返回旧值 */
                 } else {
@@ -2815,15 +2865,16 @@ int execute_instruction(Interpreter *interp) {
             
         /* 控制流 */
         case TK_JMP:
-            /* TK_JMP 后是地址 (RamBits=16 时 2 字节，RamBits>16 时 3 字节) */
-            if (RamBits > 16) {
-                operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
-                ip += 3;
-            } else {
-                operand = code[ip] | (code[ip+1] << 8);
-                ip += 2;
+            /* TK_JMP 后总是 3 字节地址 (lvm2 的 c_jmp 总是读取 3 字节) */
+            operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
+            ip += 3;
+            if (debug_mode) {
+                fprintf(stderr, "[TK_JMP] 从 0x%04X 跳转到 0x%04X\n", instruction_start_ip, operand);
             }
             ip = operand;
+            if (debug_mode) {
+                fprintf(stderr, "[TK_JMP] 跳转后 ip=0x%04X, code[ip]=0x%02X\n", ip, code[ip]);
+            }
             break;
 
         /* TK_LET: 变量赋值指令 (RamBits=16) */
@@ -2831,51 +2882,56 @@ int execute_instruction(Interpreter *interp) {
         /* 存储编码格式: 0x00tt0000 | offset */
         /*   - 高 8 位: 类型标志 (0x81=LVCHAR, 0x82=LVINT, 0x84=LVLONG) */
         /*   - 低 16 位: 偏移量 */
+        /* 在 lvm2 的 c_let() 中：
+         * - 如果 (offset & 0x800000) != 0，是局部变量，地址 = local_bp + (offset & 0xFFFF)
+         * - 否则是全局变量，地址 = offset
+         * - 类型 t = (encoding >> 16) & 0x7f
+         */
         case TK_LET:
             a = stack_pop(interp);  /* 要存储的值 */
             b = stack_pop(interp);  /* 存储编码 */
             
             {
-                int var_type = (b >> 16) & 0xFF;
+                int var_type = (b >> 16) & 0x7F;  /* 类型在 bit 16-22，忽略最高位 */
                 int var_offset = b & 0xFFFF;
-                int is_local = var_type & 0x80;
+                int is_local = (b & 0x800000) != 0;  /* bit 23 = 1 表示局部变量 */
+                uint32_t addr;
+                
+                if (debug_mode) {
+                    fprintf(stderr, "  [TK_LET] b=0x%08X, var_type=0x%02X, offset=%d, is_local=%d, val=%d\n",
+                            b, var_type, var_offset, is_local, a);
+                }
                 
                 if (is_local) {
-                    /* 局部变量存储 */
-                    if (var_offset >= 0 && var_offset < (int)interp->local_vars_size) {
-                        switch (var_type) {
-                            case 0x81:  /* LVCHAR */
-                                interp->local_vars[var_offset] = (int8_t)a;
-                                break;
-                            case 0x82:  /* LVINT */
-                                interp->local_vars[var_offset] = a & 0xFF;
-                                interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
-                                break;
-                            case 0x84:  /* LVLONG */
-                            case 0x80:  /* LVLONG (另一种编码) */
-                                interp->local_vars[var_offset] = a & 0xFF;
-                                interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
-                                interp->local_vars[var_offset+2] = (a >> 16) & 0xFF;
-                                interp->local_vars[var_offset+3] = (a >> 24) & 0xFF;
-                                break;
-                            default:
-                                /* 默认按 int 存储 */
-                                interp->local_vars[var_offset] = a & 0xFF;
-                                interp->local_vars[var_offset+1] = (a >> 8) & 0xFF;
-                                break;
-                        }
+                    /* 局部变量存储: 地址 = local_bp + offset */
+                    addr = interp->local_bp + var_offset;
+                    switch (var_type) {
+                        case 1:  /* CHAR (1 字节) */
+                            lRamWrite(interp, addr, (uint8_t)a);
+                            break;
+                        case 2:  /* INT (2 字节) */
+                            lRamWrite(interp, addr, a & 0xFF);
+                            lRamWrite(interp, addr + 1, (a >> 8) & 0xFF);
+                            break;
+                        case 4:  /* LONG (4 字节) */
+                        default:
+                            lRamWrite(interp, addr, a & 0xFF);
+                            lRamWrite(interp, addr + 1, (a >> 8) & 0xFF);
+                            lRamWrite(interp, addr + 2, (a >> 16) & 0xFF);
+                            lRamWrite(interp, addr + 3, (a >> 24) & 0xFF);
+                            break;
                     }
                 } else {
                     /* 全局变量存储 */
                     switch (var_type) {
-                        case 0x01:  /* VCHAR */
+                        case 1:  /* CHAR */
                             data_write(interp, var_offset, a, TYPE_CHAR);
                             break;
-                        case 0x02:  /* VINT */
+                        case 2:  /* INT */
                             data_write(interp, var_offset, a, TYPE_INT);
                             break;
-                        case 0x04:  /* VLONG */
-                        case 0x00:  /* VLONG (另一种编码) */
+                        case 4:  /* LONG */
+                        case 0:  /* LONG (另一种编码) */
                             data_write(interp, var_offset, a, TYPE_LONG);
                             break;
                         default:
@@ -2911,6 +2967,9 @@ int execute_instruction(Interpreter *interp) {
             ip += 3;
             /* 使用 last_popped_value（编译器在 JMPE 前生成 pop） */
             a = last_popped_value;
+            if (debug_mode) {
+                fprintf(stderr, "[TK_JMPE] test value=%d, jump to 0x%04X if zero\n", a, operand);
+            }
             if (a == 0) {
                 ip = operand;
             }
@@ -2921,19 +2980,17 @@ int execute_instruction(Interpreter *interp) {
             ip += 3;
             /* 使用 last_popped_value（编译器在 JMPN 前生成 pop） */
             a = last_popped_value;
+            if (debug_mode) {
+                fprintf(stderr, "[TK_JMPN] test value=%d, jump to 0x%04X if non-zero\n", a, operand);
+            }
             if (a != 0) {
                 ip = operand;
             }
             break;
         case TK_CALL:
-            /* TK_CALL 后是地址 (RamBits=16 时 2 字节，RamBits>16 时 3 字节) */
-            if (RamBits > 16) {
-                operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
-                ip += 3;
-            } else {
-                operand = code[ip] | (code[ip+1] << 8);
-                ip += 2;
-            }
+            /* TK_CALL 后总是 3 字节地址 (lvm2 的 c_call 总是读取 3 字节) */
+            operand = code[ip] | (code[ip+1] << 8) | (code[ip+2] << 16);
+            ip += 3;
             /* 判断是系统调用还是函数调用：
              * - 如果地址在代码段范围内（>= 0x10 且 < code_size），是函数调用
              * - 否则是系统调用
@@ -2942,7 +2999,6 @@ int execute_instruction(Interpreter *interp) {
             if (operand >= 0x10 && operand < (int32_t)interp->code_size) {
                 /* 函数调用：保存返回地址到 lRam (Lvm-linux 模式) */
                 uint32_t return_addr = ip;  /* 返回地址是下一条指令 */
-                uint32_t old_local_bp = interp->local_bp;
                 
                 /* 写入返回地址到 lRam[local_sp...] */
                 lRamWrite(interp, interp->local_sp, return_addr & 0xFF);
@@ -3167,7 +3223,7 @@ int execute_instruction(Interpreter *interp) {
         case TK_PRESET: {
             /* TK_PRESET: 内存初始化指令
              * 格式: TK_PRESET + address(2/3字节) + length(2字节) + data(length字节)
-             * 用于直接初始化全局变量区域
+             * 用于直接初始化全局变量区域到 lRam
              */
             int preset_addr, preset_len;
             if (RamBits > 16) {
@@ -3179,9 +3235,9 @@ int execute_instruction(Interpreter *interp) {
             }
             preset_len = code[ip] | (code[ip+1] << 8);
             ip += 2;
-            /* 将数据复制到数据段 */
-            for (int i = 0; i < preset_len && preset_addr + i < (int32_t)interp->data_size; i++) {
-                interp->data[preset_addr + i] = code[ip + i];
+            /* 将数据复制到 lRam (不是 data 数组!) */
+            for (int i = 0; i < preset_len && preset_addr + i < (int32_t)interp->lRam_size; i++) {
+                lRamWrite(interp, preset_addr + i, code[ip + i]);
             }
             ip += preset_len;
             break;
@@ -3417,7 +3473,11 @@ int execute_instruction(Interpreter *interp) {
         case TK_QLESS:  /* 79 */
             a = stack_pop(interp);
             READ_OPERAND2();
-            stack_push(interp, a < (int16_t)operand ? 1 : 0);
+            result = a < (int16_t)operand ? 1 : 0;
+            stack_push(interp, result);
+            if (debug_mode) {
+                fprintf(stderr, "  [TK_QLESS] %d < %d = %d\n", a, (int16_t)operand, result);
+            }
             break;
         case TK_QGE:  /* 80 */
             a = stack_pop(interp);
@@ -3455,6 +3515,15 @@ int execute_instruction(Interpreter *interp) {
     
     #undef READ_OPERAND
     
+    /* 指令追踪调试 - 显示栈变化 */
+    if (verbose_mode && interp->eval_top != old_eval_top) {
+        fprintf(stderr, "[TRACE] IP=0x%04X, opcode=0x%02X, eval_top: %d -> %d (delta=%+d)\n", 
+                instruction_start_ip, opcode, old_eval_top, interp->eval_top, (int)(interp->eval_top - old_eval_top));
+    }
+    
+    if (debug_mode && opcode == TK_JMP) {
+        fprintf(stderr, "[DEBUG] 保存 ip=0x%04X 到 interp->ip\n", ip);
+    }
     interp->ip = ip;
     return 0;
 }
@@ -3512,15 +3581,36 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     fread(interp->code, 1, interp->code_size, fp);
     fclose(fp);
 
-    /* 计算数据段大小并分配 */
-    /* RamBits=32 模式需要更大的数据段 */
-    interp->data_size = (RamBits > 16) ? 0x200000 : 0x10000;  /* 2MB 或 64KB */
-    interp->data = (uint8_t*)calloc(1, interp->data_size);
-    if (!interp->data) {
-        fprintf(stderr, "错误：数据段内存分配失败\n");
+    /* 首先分配 lRam (统一内存空间) */
+    /* lRam 内存布局:
+     * - 0x000000 - 0x001FFF: 保留/代码区
+     * - 0x002000 - 0x00FFFF: 全局变量区 (data)
+     * - 0x010000 - 0x01FFFF: 局部变量栈 (local_bp/local_sp)
+     * - 0x020000 - 0x03FFFF: 表达式栈 (eval_stack)
+     */
+    interp->lRam_size = 0x40000;  /* 256KB */
+    interp->lRam = (uint8_t*)calloc(1, interp->lRam_size);
+    if (!interp->lRam) {
+        fprintf(stderr, "错误：lRam 内存分配失败\n");
         free(interp->code);
         return -1;
     }
+    
+    /* 设置数据段指针指向 lRam + 0x2000 */
+    interp->data_size = (RamBits > 16) ? 0x200000 : 0x10000;  /* 2MB 或 64KB */
+    if (interp->data_size > interp->lRam_size - 0x2000) {
+        interp->data_size = interp->lRam_size - 0x2000;  /* 限制在 lRam 范围内 */
+    }
+    interp->data = interp->lRam + 0x2000;  /* 指向 lRam 中的全局变量区 */
+    interp->data_start = 0x2000;
+    
+    /* 分配表达式栈 (映射到 lRam 的高端) */
+    interp->eval_stack = interp->lRam + 0x20000;  /* 表达式栈在 lRam 的高端 */
+    interp->eval_top = 0;
+    
+    /* 初始化局部变量栈指针 */
+    interp->local_bp = 0;  /* 初始为 0，在函数调用时设置 */
+    interp->local_sp = 0x10000;  /* 局部变量栈起始位置 */
     
     /* 执行所有 TK_PRESET 指令来初始化全局变量
      * TK_PRESET 格式: [TK_PRESET][addr(2/3字节)][length(2字节)][data...]
@@ -3556,8 +3646,8 @@ int interpreter_init(Interpreter *interp, const char *filename) {
             preset_len = interp->code[scan_ip] | (interp->code[scan_ip+1] << 8);
             scan_ip += 2;
             
-            /* 复制数据到数据段 */
-            /* preset_addr 是虚拟地址（如 0x2000），需要映射到数据段偏移 0 */
+            /* 复制数据到 lRam (直接使用虚拟地址) */
+            /* preset_addr 是 lRam 中的虚拟地址（如 0x2000） */
             uint32_t data_offset = (preset_addr >= 0x2000) ? (preset_addr - 0x2000) : preset_addr;
             if (data_offset + preset_len <= interp->data_size) {
                 memcpy(interp->data + data_offset, interp->code + scan_ip, preset_len);
@@ -3598,25 +3688,20 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     if (code_start_addr == 0) {
         fprintf(stderr, "错误：找不到 TK_SETSP 指令\n");
         free(interp->code);
-        free(interp->data);
+        if (interp->lRam) free(interp->lRam);
         return -1;
     }
     
-    if (RamBits > 16) {
-        /* TK_JMP 在 TK_SETSP + 1 + 3 之后 */
-        uint32_t jmp_pos = code_start_addr + 4;  /* TK_SETSP(1) + addr(3) */
+    /* TK_SETSP 地址参数根据 RamBits 是 2 或 3 字节
+     * TK_JMP 后的跳转地址总是 3 字节 (lvm2 行为)
+     */
+    {
+        uint32_t jmp_pos = code_start_addr + 1 + (RamBits > 16 ? 3 : 2);
         if (jmp_pos + 4 <= interp->code_size && interp->code[jmp_pos] == TK_JMP) {
+            /* TK_JMP 后总是 3 字节地址 */
             main_addr = interp->code[jmp_pos + 1] | 
                         (interp->code[jmp_pos + 2] << 8) | 
                         (interp->code[jmp_pos + 3] << 16);
-        } else {
-            main_addr = code_start_addr;
-        }
-    } else {
-        /* TK_JMP 在 TK_SETSP + 1 + 2 之后 (16位地址) */
-        uint32_t jmp_pos = code_start_addr + 3;  /* TK_SETSP(1) + addr(2) */
-        if (jmp_pos + 3 <= interp->code_size && interp->code[jmp_pos] == TK_JMP) {
-            main_addr = interp->code[jmp_pos + 1] | (interp->code[jmp_pos + 2] << 8);
         } else {
             main_addr = code_start_addr;
         }
@@ -3628,7 +3713,7 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     if (!interp->stack) {
         fprintf(stderr, "错误：栈内存分配失败\n");
         free(interp->code);
-        free(interp->data);
+        if (interp->lRam) free(interp->lRam);
         return -1;
     }
     
@@ -3638,37 +3723,16 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     if (!interp->local_vars) {
         fprintf(stderr, "错误：局部变量内存分配失败\n");
         free(interp->code);
-        free(interp->data);
+        if (interp->lRam) free(interp->lRam);
         free(interp->stack);
         return -1;
     }
     
     /* ========== 初始化双栈架构 ========== */
     
-    /* 分配 lRam 统一内存 (包含数据段和局部变量栈)
-     * 内存布局：
-     * - 0x000000 - 0x001FFF: 保留
-     * - 0x002000 - 0x00FFFF: 全局变量区 (data)
-     * - 0x010000 - 0x01FFFF: 局部变量栈 (local_bp/local_sp)
-     * - 0x020000 - 0x03FFFF: 表达式栈 (eval_stack)
-     */
-    interp->lRam_size = 0x40000;  /* 256KB */
-    interp->lRam = (uint8_t*)calloc(1, interp->lRam_size);
-    if (!interp->lRam) {
-        fprintf(stderr, "错误：lRam 内存分配失败\n");
-        free(interp->code);
-        free(interp->data);
-        free(interp->stack);
-        free(interp->local_vars);
-        return -1;
-    }
-    
-    /* 复制全局变量数据到 lRam */
-    memcpy(interp->lRam + 0x2000, interp->data, interp->data_size);
-    interp->data_start = 0x2000;
-    
-    /* 分配表达式栈 (作为独立的数组，同时也映射到 lRam) */
-    interp->eval_stack = interp->lRam + 0x20000;  /* 表达式栈在 lRam 的高端 */
+    /* lRam 已经在前面分配了，这里只需要设置指针 */
+    /* 表达式栈映射到 lRam 的高端 */
+    interp->eval_stack = interp->lRam + 0x20000;
     interp->eval_top = 0;
     
     /* 初始化局部变量栈指针 */
@@ -3704,7 +3768,7 @@ int interpreter_init(Interpreter *interp, const char *filename) {
 /* 清理解释器 */
 void interpreter_cleanup(Interpreter *interp) {
     if (interp->code) free(interp->code);
-    if (interp->data) free(interp->data);
+    /* data 指向 lRam 内部，不需要单独释放 */
     if (interp->stack) free(interp->stack);
     if (interp->local_vars) free(interp->local_vars);
     if (interp->lRam) free(interp->lRam);
