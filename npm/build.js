@@ -124,7 +124,92 @@ if (copiedCount === binaries.length && missingCount === 0) {
 console.log('========================================');
 console.log('');
 
-// 如果有缺失文件，退出码为 1
-if (missingCount > 0) {
+// ============================================================
+// 检查 binaries 目录的二进制文件
+// ============================================================
+console.log('Checking binaries:');
+console.log('------------------');
+
+const binariesDir = path.join(scriptDir, 'binaries');
+let checkErrors = 0;
+
+if (fs.existsSync(binariesDir)) {
+  // 获取所有平台目录
+  const platforms = fs.readdirSync(binariesDir).filter(name => {
+    return fs.statSync(path.join(binariesDir, name)).isDirectory();
+  });
+
+  for (const plat of platforms) {
+    const platDir = path.join(binariesDir, plat);
+    const isWindows = plat.startsWith('win-');
+    const platExeExt = isWindows ? '.exe' : '';
+
+    console.log(`\n[${plat}]`);
+
+    for (const bin of binaries) {
+      const binFile = path.join(platDir, `${bin}${platExeExt}`);
+
+      if (!fs.existsSync(binFile)) {
+        console.log(`  ✗ ${bin}${platExeExt} - 文件缺失`);
+        checkErrors++;
+        continue;
+      }
+
+      // 非 Windows 平台检查执行权限
+      if (!isWindows) {
+        try {
+          const stats = fs.statSync(binFile);
+          const mode = stats.mode;
+          // 检查是否有用户执行权限 (0o100 = 0x40 = 64)
+          const hasExecPerm = (mode & 0o111) !== 0;
+
+          if (!hasExecPerm) {
+            console.log(`  ! ${bin}${platExeExt} - 无执行权限，正在修正...`);
+            fs.chmodSync(binFile, '755');
+            console.log(`  ✓ ${bin}${platExeExt} - 权限已修正为 755`);
+          } else {
+            console.log(`  ✓ ${bin}${platExeExt} - 正常`);
+          }
+        } catch (err) {
+          console.log(`  ✗ ${bin}${platExeExt} - 检查权限失败: ${err.message}`);
+          checkErrors++;
+        }
+      } else {
+        console.log(`  ✓ ${bin}${platExeExt} - 正常`);
+      }
+    }
+
+    // Windows 平台检查 SDL DLL
+    if (isWindows) {
+      const dlls = ['SDL.dll', 'SDL2.dll'];
+      for (const dll of dlls) {
+        const dllFile = path.join(platDir, dll);
+        if (!fs.existsSync(dllFile)) {
+          console.log(`  ✗ ${dll} - 文件缺失`);
+          checkErrors++;
+        } else {
+          console.log(`  ✓ ${dll} - 正常`);
+        }
+      }
+    }
+  }
+} else {
+  console.log('  binaries 目录不存在');
+}
+
+console.log('');
+console.log('========================================');
+
+if (checkErrors > 0) {
+  console.log(`  检查完成，发现 ${checkErrors} 个问题`);
+} else {
+  console.log('  所有二进制文件检查通过');
+}
+
+console.log('========================================');
+console.log('');
+
+// 如果有缺失文件或检查错误，退出码为 1
+if (missingCount > 0 || checkErrors > 0) {
   process.exit(1);
 }

@@ -3976,6 +3976,12 @@ int main(int argc, char *argv[]) {
     Interpreter interp;
     int result;
     char *filename = NULL;
+    /* 提取程序名（仅文件名，不含路径） */
+    const char *prog_name = argv[0];
+    const char *p = strrchr(argv[0], '/');
+    if (p) prog_name = p + 1;
+    p = strrchr(argv[0], '\\');
+    if (p) prog_name = p + 1;
 
 #ifdef _WIN32
     /* Windows: 初始化 Winsock (select 需要) */
@@ -4013,7 +4019,7 @@ int main(int argc, char *argv[]) {
                 }
             }
         } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
-            printf("用法：%s [选项] <file.lav>\n", argv[0]);
+            printf("用法：%s [选项] <file.lav>\n", prog_name);
             printf("\nLavaX 字节码解释器\n\n");
             printf("选项:\n");
             printf("  -s, --step       单步执行模式\n");
@@ -4029,7 +4035,7 @@ int main(int argc, char *argv[]) {
     }
     
     if (filename == NULL) {
-        printf("用法：%s [选项] <file.lav>\n", argv[0]);
+        printf("用法：%s [选项] <file.lav>\n", prog_name);
         printf("使用 -h 查看帮助\n");
         return 1;
     }
