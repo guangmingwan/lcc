@@ -1012,6 +1012,9 @@ int handle_var_fptr_call(int var_idx)
 	fprintf(stderr, "[DEBUG] handle_var_fptr_call: var=%s type0=%d fptr_count=%d\n",
 		var[var_idx].name, var[var_idx].type0, var[var_idx].fptr_count);
 	
+	// 记录开始位置用于调试输出
+	int start_op = curr_op;
+	
 	// 检查是否是函数指针数组
 	if (var[var_idx].type0 != P_VOID && var[var_idx].type0 != P_FUNC) {
 		return 0;
@@ -1129,8 +1132,13 @@ int handle_var_fptr_call(int var_idx)
 	
 	// 所有比较都不匹配，跳转到结束
 	int default_jmp_pos = curr_op;
+	fprintf(stderr, "[DEBUG] 生成默认跳转: TK_JMP=%d (0x%02X), curr_op=%d\n", TK_JMP, TK_JMP, curr_op);
 	*(opcode + curr_op++) = TK_JMP;
 	curr_op += 3;  // 预留3字节给跳转地址
+	
+	// 验证写入
+	fprintf(stderr, "[DEBUG] 验证: opcode[%d]=0x%02X (应该是 0x%02X)\n", 
+		default_jmp_pos, opcode[default_jmp_pos] & 0xFF, TK_JMP);
 	
 	fprintf(stderr, "[DEBUG] 比较序列结束位置=%d, 默认跳转位置=%d\n", curr_op, default_jmp_pos);
 	
@@ -1173,10 +1181,13 @@ int handle_var_fptr_call(int var_idx)
 	// 结束位置 - 回填所有跳转到结束的地址
 	int end_pos = curr_op;
 	
-	// 回填默认跳转
-	*(opcode + default_jmp_pos) = end_pos;
-	*(opcode + default_jmp_pos + 1) = end_pos >> 8;
-	*(opcode + default_jmp_pos + 2) = end_pos >> 16;
+	// 回填默认跳转 (注意：default_jmp_pos 是 TK_JMP 指令的位置，地址从 +1 开始)
+	*(opcode + default_jmp_pos + 1) = end_pos;
+	*(opcode + default_jmp_pos + 2) = end_pos >> 8;
+	*(opcode + default_jmp_pos + 3) = end_pos >> 16;
+	
+	fprintf(stderr, "[DEBUG] 回填默认跳转: pos=%d, end=%d, 验证 opcode[%d]=0x%02X\n",
+		default_jmp_pos, end_pos, default_jmp_pos, opcode[default_jmp_pos] & 0xFF);
 	
 	// 回填各个函数的跳转到结束
 	for (i = 0; i < fptr_count; i++) {
@@ -1186,12 +1197,21 @@ int handle_var_fptr_call(int var_idx)
 		fprintf(stderr, "[DEBUG] 回填函数 %d 的跳转到结束，jmp_pos=%d, end_pos=%d\n",
 			i, jmp_to_end_positions[i], end_pos);
 		
-		*(opcode + jmp_to_end_positions[i]) = end_pos;
-		*(opcode + jmp_to_end_positions[i] + 1) = end_pos >> 8;
-		*(opcode + jmp_to_end_positions[i] + 2) = end_pos >> 16;
+		// 注意：jmp_to_end_positions[i] 是 TK_JMP 指令的位置，地址从 +1 开始
+		*(opcode + jmp_to_end_positions[i] + 1) = end_pos;
+		*(opcode + jmp_to_end_positions[i] + 2) = end_pos >> 8;
+		*(opcode + jmp_to_end_positions[i] + 3) = end_pos >> 16;
 	}
 	
 	fprintf(stderr, "[DEBUG] 跳转表生成完成，结束位置=%d\n", end_pos);
+	
+	// 打印生成的字节码片段用于调试
+	fprintf(stderr, "[DEBUG] ===== 生成的字节码 (从 %d 到 %d) =====\n", start_op, end_pos);
+	for (i = start_op; i < end_pos; i++) {
+		if ((i - start_op) % 16 == 0) fprintf(stderr, "\n[DEBUG] %04d: ", i);
+		fprintf(stderr, "%02X ", opcode[i] & 0xFF);
+	}
+	fprintf(stderr, "\n[DEBUG] ===== 字节码结束 =====\n");
 	
 	free(jmpe_positions);
 	free(call_positions);
