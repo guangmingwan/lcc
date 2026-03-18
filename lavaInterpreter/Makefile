@@ -26,30 +26,26 @@ ifeq ($(IS_WINDOWS),1)
     # Windows 平台 (MinGW/MSYS2)
     CFLAGS ?= -Wall -O2 -D_WIN32
     LDFLAGS ?= -lws2_32 -lmingw32 -lSDLmain -lSDL
-    EXESUF = .exe
-else
-    # Linux / macOS 平台
-    CFLAGS ?= -Wall -O2 -D_LINUX
-    LDFLAGS ?= -lSDL -lm
-    EXESUF =
-endif
-
-# SDL1 支持
-CFLAGS += -DUSE_SDL
-
-ifeq ($(IS_WINDOWS),1)
-    # Windows 平台 (MinGW/MSYS2)
-    CFLAGS ?= -Wall -O2 -D_WIN32
-    LDFLAGS ?= $(WINDOWS_LIBS)
     PLATFORM_SRC = platform_win.c
     EXESUF = .exe
 else
     # Linux / macOS 平台
     CFLAGS ?= -Wall -O2 -D_LINUX
-    LDFLAGS ?=
+    # 如果 Makefile.config 定义了 SDL_CFLAGS 和 SDL_LIBS，则使用它们
+    ifdef SDL_CFLAGS
+        CFLAGS += $(SDL_CFLAGS)
+    endif
+    ifdef SDL_LIBS
+        LDFLAGS += $(SDL_LIBS) -lm
+    else
+        LDFLAGS += -lSDL -lm
+    endif
     PLATFORM_SRC = platform_posix.c
     EXESUF =
 endif
+
+# SDL1 支持
+CFLAGS += -DUSE_SDL
 
 # 目标文件
 BIN = ../lvm1$(EXESUF)
