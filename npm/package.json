@@ -11,8 +11,7 @@
   "scripts": {
     "build": "./build.sh",
     "clean": "./build.sh clean",
-    "test": "make test",
-    "prepublishOnly": "npm run build"
+    "test": "make test"
   },
   "repository": {
     "type": "git",
