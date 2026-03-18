@@ -985,10 +985,15 @@ int handle_fptr_call(int var_idx, int index_val)
 		return 1;
 	}
 	
-	// 变量索引：生成跳转表
-	// 这里需要生成一系列比较和跳转指令
-	// 由于比较复杂，暂时返回 0
-	fprintf(stderr, "[DEBUG] handle_fptr_call 返回 0\n");
+	// 变量索引：暂时不支持
+	// 用户可以使用 __PFUNC 函数和 _call() 辅助函数来实现变量索引调用
+	// 参考 test/func_ptr_array1.c
+	fprintf(stderr, "[DEBUG] 变量索引调用暂不支持，请使用 __PFUNC 方案\n");
+	fprintf(stderr, "[DEBUG] 参考 test/func_ptr_array1.c 中的 func_call 宏\n");
+	
+	// 恢复标志
+	in_fptr_call = saved_in_fptr_call;
+	
 	return 0;
 }
 
