@@ -1,0 +1,43 @@
+{
+  "name": "@adouming/lava",
+  "version": "1.0.0",
+  "description": "LavaX C compiler and virtual machine - An embedded C language compilation system for compiling and running .lav bytecode",
+  "bin": {
+    "lc": "./bin/lavac.js",
+    "lvm1": "./bin/lavacli.js",
+    "lvm2": "./bin/lavavm2.js",
+    "lpp": "./bin/lavapp.js"
+  },
+  "scripts": {
+    "build": "./build.sh",
+    "clean": "./build.sh clean",
+    "test": "make test",
+    "prepublishOnly": "npm run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adouming/Lc-linux.git"
+  },
+  "keywords": [
+    "lava", "lavax", "compiler", "interpreter", "vm",
+    "bytecode", "c-compiler", "embedded", "game-engine", "cli"
+  ],
+  "author": "adouming",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/adouming/Lc-linux/issues"
+  },
+  "homepage": "https://github.com/adouming/Lc-linux#readme",
+  "engines": { "node": ">=14.0.0" },
+  "os": ["linux", "win32"],
+  "cpu": ["x64", "arm64"],
+  "files": [
+    "bin/",
+    "binaries/",
+    "LavaXOS/",
+    "games/",
+    "README.md",
+    "LICENSE"
+  ]
+}
+
