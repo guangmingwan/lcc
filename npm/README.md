@@ -13,7 +13,7 @@ LavaX 是一个嵌入式 C 语言编译器和虚拟机系统，用于编译和�
 ## 安装
 
 ```bash
-npm install @adouming/lava
+npm install -g @adouming/lava
 ```
 
 安装后，以下命令将可用：
