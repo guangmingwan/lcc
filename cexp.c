@@ -1070,12 +1070,18 @@ int handle_var_fptr_call(int var_idx)
 	// 保存符号表状态，用于后续恢复
 	int saved_total_sym = total_sym;
 	
-	// 分配数组存储跳转地址位置
+	// 分配数组存储跳转地址位置，初始化为 -1
 	int *jmpe_positions = (int*)malloc(fptr_count * sizeof(int));
 	int *call_positions = (int*)malloc(fptr_count * sizeof(int));
 	int *jmp_to_end_positions = (int*)malloc(fptr_count * sizeof(int));
+	for (i = 0; i < fptr_count; i++) {
+		jmpe_positions[i] = -1;
+		call_positions[i] = -1;
+		jmp_to_end_positions[i] = -1;
+	}
 	
 	// 生成比较跳转序列，直接写入字节码
+	// 结构：if (idx==0) goto call_0; if (idx==1) goto call_1; ... goto end;
 	for (i = 0; i < fptr_count; i++) {
 		func_addr = var[var_idx].fptr_funcs[i];
 		if (func_addr == 0) continue;
@@ -1110,38 +1116,33 @@ int handle_var_fptr_call(int var_idx)
 		// 3. 比较相等
 		*(opcode + curr_op++) = TK_EQL;
 		
-		// 4. 条件跳转（如果相等则跳转到调用代码）
+		// 4. 条件跳转（如果相等即非0，跳转到调用代码）
+		// TK_JMPN: 如果值非0则跳转
 		*(opcode + curr_op++) = TK_pop;
-		*(opcode + curr_op++) = TK_JMPE;
+		*(opcode + curr_op++) = TK_JMPN;  // 如果 idx==i 为真(非0)，跳转到调用代码
 		jmpe_positions[i] = curr_op;
+		fprintf(stderr, "[DEBUG] 函数 %d 的 JMPE 位置 = %d\n", i, curr_op);
 		curr_op += 3;  // 预留3字节给跳转地址
+		
+		// 不匹配时，继续下一个比较（什么都不做，继续循环）
 	}
 	
-	// 所有比较完成后，生成默认跳转到结束
-	// 如果索引不匹配任何函数，跳转到结束
+	// 所有比较都不匹配，跳转到结束
 	int default_jmp_pos = curr_op;
 	*(opcode + curr_op++) = TK_JMP;
 	curr_op += 3;  // 预留3字节给跳转地址
 	
+	fprintf(stderr, "[DEBUG] 比较序列结束位置=%d, 默认跳转位置=%d\n", curr_op, default_jmp_pos);
+	
 	// 生成各个函数的调用代码
 	for (i = 0; i < fptr_count; i++) {
-		func_addr = var[var_idx].fptr_funcs[i];
-		if (func_addr == 0) {
-			call_positions[i] = -1;
-			continue;
-		}
+		// 只处理有效的跳转位置
+		if (jmpe_positions[i] == -1) continue;
 		
-		int func_var_idx = -1;
-		for (j = 0; j < cur_var; j++) {
-			if (var[j].addr == func_addr && var[j].param[0] >= 0x100) {
-				func_var_idx = j;
-				break;
-			}
-		}
-		if (func_var_idx == -1) {
-			call_positions[i] = -1;
-			continue;
-		}
+		func_addr = var[var_idx].fptr_funcs[i];
+		
+		fprintf(stderr, "[DEBUG] 生成函数 %d 的调用代码，curr_op=%d, jmpe_pos=%d\n", 
+			i, curr_op, jmpe_positions[i]);
 		
 		// 回填 JMPE 跳转地址
 		call_positions[i] = curr_op;
@@ -1179,17 +1180,11 @@ int handle_var_fptr_call(int var_idx)
 	
 	// 回填各个函数的跳转到结束
 	for (i = 0; i < fptr_count; i++) {
-		func_addr = var[var_idx].fptr_funcs[i];
-		if (func_addr == 0) continue;
+		// 只处理有效的跳转位置
+		if (jmp_to_end_positions[i] == -1) continue;
 		
-		int func_var_idx = -1;
-		for (j = 0; j < cur_var; j++) {
-			if (var[j].addr == func_addr && var[j].param[0] >= 0x100) {
-				func_var_idx = j;
-				break;
-			}
-		}
-		if (func_var_idx == -1) continue;
+		fprintf(stderr, "[DEBUG] 回填函数 %d 的跳转到结束，jmp_pos=%d, end_pos=%d\n",
+			i, jmp_to_end_positions[i], end_pos);
 		
 		*(opcode + jmp_to_end_positions[i]) = end_pos;
 		*(opcode + jmp_to_end_positions[i] + 1) = end_pos >> 8;
