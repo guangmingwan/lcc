@@ -33,23 +33,10 @@ LavaX 是一个嵌入式 C 语言编译器和虚拟机系统，用于编译和�
 - **LPP 预处理器**：基于 tinycc 预处理器移植，替代 GNU cpp
 - 支持 LavaX 特殊指令：`#width`, `#height`, `#color`, `#pen`, `#autoscreen`, `#watch`, `#secret`, `#loadall`, `#bigram`, `#encoding`
 
-### 编译器功能
+### 编译器调试模式
 
 - **调试模式**：使用 `-v` 参数显示详细调试信息
-- **configure 脚本**：支持 `./configure` 配置编译
 
-## 编译
-
-```bash
-# 完整编译
-./configure
-make
-
-# 单独编译
-make lc      # 编译 LavaX 编译器
-make lvm2    # 编译 SDL2 虚拟机
-make lpp     # 编译预处理器
-```
 
 ## 使用方法
 

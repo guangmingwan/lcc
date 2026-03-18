@@ -1,0 +1,17 @@
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+*.dsp
+*.dsw
+*.ncb
+*.opt
+*.plg
+*.ncb
+build/
+dist/
+node_modules/
+*.log
+
