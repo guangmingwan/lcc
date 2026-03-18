@@ -9,7 +9,7 @@
     "lpp": "./bin/lavapp.js"
   },
   "scripts": {
-    "build": "./build.sh",
+    "build": "node build.js",
     "clean": "./build.sh clean",
     "test": "make test"
   },

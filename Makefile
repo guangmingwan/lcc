@@ -80,7 +80,7 @@ HEADERS = platform.h comm.h code.h
 
 # 默认目标
 all: $(TARGET) lvm1 lvm2 lpp
-	@echo "Build complete: $(TARGET), lvm1.exe, lvm2, $(LPP)"
+	@echo "Build complete: $(TARGET), lvm1, lvm2, $(LPP)"
 
 # ============== Windows 打包 ==============
 # 打包文件名 (带日期)
@@ -172,18 +172,18 @@ endif
 # 安装（可选）
 install: $(TARGET) lvm1 lpp
 	install -m 755 $(TARGET) /usr/local/bin/
-	install -m 755 lvm1.exe /usr/local/bin/
+	install -m 755 lvm1 /usr/local/bin/
 	install -m 755 $(LPP) /usr/local/bin/
 	$(MAKE) -C lavaVM install
-	@echo "Installed to /usr/local/bin/$(TARGET), lvm1.exe, lvm2, $(LPP)"
+	@echo "Installed to /usr/local/bin/$(TARGET), lvm1, lvm2, $(LPP)"
 
 # 卸载
 uninstall:
 	rm -f /usr/local/bin/$(TARGET)
-	rm -f /usr/local/bin/lvm1.exe
+	rm -f /usr/local/bin/lvm1
 	rm -f /usr/local/bin/lvm2
 	rm -f /usr/local/bin/$(LPP)
-	@echo "Uninstalled /usr/local/bin/$(TARGET), lvm1.exe, lvm2, $(LPP)"
+	@echo "Uninstalled /usr/local/bin/$(TARGET), lvm1, lvm2, $(LPP)"
 
 # 显示帮助
 help:
