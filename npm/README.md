@@ -56,19 +56,7 @@ npm install @adouming/lava
 ### 编译器功能
 
 - **调试模式**：使用 `-v` 参数显示详细调试信息
-- **configure 脚本**：支持 `./configure` 配置编译
 
-## 编译（源码）
-
-```bash
-# 完整编译
-./configure
-make
-
-# 单独编译
-make lc      # 编译 LavaX 编译器
-make lvm2    # 编译 SDL2 虚拟机
-make lpp     # 编译预处理器
 ```
 
 ## 使用方法（npm 安装后）
@@ -89,7 +77,7 @@ lc source.c -o output.lav -v
 lc --help
 ```
 
-### lvm2 虚拟机
+### lvm2 虚拟机（图形模式）
 
 ```bash
 # 打开指定的 .lav 文件
@@ -98,14 +86,14 @@ lvm2 game.lav
 # 打开目录（自动查找第一个 .lav 文件）
 lvm2 /path/to/games/
 
-# 不带参数（加载默认 Shell）
+# 不带参数（暂时不支持 Shell）
 lvm2
 
 # 显示帮助
 lvm2 --help
 ```
 
-### lvm1 虚拟机
+### lvm1 虚拟机（主要用于控制台模式debug，和AI交互）
 
 ```bash
 # 运行 .lav 文件
