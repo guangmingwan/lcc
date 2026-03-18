@@ -14,9 +14,12 @@ int is_lava1 = 1;
 int qsub_qadd_op = 0;
 int is_eval_alone = 0;
 int _ff = 0;
+int in_fptr_call = 0;  // 防止函数指针调用递归的标志
 
 void expr();
 void cvar(int flag);
+void exp_make_code();
+int check_local_fptr_call(int var_idx, int flag);
 
 extern float i2f(int i);
 extern int f2i(float f);
@@ -857,6 +860,136 @@ void suzu_var(int t,int flag)
 		}
 	}
 	total_sym++;
+	
+	// 检测函数指针调用: array[index](args)
+	// 如果下一个token是'('，可能是函数指针调用
+	if (flag == 0 && (var[t].type0 == P_VOID || var[t].type0 == P_FUNC)) {
+		get_token();
+		if (tok.name[0] == '(') {
+			// 这是一个函数指针调用
+			// 回退并让调用者处理
+			put_token();
+			// 设置一个标记，表示需要处理函数指针调用
+			// 实际处理在 cvar 函数中
+		} else {
+			put_token();
+		}
+	}
+}
+
+// 函数指针调用：生成跳转表代码
+// 当遇到 func_array[index](args) 模式时调用
+// 参数：
+//   var_idx - 函数指针数组的变量索引
+//   index_val - 如果索引是常量，则为索引值；否则为 -1
+// 返回：
+//   1 表示成功处理，0 表示不是函数指针调用
+int handle_fptr_call(int var_idx, int index_val)
+{
+	int i, num_params, fptr_count;
+	int func_addr;
+	int saved_total_sym;
+	int saved_in_fptr_call;
+	
+	fprintf(stderr, "[DEBUG] handle_fptr_call: var=%s type0=%d fptr_count=%d index=%d\n",
+		var[var_idx].name, var[var_idx].type0, var[var_idx].fptr_count, index_val);
+	
+	// 检查是否是函数指针数组
+	if (var[var_idx].type0 != P_VOID && var[var_idx].type0 != P_FUNC) {
+		fprintf(stderr, "[DEBUG] 不是函数指针数组: type0=%d\n", var[var_idx].type0);
+		return 0;
+	}
+	
+	// 获取追踪的函数数量
+	fptr_count = var[var_idx].fptr_count;
+	if (fptr_count == 0) {
+		// 没有追踪信息，无法处理
+		fprintf(stderr, "[DEBUG] fptr_count=0, 无法处理\n");
+		return 0;
+	}
+	
+	// 如果索引是常量，直接调用对应函数
+	if (index_val >= 0 && index_val < fptr_count) {
+		func_addr = var[var_idx].fptr_funcs[index_val];
+		fprintf(stderr, "[DEBUG] func_addr=0x%x\n", func_addr);
+		if (func_addr == 0) {
+			// 该位置没有函数
+			return 0;
+		}
+		
+		// 解析参数
+		get_token();
+		fprintf(stderr, "[DEBUG] after get_token: tok='%c'\n", tok.name[0]);
+		if (tok.name[0] != '(') {
+			put_token();
+			return 0;
+		}
+		
+		// 设置递归保护标志
+		saved_in_fptr_call = in_fptr_call;
+		in_fptr_call = 1;
+		fprintf(stderr, "[DEBUG] 开始解析参数\n");
+		
+		// 解析参数列表（模仿 val_out_func，不重置符号表）
+		num_params = 0;
+		get_token();
+		fprintf(stderr, "[DEBUG] 参数检查: tok='%c' type=%d\n", tok.name[0], tok.type);
+		if (tok.name[0] != ')') {
+			put_token();
+			fprintf(stderr, "[DEBUG] 开始解析参数表达式\n");
+			do {
+				expr();
+				fprintf(stderr, "[DEBUG] 参数 %d 解析完成\n", num_params);
+				if (RamBits > 16) {
+					TEMP[total_sym].type = TK_PASS;
+					TEMP[total_sym].val = num_params * 4 + 8;
+					total_sym++;
+				}
+				num_params++;
+				get_token();
+			} while (tok.name[0] == ',');
+			if (tok.name[0] != ')') serror(22, tok.line);
+		}
+		fprintf(stderr, "[DEBUG] 参数解析完成，共 %d 个参数\n", num_params);
+		
+		// 查找函数对应的变量索引
+		// fptr_funcs 存储的是函数地址，需要找到对应的变量索引
+		int func_var_idx = -1;
+		for (i = 0; i < cur_var; i++) {
+			if (var[i].addr == func_addr && var[i].param[0] >= 0x100) {
+				func_var_idx = i;
+				break;
+			}
+		}
+		
+		if (func_var_idx == -1) {
+			fprintf(stderr, "[DEBUG] 找不到函数变量索引, func_addr=0x%x\n", func_addr);
+			// 使用备用方案：直接生成调用代码
+			*(opcode + curr_op++) = TK_CALL;
+			*(opcode + curr_op++) = func_addr;
+			*(opcode + curr_op++) = func_addr >> 8;
+			*(opcode + curr_op++) = func_addr >> 16;
+		} else {
+			fprintf(stderr, "[DEBUG] 生成 TK_CALL 符号, func_var_idx=%d, addr=0x%x\n", func_var_idx, func_addr);
+			// 生成函数调用符号（模仿正常函数调用的方式）
+			TEMP[total_sym].type = TK_CALL;
+			TEMP[total_sym].val = func_var_idx;  // 存储变量索引
+			total_sym++;
+		}
+		fprintf(stderr, "[DEBUG] TK_CALL 符号生成完成\n");
+		
+		// 恢复标志
+		in_fptr_call = saved_in_fptr_call;
+		
+		fprintf(stderr, "[DEBUG] handle_fptr_call 返回 1\n");
+		return 1;
+	}
+	
+	// 变量索引：生成跳转表
+	// 这里需要生成一系列比较和跳转指令
+	// 由于比较复杂，暂时返回 0
+	fprintf(stderr, "[DEBUG] handle_fptr_call 返回 0\n");
+	return 0;
 }
 
 void suzu_lvar(int t,int flag)
@@ -1117,11 +1250,77 @@ void cvar(int flag)
             		}
             	}
     		} else { //数组
-    			suzu_var(t,flag);
-    		}
-    	} else {
-    		t&=0x3fff;
-    		if (var[t].type>=0x100) { //结构
+    			int sym_start = total_sym;  // 记录符号起始位置
+    			int arr_idx = t;
+    			int is_fptr_call = 0;
+    			int const_index = -1;
+    			
+    			// 检查是否可能是函数指针调用（防止递归）
+    			if (in_fptr_call == 0 && flag == 0 && (var[t].type0 == P_VOID || var[t].type0 == P_FUNC)) {
+    				// 预读取来检测模式
+    				get_token();
+    				if (tok.name[0] == '[') {
+    					// 是数组访问
+    					get_token();
+    					// 检查索引是否是常量
+    					if (tok.type == ICON) {
+    						const_index = tok.val;
+    						get_token();
+    						if (tok.name[0] == ']') {
+    							get_token();
+    							if (tok.name[0] == '(') {
+    								// 常量索引的函数指针调用
+    								put_token();  // 回退 '('
+    								put_token();  // 回退 ']'
+    								put_token();  // 回退 常量
+    								put_token();  // 回退 '['
+    								is_fptr_call = 2;  // 常量索引函数指针调用
+    							} else {
+    								put_token();  // 回退非'('的token
+    								put_token();  // 回退 ']'
+    								put_token();  // 回退常量
+    								put_token();  // 回退 '['
+    							}
+    						} else {
+    							put_token();
+    							put_token();
+    							put_token();
+    						}
+    					} else {
+    						put_token();
+    						put_token();
+    						// 不是常量索引，继续普通处理
+    					}
+    				} else {
+    					put_token();
+    				}
+    			}
+    			
+    						if (is_fptr_call == 2 && const_index >= 0 && var[arr_idx].fptr_count > 0) {
+    							// 常量索引函数指针调用
+    							// 跳过数组访问部分 '[' index ']'
+    							get_token();  // '['
+    							get_token();  // index (常量)
+    							get_token();  // ']'
+    							
+    							fprintf(stderr, "[DEBUG] 调用 handle_fptr_call 前\n");
+    							// 直接调用对应函数
+    							if (handle_fptr_call(arr_idx, const_index)) {
+    								// 成功处理
+    								fprintf(stderr, "[DEBUG] handle_fptr_call 返回成功\n");
+    							} else {
+    								// 处理失败，报错
+    								fprintf(stderr, "[DEBUG] handle_fptr_call 返回失败\n");
+    								serror(76, tok.line);  // 函数指针调用错误
+    							}
+    						} else {
+    							// 普通数组访问
+    							suzu_var(t, flag);
+    						}
+    					}
+    				} else {
+    					t&=0x3fff;
+    					if (var[t].type>=0x100) { //结构
     			struct_lvar(t,flag);
     		} else if (var[t].param[0]==0) {
     			if (flag) {
@@ -1147,10 +1346,75 @@ void cvar(int flag)
     			}
     			total_sym++;
     		} else {
-    			suzu_lvar(t,flag);
+    			// 局部变量数组，检测函数指针调用
+    			if (check_local_fptr_call(t, flag)) {
+    				// 函数指针调用已处理
+    			} else {
+    				suzu_lvar(t,flag);
+    			}
     		}
     	}
     }
+    fprintf(stderr, "[DEBUG] cvar 函数退出\n");
+}
+
+// 检测局部变量数组是否是函数指针调用
+int check_local_fptr_call(int var_idx, int flag)
+{
+	int const_index = -1;
+	int is_fptr_call = 0;
+	
+	if (in_fptr_call != 0) return 0;  // 防止递归
+	if (flag != 0) return 0;
+	if (var[var_idx].type0 != P_VOID && var[var_idx].type0 != P_FUNC) return 0;
+	if (var[var_idx].fptr_count == 0) return 0;
+	
+	// 预读取来检测模式
+	get_token();
+	if (tok.name[0] == '[') {
+		get_token();
+		if (tok.type == ICON) {
+			const_index = tok.val;
+			get_token();
+			if (tok.name[0] == ']') {
+				get_token();
+				if (tok.name[0] == '(') {
+					put_token();
+					put_token();
+					put_token();
+					put_token();
+					is_fptr_call = 2;
+				} else {
+					put_token();
+					put_token();
+					put_token();
+					put_token();
+				}
+			} else {
+				put_token();
+				put_token();
+				put_token();
+			}
+		} else {
+			put_token();
+			put_token();
+		}
+	} else {
+		put_token();
+	}
+	
+	if (is_fptr_call == 2 && const_index >= 0) {
+		// 跳过数组访问部分
+		get_token();  // '['
+		get_token();  // index
+		get_token();  // ']'
+		
+		if (handle_fptr_call(var_idx, const_index)) {
+			return 1;
+		}
+	}
+	
+	return 0;
 }
 
 int r_inc_index = 0, r_inc_pos = 0, r_inc_count = 0;

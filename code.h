@@ -76,7 +76,8 @@ enum
 	P_INT,
 	P_LONG,
 	P_FLOAT,
-	P_VOID
+	P_VOID,
+	P_FUNC  // 函数指针类型
 };
 
 struct stok
@@ -105,6 +106,11 @@ struct svar
 	int attrib[10];
 	char name[32];
 	int type0;
+	// 函数指针数组支持
+	int fptr_funcs[64];  // 函数指针数组中的函数var索引
+	int fptr_count;      // 函数指针数组中的函数数量
+	int fptr_ret_type;   // 函数返回类型
+	int fptr_param_count;// 函数参数个数
 };
 
 struct sstruct

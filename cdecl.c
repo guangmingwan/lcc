@@ -7,6 +7,7 @@ int var_addr, pvar_addr, tvar_addr;
 int cur_var, cur_xvar, cur_xlabel, cur_struct, cur_funcid, cur_bblank;
 int last_addr, last_goto;
 int is_pfunc = 0;
+int cur_fptr_array_idx = 0;  // 当前函数指针数组初始化索引
 VAR var[16384];			// 全局变量及局部变量
 VAR xvar[256 * 8];		// 局部标号
 VAR xlabel[256 * 8];	// 尚未确定的标号
@@ -819,8 +820,13 @@ void decvar()
 					*(pcode + op++) = (var_addr - bytes * num) >> 16;
 				group_blank = op;
 				op += 2;
+				// 初始化函数指针数组追踪
+				cur_fptr_array_idx = 0;
+				var[cur_var].fptr_count = 0;
 				for (;;)
 				{
+					int is_func_ptr = 0;
+					int func_var_idx = -1;
 					get_token();
 					if (tok.name[0] == '}')
 						break;
@@ -873,6 +879,15 @@ void decvar()
 						curr_op = rec_op;
 						opcode = rec_opcode;
 						ff = _ff;
+						// 函数指针数组追踪：如果是函数指针数组且元素是函数地址
+						fprintf(stderr, "[DEBUG] decvar: var=%s type0=%d fptr_count=%d val=0x%x\n", 
+							var[cur_var].name, var[cur_var].type0, var[cur_var].fptr_count, val);
+						if (var[cur_var].type0 == P_VOID && var[cur_var].fptr_count < 64)
+						{
+							var[cur_var].fptr_funcs[var[cur_var].fptr_count] = val;
+							var[cur_var].fptr_count++;
+							fprintf(stderr, "[DEBUG] 追踪函数指针: fptr_count=%d\n", var[cur_var].fptr_count);
+						}
 						//
 						if (bytes == 1)
 							*(pcode + op++) = val;

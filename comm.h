@@ -121,6 +121,7 @@ enum
 	TK_VOID,
 	TK_DEBUG,
 	TK_FUNCID,
+	TK_FCALL,		// 间接函数调用（从栈上获取函数地址）
 	//
 	// VFLOAT,LVFLOAT,
 	VFLOAT = TK_GRAPH,
