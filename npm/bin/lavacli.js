@@ -3,15 +3,11 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 
 function getBinaryName(baseName) {
-  const platform = process.platform;
+  const platform = process.platform === 'win32' ? 'win' : process.platform;
   const arch = process.arch;
-  
-  if (platform === 'win32') {
-    return `${baseName}.exe`;
-  }
-  
   const platformDir = `${platform}-${arch}`;
-  return path.join('..', 'binaries', platformDir, baseName);
+  const binaryName = process.platform === 'win32' ? `${baseName}.exe` : baseName;
+  return path.join('..', 'binaries', platformDir, binaryName);
 }
 
 const binPath = path.join(__dirname, getBinaryName('lvm1'));
