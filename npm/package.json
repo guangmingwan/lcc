@@ -1,6 +1,6 @@
 {
   "name": "@netwan/lava",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "LavaX C compiler and virtual machine - An embedded C language compilation system for compiling and running .lav bytecode",
   "bin": {
     "lc": "./bin/lavac.js",
@@ -15,7 +15,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/adouming/Lc-linux.git"
+    "url": "git+https://github.com/netwan/Lc-linux.git"
   },
   "keywords": [
     "lava",
@@ -29,12 +29,12 @@
     "game-engine",
     "cli"
   ],
-  "author": "adouming",
+  "author": "netwan",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/adouming/Lc-linux/issues"
+    "url": "https://github.com/netwan/Lc-linux/issues"
   },
-  "homepage": "https://github.com/adouming/Lc-linux#readme",
+  "homepage": "https://github.com/netwan/Lc-linux#readme",
   "engines": {
     "node": ">=14.0.0"
   },
