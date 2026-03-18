@@ -5,13 +5,9 @@ const path = require('path');
 function getBinaryName(baseName) {
   const platform = process.platform;
   const arch = process.arch;
-  
-  if (platform === 'win32') {
-    return `${baseName}.exe`;
-  }
-  
   const platformDir = `${platform}-${arch}`;
-  return path.join('..', 'binaries', platformDir, baseName);
+  const binaryName = platform === 'win32' ? `${baseName}.exe` : baseName;
+  return path.join('..', 'binaries', platformDir, binaryName);
 }
 
 const binPath = path.join(__dirname, getBinaryName('lc'));
