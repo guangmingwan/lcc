@@ -1030,14 +1030,6 @@ byte *cmd_line(int argc, char *argv[])
 	byte *p;
 	static int debug_verbose = 0;  // -v 参数控制 DEBUG 输出
 	
-	// 先检测 -v 参数
-	for (i = 1; i < argc; i++) {
-		if (argv[i] && strcmp(argv[i], "-v") == 0) {
-			debug_verbose = 1;
-			break;
-		}
-	}
-	
 	{ /*
 	 char exe_path[512];
 	 exe_path[0] = 0;
@@ -1048,6 +1040,13 @@ byte *cmd_line(int argc, char *argv[])
 	p = NULL;
 
 	// ===== DEBUG: 参数解析 =====
+	// 先快速检测 -v 参数（用于控制 DEBUG 输出）
+	for (i = 1; i < argc; i++) {
+		if (argv[i] && strcmp(argv[i], "-v") == 0) {
+			debug_verbose = 1;
+			break;
+		}
+	}
 	if (debug_verbose) {
 		printf("[DEBUG] === cmd_line START ===\n");
 		printf("[DEBUG] argc = %d\n", argc);
@@ -1056,13 +1055,62 @@ byte *cmd_line(int argc, char *argv[])
 		}
 	}
 	// ===== END DEBUG =====
-	if (argc < 2)
+
+	// 检测 -h 或 --help 参数
+	for (i = 1; i < argc; i++) {
+		if (argv[i] && (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0)) {
+			printf("LavaX编译器 3.5版 - 使用说明\n");
+			printf("用法: lc <源文件> [选项]\n\n");
+			printf("选项:\n");
+			printf("  -o <输出文件>   指定输出文件名 (默认: 输入文件名.lav)\n");
+			printf("  -d              启用调试模式\n");
+			printf("  -a              允许在任意位置定义局部变量\n");
+			printf("  -v              显示详细调试信息\n");
+			printf("  -h, --help      显示此帮助信息\n");
+			return NULL;
+		}
+	}
+
+	// 统一参数解析：找到源文件名（第一个非选项参数）和处理所有选项
+	SrcName[0] = 0;
+	ObjName[0] = 0;
+	debug = 0;
+	for (i = 1; i < argc; i++) {
+		if (argv[i] == NULL) continue;
+		if (argv[i][0] == '-') {
+			// 处理选项
+			if (strcmp(argv[i], "-o") == 0) {
+				// -o 后面紧跟输出文件名
+				if (i + 1 < argc && argv[i + 1] && argv[i + 1][0] != '-') {
+					strcpy(ObjName, argv[i + 1]);
+					i++;  // 跳过下一个参数
+				}
+			}
+			else if (strcmp(argv[i], "-v") == 0) {
+				debug_verbose = 1;
+			}
+			else if (strcmp(argv[i], "-d") == 0) {
+				debug = 1;
+			}
+			else if (strcmp(argv[i], "-a") == 0) {
+				allow_local_anywhere = 1;
+			}
+			// -h, --help 已在上面处理
+		}
+		else {
+			// 非 '-' 开头的参数，第一个作为源文件名
+			if (SrcName[0] == 0) {
+				strcpy(SrcName, argv[i]);
+			}
+		}
+	}
+
+	if (SrcName[0] == 0)
 	{
 		printf("错误：没有指定输入文件\n");
+		printf("使用 'lc -h' 或 'lc --help' 查看帮助信息\n");
 		return NULL;
 	}
-	SrcName[0] = 0;
-	strcpy(SrcName, argv[1]);
 
 	// ===== DEBUG: SrcName 调试 =====
 	if (debug_verbose) {
@@ -1253,42 +1301,26 @@ byte *cmd_line(int argc, char *argv[])
 		printf("错误：无法打开输入文件 %s\n", SrcName);
 		return NULL;
 	}
-	name_len = strlen(SrcName);
-	strcpy(ObjName, SrcName);
-	for (i = name_len - 1; i >= 0; i--)
-	{
-		if (ObjName[i] == '.')
-		{
-			strcpy(ObjName + i, ".lav");
-			break;
-		}
-		else if (ObjName[i] == '\\' || ObjName[i] == '/' || ObjName[i] == ':' || i == 0)
-		{
-			strcat(ObjName, ".lav");
-			break;
-		}
-	}
 
-	debug = 0;
-	for (i = 2; i < argc; i++)
-	{
-		if (argv[i][0] == '-')
-		{ // 非-开始的参数忽略
-			switch (argv[i][1])
+	// 如果用户没有指定输出文件名，使用默认值
+	if (ObjName[0] == 0) {
+		name_len = strlen(SrcName);
+		strcpy(ObjName, SrcName);
+		for (i = name_len - 1; i >= 0; i--)
+		{
+			if (ObjName[i] == '.')
 			{
-			case 'o':
-				if (i + 1 < argc)
-					strcpy(ObjName, argv[i + 1]);
+				strcpy(ObjName + i, ".lav");
 				break;
-			case 'd':
-				debug = argv[i][1] & 0xf;
-				break;
-			case 'a':
-				allow_local_anywhere = 1;
+			}
+			else if (ObjName[i] == '\\' || ObjName[i] == '/' || ObjName[i] == ':' || i == 0)
+			{
+				strcat(ObjName, ".lav");
 				break;
 			}
 		}
 	}
+
 	fseek(fp, 0, SEEK_END);
 	file_len = ftell(fp);
 	rewind(fp);
