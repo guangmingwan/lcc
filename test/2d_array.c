@@ -1,6 +1,5 @@
 #encoding utf8
 
-/* 二维数组测试 - 写入文件 */
 
 void main()
 {

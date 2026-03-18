@@ -1222,9 +1222,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_ABS:
             result = args[0] < 0 ? -args[0] : args[0];
+            stack_push(interp, result);  /* abs 返回绝对值 */
             break;
         case TK_RAND:
             result = rand() & 0x7FFF;
+            stack_push(interp, result);  /* rand 返回随机数 */
             break;
         case TK_SRAND:
             srand(args[0]);
@@ -1327,7 +1329,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             }
             break;
         case TK_STRLEN:
-            /* strlen(s) */
+            /* strlen(s) - 返回字符串长度 */
             {
                 int32_t str_addr = args[0];
                 const char *str;
@@ -1351,6 +1353,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 }
                 
                 result = strlen(str);
+                stack_push(interp, result);  /* strlen 返回字符串长度 */
             }
             break;
         case TK_STRCAT:
@@ -1889,7 +1892,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             }
             break;
         case TK_FOPEN:
-            /* fopen(filename, mode) */
+            /* fopen(filename, mode) - 返回文件句柄 */
             {
                 const char *filename = (const char*)resolve_addr(interp, args[0]);
                 const char *mode = (const char*)resolve_addr(interp, args[1]);
@@ -1915,6 +1918,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 } else {
                     result = 0;
                 }
+                stack_push(interp, result);  /* fopen 需要返回文件句柄 */
             }
             break;
         case TK_FCLOSE:
@@ -1931,7 +1935,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             }
             break;
         case TK_FREAD:
-            /* fread(buf, size, n, fp) */
+            /* fread(buf, size, n, fp) - 返回读取字节数 */
             {
                 char *buf = (char*)resolve_addr(interp, args[0]);
                 /* int size = args[1]; */  /* 忽略size，使用n */
@@ -1943,6 +1947,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 } else {
                     result = 0;
                 }
+                stack_push(interp, result);  /* fread 返回读取字节数 */
             }
             break;
         case TK_FWRITE:
@@ -1958,6 +1963,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 } else {
                     result = 0;
                 }
+                stack_push(interp, result);  /* fwrite 返回写入字节数 */
             }
             break;
         case TK_FSEEK:
@@ -2642,13 +2648,54 @@ int execute_instruction(Interpreter *interp) {
             }
             break;
 
-        /* 局部变量地址加载 (用于指针操作) */
+        /* LGINT/LGCHAR/LGLONG: 读取局部数组元素
+         * lvm2 的 push_lgint 实现：
+         * 1. get_lgaddr() 计算地址 = 偏移 + local_bp + 栈顶索引
+         * 2. 从该地址读取值并压栈
+         * 
+         * 这是数组访问 arr[i] 的关键指令！
+         */
         case LGCHAR:
+            {
+                READ_OPERAND();
+                int32_t index = stack_pop(interp);  /* 弹出索引 */
+                uint32_t addr = interp->local_bp + operand + index;
+                int8_t val = (int8_t)lRamRead(interp, addr);
+                stack_push(interp, val);
+                if (debug_mode) {
+                    eprintf("  [LGCHAR] local_bp=0x%04X + operand=%d + index=%d = addr=0x%04X, val=%d\n",
+                            interp->local_bp, operand, index, addr, val);
+                }
+            }
+            break;
         case LGINT:
+            {
+                READ_OPERAND();
+                int32_t index = stack_pop(interp);  /* 弹出索引 */
+                uint32_t addr = interp->local_bp + operand + index;
+                int16_t val = (int16_t)(lRamRead(interp, addr) | (lRamRead(interp, addr + 1) << 8));
+                stack_push(interp, val);
+                if (debug_mode) {
+                    eprintf("  [LGINT] local_bp=0x%04X + operand=%d + index=%d = addr=0x%04X, val=%d\n",
+                            interp->local_bp, operand, index, addr, val);
+                }
+            }
+            break;
         case LGLONG:
-            READ_OPERAND();
-            /* 压入局部变量的地址（偏移） */
-            stack_push(interp, operand);
+            {
+                READ_OPERAND();
+                int32_t index = stack_pop(interp);  /* 弹出索引 */
+                uint32_t addr = interp->local_bp + operand + index;
+                int32_t val = lRamRead(interp, addr) | 
+                              (lRamRead(interp, addr + 1) << 8) |
+                              (lRamRead(interp, addr + 2) << 16) |
+                              (lRamRead(interp, addr + 3) << 24);
+                stack_push(interp, val);
+                if (debug_mode) {
+                    eprintf("  [LGLONG] local_bp=0x%04X + operand=%d + index=%d = addr=0x%04X, val=%d\n",
+                            interp->local_bp, operand, index, addr, val);
+                }
+            }
             break;
 
         /* 地址加载指令 - 用于数组访问
@@ -3554,6 +3601,9 @@ int execute_instruction(Interpreter *interp) {
         default:
             if (opcode >= TK_PUTCHAR) {
                 /* 直接执行系统调用 */
+                /* 注意：lvm2 的系统调用函数会自己决定是否压栈返回值
+                 * 如 c_getchar 会调用 put_val()，但 c_printf 不会
+                 * 所以这里不再自动 stack_push */
                 if (debug_mode) {
                     eprintf( "[SYSCALL] opcode=0x%02X (%d), eval_top=%d\n", opcode, opcode, interp->eval_top);
                 }
@@ -3561,10 +3611,8 @@ int execute_instruction(Interpreter *interp) {
                 if (debug_mode) {
                     eprintf( "[SYSCALL] 返回 result=%d, eval_top=%d\n", result, interp->eval_top);
                 }
-                stack_push(interp, result);  /* 将返回值压栈 */
-                if (debug_mode) {
-                    eprintf( "[SYSCALL] 压栈后 eval_top=%d\n", interp->eval_top);
-                }
+                /* 不再自动压栈返回值 - 让各系统调用自己处理 */
+                (void)result;  /* 避免未使用警告 */
             } else if (opcode == 0x00) {
                 /* 0x00 可能是编译器生成的填充字节，作为 NOP 处理 */
             } else {
