@@ -10,6 +10,8 @@
   },
   "scripts": {
     "build": "node build.js",
+    "postinstall": "node postinstall.js",
+    "prepublishOnly": "node build.js",
     "clean": "./build.sh clean",
     "test": "make test"
   },

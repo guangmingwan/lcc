@@ -133,6 +133,9 @@ console.log('------------------');
 const binariesDir = path.join(scriptDir, 'binaries');
 let checkErrors = 0;
 
+// Windows 文件系统不支持 Unix 权限位，只能在实际 Linux 系统上设置
+const canChmod = platform !== 'win32';
+
 if (fs.existsSync(binariesDir)) {
   // 获取所有平台目录
   const platforms = fs.readdirSync(binariesDir).filter(name => {
@@ -155,12 +158,12 @@ if (fs.existsSync(binariesDir)) {
         continue;
       }
 
-      // 非 Windows 平台检查执行权限
-      if (!isWindows) {
+      // 非 Windows 平台检查执行权限（仅在 Linux/macOS 系统上有效）
+      if (!isWindows && canChmod) {
         try {
           const stats = fs.statSync(binFile);
           const mode = stats.mode;
-          // 检查是否有用户执行权限 (0o100 = 0x40 = 64)
+          // 检查是否有执行权限 (任意用户)
           const hasExecPerm = (mode & 0o111) !== 0;
 
           if (!hasExecPerm) {
@@ -175,6 +178,7 @@ if (fs.existsSync(binariesDir)) {
           checkErrors++;
         }
       } else {
+        // Windows 上跳过权限检查
         console.log(`  ✓ ${bin}${platExeExt} - 正常`);
       }
     }
