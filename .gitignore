@@ -31,7 +31,15 @@ Thumbs.db
 # Build directories
 build/
 bin/
+!npm/bin/
 
 # Debug files
 *.log
 log.txt
+
+# LAV files
+*.lav
+test/lpp/*.i
+SDL.dll
+SDL2.dll
+Release/lavax-20260316.zip

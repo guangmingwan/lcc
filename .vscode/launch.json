@@ -53,6 +53,33 @@
             "stopAtEntry": false,
             "externalConsole": false,
             "internalConsoleOptions": "openOnSessionStart"
+        },
+        {
+            "name": "调试 - main_chess.c",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/lc_debug",
+            "args": [
+                "/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c",
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "build debug",
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "启用美化打印",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "设置断点在 main",
+                    "text": "-break-insert main",
+                    "ignoreFailures": true
+                }
+            ],
+            "stopAtEntry": false,
+            "externalConsole": false,
+            "internalConsoleOptions": "openOnSessionStart"
         }
     ],
     "inputs": [

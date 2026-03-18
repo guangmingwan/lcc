@@ -1,0 +1,63 @@
+{
+  "name": "@netwan/lava",
+  "version": "1.0.4",
+  "description": "LavaX C compiler and virtual machine - An embedded C language compilation system for compiling and running .lav bytecode",
+  "bin": {
+    "lc": "./bin/lavac.js",
+    "lvm1": "./bin/lavacli.js",
+    "lvm2": "./bin/lavavm2.js",
+    "lpp": "./bin/lavapp.js"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "postinstall": "node postinstall.js",
+    "prepublishOnly": "node build.js",
+    "clean": "./build.sh clean",
+    "test": "make test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/netwan/Lc-linux.git"
+  },
+  "keywords": [
+    "lava",
+    "lavax",
+    "compiler",
+    "interpreter",
+    "vm",
+    "bytecode",
+    "c-compiler",
+    "embedded",
+    "game-engine",
+    "cli"
+  ],
+  "author": "netwan",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/netwan/Lc-linux/issues"
+  },
+  "homepage": "https://github.com/netwan/Lc-linux#readme",
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "os": [
+    "linux",
+    "win32"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin/",
+    "binaries/",
+    "LavaXOS/",
+    "games/",
+    "postinstall.js",
+    "README.md",
+    "LICENSE"
+  ]
+}

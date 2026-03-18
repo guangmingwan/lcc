@@ -166,7 +166,7 @@ static void true_name_0(char *src,char *obj,char *root)
 	char c;
 
 	strcpy(obj,root);
-		if (strlcat(obj,src,I_MAX_PATH)>=I_MAX_PATH) { // Prevent buffer overflow
+		if (my_strlcat(obj,src,I_MAX_PATH)>=I_MAX_PATH) { // Prevent buffer overflow
 		obj[0]=0;
 		return;
 	}
