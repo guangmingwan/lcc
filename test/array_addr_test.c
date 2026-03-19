@@ -22,7 +22,8 @@ void main()
     
     /* 逐字节打印前10个字节 */
     printf("内存内容:\n");
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < 3; i++) {
         printf("  str[%d]=%d (ASCII '%c')\n", i, str[i], str[i]);
     }
+    getchar();
 }

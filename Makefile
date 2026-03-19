@@ -62,7 +62,7 @@ else
     DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
 endif
 
-# 目标文件
+# 目标文件 (由 lavaCC 目录编译输出)
 TARGET = lc$(EXESUF)
 TARGET_DEBUG = lc_debug$(EXESUF)
 
@@ -70,16 +70,8 @@ TARGET_DEBUG = lc_debug$(EXESUF)
 LPP = lpp$(EXESUF)
 LPP_DEBUG = lpp_debug$(EXESUF)
 
-# 源文件
-SRCS = cmain.c cpre.c clex.c cexp.c cdecl.c cerror.c $(PLATFORM_SRC) lavaVM/utf8gb.c
-OBJS = $(SRCS:.c=.o)
-OBJS_DEBUG = $(SRCS:.c=_debug.o)
-
-# 头文件依赖
-HEADERS = platform.h comm.h code.h
-
 # 默认目标
-all: $(TARGET) lvm1 lvm2 lpp
+all: lc lvm1 lvm2 lpp
 	@echo "Build complete: $(TARGET), lvm1, lvm2, $(LPP)"
 
 # ============== Windows 打包 ==============
@@ -121,14 +113,14 @@ lvm2:
 lvm1:
 	$(MAKE) -C lavaInterpreter
 
-# 调试版本
-debug: lc_debug
-	@echo "Debug build complete: lc_debug"
+# 编译 lc (调用 lavaCC 目录)
+lc:
+	$(MAKE) -C lavaCC
 
-# lc_debug - 直接用 -g 编译调试版本 (不经过中间目标文件)
-lc_debug: $(SRCS) $(HEADERS)
-	$(CC) $(DEBUG_CFLAGS) $(LDFLAGS) -o $@ $(SRCS) -lm
-	@echo "Build complete: $@"
+# 调试版本
+debug:
+	$(MAKE) -C lavaCC debug
+	@echo "Debug build complete: lc_debug"
 
 # lpp - LavaX 预处理器
 lpp:
@@ -140,31 +132,17 @@ lpp_debug:
 	$(MAKE) -C lavaPP debug
 	@echo "Build complete: $(LPP_DEBUG)"
 
-# 链接目标文件
-$(TARGET): $(OBJS)
-ifeq ($(IS_WINDOWS),1)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
-else
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
-endif
-
-# 编译源文件
-%.o: %.c $(HEADERS)
-	$(CC) $(CFLAGS) -c $< -o $@
-
-%_debug.o: %.c $(HEADERS)
-	$(CC) $(DEBUG_CFLAGS) -c $< -o $@
-
 # 清理
 clean:
 ifeq ($(IS_WINDOWS),1)
-	del /Q *.o 2>nul || rm -f $(OBJS) $(OBJS_DEBUG) 2>nul
+	del /Q *.o 2>nul || rm -f *.o *_debug.o 2>nul
 	del /Q $(TARGET) $(TARGET_DEBUG) 2>nul || rm -f $(TARGET) $(TARGET_DEBUG) 2>nul
 	del /Q $(LPP) $(LPP_DEBUG) 2>nul || rm -f $(LPP) $(LPP_DEBUG) 2>nul
 else
-	rm -f $(OBJS) $(OBJS_DEBUG) $(TARGET) $(TARGET_DEBUG) $(INTERPRETER)
+	rm -f *.o *_debug.o $(TARGET) $(TARGET_DEBUG) $(INTERPRETER)
 	rm -f $(LPP) $(LPP_DEBUG)
 endif
+	$(MAKE) -C lavaCC clean
 	$(MAKE) -C lavaVM clean
 	$(MAKE) -C lavaInterpreter clean
 	@echo "Clean complete"

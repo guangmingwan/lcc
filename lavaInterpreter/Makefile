@@ -26,7 +26,8 @@ ifeq ($(IS_WINDOWS),1)
     # Windows 平台 (MinGW/MSYS2)
     CFLAGS ?= -Wall -O2 -D_WIN32
     LDFLAGS ?= -lws2_32 -lmingw32 -lSDLmain -lSDL
-    PLATFORM_SRC = platform_win.c
+    PLATFORM_SRC = ../common/platform_win.c
+    PLATFORM_OBJ = platform_win.o
     EXESUF = .exe
 else
     # Linux / macOS 平台
@@ -40,19 +41,20 @@ else
     else
         LDFLAGS += -lSDL -lm
     endif
-    PLATFORM_SRC = platform_posix.c
+    PLATFORM_SRC = ../common/platform_posix.c
+    PLATFORM_OBJ = platform_posix.o
     EXESUF =
 endif
 
 # SDL1 支持
-CFLAGS += -DUSE_SDL
+CFLAGS += -DUSE_SDL -I../common
 
 # 目标文件
 BIN = ../lvm1$(EXESUF)
 
 # 源文件
-SRCS = lav_interpreter.c graph_vw.c lcd.c font.c $(PLATFORM_SRC) ../lavaVM/utf8gb.c
-OBJS = $(SRCS:.c=.o)
+SRCS = lav_interpreter.c graph_vw.c lcd.c font.c ../lavaVM/utf8gb.c
+OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ)
 
 # 默认目标
 all: $(BIN)
@@ -64,6 +66,13 @@ $(BIN): $(OBJS)
 
 # 编译
 %.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# 编译 platform 文件
+platform_win.o: ../common/platform_win.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+platform_posix.o: ../common/platform_posix.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # 清理

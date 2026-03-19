@@ -46,18 +46,20 @@ ifeq ($(IS_WINDOWS),1)
     # Windows 平台 (MinGW/MSYS2)
     CFLAGS ?= -Wall -O2 -D_WIN32
     LDFLAGS ?= $(WINDOWS_LIBS)
-    PLATFORM_SRC = platform_win.c
+    PLATFORM_SRC = ../common/platform_win.c
+    PLATFORM_OBJ = platform_win.o
     EXESUF = .exe
 else
     # Linux / macOS 平台
     CFLAGS ?= -Wall -O2 -D_LINUX
     LDFLAGS ?=
-    PLATFORM_SRC = platform_posix.c
+    PLATFORM_SRC = ../common/platform_posix.c
+    PLATFORM_OBJ = platform_posix.o
     EXESUF =
 endif
-# Source files
-SRCS = $(wildcard *.c) 
-OBJS = $(SRCS:.c=.o)
+# Source files (排除 platform 文件，使用 common 目录)
+SRCS = $(filter-out platform_%.c, $(wildcard *.c)) 
+OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ)
 
 # Default target
 all: $(BIN)
@@ -68,7 +70,14 @@ $(BIN): $(OBJS)
 
 # Compile
 %.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -I../common -c $< -o $@
+
+# Compile platform files from common directory
+platform_win.o: ../common/platform_win.c
+	$(CC) $(CFLAGS) -I../common -c $< -o $@
+
+platform_posix.o: ../common/platform_posix.c
+	$(CC) $(CFLAGS) -I../common -c $< -o $@
 
 # Clean
 clean:
