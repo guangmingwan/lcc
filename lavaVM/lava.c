@@ -17,6 +17,8 @@ typedef void (*CODES)();
 
 extern int force_exit_lav;
 extern int single_program_mode;
+extern int verbose_mode;  // --verbose 模式：所有调试信息输出到控制台
+extern int gb_to_utf8(char* gb, char* utf8);  // GBK 转 UTF-8
 
 a32 TextBuffer,string_stack,eval_stack;
 
@@ -2673,8 +2675,41 @@ void scr_up()
 	scr_y=curr_RPS-1;
 }
 
+static char verbose_buf[256];
+static int verbose_buf_len = 0;
+
 void cout(byte c)
 {
+	if (verbose_mode) {
+#ifndef _WIN32
+		// Linux 平台：需要将 GBK 转换为 UTF-8
+		if (c < 0x80 || c == 0x0a || c == 0x0d) {
+			// ASCII 或换行符：直接输出缓冲区并清空
+			if (verbose_buf_len > 0) {
+				char utf8_buf[512];
+				gb_to_utf8(verbose_buf, utf8_buf);
+				fputs(utf8_buf, stdout);
+				verbose_buf_len = 0;
+			}
+			putchar(c);
+			fflush(stdout);
+		} else {
+			// GBK 字符：添加到缓冲区
+			verbose_buf[verbose_buf_len++] = c;
+			if (verbose_buf_len >= sizeof(verbose_buf) - 1) {
+				// 缓冲区满，刷新
+				char utf8_buf[512];
+				gb_to_utf8(verbose_buf, utf8_buf);
+				fputs(utf8_buf, stdout);
+				verbose_buf_len = 0;
+			}
+		}
+#else
+		// Windows 平台：直接输出（GBK）
+		putchar(c);
+		fflush(stdout);
+#endif
+	}
 	if (scr_y>=curr_RPS) scr_up();
 	if (c==0x0d) return;
 	if (c==0x0a) {

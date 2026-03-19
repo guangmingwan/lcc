@@ -57,7 +57,7 @@ int refresh_mode = REFRESH_MODE_ASYN;
 //int refresh_mode = REFRESH_MODE_SYN_DELAY;
 int force_exit_lav = 0;
 int single_program_mode = 0;  // 单程序模式：命令行指定.lav文件时退出lvm2
-int io_debug = 0;
+int verbose_mode = 0;  // --verbose 模式：所有调试信息输出到控制台
 static int show_keymap = 0;
 static int need_rotate_270 = 0;
 static int is_fullscreen = 1;  // 默认全屏模式
@@ -653,10 +653,10 @@ byte *shell_init()
 		p = strrchr(rootPath, '/');
 		if (p) {
 			*p = '\0';
-			if (io_debug) mylog("[IO] Setting root path (UTF-8): %s\n", rootPath);
+			if (verbose_mode) mylog("[IO] Setting root path (UTF-8): %s\n", rootPath);
 			// Convert UTF-8 path to GBK for SetRoot
 			utf8_to_gb(rootPath, rootPathGbk);
-			if (io_debug) mylog("[IO] Setting root path (GBK): %s\n", rootPathGbk);
+			if (verbose_mode) mylog("[IO] Setting root path (GBK): %s\n", rootPathGbk);
 			SetRoot(rootPathGbk);
 		}
 		return TaskOpenUtf8(lavFilePath);
@@ -1429,9 +1429,9 @@ int main(int argc, char* args[])
 			printf("  %s                    # Open default shell\n", args[0]);
 			return 0;
 		}
-		if (strcmp(arg, "-v") == 0) {
-			io_debug = 1;
-			mylog("IO debug mode enabled\n");
+		if (strcmp(arg, "-v") == 0 || strcmp(arg, "--verbose") == 0) {
+			verbose_mode = 1;
+			mylog("Verbose mode enabled\n");
 			continue;
 		}
 		

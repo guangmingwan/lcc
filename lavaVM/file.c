@@ -33,6 +33,7 @@ extern byte eval_top;
 extern a32 eval_stack;
 extern a32 *bp;
 extern int32_t a1;
+extern int verbose_mode;  // --verbose 模式：所有调试信息输出到控制台
 
 #ifdef _WIN32
 void SetSysWidth(int w);
@@ -327,7 +328,7 @@ void c_fopen()
 	get_name();
 	for (i=0;i<MAX_OPEN_FILE;i++) if (fhandle[i]==0) break;
 	if (i==MAX_OPEN_FILE) {
-		if (io_debug) mylog("[IO] fopen FAILED: no more file handles (max %d)\n", MAX_OPEN_FILE);
+		if (verbose_mode) mylog("[IO] fopen FAILED: no more file handles (max %d)\n", MAX_OPEN_FILE);
 		a1=0;
 		put_val();
 		return;
@@ -355,7 +356,7 @@ void c_fopen()
 #endif
 	}
 	if (fp==NULL) {
-		if (io_debug) mylog("[IO] fopen FAILED: %s (mode: %s)\n", FileName, mode);
+		if (verbose_mode) mylog("[IO] fopen FAILED: %s (mode: %s)\n", FileName, mode);
 		a1=0;
 		put_val();
 		return;
@@ -645,7 +646,7 @@ static int findfile(char *dir,int from,int num,char *buf)
 	gb_to_utf8(dir, gb_name);
 	dp=opendir(gb_name);
 	if (!dp) {
-		if (io_debug) mylog("[IO] findfile FAILED: cannot open dir %s\n", dir);
+		if (verbose_mode) mylog("[IO] findfile FAILED: cannot open dir %s\n", dir);
 		return -1;
 	}
 	i=1;
@@ -726,7 +727,7 @@ static int getfilenum(char *dir)
 	gb_to_utf8(dir, gb_name);
 	dp=opendir(gb_name);
 	if (!dp) {
-		if (io_debug) mylog("[IO] getfilenum FAILED: cannot open dir %s\n", dir);
+		if (verbose_mode) mylog("[IO] getfilenum FAILED: cannot open dir %s\n", dir);
 		return -1;
 	}
 	total=0;
