@@ -40,6 +40,9 @@ RUN apt-get install -y build-essential
 # 安装 SDL1 开发库（LavaX 图形支持需要）
 RUN apt-get install -y libsdl1.2-dev
 
+# 安装 SDL2 开发库
+RUN apt-get install -y libsdl2-dev
+
 # 配置 VNC 启动文件 (LXQT 桌面)
 RUN mkdir -p /root/.vnc && \
     echo '#!/bin/sh' > /root/.vnc/xstartup && \
