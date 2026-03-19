@@ -892,12 +892,12 @@ int handle_fptr_call(int var_idx, int index_val)
 	int saved_total_sym;
 	int saved_in_fptr_call;
 	
-	fprintf(stderr, "[DEBUG] handle_fptr_call: var=%s type0=%d fptr_count=%d index=%d\n",
+	if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call: var=%s type0=%d fptr_count=%d index=%d\n",
 		var[var_idx].name, var[var_idx].type0, var[var_idx].fptr_count, index_val);
 	
 	// 检查是否是函数指针数组
 	if (var[var_idx].type0 != P_VOID && var[var_idx].type0 != P_FUNC) {
-		fprintf(stderr, "[DEBUG] 不是函数指针数组: type0=%d\n", var[var_idx].type0);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 不是函数指针数组: type0=%d\n", var[var_idx].type0);
 		return 0;
 	}
 	
@@ -905,14 +905,14 @@ int handle_fptr_call(int var_idx, int index_val)
 	fptr_count = var[var_idx].fptr_count;
 	if (fptr_count == 0) {
 		// 没有追踪信息，无法处理
-		fprintf(stderr, "[DEBUG] fptr_count=0, 无法处理\n");
+		if(debug_verbose) fprintf(stderr, "[DEBUG] fptr_count=0, 无法处理\n");
 		return 0;
 	}
 	
 	// 如果索引是常量，直接调用对应函数
 	if (index_val >= 0 && index_val < fptr_count) {
 		func_addr = var[var_idx].fptr_funcs[index_val];
-		fprintf(stderr, "[DEBUG] func_addr=0x%x\n", func_addr);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] func_addr=0x%x\n", func_addr);
 		if (func_addr == 0) {
 			// 该位置没有函数
 			return 0;
@@ -920,7 +920,7 @@ int handle_fptr_call(int var_idx, int index_val)
 		
 		// 解析参数
 		get_token();
-		fprintf(stderr, "[DEBUG] after get_token: tok='%c'\n", tok.name[0]);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] after get_token: tok='%c'\n", tok.name[0]);
 		if (tok.name[0] != '(') {
 			put_token();
 			return 0;
@@ -929,18 +929,18 @@ int handle_fptr_call(int var_idx, int index_val)
 		// 设置递归保护标志
 		saved_in_fptr_call = in_fptr_call;
 		in_fptr_call = 1;
-		fprintf(stderr, "[DEBUG] 开始解析参数\n");
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 开始解析参数\n");
 		
 		// 解析参数列表（模仿 val_out_func，不重置符号表）
 		num_params = 0;
 		get_token();
-		fprintf(stderr, "[DEBUG] 参数检查: tok='%c' type=%d\n", tok.name[0], tok.type);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 参数检查: tok='%c' type=%d\n", tok.name[0], tok.type);
 		if (tok.name[0] != ')') {
 			put_token();
-			fprintf(stderr, "[DEBUG] 开始解析参数表达式\n");
+			if(debug_verbose) fprintf(stderr, "[DEBUG] 开始解析参数表达式\n");
 			do {
 				expr();
-				fprintf(stderr, "[DEBUG] 参数 %d 解析完成\n", num_params);
+				if(debug_verbose) fprintf(stderr, "[DEBUG] 参数 %d 解析完成\n", num_params);
 				if (RamBits > 16) {
 					TEMP[total_sym].type = TK_PASS;
 					TEMP[total_sym].val = num_params * 4 + 8;
@@ -951,7 +951,7 @@ int handle_fptr_call(int var_idx, int index_val)
 			} while (tok.name[0] == ',');
 			if (tok.name[0] != ')') serror(22, tok.line);
 		}
-		fprintf(stderr, "[DEBUG] 参数解析完成，共 %d 个参数\n", num_params);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 参数解析完成，共 %d 个参数\n", num_params);
 		
 		// 查找函数对应的变量索引
 		// fptr_funcs 存储的是函数地址，需要找到对应的变量索引
@@ -964,33 +964,33 @@ int handle_fptr_call(int var_idx, int index_val)
 		}
 		
 		if (func_var_idx == -1) {
-			fprintf(stderr, "[DEBUG] 找不到函数变量索引, func_addr=0x%x\n", func_addr);
+			if(debug_verbose) fprintf(stderr, "[DEBUG] 找不到函数变量索引, func_addr=0x%x\n", func_addr);
 			// 使用备用方案：直接生成调用代码
 			*(opcode + curr_op++) = TK_CALL;
 			*(opcode + curr_op++) = func_addr;
 			*(opcode + curr_op++) = func_addr >> 8;
 			*(opcode + curr_op++) = func_addr >> 16;
 		} else {
-			fprintf(stderr, "[DEBUG] 生成 TK_CALL 符号, func_var_idx=%d, addr=0x%x\n", func_var_idx, func_addr);
+			if(debug_verbose) fprintf(stderr, "[DEBUG] 生成 TK_CALL 符号, func_var_idx=%d, addr=0x%x\n", func_var_idx, func_addr);
 			// 生成函数调用符号（模仿正常函数调用的方式）
 			TEMP[total_sym].type = TK_CALL;
 			TEMP[total_sym].val = func_var_idx;  // 存储变量索引
 			total_sym++;
 		}
-		fprintf(stderr, "[DEBUG] TK_CALL 符号生成完成\n");
+		if(debug_verbose) fprintf(stderr, "[DEBUG] TK_CALL 符号生成完成\n");
 		
 		// 恢复标志
 		in_fptr_call = saved_in_fptr_call;
 		
-		fprintf(stderr, "[DEBUG] handle_fptr_call 返回 1\n");
+		if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call 返回 1\n");
 		return 1;
 	}
 	
 	// 变量索引：暂时不支持
 	// 用户可以使用 __PFUNC 函数和 _call() 辅助函数来实现变量索引调用
 	// 参考 test/func_ptr_array1.c
-	fprintf(stderr, "[DEBUG] 变量索引调用暂不支持，请使用 __PFUNC 方案\n");
-	fprintf(stderr, "[DEBUG] 参考 test/func_ptr_array1.c 中的 func_call 宏\n");
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 变量索引调用暂不支持，请使用 __PFUNC 方案\n");
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 参考 test/func_ptr_array1.c 中的 func_call 宏\n");
 	
 	// 恢复标志
 	in_fptr_call = saved_in_fptr_call;
@@ -1009,7 +1009,7 @@ int handle_var_fptr_call(int var_idx)
 	int num_params;
 	int func_addr;
 	
-	fprintf(stderr, "[DEBUG] handle_var_fptr_call: var=%s type0=%d fptr_count=%d\n",
+	if(debug_verbose) fprintf(stderr, "[DEBUG] handle_var_fptr_call: var=%s type0=%d fptr_count=%d\n",
 		var[var_idx].name, var[var_idx].type0, var[var_idx].fptr_count);
 	
 	// 记录开始位置用于调试输出
@@ -1036,7 +1036,7 @@ int handle_var_fptr_call(int var_idx)
 	
 	get_token();  // 应该是 ']'
 	if (tok.name[0] != ']') {
-		fprintf(stderr, "[DEBUG] 期望 ']' 但得到 '%c'\n", tok.name[0]);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 期望 ']' 但得到 '%c'\n", tok.name[0]);
 		in_fptr_call = saved_in_fptr_call;
 		return 0;
 	}
@@ -1068,7 +1068,7 @@ int handle_var_fptr_call(int var_idx)
 		if (tok.name[0] != ')') serror(22, tok.line);
 	}
 	int param_end = total_sym;
-	fprintf(stderr, "[DEBUG] 参数解析完成，共 %d 个参数\n", num_params);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 参数解析完成，共 %d 个参数\n", num_params);
 	
 	// 保存符号表状态，用于后续恢复
 	int saved_total_sym = total_sym;
@@ -1099,7 +1099,7 @@ int handle_var_fptr_call(int var_idx)
 		}
 		if (func_var_idx == -1) continue;
 		
-		fprintf(stderr, "[DEBUG] 生成函数 %d (var_idx=%d, addr=0x%x) 的比较跳转\n", i, func_var_idx, func_addr);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 生成函数 %d (var_idx=%d, addr=0x%x) 的比较跳转\n", i, func_var_idx, func_addr);
 		
 		// 1. 生成索引表达式代码
 		for (k = idx_sym_start; k < idx_sym_end; k++) {
@@ -1124,7 +1124,7 @@ int handle_var_fptr_call(int var_idx)
 		*(opcode + curr_op++) = TK_pop;
 		*(opcode + curr_op++) = TK_JMPN;  // 如果 idx==i 为真(非0)，跳转到调用代码
 		jmpe_positions[i] = curr_op;
-		fprintf(stderr, "[DEBUG] 函数 %d 的 JMPE 位置 = %d\n", i, curr_op);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 函数 %d 的 JMPE 位置 = %d\n", i, curr_op);
 		curr_op += 3;  // 预留3字节给跳转地址
 		
 		// 不匹配时，继续下一个比较（什么都不做，继续循环）
@@ -1132,15 +1132,15 @@ int handle_var_fptr_call(int var_idx)
 	
 	// 所有比较都不匹配，跳转到结束
 	int default_jmp_pos = curr_op;
-	fprintf(stderr, "[DEBUG] 生成默认跳转: TK_JMP=%d (0x%02X), curr_op=%d\n", TK_JMP, TK_JMP, curr_op);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 生成默认跳转: TK_JMP=%d (0x%02X), curr_op=%d\n", TK_JMP, TK_JMP, curr_op);
 	*(opcode + curr_op++) = TK_JMP;
 	curr_op += 3;  // 预留3字节给跳转地址
 	
 	// 验证写入
-	fprintf(stderr, "[DEBUG] 验证: opcode[%d]=0x%02X (应该是 0x%02X)\n", 
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 验证: opcode[%d]=0x%02X (应该是 0x%02X)\n", 
 		default_jmp_pos, opcode[default_jmp_pos] & 0xFF, TK_JMP);
 	
-	fprintf(stderr, "[DEBUG] 比较序列结束位置=%d, 默认跳转位置=%d\n", curr_op, default_jmp_pos);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 比较序列结束位置=%d, 默认跳转位置=%d\n", curr_op, default_jmp_pos);
 	
 	// 生成各个函数的调用代码
 	for (i = 0; i < fptr_count; i++) {
@@ -1149,7 +1149,7 @@ int handle_var_fptr_call(int var_idx)
 		
 		func_addr = var[var_idx].fptr_funcs[i];
 		
-		fprintf(stderr, "[DEBUG] 生成函数 %d 的调用代码，curr_op=%d, jmpe_pos=%d\n", 
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 生成函数 %d 的调用代码，curr_op=%d, jmpe_pos=%d\n", 
 			i, curr_op, jmpe_positions[i]);
 		
 		// 回填 JMPE 跳转地址
@@ -1186,7 +1186,7 @@ int handle_var_fptr_call(int var_idx)
 	*(opcode + default_jmp_pos + 2) = end_pos >> 8;
 	*(opcode + default_jmp_pos + 3) = end_pos >> 16;
 	
-	fprintf(stderr, "[DEBUG] 回填默认跳转: pos=%d, end=%d, 验证 opcode[%d]=0x%02X\n",
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 回填默认跳转: pos=%d, end=%d, 验证 opcode[%d]=0x%02X\n",
 		default_jmp_pos, end_pos, default_jmp_pos, opcode[default_jmp_pos] & 0xFF);
 	
 	// 回填各个函数的跳转到结束
@@ -1194,7 +1194,7 @@ int handle_var_fptr_call(int var_idx)
 		// 只处理有效的跳转位置
 		if (jmp_to_end_positions[i] == -1) continue;
 		
-		fprintf(stderr, "[DEBUG] 回填函数 %d 的跳转到结束，jmp_pos=%d, end_pos=%d\n",
+		if(debug_verbose) fprintf(stderr, "[DEBUG] 回填函数 %d 的跳转到结束，jmp_pos=%d, end_pos=%d\n",
 			i, jmp_to_end_positions[i], end_pos);
 		
 		// 注意：jmp_to_end_positions[i] 是 TK_JMP 指令的位置，地址从 +1 开始
@@ -1203,15 +1203,15 @@ int handle_var_fptr_call(int var_idx)
 		*(opcode + jmp_to_end_positions[i] + 3) = end_pos >> 16;
 	}
 	
-	fprintf(stderr, "[DEBUG] 跳转表生成完成，结束位置=%d\n", end_pos);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 跳转表生成完成，结束位置=%d\n", end_pos);
 	
 	// 打印生成的字节码片段用于调试
-	fprintf(stderr, "[DEBUG] ===== 生成的字节码 (从 %d 到 %d) =====\n", start_op, end_pos);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] ===== 生成的字节码 (从 %d 到 %d) =====\n", start_op, end_pos);
 	for (i = start_op; i < end_pos; i++) {
-		if ((i - start_op) % 16 == 0) fprintf(stderr, "\n[DEBUG] %04d: ", i);
-		fprintf(stderr, "%02X ", opcode[i] & 0xFF);
+		if ((i - start_op) % 16 == 0) {if(debug_verbose) fprintf(stderr, "\n[DEBUG] %04d: ", i);}
+		if(debug_verbose) fprintf(stderr, "%02X ", opcode[i] & 0xFF);
 	}
-	fprintf(stderr, "\n[DEBUG] ===== 字节码结束 =====\n");
+	if(debug_verbose) fprintf(stderr, "\n[DEBUG] ===== 字节码结束 =====\n");
 	
 	free(jmpe_positions);
 	free(call_positions);
@@ -1566,23 +1566,23 @@ void cvar(int flag)
     		    							get_token();  // index (常量)
     		    							get_token();  // ']'
     		    							
-    		    							fprintf(stderr, "[DEBUG] 调用 handle_fptr_call 前\n");
+    		    							if(debug_verbose) fprintf(stderr, "[DEBUG] 调用 handle_fptr_call 前\n");
     		    							// 直接调用对应函数
     		    							if (handle_fptr_call(arr_idx, const_index)) {
     		    								// 成功处理
-    		    								fprintf(stderr, "[DEBUG] handle_fptr_call 返回成功\n");
+    		    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call 返回成功\n");
     		    							} else {
     		    								// 处理失败，报错
-    		    								fprintf(stderr, "[DEBUG] handle_fptr_call 返回失败\n");
+    		    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call 返回失败\n");
     		    								serror(76, tok.line);  // 函数指针调用错误
     		    							}
     		    						    						} else if (is_fptr_call == 1 && var[arr_idx].fptr_count > 0) {
     		    						    							// 变量索引函数指针调用
-    		    						    							fprintf(stderr, "[DEBUG] 变量索引函数指针调用\n");
+    		    						    							if(debug_verbose) fprintf(stderr, "[DEBUG] 变量索引函数指针调用\n");
     		    						    							if (handle_var_fptr_call(arr_idx)) {
-    		    						    								fprintf(stderr, "[DEBUG] handle_var_fptr_call 返回成功\n");
+    		    						    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_var_fptr_call 返回成功\n");
     		    						    							} else {
-    		    						    								fprintf(stderr, "[DEBUG] handle_var_fptr_call 返回失败\n");
+    		    						    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_var_fptr_call 返回失败\n");
     		    						    								serror(76, tok.line);  // 函数指针调用错误
     		    						    							}
     		    						    						} else {
@@ -1626,7 +1626,7 @@ void cvar(int flag)
     		}
     	}
     }
-    fprintf(stderr, "[DEBUG] cvar 函数退出\n");
+    if(debug_verbose) fprintf(stderr, "[DEBUG] cvar 函数退出\n");
 }
 
 // 检测局部变量数组是否是函数指针调用

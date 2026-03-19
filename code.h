@@ -1,5 +1,7 @@
 #include "comm.h"
 
+extern int debug_verbose;  // -v 参数控制 DEBUG 输出
+
 #define MAX_CODE 0x200000
 
 #define XM_LBUTTONDOWN 1

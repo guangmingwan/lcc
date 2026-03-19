@@ -3,6 +3,7 @@
 #include "code.h"
 
 int debug;
+int debug_verbose = 0;  // -v 参数控制 DEBUG 输出
 char SrcName[MAX_PATH];
 char ObjName[MAX_PATH];
 char CppName[MAX_PATH];
@@ -1028,8 +1029,6 @@ byte *cmd_line(int argc, char *argv[])
 	FILE *fp;
 	int i, file_len, name_len;
 	byte *p;
-	static int debug_verbose = 0;  // -v 参数控制 DEBUG 输出
-	
 
 	p = NULL;
 

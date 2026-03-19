@@ -880,13 +880,13 @@ void decvar()
 						opcode = rec_opcode;
 						ff = _ff;
 						// 函数指针数组追踪：如果是函数指针数组且元素是函数地址
-						fprintf(stderr, "[DEBUG] decvar: var=%s type0=%d fptr_count=%d val=0x%x\n", 
+						if(debug_verbose) fprintf(stderr, "[DEBUG] decvar: var=%s type0=%d fptr_count=%d val=0x%x\n", 
 							var[cur_var].name, var[cur_var].type0, var[cur_var].fptr_count, val);
 						if (var[cur_var].type0 == P_VOID && var[cur_var].fptr_count < 64)
 						{
 							var[cur_var].fptr_funcs[var[cur_var].fptr_count] = val;
 							var[cur_var].fptr_count++;
-							fprintf(stderr, "[DEBUG] 追踪函数指针: fptr_count=%d\n", var[cur_var].fptr_count);
+							if(debug_verbose) fprintf(stderr, "[DEBUG] 追踪函数指针: fptr_count=%d\n", var[cur_var].fptr_count);
 						}
 						//
 						if (bytes == 1)
