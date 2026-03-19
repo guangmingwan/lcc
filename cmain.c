@@ -1030,13 +1030,7 @@ byte *cmd_line(int argc, char *argv[])
 	byte *p;
 	static int debug_verbose = 0;  // -v 参数控制 DEBUG 输出
 	
-	{ /*
-	 char exe_path[512];
-	 exe_path[0] = 0;
-	 GetModuleFileName(0, exe_path, sizeof(exe_path));
-	 printf("exe路径:%s\n",exe_path);
-	 getchar();*/
-	}
+
 	p = NULL;
 
 	// ===== DEBUG: 参数解析 =====

@@ -5,6 +5,7 @@
 #include "type.h"
 #include <string.h>
 #include <SDL2/SDL.h>
+#include "platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
 #ifdef USE_SDL
 
 /* 在 SDL 加载前设置环境变量，禁用 stdout/stderr 重定向到文件 */
@@ -520,7 +521,7 @@ void GetExePath()
 #ifdef _WIN32
 	char* p, * p2 = NULL;
 
-	GetModuleFileName(GetModuleHandle(NULL), ExePath, 260);
+	GetModuleFileName(ExePath, 260);
 	p = ExePath;
 	while (*p) {
 		if (*p == '\\')

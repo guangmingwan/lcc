@@ -1,5 +1,25 @@
 # Makefile for LavaX VM
 # Include generated configuration
+# 检测操作系统
+ifeq ($(OS),Windows_NT)
+    IS_WINDOWS = 1
+else
+    UNAME_S := $(shell uname -s 2>/dev/null)
+    ifeq ($(findstring MINGW,$(UNAME_S)),MINGW)
+        IS_WINDOWS = 1
+    else ifeq ($(findstring MSYS,$(UNAME_S)),MSYS)
+        IS_WINDOWS = 1
+    else
+        IS_WINDOWS = 0
+    endif
+endif
+
+# UCRT64 支持 (无 MSYS2 依赖)
+ifdef UCRT64
+    CC = D:/msys64/ucrt64/bin/gcc
+    IS_WINDOWS = 1
+endif
+
 ifndef TOP
  TOP = .
  INCLUDED = no
@@ -22,9 +42,21 @@ else
    include $(TOP)/config.mk
   endif
 endif
-
+ifeq ($(IS_WINDOWS),1)
+    # Windows 平台 (MinGW/MSYS2)
+    CFLAGS ?= -Wall -O2 -D_WIN32
+    LDFLAGS ?= $(WINDOWS_LIBS)
+    PLATFORM_SRC = platform_win.c
+    EXESUF = .exe
+else
+    # Linux / macOS 平台
+    CFLAGS ?= -Wall -O2 -D_LINUX
+    LDFLAGS ?=
+    PLATFORM_SRC = platform_posix.c
+    EXESUF =
+endif
 # Source files
-SRCS = $(wildcard *.c)
+SRCS = $(wildcard *.c) 
 OBJS = $(SRCS:.c=.o)
 
 # Default target
