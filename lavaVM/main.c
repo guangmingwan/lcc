@@ -5,6 +5,15 @@
 #include "type.h"
 #include <string.h>
 #include <SDL2/SDL.h>
+#ifdef USE_SDL
+
+/* 在 SDL 加载前设置环境变量，禁用 stdout/stderr 重定向到文件 */
+#if defined(_WIN32)
+__attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
+    _putenv("SDL_STDIO_REDIRECT=0");
+}
+#endif
+#endif
 
 #ifdef _WIN32
 #undef main
@@ -781,7 +790,7 @@ void initSDL()
 		}
 		else {
 			// 否则全屏模式
-			FreeConsole(); //全屏状态关闭控制台
+			//FreeConsole(); //全屏状态关闭控制台
 			windowWidth = 0;
 			windowHeight = 0;
 			sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight, SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_OPENGL);
@@ -1406,6 +1415,14 @@ int main(int argc, char* args[])
     }
 #endif
 
+	// 无参数时打印帮助信息
+	if (argc == 1) {
+		printf("LavaX虚拟机 v2.0 版权所有 (C) 2003-2026 LeeSoft\n");
+		printf("错误：没有指定输入文件\n");
+		printf("使用 'lvm2 -h' 或 'lvm2 --help' 查看帮助信息\n");
+		return 1;
+	}
+
 	// Parse command line arguments
 	int arg_i;
 	char unit_test_dir_temp[260] = "";  // 临时保存单元测试目录
@@ -1413,10 +1430,9 @@ int main(int argc, char* args[])
 	for (arg_i = 1; arg_i < argc; arg_i++) {
 		const char* arg = args[arg_i];
 		if (strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) {
-			printf("Usage: %s [-v] [path]\n", args[0]);
+			printf("Usage: %s [-v] <path>\n", args[0]);
 			printf("  -v         Enable IO debug output\n");
 			printf("  path       Path to a .lav file or a directory containing .lav files.\n");
-			printf("             If omitted, the default shell (LavaXOS/System/ShellX.sys) will be loaded.\n");
 			printf("\nUnit Test Mode:\n");
 			printf("  %s <test_dir> <test_func>  # Run unit test\n", args[0]);
 			printf("  %s <file.lav> <test_func>  # Run unit test with .lav file\n", args[0]);
@@ -1426,7 +1442,6 @@ int main(int argc, char* args[])
 			printf("  %s /path/to/games/   # Open first .lav file in directory\n", args[0]);
 			printf("  %s /path/to/test testFunc  # Run unit test\n", args[0]);
 			printf("  %s test.lav testFunc  # Run unit test with .lav file\n", args[0]);
-			printf("  %s                    # Open default shell\n", args[0]);
 			return 0;
 		}
 		if (strcmp(arg, "-v") == 0 || strcmp(arg, "--verbose") == 0) {

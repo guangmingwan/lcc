@@ -40,6 +40,9 @@ echo "Checking for SDL2..."
 if pkg-config --exists sdl2 2>/dev/null; then
     SDL2_CFLAGS=$(pkg-config --cflags sdl2)
     SDL2_LIBS=$(pkg-config --libs sdl2)
+    # On Windows/MinGW, SDL2 returns -mwindows which hides the console.
+    # Replace it with -mconsole to keep console output visible.
+    SDL2_LIBS=$(echo "$SDL2_LIBS" | sed 's/-mwindows/-mconsole/g')
     echo -e "${GREEN}✓${NC} Found SDL2 via pkg-config"
     echo "  CFLAGS: $SDL2_CFLAGS"
     echo "  LIBS: $SDL2_LIBS"
