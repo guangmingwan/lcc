@@ -1,0 +1,125 @@
+# Makefile for LavaX C Compiler (lavaCC)
+# 产物输出到父目录
+
+# 包含父目录的配置文件
+-include ../Makefile.config
+
+# 检测操作系统
+ifeq ($(OS),Windows_NT)
+    IS_WINDOWS = 1
+else
+    UNAME_S := $(shell uname -s 2>/dev/null)
+    ifeq ($(findstring MINGW,$(UNAME_S)),MINGW)
+        IS_WINDOWS = 1
+    else ifeq ($(findstring MSYS,$(UNAME_S)),MSYS)
+        IS_WINDOWS = 1
+    else
+        IS_WINDOWS = 0
+    endif
+endif
+
+# UCRT64 支持
+ifdef UCRT64
+    CC = D:/msys64/ucrt64/bin/gcc
+    IS_WINDOWS = 1
+endif
+
+# 编译器设置
+CC ?= gcc
+
+# Windows 平台库文件
+WINDOWS_LIBS = -lws2_32
+
+ifeq ($(IS_WINDOWS),1)
+    CFLAGS ?= -Wall -O2 -D_WIN32
+    LDFLAGS ?= $(WINDOWS_LIBS)
+    EXESUF = .exe
+else
+    CFLAGS ?= -Wall -O2 -D_LINUX
+    LDFLAGS ?=
+    EXESUF =
+endif
+
+# 调试版本
+ifeq ($(IS_WINDOWS),1)
+    DEBUG_CFLAGS ?= -Wall -g -D_WIN32 -DDEBUG
+else
+    DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
+endif
+
+# 目标文件 (输出到父目录)
+TARGET = ../lc$(EXESUF)
+TARGET_DEBUG = ../lc_debug$(EXESUF)
+
+# 源文件 (本地源文件)
+LOCAL_SRCS = cmain.c cpre.c clex.c cexp.c cdecl.c cerror.c
+EXT_SRCS = ../lavaVM/utf8gb.c
+PLATFORM_SRC = ../common/platform_posix.c
+
+# Windows 平台
+ifeq ($(IS_WINDOWS),1)
+    PLATFORM_SRC = ../common/platform_win.c
+endif
+
+OBJS = $(LOCAL_SRCS:.c=.o) utf8gb.o platform_posix.o
+OBJS_DEBUG = $(LOCAL_SRCS:.c=_debug.o) utf8gb_debug.o platform_posix_debug.o
+
+# Windows 平台对象文件
+ifeq ($(IS_WINDOWS),1)
+    OBJS = $(LOCAL_SRCS:.c=.o) utf8gb.o platform_win.o
+    OBJS_DEBUG = $(LOCAL_SRCS:.c=_debug.o) utf8gb_debug.o platform_win_debug.o
+endif
+
+# 头文件依赖
+HEADERS = comm.h code.h
+COMMON_HEADERS = ../common/platform.h
+
+# 默认目标
+all: $(TARGET)
+
+# 链接目标文件
+$(TARGET): $(OBJS)
+	$(CC) $(CFLAGS) -I. -I../common $(LDFLAGS) -o $@ $^ -lm
+
+# 调试版本
+debug: $(TARGET_DEBUG)
+
+$(TARGET_DEBUG): $(SRCS) $(EXT_SRCS) $(HEADERS) $(COMMON_HEADERS)
+	$(CC) $(DEBUG_CFLAGS) -I. -I../common $(LDFLAGS) -o $@ $(SRCS) $(EXT_SRCS) -lm
+
+# 编译源文件
+%.o: %.c $(HEADERS) $(COMMON_HEADERS)
+	$(CC) $(CFLAGS) -I. -I../common -c $< -o $@
+
+%_debug.o: %.c $(HEADERS) $(COMMON_HEADERS)
+	$(CC) $(DEBUG_CFLAGS) -I. -I../common -c $< -o $@
+
+# 编译外部源文件 (lavaVM/utf8gb.c)
+utf8gb.o: ../lavaVM/utf8gb.c
+	$(CC) $(CFLAGS) -I. -I../common -c $< -o $@
+
+utf8gb_debug.o: ../lavaVM/utf8gb.c
+	$(CC) $(DEBUG_CFLAGS) -I. -I../common -c $< -o $@
+
+# 编译 platform 源文件 (输出到当前目录)
+platform_win.o: ../common/platform_win.c
+	$(CC) $(CFLAGS) -I. -I../common -c $< -o $@
+
+platform_posix.o: ../common/platform_posix.c
+	$(CC) $(CFLAGS) -I. -I../common -c $< -o $@
+
+platform_win_debug.o: ../common/platform_win.c
+	$(CC) $(DEBUG_CFLAGS) -I. -I../common -c $< -o $@
+
+platform_posix_debug.o: ../common/platform_posix.c
+	$(CC) $(DEBUG_CFLAGS) -I. -I../common -c $< -o $@
+
+# 清理
+clean:
+ifeq ($(IS_WINDOWS),1)
+	del /Q *.o 2>nul || rm -f *.o *_debug.o 2>nul
+else
+	rm -f *.o *_debug.o
+endif
+
+.PHONY: all debug clean
