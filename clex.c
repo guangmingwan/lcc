@@ -190,6 +190,11 @@ extern int source_encoding;
 // 忽略最开始遇到的BLANK（空格或跳格）
 // 遇到注释会自动忽略
 // 遇到换行会返回（注释中的换行例外）
+/* ===== 词法分析核心函数 =====
+ * 从源代码中读取一个 token，返回 token 类型
+ * 参数 i: token 在 toks 数组中的索引
+ * 主要处理: 空白跳过、注释、数字、关键字、标识符、运算符、字符串
+ */
 static int read_token(int i)
 {
 	int j, esc, str_len;
@@ -199,12 +204,16 @@ static int read_token(int i)
 	byte *sss;
 	int fu;
 
+	/* 初始化 token 结构 */
 	toks[i].cur_inc = cur_inc;
 	toks[i].name[0] = 0;
 	toks[i].name[1] = 0;
 	toks[i].val = 0;
+
+	/* 主循环：读取一个完整 token */
 	for (;;)
 	{
+		/* 跳过空白字符 (空格、TAB) */
 		for (;;)
 		{
 			if (*rcp == 0)
@@ -218,9 +227,13 @@ static int read_token(int i)
 			else
 				break;
 		}
+
+		/* 根据首字符分发处理 */
 		switch (*rcp++)
 		{
+		/* ----- 注释处理 ----- */
 		case '/':
+			/* 块注释 */
 			if (*rcp == '*')
 			{
 				int c = 0;
@@ -235,6 +248,7 @@ static int read_token(int i)
 				rcp++;
 				continue;
 			}
+			/* 行注释 */
 			else if (*rcp == '/')
 			{
 				for (rcp++;; rcp++)
@@ -248,6 +262,8 @@ static int read_token(int i)
 			}
 			else
 				goto delim;
+
+		/* ----- 数字常量解析 ----- */
 		case '0':
 		case '1':
 		case '2':
@@ -261,6 +277,7 @@ static int read_token(int i)
 		{
 			unsigned int n = 0;
 			temp = rcp - 1;
+			/* 十六进制: 0x 开头 */
 			if (*temp == '0' && (*rcp == 'x' || *rcp == 'X'))
 			{
 				int d;
@@ -279,11 +296,12 @@ static int read_token(int i)
 				if (rcp - temp <= 2)
 					serror(1, line);
 			}
+			/* 八进制: 0 开头 */
 			else if (*temp == '0')
 			{
 				int err = 0;
 				if (*rcp == '.')
-					goto xxx;
+					goto xxx;  /* 跳到浮点数处理 */
 				for (; map[*rcp] & DIGIT; rcp++)
 				{
 					if (*rcp == '8' || *rcp == '9')
@@ -293,40 +311,47 @@ static int read_token(int i)
 				if (err)
 					serror(2, line);
 			}
+			/* 十进制和浮点数 */
 			else
 			{
 			xxx:
-				sss = rcp;
+				sss = rcp;  /* 保存位置用于浮点数回溯 */
 				f = *temp - '0';
+				/* 整数部分 */
 				for (n = *temp - '0'; map[*rcp] & DIGIT;)
 				{
 					int d = *rcp++ - '0';
 					n = 10 * n + d;
 					f = 10 * f + d;
 				}
+				/* 科学计数法 */
 				if (*rcp == 'e' || *rcp == 'E')
 				{
 					goto xxx2;
 				}
+				/* 浮点数: 小数点 */
 				else if (*rcp == '.')
 				{
 					rcp = sss;
+					/* 重新解析整数部分 */
 					for (f = *(rcp - 1) - '0'; map[*rcp] & DIGIT;)
 					{
 						int d = *rcp++ - '0';
 						f = 10 * f + d;
 					}
-					rcp++;
+					rcp++;  /* 跳过小数点 */
+					/* 小数部分 */
 					for (dd = 0.1; map[*rcp] & DIGIT;)
 					{
 						int d = *rcp++ - '0';
 						f = f + d * dd;
 						dd /= 10.0;
 					}
+					/* 科学计数法指数 */
 					if (*rcp == 'e' || *rcp == 'E')
 					{
 					xxx2:
-						fu = 0;
+						fu = 0;  /* 指数符号 */
 						rcp++;
 						if (*rcp == '+')
 							rcp++;
@@ -337,11 +362,13 @@ static int read_token(int i)
 						}
 						if (!(map[*rcp] & DIGIT))
 							serror(61, line);
+						/* 解析指数值 */
 						for (n = 0; map[*rcp] & DIGIT;)
 						{
 							int d = *rcp++ - '0';
 							n = 10 * n + d;
 						}
+						/* 应用负指数 */
 						if (fu)
 						{
 							while (n)
@@ -350,6 +377,7 @@ static int read_token(int i)
 								n--;
 							}
 						}
+						/* 应用正指数 */
 						else
 						{
 							while (n)
@@ -359,18 +387,23 @@ static int read_token(int i)
 							}
 						}
 					}
+					/* 转为 float 并检查溢出 */
 					ff = (float)f;
 					n = *(int *)(&ff);
 					if (((((unsigned int)n) >> 23) & 0xff) == 0xff)
 						serror(60, line);
-					toks[i].name[1] = 1;
+					toks[i].name[1] = 1;  /* 标记为浮点数 */
 				}
 			}
+			/* 设置 token 类型 */
 			toks[i].type = ICON;
 			toks[i].val = n;
 			toks[i].line = line;
 		}
 		break;
+
+		/* ----- 关键字和类型识别 ----- */
+		/* addr: 地址类型 */
 		case 'a':
 			if (rcp[0] == 'd' &&
 				rcp[1] == 'd' &&
@@ -384,6 +417,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* break: 跳出循环 */
 		case 'b':
 			if (rcp[0] == 'r' && rcp[1] == 'e' && rcp[2] == 'a' && rcp[3] == 'k' && !(map[rcp[4]] & (DIGIT | LETTER)))
 			{
@@ -394,6 +429,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* char, case, continue */
 		case 'c':
 			// deubg:加入char*和char *
 			/*if (rcp[0] == 'h' && rcp[1] == 'a' && rcp[2] == 'r' && rcp[3] == '*' &&
@@ -412,6 +449,7 @@ static int read_token(int i)
 				toks[i].line=line;
 				break;
 			}*/
+			/* char: 字符类型 */
 			if (rcp[0] == 'h' &&
 				rcp[1] == 'a' &&
 				rcp[2] == 'r' &&
@@ -423,6 +461,7 @@ static int read_token(int i)
 				toks[i].line = line;
 				break;
 			}
+			/* case: switch 分支 */
 			if (rcp[0] == 'a' &&
 				rcp[1] == 's' &&
 				rcp[2] == 'e' &&
@@ -434,6 +473,7 @@ static int read_token(int i)
 				toks[i].line = line;
 				break;
 			}
+			/* continue: 继续循环 */
 			if (rcp[0] == 'o' && rcp[1] == 'n' && rcp[2] == 't' && rcp[3] == 'i' && rcp[4] == 'n' && rcp[5] == 'u' && rcp[6] == 'e' && !(map[rcp[7]] & (DIGIT | LETTER)))
 			{
 				rcp += 7;
@@ -443,6 +483,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* do, default */
 		case 'd':
 			if (rcp[0] == 'o' && !(map[rcp[1]] & (DIGIT | LETTER)))
 			{
@@ -461,6 +503,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* else, extern, enum */
 		case 'e':
 			if (rcp[0] == 'l' && rcp[1] == 's' && rcp[2] == 'e' && !(map[rcp[3]] & (DIGIT | LETTER)))
 			{
@@ -487,6 +531,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* for, float */
 		case 'f':
 			if (rcp[0] == 'o' &&
 				rcp[1] == 'r' &&
@@ -507,6 +553,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* goto */
 		case 'g':
 			if (rcp[0] == 'o' &&
 				rcp[1] == 't' &&
@@ -520,6 +568,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* if, int */
 		case 'i':
 			if (rcp[0] == 'f' && !(map[rcp[1]] & (DIGIT | LETTER)))
 			{
@@ -540,6 +590,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* long */
 		case 'l':
 			if (rcp[0] == 'o' &&
 				rcp[1] == 'n' &&
@@ -553,6 +605,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* return */
 		case 'r':
 			if (rcp[0] == 'e' && rcp[1] == 't' && rcp[2] == 'u' && rcp[3] == 'r' && rcp[4] == 'n' && !(map[rcp[5]] & (DIGIT | LETTER)))
 			{
@@ -563,6 +617,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* struct, sizeof, static, switch */
 		case 's':
 			if (rcp[0] == 't' && rcp[1] == 'r' && rcp[2] == 'u' && rcp[3] == 'c' && rcp[4] == 't' && !(map[rcp[5]] & (DIGIT | LETTER)))
 			{
@@ -597,6 +653,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* typedef */
 		case 't':
 			if (rcp[0] == 'y' && rcp[1] == 'p' && rcp[2] == 'e' && rcp[3] == 'd' && rcp[4] == 'e' && rcp[5] == 'f' && !(map[rcp[6]] & (DIGIT | LETTER)))
 			{
@@ -607,6 +665,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* void */
 		case 'v':
 			if (rcp[0] == 'o' &&
 				rcp[1] == 'i' &&
@@ -620,6 +680,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* while */
 		case 'w':
 			if (rcp[0] == 'h' && rcp[1] == 'i' && rcp[2] == 'l' && rcp[3] == 'e' && !(map[rcp[4]] & (DIGIT | LETTER)))
 			{
@@ -630,6 +692,8 @@ static int read_token(int i)
 				break;
 			}
 			goto id;
+
+		/* LavaX 扩展: __PFUNC, _PUSH */
 		case '_': //__PFUNC
 			if (rcp[0] == '_' && rcp[1] == 'P' && rcp[2] == 'F' && rcp[3] == 'U' && rcp[4] == 'N' && rcp[5] == 'C' && !(map[rcp[6]] & (DIGIT | LETTER)))
 			{
@@ -699,6 +763,8 @@ static int read_token(int i)
 					break;
 				}*/
 			goto id;
+
+		/* ----- 标识符处理 ----- */
 		case 'h':
 		case 'j':
 		case 'k':
@@ -738,6 +804,7 @@ static int read_token(int i)
 		case 'Y':
 		case 'Z':
 		id:
+			/* 读取标识符名称 (最多31字符) */
 			toks[i].name[0] = *(rcp - 1);
 			j = 1;
 			while (map[*rcp] & (DIGIT | LETTER))
@@ -750,6 +817,9 @@ static int read_token(int i)
 			toks[i].type = ID;
 			toks[i].line = line;
 			break;
+
+		/* ----- 运算符解析 ----- */
+		/* < : 小于、<=、<<、<<= */
 		case '<':
 			if (*rcp == '=')
 			{
@@ -771,6 +841,8 @@ static int read_token(int i)
 				goto delim2;
 			}
 			goto delim;
+
+		/* > : 大于、>=、>>、>>= */
 		case '>':
 			if (*rcp == '=')
 			{
@@ -792,6 +864,8 @@ static int read_token(int i)
 				goto delim2;
 			}
 			goto delim;
+
+		/* = : 赋值、== */
 		case '=':
 			if (*rcp == '=')
 			{
@@ -800,6 +874,8 @@ static int read_token(int i)
 				goto delim2;
 			}
 			goto delim;
+
+		/* ! : 逻辑非、!= */
 		case '!':
 			if (*rcp == '=')
 			{
@@ -808,6 +884,8 @@ static int read_token(int i)
 				goto delim2;
 			}
 			goto delim;
+
+		/* & : 取地址、&、&&、&= */
 		case '&':
 			if (*rcp == '&')
 			{
@@ -823,6 +901,8 @@ static int read_token(int i)
 				goto delim2;
 			}
 			goto delim;
+
+		/* | : 位或、||、|= */
 		case '|':
 			if (*rcp == '|')
 			{
@@ -838,6 +918,8 @@ static int read_token(int i)
 				goto delim2;
 			}
 			goto delim;
+
+		/* + : 加法、++、+= */
 		case '+':
 			if (*rcp == '+')
 			{
@@ -853,6 +935,8 @@ static int read_token(int i)
 				goto delim2;
 			}
 			goto delim;
+
+		/* - : 减法、--、-= */
 		case '-':
 			if (*rcp == '-')
 			{
@@ -868,10 +952,13 @@ static int read_token(int i)
 				goto delim2;
 			}
 			goto delim;
+
+		/* ----- 字符常量解析 ----- */
 		case '\'':
 			if (*rcp == '\'')
 				serror(9, line);
 			esc = 0;
+			/* 转义字符 */
 			if (*rcp == '\\')
 			{
 				rcp++;
@@ -936,6 +1023,7 @@ static int read_token(int i)
 						serror(3, line);
 				}
 			}
+			/* 设置字符常量值 */
 			if (esc)
 				toks[i].val = esc & 0xff;
 			else
@@ -945,11 +1033,13 @@ static int read_token(int i)
 				toks[i].val = *rcp;
 			}
 			rcp++;
-			toks[i].type = ICON;
+			toks[i].type = ICON;  /* 字符常量作为整数处理 */
 			toks[i].line = line;
 			if (*rcp++ != '\'')
 				serror(18, line);
 			break;
+
+		/* ----- 字符串解析 ----- */
 		case '"':
 			if (!is_include && preset_length == -1)
 			{
@@ -958,10 +1048,12 @@ static int read_token(int i)
 			toks[i].name[0] = '"';
 			str_len = 0;
 			j = 1;
+			/* 解析字符串内容 */
 			for (;;)
 			{
 				if (*rcp == '"')
 				{
+					/* 处理跨行字符串 */
 					if (!is_include)
 					{
 						int rcp_add = 0;
@@ -986,6 +1078,7 @@ static int read_token(int i)
 					}
 					break;
 				}
+				/* 字符串内转义字符 */
 				esc = 0;
 				if (*rcp == '\\')
 				{
@@ -1051,10 +1144,12 @@ static int read_token(int i)
 							serror(3, line);
 					}
 				}
+				/* 记录字符串长度 */
 				if ((*rcp == 0 || esc == 0x100) && str_len == 0)
 				{
 					str_len = j;
 				}
+				/* 存储字符到 token (最多250字符) */
 				if (j <= 251)
 				{ // 只允许250长度字串+结尾0
 					if (esc)
@@ -1066,20 +1161,22 @@ static int read_token(int i)
 						toks[i].name[j] = *rcp;
 					}
 				}
+				/* 同时存储到预设字符串缓冲区 */
 				if (!is_include && preset_length == -1)
 				{
 					preset_string[(j - 1) & 0xffff] = esc ? (esc & 0xff) : *rcp;
 				}
 				else if (j >= 251)
-					serror(37, line); // 原本是j++后if (j > 251)
+					serror(37, line); // 字符串过长
 				j++;
 				rcp++;
 			}
-			rcp++;
+			rcp++;  /* 跳过闭合引号 */
+			/* 完成字符串处理 */
 			if (!is_include && preset_length == -1)
 			{
 				preset_length = j & 0xffff;
-				preset_string[preset_length - 1] = 0;
+				preset_string[preset_length - 1] = 0;  /* 添加结尾 '\0' */
 			}
 			if (str_len)
 				j = str_len;
@@ -1093,9 +1190,11 @@ static int read_token(int i)
 			}
 			toks[i].type = STRING;
 			toks[i].line = line;
-			toks[i].val = j;
+			toks[i].val = j;  /* 字符串长度 */
 			is_include = 0;
 			break;
+
+		/* ----- 分隔符和简单运算符 ----- */
 		case '*':
 		case '%':
 		case '(':
@@ -1115,6 +1214,7 @@ static int read_token(int i)
 		delim:
 		{
 			char ch = *(rcp - 1);
+			/* 处理复合赋值运算符: /=, *=, %=, ^= */
 			if (ch == '/')
 			{
 				if (*rcp == '=')
@@ -1155,31 +1255,38 @@ static int read_token(int i)
 					goto delim2;
 				}
 			}
+			/* 左大括号: 进入局部变量作用域 */
 			else if (ch == '{')
 			{
 				extern int can_local_var;
 				extern int allow_local_anywhere;
 				can_local_var = 1;
 				if (allow_local_anywhere)
-					can_local_var = 2; // 标记为允许任意位置定义
+					can_local_var = 2; /* 允许任意位置定义局部变量 */
 			}
 		}
-			toks[i].name[0] = *(rcp - 1);
+			toks[i].name[0] = *(rcp - 1);  /* 存储分隔符字符 */
 		delim2:
 			toks[i].type = DELIMITER;
 			toks[i].line = line;
 			break;
+
+		/* ----- 换行符处理 ----- */
 		case '\r':
-			continue;
+			continue;  /* 忽略回车 */
 		case '\n':
-			toks[i].type = LINEHEAD;
+			toks[i].type = LINEHEAD;  /* 行首标记 */
 			toks[i].line = line;
 			break;
+
+		/* ----- 非法字符 ----- */
 		default:
 			serror(3, line);
 		}
 		break;
 	}
+
+	/* 返回 token 类型 */
 	return toks[i].type;
 }
 
