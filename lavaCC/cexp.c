@@ -21,6 +21,7 @@ void cvar(int flag);
 void exp_make_code();
 int check_local_fptr_call(int var_idx, int flag);
 int handle_var_fptr_call(int var_idx);
+void ins_sym(int id,int sym);
 
 extern float i2f(int i);
 extern int f2i(float f);
@@ -293,11 +294,15 @@ int get_ptr(int t)
 void struct_var(int t,int flag)
 {
 	int i,t2,tt,dim,cs,count,type,len;
+	int sym_start,const_offset,has_dynamic_offset;
 
 	count=0;
 	tt=t;
 	type=var[t].type;  // 初始化为变量的类型（对于结构体变量，这是结构体索引）
 	dim=var[t].param[0];
+	sym_start=total_sym;
+	const_offset=0;
+	has_dynamic_offset=0;
 	for (i=0;i<dim;i++) {
 		get_token();
 		if (tok.name[0]!='[') {
@@ -347,6 +352,7 @@ void struct_var(int t,int flag)
 				TEMP[total_sym].type=TK_MUL;
 				total_sym++;
 			}
+			has_dynamic_offset=1;
 			expr();
 			TEMP[total_sym].type=TK_ADD;
 			total_sym++;
@@ -387,6 +393,16 @@ void struct_var(int t,int flag)
 		}
 		//
 		if (tok.name[0]!='.') {
+			if (!flag && type>=0x100 && !has_dynamic_offset && !var[tt].attrib[0]) {
+				put_token();
+				total_sym=sym_start;
+				TEMP[total_sym].type=TK_LGSVAR;
+				TEMP[total_sym].val=var[tt].addr+const_offset;
+				TEMP[total_sym].name[0]=1;
+				memcpy(TEMP[total_sym].name+1,&dstruct[type&0xff].bytes,sizeof(int));
+				total_sym++;
+				return;
+			}
 			xstruct(count,tt,flag);
 			return;
 		}
@@ -482,6 +498,7 @@ void struct_var(int t,int flag)
 		}
 		TEMP[total_sym].type=CONLONG;
 		TEMP[total_sym].val=dstruct[cs].member[t].addr;
+		const_offset+=dstruct[cs].member[t].addr;
 		total_sym++;
 		if (t2) {
 			TEMP[total_sym].type=TK_ADD;
@@ -497,8 +514,8 @@ void struct_var(int t,int flag)
 		total_sym++;
 	}
 	if (flag) {
-		TEMP[total_sym].type=OFFSET;
-		TEMP[total_sym].val=var[tt].addr;
+			TEMP[total_sym].type=OFFSET;
+			TEMP[total_sym].val=var[tt].addr;
 		/*if (dstruct[cs].member[t].attrib[0]) { //是引用
 			if (RamBits>16||(dstruct[cs].member[t].type0>=P_CHAR&&dstruct[cs].member[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
 			else TEMP[total_sym].type=VINT;
@@ -506,6 +523,15 @@ void struct_var(int t,int flag)
 			TEMP[total_sym].type=TK_ADD;
 		}*/
 	} else {
+		if (type >= 0x100 && !has_dynamic_offset) {
+			total_sym=sym_start;
+			TEMP[total_sym].type=TK_LGSVAR;
+			TEMP[total_sym].val=var[tt].addr+const_offset;
+			TEMP[total_sym].name[0]=1;
+			memcpy(TEMP[total_sym].name+1,&dstruct[type&0xff].bytes,sizeof(int));
+			total_sym++;
+			return;
+		}
 		// 检查成员是否是结构体类型
 		if (type >= 0x100) {
 			// 结构体成员，使用 TK_LGSVAR 标记全局结构体成员
@@ -537,11 +563,15 @@ void struct_var(int t,int flag)
 void struct_lvar(int t,int flag)
 {
 	int i,t2,tt,dim,cs,count,type,len;
+	int sym_start,const_offset,has_dynamic_offset;
 
 	count=0;
 	tt=t;
 	type=var[t].type;  // 初始化为变量的类型
 	dim=var[t].param[0];
+	sym_start=total_sym;
+	const_offset=0;
+	has_dynamic_offset=0;
 	for (i=0;i<dim;i++) {
 		get_token();
 		if (tok.name[0]!='[') {
@@ -591,6 +621,7 @@ void struct_lvar(int t,int flag)
 				TEMP[total_sym].type=TK_MUL;
 				total_sym++;
 			}
+			has_dynamic_offset=1;
 			expr();
 			TEMP[total_sym].type=TK_ADD;
 			total_sym++;
@@ -631,6 +662,16 @@ void struct_lvar(int t,int flag)
 		}
 		//
 		if (tok.name[0]!='.') {
+			if (!flag && type>=0x100 && !has_dynamic_offset && !var[tt].attrib[0]) {
+				put_token();
+				total_sym=sym_start;
+				TEMP[total_sym].type=TK_SVAR;
+				TEMP[total_sym].val=var[tt].addr+const_offset;
+				TEMP[total_sym].name[0]=1;
+				memcpy(TEMP[total_sym].name+1,&dstruct[type&0xff].bytes,sizeof(int));
+				total_sym++;
+				return;
+			}
 			xstruct(count,tt,flag);
 			return;
 		}
@@ -716,6 +757,7 @@ void struct_lvar(int t,int flag)
 		}
 		TEMP[total_sym].type=CONLONG;
 		TEMP[total_sym].val=dstruct[cs].member[t].addr;
+		const_offset+=dstruct[cs].member[t].addr;
 		total_sym++;
 		if (t2) {
 			TEMP[total_sym].type=TK_ADD;
@@ -740,6 +782,15 @@ void struct_lvar(int t,int flag)
 			TEMP[total_sym].type=TK_ADD;
 		}
 	} else {
+		if (type >= 0x100 && !has_dynamic_offset && !var[tt].attrib[0]) {
+			total_sym=sym_start;
+			TEMP[total_sym].type=TK_SVAR;
+			TEMP[total_sym].val=var[tt].addr+const_offset;
+			TEMP[total_sym].name[0]=1;
+			memcpy(TEMP[total_sym].name+1,&dstruct[type&0xff].bytes,sizeof(int));
+			total_sym++;
+			return;
+		}
 		// 检查成员是否是结构体类型
 		if (type >= 0x100) {
 			// 结构体成员，使用 TK_SVAR 标记局部结构体成员
@@ -3415,6 +3466,7 @@ void let()
 	int id[64];
 	int i,s_top,t;
 	int tt;
+	int rhs;
 	
 	s_top=0;
 	for (i=0;i<64;i++) id[i]=-1;
@@ -3666,31 +3718,44 @@ void let()
 	        break;
 		case TK_LET:
 			s_top--;
+			rhs=id[s_top];
 			t=id[s_top-1];
 			id[s_top-1]=-1;
 			if (t<0)
 				serror(8,tok.line);
 			// 检查是否是结构体变量赋值
 			if (t<1000 && (TEMP[t].type == TK_SVAR || TEMP[t].type == TK_LGSVAR)) {
-				// 结构体整体赋值：生成 memcpy 调用
-				int packed_val = TEMP[t].val;
-				int member_struct_idx = packed_val >> 16;  // 成员结构体索引
-				int var_idx = packed_val & 0xFFFF;          // 变量索引
-				int struct_size, struct_addr;
-				
-				if (member_struct_idx > 0) {
-					// 成员是结构体类型，使用成员结构体的大小
-					struct_size = dstruct[member_struct_idx].bytes;
+				// 结构体整体赋值：改写为后缀式 memcpy(dst, src, size)
+				int struct_size, struct_addr, src_addr;
+				if ((unsigned char)TEMP[t].name[0] == 1) {
+					memcpy(&struct_size, TEMP[t].name + 1, sizeof(int));
+					struct_addr = TEMP[t].val;
 				} else {
-					// 整个变量是结构体类型
-					struct_size = var[var_idx].bytes;
+					int packed_val = TEMP[t].val;
+					int member_struct_idx = packed_val >> 16;
+					int var_idx = packed_val & 0xFFFF;
+
+					if (member_struct_idx > 0) struct_size = dstruct[member_struct_idx].bytes;
+					else struct_size = var[var_idx].bytes;
+					struct_addr = var[var_idx].addr;
 				}
-				struct_addr = var[var_idx].addr;
-				
-				// 标记为结构体赋值，后续生成 memcpy 字节码
-				TEMP[t].val = struct_addr;    // 存储地址
-				TEMP[i].type = TK_MEMCPY;     // 使用 TK_MEMCPY 标记
-				TEMP[i].val = struct_size;    // 存储大小
+				if (rhs < 0 || rhs >= 1000 || (TEMP[rhs].type != TK_SVAR && TEMP[rhs].type != TK_LGSVAR))
+					serror(8,tok.line);
+				if ((unsigned char)TEMP[rhs].name[0] == 1) {
+					src_addr = TEMP[rhs].val;
+				} else {
+					int packed_val = TEMP[rhs].val;
+					int var_idx = packed_val & 0xFFFF;
+					src_addr = var[var_idx].addr;
+				}
+				TEMP[t].type = CONLONG;
+				TEMP[t].val = struct_addr;
+				TEMP[rhs].type = CONLONG;
+				TEMP[rhs].val = src_addr;
+				ins_sym(i, CONLONG);
+				TEMP[i].val = struct_size;
+				i++;
+				TEMP[i].type = TK_MEMCPY;
 			}
 			else if (t<1000) {
 				if (RamBits>16) {

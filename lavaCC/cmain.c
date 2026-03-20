@@ -23,7 +23,7 @@ char have_set_graph;
 byte ScreenWidth, ScreenHeight, ColorBit, PenType, RamBits, AutoScreen;
 
 int endcode, have_func, in_func;
-int allow_local_anywhere = 0; // 允许在任意位置定义局部变量
+int allow_local_anywhere = 1; // 默认允许在任意位置定义局部变量
 extern int last_addr, last_goto;
 extern int cur_tok;
 extern int is_eval_alone;
@@ -1083,7 +1083,7 @@ byte *cmd_line(int argc, char *argv[])
 			printf("选项:\n");
 			printf("  -o <输出文件>   指定输出文件名 (默认: 输入文件名.lav)\n");
 			printf("  -d              启用调试模式\n");
-			printf("  -a              允许在任意位置定义局部变量\n");
+			printf("  -a              兼容选项：允许在任意位置定义局部变量（默认已开启）\n");
 			printf("  -v              显示详细调试信息\n");
 			printf("  -h, --help      显示此帮助信息\n");
 			return NULL;

@@ -276,6 +276,7 @@ static int read_token(int i)
 		case '9':
 		{
 			unsigned int n = 0;
+			int is_float = 0;
 			temp = rcp - 1;
 			/* 十六进制: 0x 开头 */
 			if (*temp == '0' && (*rcp == 'x' || *rcp == 'X'))
@@ -393,7 +394,13 @@ static int read_token(int i)
 					if (((((unsigned int)n) >> 23) & 0xff) == 0xff)
 						serror(60, line);
 					toks[i].name[1] = 1;  /* 标记为浮点数 */
+					is_float = 1;
 				}
+			}
+			if (!is_float)
+			{
+				while (*rcp == 'l' || *rcp == 'L' || *rcp == 'u' || *rcp == 'U')
+					rcp++;
 			}
 			/* 设置 token 类型 */
 			toks[i].type = ICON;
