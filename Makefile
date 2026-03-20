@@ -114,7 +114,7 @@ lvm1:
 	$(MAKE) -C lavaInterpreter
 
 # 编译 lc (调用 lavaCC 目录)
-lc:
+lc: lpp
 	$(MAKE) -C lavaCC
 
 # 调试版本
