@@ -1,4 +1,4 @@
-#include "platform.h"
+#include "../common/platform.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -189,7 +189,7 @@ void serror(int error, int line)
 	} else {
 		sprintf(error_msg,"%serror%s: %s\n", COLOR_RED, COLOR_RESET, e[error]);
 	}
-	printf(error_msg);
+	printf("%s", error_msg);
 
 	have_err++;
 	cexit();
@@ -204,7 +204,7 @@ void serrors(int error, int line, char *name)
 		sprintf(error_msg,"%s:%d:1: %serror%s: %s \"%s\"\n", getIncName(), line, COLOR_RED, COLOR_RESET, e[error], name);
 	else
 		sprintf(error_msg,"%serror%s: %s \"%s\"\n", COLOR_RED, COLOR_RESET, e[error], name);
-	printf(error_msg);
+	printf("%s", error_msg);
 	
 	have_err++;
 	cexit();

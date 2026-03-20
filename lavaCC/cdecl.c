@@ -483,7 +483,7 @@ extern int preset_length;
 extern char preset_string[0x10000];
 void decvar()
 {
-	int bytes, num, t, t2, type, group_blank, i, num0;
+	int bytes = 0, num, t, t2, type = 0, group_blank, i, num0;
 	int val;
 	char ff;
 	int tt;
@@ -838,8 +838,6 @@ void decvar()
 				var[cur_var].fptr_count = 0;
 				for (;;)
 				{
-					int is_func_ptr = 0;
-					int func_var_idx = -1;
 					get_token();
 					if (tok.name[0] == '}')
 						break;
@@ -964,7 +962,7 @@ void decvar()
 			strcat(chk_name, var[cur_var].name);
 			for (i = 0; i < cur_watch; i++)
 			{
-				char *p = watch[i].name;
+				const char *p = (const char *)watch[i].name;
 				int read_len = var[cur_var].bytes;
 				if (*p == '*')
 				{
@@ -987,13 +985,13 @@ void decvar()
 						switch (watch[i].bytes)
 						{
 						case 1:
-							strcpy(watch[i].format, "%d");
+							strcpy((char *)watch[i].format, "%d");
 							break;
 						case 2:
-							strcpy(watch[i].format, "%d");
+							strcpy((char *)watch[i].format, "%d");
 							break;
 						case 4:
-							strcpy(watch[i].format, "%x");
+							strcpy((char *)watch[i].format, "%x");
 							break;
 						}
 					}
@@ -1019,7 +1017,7 @@ void decvar()
 
 int declvar(int flag)
 {
-	int bytes, num, t, type, yinyong_flag;
+	int bytes = 0, num, t, type = 0, yinyong_flag;
 	char ff;
 	int tt;
 	int tt0;
@@ -1279,7 +1277,7 @@ int declvar(int flag)
 
 void declare()
 {
-	int type, t;
+	int type = 0, t;
 	int is_star = 0;
 	int tt, tt0, tt2 = 0, tt3, type0;
 	int dtype_idx = -1; // typedef 类型索引
@@ -1430,7 +1428,7 @@ void declare()
 
 void sdefine()
 {
-	int s_offset, bytes, cur_member, type, num, t;
+	int s_offset, bytes = 0, cur_member, type = 0, num, t;
 	char ff;
 	int tt;
 	int dtype_idx;
@@ -1583,6 +1581,7 @@ void sdefine()
 				if (RamBits == 16 && s_offset + var_addr > VAR_END_ADDR)
 					serror(15, tok.line);
 				dstruct[cur_struct].members = ++cur_member;
+				(void)tt2;
 			} while (tok.name[0] == ',');
 			if (tok.name[0] != ';')
 				serror(7, tok.line);
@@ -1763,7 +1762,6 @@ int keystruct(int flag)
 	void keyenum()
 	{
 		int enum_value = 0;
-		int have_name = 0;
 		char enum_name[32] = {0};
 	
 		get_token();
@@ -1772,7 +1770,6 @@ int keystruct(int flag)
 		if (tok.type == ID)
 		{
 			strcpy(enum_name, (char *)tok.name);
-			have_name = 1;
 			get_token();
 		}
 	
@@ -2065,6 +2062,7 @@ int keystruct(int flag)
 								
 								s_offset += member_bytes * num;
 								dstruct[cur_struct].members = ++cur_member;
+								(void)tt2;
 							} while (tok.name[0] == ',');
 							
 							if (tok.name[0] != ';')
@@ -2221,7 +2219,7 @@ int keystruct(int flag)
 		while (tok.name[0] == '[')
 		{
 			char ff;
-			int array_len;
+			int array_len = 0;
 			
 			get_token();
 			if (tok.name[0] == ']')

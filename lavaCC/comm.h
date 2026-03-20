@@ -1,7 +1,7 @@
 #ifndef COMM_H
 #define COMM_H
 
-#include "platform.h"
+#include "../common/platform.h"
 
 enum
 {

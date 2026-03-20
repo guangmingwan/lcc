@@ -910,12 +910,12 @@ void code()
 	}
 }
 
-char *get_filename(char *path)
+char *get_filename(const char *path)
 {
-	char *p = path + strlen(path);
+	const char *p = path + strlen(path);
 	while (p > path && *p != '\\' && *p != '/')
 		p--;
-	return (*p == '\\' || *p == '/') ? p + 1 : path;
+	return (*p == '\\' || *p == '/') ? (char *)(p + 1) : (char *)path;
 }
 // 辅助函数：转换 LavaX 特有指令为注释形式
 static int convert_lava_directives(const char *infile, const char *outfile,int debug_verbose)
@@ -1172,10 +1172,16 @@ byte *cmd_line(int argc, char *argv[])
 			*find = 0;
 			// 调用lpp预处理
 			char cpp_cmd[512];
-			char tmp_file[L_tmpnam];//中间临时文件
+			char tmp_file[L_tmpnam + 16];
 			char tmp_name[L_tmpnam];
-			tmpnam(tmp_name);
+			strcpy(tmp_name, "/tmp/lcXXXXXX");
+			int tmp_fd = mkstemp(tmp_name);
+			if (tmp_fd == -1) {
+				printf("Error: Failed to create temp file\n");
+				return NULL;
+			}
 			snprintf(tmp_file, sizeof(tmp_file), "%s.c", tmp_name);
+			close(tmp_fd);
 
 			if (debug_verbose) printf("[DEBUG] exe_path after find: %s\n", exe_path);
 			// 检查 lpp 是否存在（跨平台方式）
@@ -1351,7 +1357,7 @@ byte *cmd_line(int argc, char *argv[])
 		return NULL;
 	}
 	*p = 0xa;
-	fread(p + 1, 1, file_len, fp);
+	if (fread(p + 1, 1, file_len, fp) != (size_t)file_len) {}
 	fclose(fp);
 	*(p + 1 + file_len) = 0;
 
@@ -1507,10 +1513,10 @@ int main(int argc, char *argv[])
 		{
 			for (i = 0; i < cur_watch; i++)
 			{
-				char buf[256];
+				char buf[4096];
 				if (watch[i].addr)
 				{
-					sprintf(buf, "0x%0x\t%s\t%s\t%d\r\n", watch[i].addr, watch[i].name, watch[i].format, watch[i].bytes);
+					snprintf(buf, sizeof(buf), "0x%0x\t%s\t%s\t%d\r\n", watch[i].addr, watch[i].name, watch[i].format, watch[i].bytes);
 					fwrite(buf, 1, strlen(buf), fp);
 				}
 			}

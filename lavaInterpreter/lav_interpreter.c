@@ -22,7 +22,7 @@
 #endif
 #include <sys/stat.h>
 #include <unistd.h>
-#include "platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
+#include "../common/platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
 
 /* 文件句柄管理 */
 #define MAX_FILES 16

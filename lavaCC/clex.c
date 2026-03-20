@@ -390,7 +390,7 @@ static int read_token(int i)
 					}
 					/* 转为 float 并检查溢出 */
 					ff = (float)f;
-					n = *(int *)(&ff);
+					memcpy(&n, &ff, sizeof(n));
 					if (((((unsigned int)n) >> 23) & 0xff) == 0xff)
 						serror(60, line);
 					toks[i].name[1] = 1;  /* 标记为浮点数 */
@@ -1359,7 +1359,6 @@ xxx:
 			int dtype_idx = find_dtype((char *)tok.name);
 			if (dtype_idx != -1)
 			{
-				extern struct stype dtype[];
 				tok.type = TYPE;
 				// 将 typedef 类型信息编码到 name 中
 				// name[0] 存储一个特殊标记表示这是 typedef 类型
@@ -1454,7 +1453,7 @@ void include()
 	get_tokenv();
 	if (tok.type == STRING)
 	{
-		strcpy(fname, &tok.name[1]);
+		strcpy(fname, (const char *)&tok.name[1]);
 	}
 	else
 		serror(7, tok.line);
@@ -1478,7 +1477,7 @@ void include()
 		cexit();
 	}
 	*p = 0xa;
-	fread(p + 1, 1, file_len, fp);
+	if (fread(p + 1, 1, file_len, fp) != (size_t)file_len) {}
 	fclose(fp);
 	*(p + 1 + file_len) = 0;
 	rcp = p;

@@ -91,18 +91,22 @@ int con_token()
 
 float i2f(int i)
 {
-	return *(float *)(&i);
+	float result;
+	memcpy(&result, &i, sizeof(result));
+	return result;
 }
 
 int f2i(float f)
 {
-	return *(int *)(&f);
+	int result;
+	memcpy(&result, &f, sizeof(result));
+	return result;
 }
 
 int con_cal(int a, int b, int fa, int fb, int c, int *fr)
 {
 	float x, y;
-	long xx, yy, ret;
+	long xx = 0, yy = 0, ret = 0;
 	int f;
 
 	f = 1;
@@ -1020,11 +1024,10 @@ void pre_ctrl()
 	else if (strcmp((char *)tok.name, "line") == 0)
 	{
 		extern void set_line(long new_line);
-		extern int preset_length;
 		extern char SrcName[MAX_PATH];
 		long new_line;
 		char temp_fname[MAX_PATH];
-		int is_intermediate_file = 0;  // 标记是否是中间文件
+		int is_intermediate_file = 0;
 		is_include = 1;
 		del_token();
 		//
@@ -1034,7 +1037,7 @@ void pre_ctrl()
 		if (tok.type == STRING)
 		{
 			// 保存文件名到临时变量
-			strcpy(temp_fname, &tok.name[1]);
+			strcpy(temp_fname, (const char *)&tok.name[1]);
 			
 			// 检查是否是中间文件（预处理生成的临时文件）
 			// 中间文件特征：_nospec.c 后缀，或 .lava_tmp/.tmp 后缀

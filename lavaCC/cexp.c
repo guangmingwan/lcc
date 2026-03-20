@@ -224,8 +224,6 @@ int val_out_func(int fnum)
 void xstruct(int count,int var_id,int flag)
 {
 	int i;
-	int struct_size = var[var_id].bytes;
-	int struct_type = var[var_id].type;  // 结构体类型索引
 
 	put_token();
 	for (i=0;i<count-1;i++) {
@@ -976,8 +974,7 @@ int handle_fptr_call(int var_idx, int index_val)
 {
 	int i, num_params, fptr_count;
 	int func_addr;
-	int saved_total_sym;
-	int saved_in_fptr_call;
+	int saved_in_fptr_call = in_fptr_call;
 	
 	if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call: var=%s type0=%d fptr_count=%d index=%d\n",
 		var[var_idx].name, var[var_idx].type0, var[var_idx].fptr_count, index_val);
@@ -1092,7 +1089,7 @@ int handle_fptr_call(int var_idx, int index_val)
 int handle_var_fptr_call(int var_idx)
 {
 	int i, j, k, fptr_count;
-	int saved_in_fptr_call;
+	int saved_in_fptr_call = in_fptr_call;
 	int num_params;
 	int func_addr;
 	
@@ -1460,7 +1457,7 @@ void cvar(int flag)
 	int t,t2;
 	if ((t=find_var((char *)tok.name))==-1) {
 		if (flag) serror(7,tok.line); //不能对函数&操作
-		if (t=sys_func((char *)tok.name)) {
+		if ((t=sys_func((char *)tok.name))) {
 			if (t==TK_SETGRAPH) 
 				have_set_graph=1;
 			if (t==TK_SYSTEM) {
@@ -1571,11 +1568,10 @@ void cvar(int flag)
             			total_sym++;
             		}
             	}
-    		    		} else { //数组
-    		    			int sym_start = total_sym;  // 记录符号起始位置
-    		    			int arr_idx = t;
-    		    			int is_fptr_call = 0;  // 0=否, 1=变量索引, 2=常量索引
-    		    			int const_index = -1;
+			} else { //数组
+		    			int arr_idx = t;
+		    			int is_fptr_call = 0;  // 0=否, 1=变量索引, 2=常量索引
+		    			int const_index = -1;
     		    			
     		    			// 检查是否可能是函数指针调用（防止递归）
     		    			if (in_fptr_call == 0 && flag == 0 && (var[t].type0 == P_VOID || var[t].type0 == P_FUNC)) {
@@ -2235,7 +2231,7 @@ lv0x:
     		total_sym++;
     	} else if (tok.type==ID) {
     	    int member = 0;
-    		v=find_var(tok.name);
+    		v=find_var((char *)tok.name);
     		if (v==-1) serror(7,tok.line);
         	v&=0x3fff;
         	//
@@ -2812,7 +2808,6 @@ int que_jmpe[10] = {0};
 int que_level = 0;
 void lv6_5()
 {
-	char type;
     lv6();
 	get_token();
 	while (tok.name[0] == '?')
@@ -2877,7 +2872,7 @@ void jianhua()
 				//debug:添加优化LVLONG
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVLONG || TEMP[i-2].type==VLONG) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
         			    TEMP[i].val = tmp;
         				symdel(i-3);
@@ -2888,7 +2883,7 @@ void jianhua()
 				//debug:添加优化结构体指针
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-3);
@@ -2899,7 +2894,7 @@ void jianhua()
 				//debug:添加优化结构体数组
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-1);
@@ -2941,7 +2936,7 @@ void jianhua()
 				//debug:添加优化结构体指针
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-3);
@@ -2952,7 +2947,7 @@ void jianhua()
 				//debug:添加优化结构体数组
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-1);
@@ -2974,7 +2969,7 @@ void jianhua()
 				//debug:添加优化结构体指针
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-3);
@@ -2985,7 +2980,7 @@ void jianhua()
 				//debug:添加优化结构体数组
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-1);
@@ -3029,7 +3024,7 @@ void jianhua()
 				//debug:添加优化结构体指针
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-3);
@@ -3040,7 +3035,7 @@ void jianhua()
 				//debug:添加优化结构体数组
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-1);
@@ -3062,7 +3057,7 @@ void jianhua()
 				//debug:添加优化结构体指针
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-3);
@@ -3073,7 +3068,7 @@ void jianhua()
 				//debug:添加优化结构体数组
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
-				    if (tmp >= -32768 && tmp <=32767 || RamBits > 16)
+				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
     					symdel(i-1);
@@ -3925,7 +3920,7 @@ void ins_sym(int id,int sym)
 void sym_cal(int a,int b,int c)
 {
 	float x,y;
-	long xx,yy;
+	long xx=0,yy=0;
 	int f;
 
 	if (b!=a+1 || c!=b+1) return;
@@ -4092,7 +4087,7 @@ void sym_cal(int a,int b,int c)
 void sym_cal0(int a,int c)
 {
 	float x;
-	long xx;
+	long xx=0;
 	int f;
 
 	if (c!=a+1) return;
