@@ -211,8 +211,8 @@ extern void IncFree();
 extern void eval();
 extern void eval0();
 extern int coneval(char *ff);
-extern void void_in_func(int fnum);
-extern int void_out_func(int fnum);
+extern void sys_void_call(int fnum);
+extern int user_void_call(int fnum);
 extern void cexit();
 #define _USE_ERROR_EX 0
 #if _USE_ERROR_EX == 1

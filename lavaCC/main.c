@@ -702,7 +702,7 @@ void code()
 						if (sysvoid[t - TK_PUTCHAR])
 						{
 							debugline();
-							void_in_func(t); // 内部void函数
+							sys_void_call(t); // 内部void函数
 							get_token();
 							if (tok.name[0] != ';')
 								serror(12, tok.line);
@@ -717,7 +717,7 @@ void code()
 					if (var[t].param[0] >= 0x100 && var[t].type == 0)
 					{
 						debugline();
-						void_out_func(t); // 外部void函数
+						user_void_call(t); // 外部void函数
 						get_token();
 						if (tok.name[0] != ';')
 							serror(12, tok.line);

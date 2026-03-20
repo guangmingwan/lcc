@@ -17,11 +17,11 @@ int _ff = 0;
 int in_fptr_call = 0;  // 防止函数指针调用递归的标志
 
 void expr();
-void cvar(int flag);
+void parse_identifier_expr(int flag);
 void exp_make_code();
 int check_local_fptr_call(int var_idx, int flag);
 int handle_var_fptr_call(int var_idx);
-void ins_sym(int id,int sym);
+void emit_symbol(int id,int sym);
 
 extern float i2f(int i);
 extern int f2i(float f);
@@ -132,7 +132,7 @@ int get_math_func(char *name)
 	return -1;
 }
 
-void val_in_func(int fnum)
+void sys_val_call(int fnum)
 {
 	int i,num;
 	get_token();
@@ -198,7 +198,7 @@ void val_math_func(int fnum)
 	if (tok.name[0]!=')') serror(22,tok.line);
 }
 
-int val_out_func(int fnum)
+int user_val_call(int fnum)
 {
 	int i,num;
 	get_token();
@@ -221,7 +221,7 @@ int val_out_func(int fnum)
 	return 0;
 }
 
-void xstruct(int count,int var_id,int flag)
+void build_struct_offset(int count,int var_id,int flag)
 {
 	int i;
 
@@ -289,7 +289,7 @@ int get_ptr(int t)
 	return TK_PTR;
 }
 
-void struct_var(int t,int flag)
+void parse_global_struct_access(int t,int flag)
 {
 	int i,t2,tt,dim,cs,count,type,len;
 	int sym_start,const_offset,has_dynamic_offset;
@@ -401,7 +401,7 @@ void struct_var(int t,int flag)
 				total_sym++;
 				return;
 			}
-			xstruct(count,tt,flag);
+			build_struct_offset(count,tt,flag);
 			return;
 		}
     LABEL_IS_MEMBER:
@@ -451,7 +451,7 @@ void struct_var(int t,int flag)
 					total_sym++;
 				}
 				count++;
-				xstruct(count,tt,flag);
+				build_struct_offset(count,tt,flag);
 				return;
 			}
 			if (i) {
@@ -558,7 +558,7 @@ void struct_var(int t,int flag)
 	total_sym++;
 }
 
-void struct_lvar(int t,int flag)
+void parse_local_struct_access(int t,int flag)
 {
 	int i,t2,tt,dim,cs,count,type,len;
 	int sym_start,const_offset,has_dynamic_offset;
@@ -670,7 +670,7 @@ void struct_lvar(int t,int flag)
 				total_sym++;
 				return;
 			}
-			xstruct(count,tt,flag);
+			build_struct_offset(count,tt,flag);
 			return;
 		}
     LABEL_IS_MEMBER:
@@ -710,7 +710,7 @@ void struct_lvar(int t,int flag)
 					total_sym++;
 				}
 				count++;
-				xstruct(count,tt,flag);
+				build_struct_offset(count,tt,flag);
 				return;
 			}
 			if (i) {
@@ -819,7 +819,7 @@ void struct_lvar(int t,int flag)
 	total_sym++;
 }
 
-void suzu_var(int t,int flag)
+void parse_global_array_access(int t,int flag)
 {
 	int i,dim,len;
 	int tt;
@@ -956,7 +956,7 @@ void suzu_var(int t,int flag)
 			// 回退并让调用者处理
 			put_token();
 			// 设置一个标记，表示需要处理函数指针调用
-			// 实际处理在 cvar 函数中
+			// 实际处理在 parse_identifier_expr 函数中
 		} else {
 			put_token();
 		}
@@ -1310,7 +1310,7 @@ int handle_var_fptr_call(int var_idx)
 	return 1;
 }
 
-void suzu_lvar(int t,int flag)
+void parse_local_array_access(int t,int flag)
 {
 	int i,dim,len;
     int tt;
@@ -1451,46 +1451,46 @@ int first_ptr = 0, is_star = 0;
 int _arg_ptr[256] = {0};
 #define arg_ptr _arg_ptr[expr_lev & 255]
 int expr_lev = 0;
-void cvar(int flag)
+void parse_identifier_expr(int flag)
 {
 	extern int cur_tok;
-	int t,t2;
-	if ((t=find_var((char *)tok.name))==-1) {
+	int vid,ext_id;
+	if ((vid=find_var((char *)tok.name))==-1) {
 		if (flag) serror(7,tok.line); //不能对函数&操作
-		if ((t=sys_func((char *)tok.name))) {
-			if (t==TK_SETGRAPH) 
+		if ((vid=sys_func((char *)tok.name))) {
+			if (vid==TK_SETGRAPH) 
 				have_set_graph=1;
-			if (t==TK_SYSTEM) {
+			if (vid==TK_SYSTEM) {
 				get_token();
 				if (tok.name[0]!='.') serror(27,tok.line);
 				get_token();
 				if (tok.type!=ID) serror(27,tok.line);
-				t2=get_system_func((char *)tok.name);
-				if (t2==-1) serror(27,tok.line);
-				val_system_func(t2); //os函数
+				ext_id=get_system_func((char *)tok.name);
+				if (ext_id==-1) serror(27,tok.line);
+				val_system_func(ext_id); //os函数
 				TEMP[total_sym].type=CONCHAR;
-				TEMP[total_sym].val=t2;
+				TEMP[total_sym].val=ext_id;
 				total_sym++;
-				TEMP[total_sym].type=t;
+				TEMP[total_sym].type=vid;
 				total_sym++;
-			} else if (t==TK_MATH) {
+			} else if (vid==TK_MATH) {
 				get_token();
 				if (tok.name[0]!='.') serror(27,tok.line);
 				get_token();
 				if (tok.type!=ID) serror(27,tok.line);
-				t2=get_math_func((char *)tok.name);
-				if (t2==-1) serror(27,tok.line);
-				val_math_func(t2); //math函数
+				ext_id=get_math_func((char *)tok.name);
+				if (ext_id==-1) serror(27,tok.line);
+				val_math_func(ext_id); //math函数
 				TEMP[total_sym].type=CONCHAR;
-				TEMP[total_sym].val=t2;
+				TEMP[total_sym].val=ext_id;
 				total_sym++;
-				TEMP[total_sym].type=t;
+				TEMP[total_sym].type=vid;
 				total_sym++;
-			} else if (sysvoid[t-TK_PUTCHAR])
+			} else if (sysvoid[vid-TK_PUTCHAR])
 				serror(36,tok.line);
 			else {
-				val_in_func(t); //内部函数
-				TEMP[total_sym].type=t;
+				sys_val_call(vid); //内部函数
+				TEMP[total_sym].type=vid;
 				total_sym++;
 			}
 		} else
@@ -1499,12 +1499,12 @@ void cvar(int flag)
 	else
 	{
 	    int is_star2 = 0;
-	    int type0= var[t&0x3fff].type0;
+	    int type0= var[vid&0x3fff].type0;
 	    get_token();
     	if (tok.name[0]=='[') is_star2 = 1;
     	put_token();
     	//
-    	if (flag || (var[t&0x3fff].param[0]!=0 && var[t&0x3fff].param[0]<0x100 && is_star2==0))
+    	if (flag || (var[vid&0x3fff].param[0]!=0 && var[vid&0x3fff].param[0]<0x100 && is_star2==0))
     	{
     	    if (type0 >= XCHAR && type0 <= XLONG)
     	    {
@@ -1524,57 +1524,57 @@ void cvar(int flag)
     	    if (find_var_type == -1) find_var_type = type0; //*(指针+offset)用
     	}
     	//
-	    if (t<0x4000) {
-    		if (var[t].type>=0x100) { //结构
-    			struct_var(t,flag);
-    		} else if (var[t].param[0]==0) { //变量
+	    if (vid<0x4000) {
+    		if (var[vid].type>=0x100) { //结构
+    			parse_global_struct_access(vid,flag);
+    		} else if (var[vid].param[0]==0) { //变量
     			if (flag) {
     				TEMP[total_sym].type=CONLONG;
-    				TEMP[total_sym].val=var[t].addr; //变量的地址
+    				TEMP[total_sym].val=var[vid].addr; //变量的地址
     			} else {
-    				TEMP[total_sym].type=var[t].type;
-    				TEMP[total_sym].val=var[t].addr;
+    				TEMP[total_sym].type=var[vid].type;
+    				TEMP[total_sym].val=var[vid].addr;
     			}
     			total_sym++;
-    		} else if (var[t].param[0]>=0x100) { //外部函数
+    		} else if (var[vid].param[0]>=0x100) { //外部函数
     			if (flag) serror(7,tok.line); //不能对函数&操作
-    			//if (var[t].type==0) serror(36,tok.line);
-    			if (var[t].type==0)
+    			//if (var[vid].type==0) serror(36,tok.line);
+    			if (var[vid].type==0)
     			{// void函数
-    			    if (void_out_func(t) == 0)
+    			    if (user_void_call(vid) == 0)
         			{
             			serror(36,tok.line);
             		}
             		else
             		{
             		    TEMP[total_sym].type=CONLONG;
-            			TEMP[total_sym].val=var[t].addr;
+            			TEMP[total_sym].val=var[vid].addr;
             			total_sym++;
             		}
     			}
     			else
     			{// 有值函数
-        			if (val_out_func(t) == 0)
+        			if (user_val_call(vid) == 0)
         			{
-        			    if (first_ptr == 0) first_ptr = var[t].type;
+        			    if (first_ptr == 0) first_ptr = var[vid].type;
             			TEMP[total_sym].type=TK_CALL;
-            			TEMP[total_sym].val=t;
+            			TEMP[total_sym].val=vid;
             			total_sym++;
             		}
             		else
             		{// 只有函数名, 当成函数指针值
             		    TEMP[total_sym].type=CONLONG;
-            			TEMP[total_sym].val=var[t].addr;
+            			TEMP[total_sym].val=var[vid].addr;
             			total_sym++;
             		}
             	}
 			} else { //数组
-		    			int arr_idx = t;
+		    			int arr_idx = vid;
 		    			int is_fptr_call = 0;  // 0=否, 1=变量索引, 2=常量索引
 		    			int const_index = -1;
     		    			
 		    			// 检查是否可能是函数指针调用（防止递归）
-		    			if (in_fptr_call == 0 && flag == 0 && (var[t].type0 == P_VOID || var[t].type0 == P_FUNC)) {
+		    			if (in_fptr_call == 0 && flag == 0 && (var[vid].type0 == P_VOID || var[vid].type0 == P_FUNC)) {
 		    				// 预读取来检测模式
 		    				get_token();
 		    				if (tok.name[0] == '[') {
@@ -1671,28 +1671,28 @@ void cvar(int flag)
     		    						    							}
     		    						    						} else {
     		    						    							// 普通数组访问
-    		    						    							suzu_var(t, flag);
+    		    						    							parse_global_array_access(vid, flag);
     		    						    						}    					}
     				} else {
-    					t&=0x3fff;
-    					if (var[t].type>=0x100) { //结构
-    			struct_lvar(t,flag);
-    		} else if (var[t].param[0]==0) {
+    					vid&=0x3fff;
+    					if (var[vid].type>=0x100) { //结构
+    			parse_local_struct_access(vid,flag);
+    		} else if (var[vid].param[0]==0) {
     			if (flag) {
     				TEMP[total_sym].type=LLONG;
-    				TEMP[total_sym].val=var[t].addr; //变量的地址
-    				if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //是引用
-    					if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
+    				TEMP[total_sym].val=var[vid].addr; //变量的地址
+    				if (var[vid].attrib[0]/*&&(var[vid].type0<P_CHAR||!flag)*/) { //是引用
+    					if (RamBits>16||(var[vid].type0>=P_CHAR&&var[vid].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
     					else TEMP[total_sym].type=LVINT;
     				}
     			} else {
-    				TEMP[total_sym].type=var[t].type;
-    				TEMP[total_sym].val=var[t].addr;
-    				if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //是引用
-    					if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
+    				TEMP[total_sym].type=var[vid].type;
+    				TEMP[total_sym].val=var[vid].addr;
+    				if (var[vid].attrib[0]/*&&(var[vid].type0<P_CHAR||!flag)*/) { //是引用
+    					if (RamBits>16||(var[vid].type0>=P_CHAR&&var[vid].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
     					else TEMP[total_sym].type=LVINT;
     					total_sym++;
-    					TEMP[total_sym].type=get_ptr(var[t].type);
+    					TEMP[total_sym].type=get_ptr(var[vid].type);
     					if (TEMP[total_sym].type == GINT || TEMP[total_sym].type == GLONG)
             			{
             			    TEMP[total_sym].val = 0;
@@ -1702,15 +1702,15 @@ void cvar(int flag)
     			total_sym++;
     		} else {
     			// 局部变量数组，检测函数指针调用
-    			if (check_local_fptr_call(t, flag)) {
+    			if (check_local_fptr_call(vid, flag)) {
     				// 函数指针调用已处理
     			} else {
-    				suzu_lvar(t,flag);
+    				parse_local_array_access(vid,flag);
     			}
     		}
     	}
     }
-    if(debug_verbose) fprintf(stderr, "[DEBUG] cvar 函数退出\n");
+    if(debug_verbose) fprintf(stderr, "[DEBUG] parse_identifier_expr 函数退出\n");
 }
 
 // 检测局部变量数组是否是函数指针调用
@@ -1792,9 +1792,9 @@ void check_ptr(int arg1, int arg2)
 	}
 }
 
-void lv0()
+void parse_unary_primary_expr()
 {
-	int i,t,t2,v,len;
+	int i,paren_count,dim_count,vid,sz;
 	int is_read_ptr;
 	int last_sym;
 	last_sym = total_sym;
@@ -1829,24 +1829,24 @@ lv0x:
 		}
 		total_sym++;
 	} else if (tok.type==ID) {
-		cvar(0);
+		parse_identifier_expr(0);
 	} else if (tok.name[0]=='&') {
 		get_token();
-		if (tok.type==ID) cvar(1);
+		if (tok.type==ID) parse_identifier_expr(1);
 		else if (tok.name[0]=='*') goto lv0x;
 		else serror(5,tok.line);
 	} else if (tok.name[0]=='+') {
 		goto lv0x;
 	} else if (tok.name[0]=='-') {
-		lv0();
+		parse_unary_primary_expr();
 		TEMP[total_sym].type=TK_sub;
 		total_sym++;
-	} else if (tok.name[0]==INC) {//++v;
+	} else if (tok.name[0]==INC) {//++vid;
 	    int rec_sym = total_sym;
 	    near_var_index++;
 	    near_star1[near_var_index] = 0;
 	    near_var_type1[near_var_index] = 0;
-		lv0();
+		parse_unary_primary_expr();
 		if ((near_var_type1[near_var_index] >= P_INT && near_var_type1[near_var_index] <= P_FLOAT) && near_star1[near_var_index] == 0)
 		{
 		    memmove(&TEMP[total_sym], &TEMP[rec_sym], sizeof(TEMP[0]) * (total_sym - rec_sym));
@@ -1865,12 +1865,12 @@ lv0x:
 		    total_sym++;
 		}
 		near_var_index--;
-	} else if (tok.name[0]==DEC) {//--v;
+	} else if (tok.name[0]==DEC) {//--vid;
 	    int rec_sym = total_sym;
 	    near_var_index++;
 	    near_star1[near_var_index] = 0;
 	    near_var_type1[near_var_index] = 0;
-		lv0();
+		parse_unary_primary_expr();
 		if ((near_var_type1[near_var_index] >= P_INT && near_var_type1[near_var_index] <= P_FLOAT) && near_star1[near_var_index] == 0)
 		{
 		    memmove(&TEMP[total_sym], &TEMP[rec_sym], sizeof(TEMP[0]) * (total_sym - rec_sym));
@@ -1890,11 +1890,11 @@ lv0x:
 		}
 		near_var_index--;
 	} else if (tok.name[0]=='~') {
-		lv0();
+		parse_unary_primary_expr();
 		TEMP[total_sym].type=TK_not;
 		total_sym++;
 	} else if (tok.name[0]=='!') {
-		lv0();
+		parse_unary_primary_expr();
 		TEMP[total_sym].type=TK_NOT;
 		total_sym++;
 	} else if (tok.name[0]=='*') {
@@ -1923,7 +1923,7 @@ lv0x:
 		}
 		put_token();
 		if (is_inc) put_token();
-		lv0();
+		parse_unary_primary_expr();
 		if (tmp == P_INT)
 		{
 		    if (is_lava1)
@@ -1969,7 +1969,7 @@ lv0x:
 		}
 		is_star = 0;
 		/*//原本代码如下
-		lv0();
+		parse_unary_primary_expr();
 		TEMP[total_sym].type=TK_PTR;
 		total_sym++;*/
 	} else if (tok.name[0]=='(') {
@@ -1977,15 +1977,15 @@ lv0x:
 	LABEL_PTR:
 		get_token();
 		if (tok.type==TYPE) {
-			t=tok.name[0];
+			paren_count=tok.name[0];
 			if (is_read_ptr)
 			{
-			    if (t >= P_CHAR && t <= P_FLOAT)
+			    if (paren_count >= P_CHAR && paren_count <= P_FLOAT)
     			{
     			    goto LABEL_PTR_TYPE;
     			}
     		}
-    		if (t == P_CHAR) //(addr)
+    		if (paren_count == P_CHAR) //(addr)
     		{
 			    goto LABEL_PTR_TYPE;
 			}
@@ -1994,30 +1994,30 @@ lv0x:
 			LABEL_PTR_TYPE:
 			    if (find_var_type == -1)
     			{
-    			    find_var_type = t;
+    			    find_var_type = paren_count;
     			}
 				get_token();
 				if (tok.name[0]!=')') serror(6,tok.line);
 				if (is_read_ptr == 0)
 				{
-				    if (t >= XCHAR && t <= XLONG)
+				    if (paren_count >= XCHAR && paren_count <= XLONG)
 				    {// (xxx*)强制类型转换, 变为指针类型
-				        t = t - XCHAR + P_CHAR;
+				        paren_count = paren_count - XCHAR + P_CHAR;
 				    }
-				    else if (t == XFLOAT)
+				    else if (paren_count == XFLOAT)
 				    {
-				        t = P_FLOAT;
+				        paren_count = P_FLOAT;
 				    }
-				    if (t >= P_CHAR && t <= P_FLOAT)
+				    if (paren_count >= P_CHAR && paren_count <= P_FLOAT)
 				    {
-				        if (first_ptr==0) first_ptr=t;
-				        if (arg_ptr==0) arg_ptr=t;
+				        if (first_ptr==0) first_ptr=paren_count;
+				        if (arg_ptr==0) arg_ptr=paren_count;
 				    }
 				    goto LABEL_CONVERT_TYPE;
 				}
-				lv0();
+				parse_unary_primary_expr();
 				is_read_ptr = 0;
-				switch (t) {
+				switch (paren_count) {
 				case P_CHAR:
 				case XCHAR:
 					TEMP[total_sym].type=TK_PTR;
@@ -2063,17 +2063,17 @@ lv0x:
 			{// != '*'
     			if (find_var_type == -1)
     			{
-    			    find_var_type = t;
+    			    find_var_type = paren_count;
     			}
     		}
         LABEL_CONVERT_TYPE://只能从is_read_ptr==0的位置跳转过来
 			if (tok.name[0]!=')') serror(6,tok.line);
-			lv0();
+			parse_unary_primary_expr();
 			//debug:
 			if (is_read_ptr)
 			{// #lang C模式下不会被执行到
 			    is_read_ptr = 0;
-			    if (t != P_CHAR)
+			    if (paren_count != P_CHAR)
 		        {
 		            swarning(70,tok.line);
 		        }
@@ -2081,7 +2081,7 @@ lv0x:
 		        total_sym++;
 			}
 			else
-			switch (t) {
+			switch (paren_count) {
 			case XFLOAT:
 				TEMP[total_sym].type=T_FLOAT;
 				total_sym++;
@@ -2195,20 +2195,20 @@ lv0x:
 			find_var_type = 0;
 		}
 	} else if (tok.name[0]==SIZEOF) {
-		t=0;
+		paren_count=0;
 		get_token();
 		if (tok.name[0]=='(') {
 			get_token();
-			t++;
+			paren_count++;
 		}
 		//
     	if (tok.name[0]==STRUCT) {
     		get_token();
     		if (tok.type!=ID) serror(7,tok.line);
-    		t2=find_struct((char *)tok.name);
-    		if (t2==-1) serror(53,tok.line);
+    		dim_count=find_struct((char *)tok.name);
+    		if (dim_count==-1) serror(53,tok.line);
     		TEMP[total_sym].type=CONLONG;
-    		TEMP[total_sym].val=dstruct[t2].bytes;
+    		TEMP[total_sym].val=dstruct[dim_count].bytes;
     		total_sym++;
     	} else if (tok.name[0]==XCHAR) {
     		TEMP[total_sym].type=CONLONG;
@@ -2232,11 +2232,11 @@ lv0x:
     		total_sym++;
     	} else if (tok.type==ID) {
     	    int member = 0;
-    		v=find_var((char *)tok.name);
-    		if (v==-1) serror(7,tok.line);
-        	v&=0x3fff;
+    		vid=find_var((char *)tok.name);
+    		if (vid==-1) serror(7,tok.line);
+        	vid&=0x3fff;
         	//
-        	if (var[v].type>=0x100)
+        	if (var[vid].type>=0x100)
         	{
         	    get_token();
         	    if (tok.name[0] == '.')
@@ -2263,10 +2263,10 @@ lv0x:
         	//
         	if (member == 0)
         	{
-        	    len=var[v].bytes;
-        	    t2=var[v].param[0];
+        	    sz=var[vid].bytes;
+        	    dim_count=var[vid].param[0];
         	    i = 0;
-        	    for (; i < t2; i++)
+        	    for (; i < dim_count; i++)
         	    {
         	        get_token();
         	        if (tok.name[0] == '[')
@@ -2281,22 +2281,22 @@ lv0x:
                 	    break;
                 	}
         	    }
-        	    //printf("warning:%d:%d,%d\n",var[v].param[0],i, t2);//debug:
-        	    if (i > 0 && i == t2 && var[v].attrib[0] == 1)
+        	    //printf("warning:%d:%d,%d\n",var[vid].param[0],i, dim_count);//debug:
+        	    if (i > 0 && i == dim_count && var[vid].attrib[0] == 1)
         	    {
-        	        if (var[v].type0 == P_CHAR) len=1; else
-        	        if (var[v].type0 == P_INT) len=2; else
-        	        if (var[v].type0 == P_LONG) len=4; else
-        	        if (var[v].type0 == P_FLOAT) len=4;
+        	        if (var[vid].type0 == P_CHAR) sz=1; else
+        	        if (var[vid].type0 == P_INT) sz=2; else
+        	        if (var[vid].type0 == P_LONG) sz=4; else
+        	        if (var[vid].type0 == P_FLOAT) sz=4;
         	    }
-            	for (; i < t2; i++)
+            	for (; i < dim_count; i++)
                 {
-            	    len *= var[v].param[i+1];
+            	    sz *= var[vid].param[i+1];
             	}
         	}
         	else
         	{
-        	    int cs = var[v].type&0xff;
+        	    int cs = var[vid].type&0xff;
         	    get_token();
         	    if (tok.type!=ID) serror(54,tok.line);
         	    member = find_member((char *)tok.name,cs);
@@ -2305,10 +2305,10 @@ lv0x:
         	        serror(54, tok.line);
         	        return;
         	    }
-        	    len=dstruct[cs].member[member].bytes;
-        	    t2=dstruct[cs].member[member].param[0];
+        	    sz=dstruct[cs].member[member].bytes;
+        	    dim_count=dstruct[cs].member[member].param[0];
         	    i = 0;
-        	    for (; i < t2; i++)
+        	    for (; i < dim_count; i++)
         	    {
         	        get_token();
         	        if (tok.name[0] == '[')
@@ -2323,20 +2323,20 @@ lv0x:
                 	    break;
                 	}
         	    }
-        	    /*if (i > 0 && i == t2)
+        	    /*if (i > 0 && i == dim_count)
         	    {// 结构体暂时不支持指针数组
-        	        if (dstruct[cs].member[member].type0 == P_CHAR) len=1; else
-        	        if (dstruct[cs].member[member].type0 == P_INT) len=2; else
-        	        if (dstruct[cs].member[member].type0 == P_LONG) len=4; else
-        	        if (dstruct[cs].member[member].type0 == P_FLOAT) len=4;
+        	        if (dstruct[cs].member[member].type0 == P_CHAR) sz=1; else
+        	        if (dstruct[cs].member[member].type0 == P_INT) sz=2; else
+        	        if (dstruct[cs].member[member].type0 == P_LONG) sz=4; else
+        	        if (dstruct[cs].member[member].type0 == P_FLOAT) sz=4;
         	    }*/
-            	for (; i < t2; i++)
+            	for (; i < dim_count; i++)
             	{
-            	    len *= dstruct[cs].member[member].param[i+1];
+            	    sz *= dstruct[cs].member[member].param[i+1];
             	}
         	}
         	TEMP[total_sym].type=CONLONG;
-        	TEMP[total_sym].val=len;
+        	TEMP[total_sym].val=sz;
         	total_sym++;
     	} else
     		serror(7,tok.line);
@@ -2351,7 +2351,7 @@ lv0x:
 		{
 		    put_token();
 		}
-		if (t) {
+		if (paren_count) {
 			get_token();
 			if (tok.name[0]!=')') serror(6,tok.line);
 		}
@@ -2359,7 +2359,7 @@ lv0x:
 		serror(7,tok.line);
 	}
 	get_token();
-	if (tok.name[0]==INC) {//v++
+	if (tok.name[0]==INC) {//vid++
 	    int last_type = TEMP[total_sym - 1].type;
 	    int need_hack = near_var_type2 >= P_INT && near_var_type2 <= P_FLOAT;
 	    if (last_type == GINT || last_type == GLONG || last_type == TK_IPTR || last_type == TK_LPTR || last_type == TK_FPTR)
@@ -2400,7 +2400,7 @@ lv0x:
 		    TEMP[total_sym].type=TK_INC;
 		    total_sym++;
 		}
-	} else if (tok.name[0]==DEC) {//v--
+	} else if (tok.name[0]==DEC) {//vid--
 	    int last_type = TEMP[total_sym - 1].type;
 	    int need_hack = near_var_type2 >= P_INT && near_var_type2 <= P_FLOAT;
 	    if (last_type == GINT || last_type == GLONG || last_type == TK_IPTR || last_type == TK_LPTR || last_type == TK_FPTR)
@@ -2445,12 +2445,12 @@ lv0x:
 		put_token();
 }
 
-void lv1()
+void parse_multiplicative_expr()
 {
     int ptr1;
 	char type;
 	arg_ptr = 0;
-	lv0();
+	parse_unary_primary_expr();
 	ptr1 = arg_ptr;
 lv1x:
 	get_token();
@@ -2469,19 +2469,19 @@ lv1x:
 		return;
 	}
 	arg_ptr = 0;
-	lv0();
+	parse_unary_primary_expr();
 	TEMP[total_sym].type=type;
 	total_sym++;
 	check_ptr(ptr1, arg_ptr);
 	goto lv1x;
 }
 
-void lv2()
+void parse_additive_expr()
 {
     int ptr1;
 	char type;
 	arg_ptr = 0;
-	lv1();
+	parse_multiplicative_expr();
 	ptr1 = arg_ptr;
 lv2x:
 	get_token();
@@ -2497,19 +2497,19 @@ lv2x:
 		return;
 	}
 	arg_ptr = 0;
-	lv1();
+	parse_multiplicative_expr();
 	TEMP[total_sym].type=type;
 	total_sym++;
 	check_ptr(ptr1, arg_ptr);
 	goto lv2x;
 }
 
-void lv3()
+void parse_shift_expr()
 {
     int ptr1;
 	char type;
 	arg_ptr = 0;
-	lv2();
+	parse_additive_expr();
 	ptr1 = arg_ptr;
 lv3x:
 	get_token();
@@ -2525,17 +2525,17 @@ lv3x:
 		return;
 	}
 	arg_ptr = 0;
-	lv2();
+	parse_additive_expr();
 	TEMP[total_sym].type=type;
 	total_sym++;
 	check_ptr(ptr1, arg_ptr);
 	goto lv3x;
 }
 
-void lv4()
+void parse_comparison_expr()
 {
 	char type;
-	lv3();
+	parse_shift_expr();
 lv4x:
 	get_token();
 	switch (tok.name[0]) {
@@ -2566,16 +2566,16 @@ lv4x:
 	near_star2 = 0;
 	near_var_type2 = 0;
     //
-	lv3();
+	parse_shift_expr();
 	TEMP[total_sym].type=type;
 	total_sym++;
 	goto lv4x;
 }
 
-void lv5()
+void parse_bitwise_expr()
 {
 	char type;
-	lv4();
+	parse_comparison_expr();
 lv5x:
 	get_token();
 	switch (tok.name[0]) {
@@ -2592,16 +2592,16 @@ lv5x:
 		put_token();
 		return;
 	}
-	lv4();
+	parse_comparison_expr();
 	TEMP[total_sym].type=type;
 	total_sym++;
 	goto lv5x;
 }
 
-void lv6()
+void parse_logical_expr()
 {
 	char type;
-	lv5();
+	parse_bitwise_expr();
 lv6x:
 	get_token();
 	switch (tok.name[0]) {
@@ -2620,14 +2620,14 @@ lv6x:
 	near_star2 = 0;
 	near_var_type2 = 0;
     //
-	lv5();
+	parse_bitwise_expr();
 	TEMP[total_sym].type=type;
 	total_sym++;
 	goto lv6x;
 }
 
-void lv6_5();
-void lv7()
+void parse_conditional_expr();
+void parse_assignment_expr()
 {
 	char type;
 	char flag[256];
@@ -2641,7 +2641,7 @@ void lv7()
 	pos[0] = total_sym;
 	flag[0] = 0;
 	//
-	lv6_5();
+	parse_conditional_expr();
 lv7x:
     near_star2 = 0;
     near_var_type2 = 0;
@@ -2799,7 +2799,7 @@ lv7x:
 		pos[j] = total_sym;
 		return;
 	}
-	lv6_5();
+	parse_conditional_expr();
 	num++;
 	goto lv7x;
 }
@@ -2807,9 +2807,9 @@ lv7x:
 int que_jmp[10] = {0};
 int que_jmpe[10] = {0};
 int que_level = 0;
-void lv6_5()
+void parse_conditional_expr()
 {
-    lv6();
+    parse_logical_expr();
 	get_token();
 	while (tok.name[0] == '?')
 	{
@@ -2835,12 +2835,12 @@ void lv6_5()
 void expr()
 {
     expr_lev++;
-	lv7();
+	parse_assignment_expr();
 	expr_lev--;
 	//check_question();   //检测是为为?:三元表达式
 }
 
-void symdel(int x)
+void delete_sym(int x)
 {
 	int i;
 	for (i=x+1;i<total_sym;i++) {
@@ -2849,7 +2849,7 @@ void symdel(int x)
 	total_sym--;
 }
 
-void jianhua()
+void simplify_expr()
 {
 	int i,t;
 	for (;;) {
@@ -2857,7 +2857,7 @@ void jianhua()
 			t=0;
 			switch (TEMP[i].type) {
 			case TK_NOP:
-				symdel(i);
+				delete_sym(i);
 				t=1;
 				break;
 			case GCHAR:
@@ -2866,7 +2866,7 @@ void jianhua()
 				if (TEMP[i-1].type<=CONLONG) {
 					TEMP[i].val+=TEMP[i-1].val;
 					TEMP[i].type-=GCHAR-VCHAR;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:优化添加
@@ -2876,8 +2876,8 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
         			    TEMP[i].val = tmp;
-        				symdel(i-3);
-        				symdel(i-2);
+        				delete_sym(i-3);
+        				delete_sym(i-2);
         				t=1;
         			}
 				}
@@ -2887,8 +2887,8 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-3);
-    					symdel(i-2);
+    					delete_sym(i-3);
+    					delete_sym(i-2);
     					t=1;
     				}
 				}
@@ -2898,7 +2898,7 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-1);
+    					delete_sym(i-1);
     					t=1;
     				}
 				}
@@ -2907,7 +2907,7 @@ void jianhua()
 				if (TEMP[i-1].type<=CONLONG) {
 					TEMP[i].val+=TEMP[i-1].val;
 					TEMP[i].type=CONLONG;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
@@ -2919,7 +2919,7 @@ void jianhua()
 					else
 						TEMP[i].val=(TEMP[i].val&0xffff)|0x10000;
 					TEMP[i].type=CONLONG;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
@@ -2931,7 +2931,7 @@ void jianhua()
 					else
 						TEMP[i].val=(TEMP[i].val&0xffff)|0x20000;
 					TEMP[i].type=CONLONG;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:添加优化结构体指针
@@ -2940,8 +2940,8 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-3);
-    					symdel(i-2);
+    					delete_sym(i-3);
+    					delete_sym(i-2);
     					t=1;
     				}
 				}
@@ -2951,7 +2951,7 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-1);
+    					delete_sym(i-1);
     					t=1;
     				}
 				}
@@ -2964,7 +2964,7 @@ void jianhua()
 					else
 						TEMP[i].val=(TEMP[i].val&0xffff)|0x40000;
 					TEMP[i].type=CONLONG;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:添加优化结构体指针
@@ -2973,8 +2973,8 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-3);
-    					symdel(i-2);
+    					delete_sym(i-3);
+    					delete_sym(i-2);
     					t=1;
     				}
 				}
@@ -2984,7 +2984,7 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-1);
+    					delete_sym(i-1);
     					t=1;
     				}
 				}
@@ -2995,7 +2995,7 @@ void jianhua()
 				if (TEMP[i-1].type<=CONLONG) {
 					TEMP[i].val+=TEMP[i-1].val;
 					TEMP[i].type-=LGCHAR-LVCHAR;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
@@ -3007,7 +3007,7 @@ void jianhua()
 					else
 						TEMP[i].val=(TEMP[i].val&0xffff)|0x810000;
 					TEMP[i].type=CONLONG;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
@@ -3019,7 +3019,7 @@ void jianhua()
 					else
 						TEMP[i].val=(TEMP[i].val&0xffff)|0x820000;
 					TEMP[i].type=CONLONG;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:添加优化结构体指针
@@ -3028,8 +3028,8 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-3);
-    					symdel(i-2);
+    					delete_sym(i-3);
+    					delete_sym(i-2);
     					t=1;
     				}
 				}
@@ -3039,7 +3039,7 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-1);
+    					delete_sym(i-1);
     					t=1;
     				}
 				}
@@ -3052,7 +3052,7 @@ void jianhua()
 					else
 						TEMP[i].val=(TEMP[i].val&0xffff)|0x840000;
 					TEMP[i].type=CONLONG;
-					symdel(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:添加优化结构体指针
@@ -3061,8 +3061,8 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-3);
-    					symdel(i-2);
+    					delete_sym(i-3);
+    					delete_sym(i-2);
     					t=1;
     				}
 				}
@@ -3072,7 +3072,7 @@ void jianhua()
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
 				    {
     					TEMP[i].val = tmp;
-    					symdel(i-1);
+    					delete_sym(i-1);
     					t=1;
     				}
 				}
@@ -3080,15 +3080,15 @@ void jianhua()
 			case TK_LSHIFT:
 				if (TEMP[i-1].type<=CONLONG && TEMP[i-2].type<=CONLONG) {
 					TEMP[i-2].val<<=TEMP[i-1].val;
-					symdel(i-1);
-					symdel(i-1);
+					delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
 			case OFFSET:
 				if (TEMP[i-1].type<=CONLONG) {
 					TEMP[i-1].val+=TEMP[i].val;
-					symdel(i);
+					delete_sym(i);
 					t=1;
 				}
 				break;
@@ -3096,44 +3096,44 @@ void jianhua()
 				if (TEMP[i-1].type<=CONLONG) {
 					TEMP[i-1].val+=TEMP[i].val;
 					TEMP[i-1].type=LLONG;
-					symdel(i);
+					delete_sym(i);
 					t=1;
 				}
 				break;
 			case TK_sub:
 				if (TEMP[i-1].type<=CONLONG) {
 					TEMP[i-1].val=0-TEMP[i-1].val;
-					symdel(i);
+					delete_sym(i);
 					t=1;
 				}
 				break;
 			case TK_ADD:
 				if (TEMP[i-1].type<=CONLONG && TEMP[i-2].type<=CONLONG) {
 					TEMP[i-2].val+=TEMP[i-1].val;
-					symdel(i-1);
-					symdel(i-1);
+					delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:优化添加LLONG
 				else if (USE_YH && TEMP[i-1].type<=CONLONG && TEMP[i-2].type==LLONG) {
 					TEMP[i-2].val+=TEMP[i-1].val;
-					symdel(i-1);
-					symdel(i-1);
+					delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
 			case TK_SUB:
 				if (TEMP[i-1].type<=CONLONG && TEMP[i-2].type<=CONLONG) {
 					TEMP[i-2].val-=TEMP[i-1].val;
-					symdel(i-1);
-					symdel(i-1);
+					delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:优化添加LLONG
 				else if (USE_YH && TEMP[i-1].type<=CONLONG && TEMP[i-2].type==LLONG) {
 					TEMP[i-2].val-=TEMP[i-1].val;
-					symdel(i-1);
-					symdel(i-1);
+					delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
@@ -3144,7 +3144,7 @@ void jianhua()
 			        if (tmp >= -32768 && tmp <= 32767)
 			        {
 					    TEMP[i].val+=TEMP[i-1].val;
-					    symdel(i-1);
+					    delete_sym(i-1);
 					    t=1;
 					}
 				}
@@ -3153,13 +3153,13 @@ void jianhua()
 				    if (tmp >= -32768 && tmp <= 32767)
 			        {
 					    TEMP[i].val-=TEMP[i-1].val;
-					    symdel(i-1);
+					    delete_sym(i-1);
 					    t=1;
 					}
 				}
 				else if (USE_YH && TEMP[i].val == 0)
 				{
-				    symdel(i);
+				    delete_sym(i);
 					t=1;
 				}
 			    break;
@@ -3170,7 +3170,7 @@ void jianhua()
 			        if (tmp >= -32768 && tmp <= 32767)
 			        {
 					    TEMP[i-1].val-=TEMP[i].val;
-					    symdel(i);
+					    delete_sym(i);
 					    t=1;
 					}
 				}
@@ -3179,13 +3179,13 @@ void jianhua()
 			        if (tmp >= -32768 && tmp <= 32767)
 			        {
 					    TEMP[i-1].val+=TEMP[i].val;
-					    symdel(i);
+					    delete_sym(i);
 					    t=1;
 					}
 				}
 				else if (USE_YH && TEMP[i].val == 0)
 				{
-				    symdel(i);
+				    delete_sym(i);
 					t=1;
 				}
 			    break;
@@ -3196,13 +3196,13 @@ void jianhua()
 			        if (tmp >= -32768 && tmp <= 32767)
 			        {
 					    TEMP[i-1].val*=TEMP[i].val;
-					    symdel(i);
+					    delete_sym(i);
 					    t=1;
 					}
 				}
 				else if (USE_YH && TEMP[i].val == 1)
 				{
-					 symdel(i);
+					 delete_sym(i);
 					 t=1;
 				}
 			    break;
@@ -3214,7 +3214,7 @@ void jianhua()
 			    }
 			    else if (USE_YH && TEMP[i].val == 1)
 				{
-					 symdel(i);
+					 delete_sym(i);
 					 t=1;
 				}
 				else if (USE_YH && TEMP[i-1].type==TK_QMUL)
@@ -3226,7 +3226,7 @@ void jianhua()
 				        if (TEMP[i-1].val == TEMP[i].val * tmp && tmp >= -32768 && tmp <= 32767)
 				        {
 				            TEMP[i-1].val = tmp;
-				            symdel(i);
+				            delete_sym(i);
     					    t=1;
 				        }
 				    }
@@ -3236,7 +3236,7 @@ void jianhua()
     			        if (TEMP[i].val == TEMP[i-1].val * tmp && tmp >= -32768 && tmp <= 32767)
     			        {
     					    TEMP[i].val = tmp;
-    					    symdel(i-1);
+    					    delete_sym(i-1);
     					    t=1;
     					}
     				}
@@ -3247,7 +3247,7 @@ void jianhua()
 				    if (tmp >= -32768 && tmp <= 32767)
 				    {
 				        TEMP[i-1].val = tmp;
-				        symdel(i);
+				        delete_sym(i);
     				    t=1;
 				    }
 				}
@@ -3255,16 +3255,16 @@ void jianhua()
 			case TK_MUL:
 				if (TEMP[i-1].type<=CONLONG && TEMP[i-2].type<=CONLONG) {
 					TEMP[i-2].val*=TEMP[i-1].val;
-					symdel(i-1);
-					symdel(i-1);
+					delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:优化添加*0
 				else if (USE_YH && (TEMP[i-1].type<=VLONG || (TEMP[i-1].type>=LVCHAR && TEMP[i-1].type<=LVLONG))
 				    && TEMP[i-2].type<=CONLONG && TEMP[i-2].val==0)
 				{
-				    symdel(i-1);
-					symdel(i-1);
+				    delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				else if (USE_YH && (TEMP[i-2].type<=VLONG || (TEMP[i-2].type>=LVCHAR && TEMP[i-2].type<=LVLONG))
@@ -3272,8 +3272,8 @@ void jianhua()
 				{
 				    TEMP[i-2].type = CONLONG;
 				    TEMP[i-2].val = 0;
-				    symdel(i-1);
-					symdel(i-1);
+				    delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
@@ -3281,16 +3281,16 @@ void jianhua()
 				if (TEMP[i-1].type<=CONLONG && TEMP[i-2].type<=CONLONG) {
 				    if (TEMP[i-1].val==0) serror(11, tok.line);
 					TEMP[i-2].val/=TEMP[i-1].val;
-					symdel(i-1);
-					symdel(i-1);
+					delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:优化添加0/
 				else if (USE_YH && (TEMP[i-1].type<=VLONG || (TEMP[i-1].type>=LVCHAR && TEMP[i-1].type<=LVLONG))
 				    && TEMP[i-2].type<=CONLONG && TEMP[i-2].val==0)
 				{
-				    symdel(i-1);
-					symdel(i-1);
+				    delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
@@ -3298,16 +3298,16 @@ void jianhua()
 				if (TEMP[i-1].type<=CONLONG && TEMP[i-2].type<=CONLONG) {
 				    if (TEMP[i-1].val==0) serror(11, tok.line);
 					TEMP[i-2].val%=TEMP[i-1].val;
-					symdel(i-1);
-					symdel(i-1);
+					delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				//debug:优化添加0%
 				else if (USE_YH && (TEMP[i-1].type<=VLONG || (TEMP[i-1].type>=LVCHAR && TEMP[i-1].type<=LVLONG))
 				    && TEMP[i-2].type<=CONLONG && TEMP[i-2].val==0)
 				{
-				    symdel(i-1);
-					symdel(i-1);
+				    delete_sym(i-1);
+					delete_sym(i-1);
 					t=1;
 				}
 				break;
@@ -3321,7 +3321,7 @@ void jianhua()
 	}
 }
 
-void jiasu()
+void optimize_add()
 {
 	int i,t;
 	for (;;) {
@@ -3332,7 +3332,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QADD;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3341,7 +3341,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QSUB;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3350,7 +3350,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QMUL;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3360,7 +3360,7 @@ void jiasu()
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 					    if (TEMP[i-1].val==0) serror(11, tok.line);
 						TEMP[i-1].type=TK_QDIV;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3370,7 +3370,7 @@ void jiasu()
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 					    if (TEMP[i-1].val==0) serror(11, tok.line);
 						TEMP[i-1].type=TK_QMOD;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3379,7 +3379,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QLSHIFT;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3388,7 +3388,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QRSHIFT;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3397,7 +3397,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QEQU;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3406,7 +3406,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QNEQ;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3415,7 +3415,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QGREAT;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3424,7 +3424,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QLESS;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3433,7 +3433,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QGE;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3442,7 +3442,7 @@ void jiasu()
 				if (TEMP[i-1].type<=CONLONG) {
 					if (TEMP[i-1].val<32768 && TEMP[i-1].val>=-32768) {
 						TEMP[i-1].type=TK_QLE;
-						symdel(i);
+						delete_sym(i);
 						t=1;
 					}
 				}
@@ -3457,19 +3457,19 @@ void jiasu()
 	}
 }
 
-void let()
+void generate_let()
 {
 	int id[64];
-	int i,s_top,t;
-	int tt;
+	int i,stack_top,tmp_val;
+	int op_type;
 	int rhs;
 	
-	s_top=0;
+	stack_top=0;
 	for (i=0;i<64;i++) id[i]=-1;
 	for (i=0;i<total_sym;i++) {
-		switch (tt = TEMP[i].type) {
+		switch (op_type = TEMP[i].type) {
 		case TK_PASS:
-			s_top--;
+			stack_top--;
 			break;
 		case TK_IcF:
 		case TK_FcI:
@@ -3481,8 +3481,8 @@ void let()
 		case CONINT:
 		case CONLONG:
 		case LLONG:
-			id[s_top++]=-1;
-			if (s_top>=64) serror(10,tok.line);
+			id[stack_top++]=-1;
+			if (stack_top>=64) serror(10,tok.line);
 			break;
 		case VCHAR:
 		case VINT:
@@ -3492,8 +3492,8 @@ void let()
 		case LVLONG:
 		case TK_SVAR:		// 局部结构体变量
 		case TK_LGSVAR:		// 全局结构体变量
-			id[s_top++]=i;
-			if (s_top>=64) serror(10,tok.line);
+			id[stack_top++]=i;
+			if (stack_top>=64) serror(10,tok.line);
 			break;
 		case GCHAR:
 		case GINT:
@@ -3501,11 +3501,11 @@ void let()
 		case LGCHAR:
 		case LGINT:
 		case LGLONG:
-			id[s_top-1]=i+1000;
+			id[stack_top-1]=i+1000;
 			break;
 		case CONSTRING:
-			id[s_top++]=i+3000;
-			if (s_top>=64) serror(10,tok.line);
+			id[stack_top++]=i+3000;
+			if (stack_top>=64) serror(10,tok.line);
 			break;
 		case TK_sub:
 		case TK_subf:
@@ -3513,37 +3513,37 @@ void let()
 		case TK_NOT:
 		case OFFSET:
 		case LOFFSET:
-			if (id[s_top-1]>=3000) serror(38,tok.line);
-			id[s_top-1]=-1;
+			if (id[stack_top-1]>=3000) serror(38,tok.line);
+			id[stack_top-1]=-1;
 			break;
 		case TK_CALL:
-			t=TEMP[i].val;
+			tmp_val=TEMP[i].val;
 			if (RamBits==16)
-				s_top-=var[t].param[0]&0xff;
-			id[s_top++]=-1;
-			if (s_top>=64) serror(10,tok.line);
+				stack_top-=var[tmp_val].param[0]&0xff;
+			id[stack_top++]=-1;
+			if (stack_top>=64) serror(10,tok.line);
 			break;
 		case TK_PTR:
-			if (id[s_top-1]>=3000) serror(38,tok.line);
-			id[s_top-1]=i+2000;
+			if (id[stack_top-1]>=3000) serror(38,tok.line);
+			id[stack_top-1]=i+2000;
 			break;
 		case TK_IPTR:
-			if (id[s_top-1]>=3000) serror(38,tok.line);
-			id[s_top-1]=i+2300;
+			if (id[stack_top-1]>=3000) serror(38,tok.line);
+			id[stack_top-1]=i+2300;
 			break;
 		case TK_LPTR:
-			if (id[s_top-1]>=3000) serror(38,tok.line);
-			id[s_top-1]=i+2600;
+			if (id[stack_top-1]>=3000) serror(38,tok.line);
+			id[stack_top-1]=i+2600;
 			break;
 		case TK_inc:
 		case TK_dec:
 		case TK_INC:
 		case TK_DEC:
-			t=id[s_top-1];
-			if (t<0) serror(44,tok.line);
-			if (t<1000) {
+			tmp_val=id[stack_top-1];
+			if (tmp_val<0) serror(44,tok.line);
+			if (tmp_val<1000) {
 				if (RamBits>16) {
-					switch (TEMP[t].type) {
+					switch (TEMP[tmp_val].type) {
 					case VCHAR:
 						TEMP[i].val=1;
 						break;
@@ -3581,34 +3581,34 @@ void let()
 					}
 					TEMP[i].type=TK_IDX;
 				} else {
-					switch (TEMP[t].type) {
+					switch (TEMP[tmp_val].type) {
 					case VCHAR:
-						TEMP[t].val|=0x10000;
+						TEMP[tmp_val].val|=0x10000;
 						break;
 					case VINT:
-						TEMP[t].val|=0x20000;
+						TEMP[tmp_val].val|=0x20000;
 						break;
 					case VLONG:
-						TEMP[t].val|=0x40000;
+						TEMP[tmp_val].val|=0x40000;
 						break;
 					case LVCHAR:
-						TEMP[t].val|=0x810000;
+						TEMP[tmp_val].val|=0x810000;
 						break;
 					case LVINT:
-						TEMP[t].val|=0x820000;
+						TEMP[tmp_val].val|=0x820000;
 						break;
 					case LVLONG:
-						TEMP[t].val|=0x840000;
+						TEMP[tmp_val].val|=0x840000;
 						break;
 					default:
 						serror(44,tok.line);
 					}
 				}
-				TEMP[t].type=CONLONG;
-			} else if (t<2000) {
-				t-=1000;
+				TEMP[tmp_val].type=CONLONG;
+			} else if (tmp_val<2000) {
+				tmp_val-=1000;
 				if (RamBits>16) {
-					switch (TEMP[t].type) {
+					switch (TEMP[tmp_val].type) {
 					case GCHAR:
 						TEMP[i].val=1;
 						break;
@@ -3643,39 +3643,39 @@ void let()
 						break;
 					}
 					TEMP[i].type=TK_IDX;
-					TEMP[t].type=TK_AX;
+					TEMP[tmp_val].type=TK_AX;
 				} else {
-					switch (TEMP[t].type) {
+					switch (TEMP[tmp_val].type) {
 					case GCHAR:
-						TEMP[t].type=ACHAR;
+						TEMP[tmp_val].type=ACHAR;
 						break;
 					case GINT:
-						TEMP[t].type=AINT;
+						TEMP[tmp_val].type=AINT;
 						break;
 					case GLONG:
-						TEMP[t].type=ALONG;
+						TEMP[tmp_val].type=ALONG;
 						break;
 					case LGCHAR:
-						TEMP[t].type=LACHAR;
+						TEMP[tmp_val].type=LACHAR;
 						break;
 					case LGINT:
-						TEMP[t].type=LAINT;
+						TEMP[tmp_val].type=LAINT;
 						break;
 					case LGLONG:
-						TEMP[t].type=LALONG;
+						TEMP[tmp_val].type=LALONG;
 						break;
 					}
 				}
-			} else if (t<3000) {
+			} else if (tmp_val<3000) {
 				if (RamBits>16) {
-					if (t<2300) {
-						t-=2000;
+					if (tmp_val<2300) {
+						tmp_val-=2000;
 						TEMP[i].val=1; //强制为字符地址
-					} else if (t<2600) {
-						t-=2300;
+					} else if (tmp_val<2600) {
+						tmp_val-=2300;
 						TEMP[i].val=2; //强制为int地址
 					} else {
-						t-=2600;
+						tmp_val-=2600;
 						TEMP[i].val=0; //强制为long地址
 					}
 					switch (TEMP[i].type) {
@@ -3693,41 +3693,41 @@ void let()
 						break;
 					}
 					TEMP[i].type=TK_IDX;
-					TEMP[t].type=TK_NOP;
+					TEMP[tmp_val].type=TK_NOP;
 				} else {
-					if (t<2300) {
-						t-=2000;
-						TEMP[t].type=TK_CPTR; //强制为字符地址
-					} else if (t<2600) {
-						t-=2300;
-						TEMP[t].type=TK_CIPTR; //强制为int地址
+					if (tmp_val<2300) {
+						tmp_val-=2000;
+						TEMP[tmp_val].type=TK_CPTR; //强制为字符地址
+					} else if (tmp_val<2600) {
+						tmp_val-=2300;
+						TEMP[tmp_val].type=TK_CIPTR; //强制为int地址
 					} else {
-						t-=2600;
-						TEMP[t].type=TK_CLPTR; //强制为long地址
+						tmp_val-=2600;
+						TEMP[tmp_val].type=TK_CLPTR; //强制为long地址
 					}
 				}
 			} else
 				serror(8,tok.line);
 			break;
 	    case TK_pop:
-	        s_top--;
+	        stack_top--;
 	        break;
 		case TK_LET:
-			s_top--;
-			rhs=id[s_top];
-			t=id[s_top-1];
-			id[s_top-1]=-1;
-			if (t<0)
+			stack_top--;
+			rhs=id[stack_top];
+			tmp_val=id[stack_top-1];
+			id[stack_top-1]=-1;
+			if (tmp_val<0)
 				serror(8,tok.line);
 			// 检查是否是结构体变量赋值
-			if (t<1000 && (TEMP[t].type == TK_SVAR || TEMP[t].type == TK_LGSVAR)) {
+			if (tmp_val<1000 && (TEMP[tmp_val].type == TK_SVAR || TEMP[tmp_val].type == TK_LGSVAR)) {
 				// 结构体整体赋值：改写为后缀式 memcpy(dst, src, size)
 				int struct_size, struct_addr, src_addr;
-				if ((unsigned char)TEMP[t].name[0] == 1) {
-					memcpy(&struct_size, TEMP[t].name + 1, sizeof(int));
-					struct_addr = TEMP[t].val;
+				if ((unsigned char)TEMP[tmp_val].name[0] == 1) {
+					memcpy(&struct_size, TEMP[tmp_val].name + 1, sizeof(int));
+					struct_addr = TEMP[tmp_val].val;
 				} else {
-					int packed_val = TEMP[t].val;
+					int packed_val = TEMP[tmp_val].val;
 					int member_struct_idx = packed_val >> 16;
 					int var_idx = packed_val & 0xFFFF;
 
@@ -3744,18 +3744,18 @@ void let()
 					int var_idx = packed_val & 0xFFFF;
 					src_addr = var[var_idx].addr;
 				}
-				TEMP[t].type = CONLONG;
-				TEMP[t].val = struct_addr;
+				TEMP[tmp_val].type = CONLONG;
+				TEMP[tmp_val].val = struct_addr;
 				TEMP[rhs].type = CONLONG;
 				TEMP[rhs].val = src_addr;
-				ins_sym(i, CONLONG);
+				emit_symbol(i, CONLONG);
 				TEMP[i].val = struct_size;
 				i++;
 				TEMP[i].type = TK_MEMCPY;
 			}
-			else if (t<1000) {
+			else if (tmp_val<1000) {
 				if (RamBits>16) {
-					switch (TEMP[t].type) {
+					switch (TEMP[tmp_val].type) {
 					case VCHAR:
 						TEMP[i].val=1;
 						break;
@@ -3777,32 +3777,32 @@ void let()
 					}
 					TEMP[i].type=TK_LETX;
 				} else {
-					switch (TEMP[t].type) {
+					switch (TEMP[tmp_val].type) {
 					case VCHAR:
-						TEMP[t].val|=0x10000;
+						TEMP[tmp_val].val|=0x10000;
 						break;
 					case VINT:
-						TEMP[t].val|=0x20000;
+						TEMP[tmp_val].val|=0x20000;
 						break;
 					case VLONG:
-						TEMP[t].val|=0x40000;
+						TEMP[tmp_val].val|=0x40000;
 						break;
 					case LVCHAR:
-						TEMP[t].val|=0x810000;
+						TEMP[tmp_val].val|=0x810000;
 						break;
 					case LVINT:
-						TEMP[t].val|=0x820000;
+						TEMP[tmp_val].val|=0x820000;
 						break;
 					case LVLONG:
-						TEMP[t].val|=0x840000;
+						TEMP[tmp_val].val|=0x840000;
 						break;
 					}
 				}
-				TEMP[t].type=CONLONG;
-			} else if (t<2000) {
-				t-=1000;
+				TEMP[tmp_val].type=CONLONG;
+			} else if (tmp_val<2000) {
+				tmp_val-=1000;
 				if (RamBits>16) {
-					switch (TEMP[t].type) {
+					switch (TEMP[tmp_val].type) {
 					case GCHAR:
 						TEMP[i].val=1;
 						break;
@@ -3823,93 +3823,93 @@ void let()
 						break;
 					}
 					TEMP[i].type=TK_LETX;
-					TEMP[t].type=TK_AX;
+					TEMP[tmp_val].type=TK_AX;
 				} else {
-					switch (TEMP[t].type) {
+					switch (TEMP[tmp_val].type) {
 					case GCHAR:
-						TEMP[t].type=ACHAR;
+						TEMP[tmp_val].type=ACHAR;
 						break;
 					case GINT:
-						TEMP[t].type=AINT;
+						TEMP[tmp_val].type=AINT;
 						break;
 					case GLONG:
-						TEMP[t].type=ALONG;
+						TEMP[tmp_val].type=ALONG;
 						break;
 					case LGCHAR:
-						TEMP[t].type=LACHAR;
+						TEMP[tmp_val].type=LACHAR;
 						break;
 					case LGINT:
-						TEMP[t].type=LAINT;
+						TEMP[tmp_val].type=LAINT;
 						break;
 					case LGLONG:
-						TEMP[t].type=LALONG;
+						TEMP[tmp_val].type=LALONG;
 						break;
 					}
 				}
-			} else if (t<3000) {
+			} else if (tmp_val<3000) {
 				if (RamBits>16) {
-					if (t<2300) {
-						t-=2000;
+					if (tmp_val<2300) {
+						tmp_val-=2000;
 						TEMP[i].val=1; //强制为字符地址
-					} else if (t<2600) {
-						t-=2300;
+					} else if (tmp_val<2600) {
+						tmp_val-=2300;
 						TEMP[i].val=2; //强制为int地址
 					} else {
-						t-=2600;
+						tmp_val-=2600;
 						TEMP[i].val=0; //强制为long地址
 					}
 					TEMP[i].type=TK_LETX;
-					TEMP[t].type=TK_NOP;
+					TEMP[tmp_val].type=TK_NOP;
 				} else {
-					if (t<2300) {
-						t-=2000;
-						TEMP[t].type=TK_CPTR; //强制为字符地址
-					} else if (t<2600) {
-						t-=2300;
-						TEMP[t].type=TK_CIPTR; //强制为int地址
+					if (tmp_val<2300) {
+						tmp_val-=2000;
+						TEMP[tmp_val].type=TK_CPTR; //强制为字符地址
+					} else if (tmp_val<2600) {
+						tmp_val-=2300;
+						TEMP[tmp_val].type=TK_CIPTR; //强制为int地址
 					} else {
-						t-=2600;
-						TEMP[t].type=TK_CLPTR; //强制为long地址
+						tmp_val-=2600;
+						TEMP[tmp_val].type=TK_CLPTR; //强制为long地址
 					}
 				}
 			} else
 				serror(8,tok.line);
 			break;
 		case TK_JMPE:
-		    s_top--;
+		    stack_top--;
 		    break;
 		case TK_JMP:
-		    s_top--;
+		    stack_top--;
 		    break;
 		case TK_JMPN:
 		    break;
 		default:
-			t=TEMP[i].type;
-			if (t<TK_PUTCHAR) {
-				if (id[s_top-1]>=3000) serror(38,tok.line);
-				if (id[s_top-2]>=3000) serror(38,tok.line);
-				s_top--;
-				id[s_top-1]=-1;
+			tmp_val=TEMP[i].type;
+			if (tmp_val<TK_PUTCHAR) {
+				if (id[stack_top-1]>=3000) serror(38,tok.line);
+				if (id[stack_top-2]>=3000) serror(38,tok.line);
+				stack_top--;
+				id[stack_top-1]=-1;
 			} else {
 				if (RamBits>16) {
-					if (t==TK_SYSTEM) t=1;
-					else if (t==TK_MATH) t=1;
-					else t=0;
-					s_top-=(t-1);
+					if (tmp_val==TK_SYSTEM) tmp_val=1;
+					else if (tmp_val==TK_MATH) tmp_val=1;
+					else tmp_val=0;
+					stack_top-=(tmp_val-1);
 				} else {
-					if (t==TK_SYSTEM) t=osfnum[TEMP[i-1].val]+1;
-					else if (t==TK_MATH) t=mathfnum[TEMP[i-1].val]+1;
-					else t=sysfnum[t-TK_PUTCHAR];
-					s_top-=(t-1);
+					if (tmp_val==TK_SYSTEM) tmp_val=osfnum[TEMP[i-1].val]+1;
+					else if (tmp_val==TK_MATH) tmp_val=mathfnum[TEMP[i-1].val]+1;
+					else tmp_val=sysfnum[tmp_val-TK_PUTCHAR];
+					stack_top-=(tmp_val-1);
 				}
-				if (s_top>=64) serror(10,tok.line);
-				id[s_top-1]=-1;
+				if (stack_top>=64) serror(10,tok.line);
+				id[stack_top-1]=-1;
 			}
 		}
 	}
 }
 
-void ins_sym(int id,int sym)
+void emit_symbol(int id,int sym)
 {
 	int i;
 	for (i=total_sym-1;i>=id;i--)
@@ -3918,7 +3918,7 @@ void ins_sym(int id,int sym)
 	total_sym++;
 }
 
-void sym_cal(int a,int b,int c)
+void const_fold_3op(int a,int b,int c)
 {
 	float x,y;
 	long xx=0,yy=0;
@@ -4081,11 +4081,11 @@ void sym_cal(int a,int b,int c)
 		if (((((unsigned long)TEMP[a].val)>>23)&0xff)==0xff) serror(60,tok.line);
 		TEMP[a].type=CONFLOAT;
 	}
-	symdel(c);
-	symdel(b);
+	delete_sym(c);
+	delete_sym(b);
 }
 
-void sym_cal0(int a,int c)
+void const_fold_2op(int a,int c)
 {
 	float x;
 	long xx=0;
@@ -4124,30 +4124,30 @@ void sym_cal0(int a,int c)
 		if (((((unsigned long)TEMP[a].val)>>23)&0xff)==0xff) serror(60,tok.line);
 		TEMP[a].type=CONFLOAT;
 	}
-	symdel(c);
+	delete_sym(c);
 }
 
-void type_change()
+void apply_type_cast()
 {
 	int id[64],f[64],c[64];
-	int i,s_top,t;
+	int i,stack_top,t;
 
 sss:
-	s_top=0;
+	stack_top=0;
 	for (i=0;i<64;i++) {id[i]=0;f[i]=0;c[i]=0;}
 	for (i=0;i<total_sym;i++) {
 		switch (TEMP[i].type) {
 		case CONCHAR:
 		case CONINT:
 		case CONLONG:
-			c[s_top]=1;
-			f[s_top]=0;
-			id[s_top++]=i;
+			c[stack_top]=1;
+			f[stack_top]=0;
+			id[stack_top++]=i;
 			break;
 		case CONFLOAT:
-			c[s_top]=1;
-			f[s_top]=1;
-			id[s_top++]=i;
+			c[stack_top]=1;
+			f[stack_top]=1;
+			id[stack_top++]=i;
 			break;
 		case VCHAR:
 		case VINT:
@@ -4157,15 +4157,15 @@ sss:
 		case LVLONG:
 		case LLONG:
 		case CONSTRING:
-			c[s_top]=0;
-			f[s_top]=0;
-			id[s_top++]=i;
+			c[stack_top]=0;
+			f[stack_top]=0;
+			id[stack_top++]=i;
 			break;
 		case VFLOAT:
 		case LVFLOAT:
-			c[s_top]=0;
-			f[s_top]=1;
-			id[s_top++]=i;
+			c[stack_top]=0;
+			f[stack_top]=1;
+			id[stack_top++]=i;
 			break;
 		case GCHAR:
 		case GINT:
@@ -4175,326 +4175,326 @@ sss:
 		case LGLONG:
 		case OFFSET:
 		case LOFFSET:
-			c[s_top-1]=0;
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			c[stack_top-1]=0;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case GFLOAT:
 		case LGFLOAT:
-			c[s_top-1]=0;
-			f[s_top-1]=1;
-			id[s_top-1]=i;
+			c[stack_top-1]=0;
+			f[stack_top-1]=1;
+			id[stack_top-1]=i;
 			break;
 		case TK_ADD:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量+
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量+
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
-					if (f[s_top]) TEMP[i].type=TK_ADDff;
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
+					if (f[stack_top]) TEMP[i].type=TK_ADDff;
 					else TEMP[i].type=TK_ADDf;
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_ADD0f;
-					f[s_top-1]=1;
+					f[stack_top-1]=1;
 				}
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case TK_SUB:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量-
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量-
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
-					if (f[s_top]) TEMP[i].type=TK_SUBff;
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
+					if (f[stack_top]) TEMP[i].type=TK_SUBff;
 					else TEMP[i].type=TK_SUBf;
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_SUB0f;
-					f[s_top-1]=1;
+					f[stack_top-1]=1;
 				}
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case TK_MUL:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量*
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量*
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
-					if (f[s_top]) TEMP[i].type=TK_MULff;
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
+					if (f[stack_top]) TEMP[i].type=TK_MULff;
 					else TEMP[i].type=TK_MULf;
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_MUL0f;
-					f[s_top-1]=1;
+					f[stack_top-1]=1;
 				}
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case TK_DIV:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量/
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量/
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
-					if (f[s_top]) TEMP[i].type=TK_DIVff;
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
+					if (f[stack_top]) TEMP[i].type=TK_DIVff;
 					else TEMP[i].type=TK_DIVf;
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_DIV0f;
-					f[s_top-1]=1;
+					f[stack_top-1]=1;
 				}
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case TK_MOD:
-			s_top--;
-			if (f[s_top-1] || f[s_top]) serror(62,tok.line);
-			if (c[s_top-1] && c[s_top]) { //常量%
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (f[stack_top-1] || f[stack_top]) serror(62,tok.line);
+			if (c[stack_top-1] && c[stack_top]) { //常量%
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
+				c[stack_top-1]=0;
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case TK_LS:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量<
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量<
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
 					TEMP[i].type=TK_LSf;
-					if (!f[s_top]) {
-						ins_sym(id[s_top]+1,TK_IcF);
+					if (!f[stack_top]) {
+						emit_symbol(id[stack_top]+1,TK_IcF);
 						goto sss;
 					}
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_LSf;
-					ins_sym(id[s_top-1]+1,TK_IcF);
+					emit_symbol(id[stack_top-1]+1,TK_IcF);
 					goto sss;
 				}
 			}
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_GT:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量<
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量<
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
 					TEMP[i].type=TK_GTf;
-					if (!f[s_top]) {
-						ins_sym(id[s_top]+1,TK_IcF);
+					if (!f[stack_top]) {
+						emit_symbol(id[stack_top]+1,TK_IcF);
 						goto sss;
 					}
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_GTf;
-					ins_sym(id[s_top-1]+1,TK_IcF);
+					emit_symbol(id[stack_top-1]+1,TK_IcF);
 					goto sss;
 				}
 			}
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_EQL:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量<
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量<
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
 					TEMP[i].type=TK_EQLf;
-					if (!f[s_top]) {
-						ins_sym(id[s_top]+1,TK_IcF);
+					if (!f[stack_top]) {
+						emit_symbol(id[stack_top]+1,TK_IcF);
 						goto sss;
 					}
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_EQLf;
-					ins_sym(id[s_top-1]+1,TK_IcF);
+					emit_symbol(id[stack_top-1]+1,TK_IcF);
 					goto sss;
 				}
 			}
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_NEQ:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量<
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量<
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
 					TEMP[i].type=TK_NEQf;
-					if (!f[s_top]) {
-						ins_sym(id[s_top]+1,TK_IcF);
+					if (!f[stack_top]) {
+						emit_symbol(id[stack_top]+1,TK_IcF);
 						goto sss;
 					}
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_NEQf;
-					ins_sym(id[s_top-1]+1,TK_IcF);
+					emit_symbol(id[stack_top-1]+1,TK_IcF);
 					goto sss;
 				}
 			}
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_LEQ:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量<
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量<
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
 					TEMP[i].type=TK_LEQf;
-					if (!f[s_top]) {
-						ins_sym(id[s_top]+1,TK_IcF);
+					if (!f[stack_top]) {
+						emit_symbol(id[stack_top]+1,TK_IcF);
 						goto sss;
 					}
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_LEQf;
-					ins_sym(id[s_top-1]+1,TK_IcF);
+					emit_symbol(id[stack_top-1]+1,TK_IcF);
 					goto sss;
 				}
 			}
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_GEQ:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量<
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量<
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
-				if (f[s_top-1]) {
+				c[stack_top-1]=0;
+				if (f[stack_top-1]) {
 					TEMP[i].type=TK_GEQf;
-					if (!f[s_top]) {
-						ins_sym(id[s_top]+1,TK_IcF);
+					if (!f[stack_top]) {
+						emit_symbol(id[stack_top]+1,TK_IcF);
 						goto sss;
 					}
-				} else if (f[s_top]) {
+				} else if (f[stack_top]) {
 					TEMP[i].type=TK_GEQf;
-					ins_sym(id[s_top-1]+1,TK_IcF);
+					emit_symbol(id[stack_top-1]+1,TK_IcF);
 					goto sss;
 				}
 			}
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_AND:
 		case TK_OR:
-			s_top--;
-			if (c[s_top-1] && c[s_top]) { //常量&&,||
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (c[stack_top-1] && c[stack_top]) { //常量&&,||
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				if (f[s_top-1]) {
-					if (c[s_top-1]) {
-						TEMP[id[s_top-1]].type=CONLONG;
-						if (TEMP[id[s_top-1]].val==0x80000000)
-							TEMP[id[s_top-1]].val=0;
+				if (f[stack_top-1]) {
+					if (c[stack_top-1]) {
+						TEMP[id[stack_top-1]].type=CONLONG;
+						if (TEMP[id[stack_top-1]].val==0x80000000)
+							TEMP[id[stack_top-1]].val=0;
 					} else {
-						ins_sym(id[s_top-1]+1,TK_f0);
+						emit_symbol(id[stack_top-1]+1,TK_f0);
 						goto sss;
 					}
 				}
-				if (f[s_top]) {
-					if (c[s_top]) {
-						TEMP[id[s_top]].type=CONLONG;
-						if (TEMP[id[s_top]].val==0x80000000)
-							TEMP[id[s_top]].val=0;
+				if (f[stack_top]) {
+					if (c[stack_top]) {
+						TEMP[id[stack_top]].type=CONLONG;
+						if (TEMP[id[stack_top]].val==0x80000000)
+							TEMP[id[stack_top]].val=0;
 					} else {
-						ins_sym(id[s_top]+1,TK_f0);
+						emit_symbol(id[stack_top]+1,TK_f0);
 						goto sss;
 					}
 				}
-				c[s_top-1]=0;
+				c[stack_top-1]=0;
 			}
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_NOT:
-			if (c[s_top-1]) { //常量!
-				sym_cal0(id[s_top-1],i);
+			if (c[stack_top-1]) { //常量!
+				const_fold_2op(id[stack_top-1],i);
 				goto sss;
 			} else {
-				if (f[s_top-1]) {
-					ins_sym(id[s_top-1]+1,TK_f0);
+				if (f[stack_top-1]) {
+					emit_symbol(id[stack_top-1]+1,TK_f0);
 					goto sss;
 				}
 			}
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_LSHIFT:
 		case TK_RSHIFT:
 		case TK_and:
 		case TK_or:
 		case TK_xor:
-			s_top--;
-			if (f[s_top-1] || f[s_top]) serror(62,tok.line);
-			if (c[s_top-1] && c[s_top]) { //常量&
-				sym_cal(id[s_top-1],id[s_top],i);
+			stack_top--;
+			if (f[stack_top-1] || f[stack_top]) serror(62,tok.line);
+			if (c[stack_top-1] && c[stack_top]) { //常量&
+				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
-				c[s_top-1]=0;
+				c[stack_top-1]=0;
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case TK_not:
-			if (f[s_top-1]) serror(62,tok.line);
-			if (c[s_top-1]) { //常量~
-				sym_cal0(id[s_top-1],i);
+			if (f[stack_top-1]) serror(62,tok.line);
+			if (c[stack_top-1]) { //常量~
+				const_fold_2op(id[stack_top-1],i);
 				goto sss;
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case TK_INC:
 		case TK_inc:
 		case TK_DEC:
 		case TK_dec:
-			if (f[s_top-1]) serror(62,tok.line);
-			if (c[s_top-1]) serror(44,tok.line);
-			id[s_top-1]=i;
+			if (f[stack_top-1]) serror(62,tok.line);
+			if (c[stack_top-1]) serror(44,tok.line);
+			id[stack_top-1]=i;
 			break;
 		case TK_PTR: //*
 		case TK_IPTR:
 		case TK_LPTR:
-			if (f[s_top-1]) serror(62,tok.line);
-			c[s_top-1]=0;
-			id[s_top-1]=i;
+			if (f[stack_top-1]) serror(62,tok.line);
+			c[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_FPTR:
-			if (f[s_top-1]) serror(62,tok.line);
-			c[s_top-1]=0;
-			f[s_top-1]=1;
-			id[s_top-1]=i;
+			if (f[stack_top-1]) serror(62,tok.line);
+			c[stack_top-1]=0;
+			f[stack_top-1]=1;
+			id[stack_top-1]=i;
 			break;
 		case TK_sub:
-			if (c[s_top-1]) { //常量-
-				sym_cal0(id[s_top-1],i);
+			if (c[stack_top-1]) { //常量-
+				const_fold_2op(id[stack_top-1],i);
 				goto sss;
 			} else {
-				if (f[s_top-1]) {
+				if (f[stack_top-1]) {
 					TEMP[i].type=TK_subf;
 				}
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case TK_ADDff:
 		case TK_ADDf:
@@ -4508,11 +4508,11 @@ sss:
 		case TK_DIVff:
 		case TK_DIVf:
 		case TK_DIV0f:
-			s_top--;
+			stack_top--;
 		case TK_subf:
-			c[s_top-1]=0;
-			f[s_top-1]=1;
-			id[s_top-1]=i;
+			c[stack_top-1]=0;
+			f[stack_top-1]=1;
+			id[stack_top-1]=i;
 			break;
 		case TK_LSf:
 		case TK_GTf:
@@ -4520,124 +4520,124 @@ sss:
 		case TK_NEQf:
 		case TK_LEQf:
 		case TK_GEQf:
-			s_top--;
+			stack_top--;
 		case TK_f0:
-			c[s_top-1]=0;
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			c[stack_top-1]=0;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_LET:
-			s_top--;
-			if (c[s_top]) { //常量=
-				if (f[s_top-1]) {
-					if (!f[s_top]) {
-						TEMP[id[s_top]].val=f2i((float)TEMP[id[s_top]].val);
+			stack_top--;
+			if (c[stack_top]) { //常量=
+				if (f[stack_top-1]) {
+					if (!f[stack_top]) {
+						TEMP[id[stack_top]].val=f2i((float)TEMP[id[stack_top]].val);
 					}
-				} else if (f[s_top]) {
-					TEMP[id[s_top]].val=(long)i2f(TEMP[id[s_top]].val);
+				} else if (f[stack_top]) {
+					TEMP[id[stack_top]].val=(long)i2f(TEMP[id[stack_top]].val);
 				}
 			} else {
-				if (f[s_top-1]) {
-					if (!f[s_top]) {
-						ins_sym(id[s_top]+1,TK_IcF);
+				if (f[stack_top-1]) {
+					if (!f[stack_top]) {
+						emit_symbol(id[stack_top]+1,TK_IcF);
 						goto sss;
 					}
-				} else if (f[s_top]) {
-					ins_sym(id[s_top]+1,TK_FcI);
+				} else if (f[stack_top]) {
+					emit_symbol(id[stack_top]+1,TK_FcI);
 					goto sss;
 				}
 			}
-			c[s_top-1]=0;
-			id[s_top-1]=i;
+			c[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_IcF:
-			c[s_top-1]=0;
-			f[s_top-1]=1;
-			id[s_top-1]=i;
+			c[stack_top-1]=0;
+			f[stack_top-1]=1;
+			id[stack_top-1]=i;
 			break;
 		case TK_FcI:
 		case TK_LcC:
 		case TK_LcI:
-			c[s_top-1]=0;
-			f[s_top-1]=0;
-			id[s_top-1]=i;
+			c[stack_top-1]=0;
+			f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case TK_CALL:
 			t=TEMP[i].val;
-			s_top-=(var[t].param[0]&0xff)-1;
-			c[s_top-1]=0;
-			if (var[t].type==VFLOAT) f[s_top-1]=1;
-			else f[s_top-1]=0;
-			id[s_top-1]=i;
+			stack_top-=(var[t].param[0]&0xff)-1;
+			c[stack_top-1]=0;
+			if (var[t].type==VFLOAT) f[stack_top-1]=1;
+			else f[stack_top-1]=0;
+			id[stack_top-1]=i;
 			break;
 		case T_FLOAT:
-			if (f[s_top-1]) {
-				symdel(i);
+			if (f[stack_top-1]) {
+				delete_sym(i);
 				goto sss;
-			} else if (c[s_top-1]) {
-				TEMP[id[s_top-1]].val=f2i((float)TEMP[id[s_top-1]].val);
-				symdel(i);
+			} else if (c[stack_top-1]) {
+				TEMP[id[stack_top-1]].val=f2i((float)TEMP[id[stack_top-1]].val);
+				delete_sym(i);
 				goto sss;
 			} else {
 				TEMP[i].type=TK_IcF;
-				f[s_top-1]=1;
+				f[stack_top-1]=1;
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case T_LONG:
-			if (!f[s_top-1]) {
-				symdel(i);
+			if (!f[stack_top-1]) {
+				delete_sym(i);
 				goto sss;
-			} else if (c[s_top-1]) {
-				TEMP[id[s_top-1]].val=(long)i2f(TEMP[id[s_top-1]].val);
-				symdel(i);
+			} else if (c[stack_top-1]) {
+				TEMP[id[stack_top-1]].val=(long)i2f(TEMP[id[stack_top-1]].val);
+				delete_sym(i);
 				goto sss;
 			} else {
 				TEMP[i].type=TK_FcI;
-				f[s_top-1]=0;
+				f[stack_top-1]=0;
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case T_CHAR:
-			if (!f[s_top-1]) {
+			if (!f[stack_top-1]) {
 			    //printf("\ni:%d,t[i-1].t:%d,t[i-1].v:%d", i,TEMP[i-1].type,TEMP[i-1].val);
 			    if (USE_YH && i > 0)
 			    {
     			    if (TEMP[i-1].type == CONCHAR
     			    || ((TEMP[i-1].type == CONINT || TEMP[i-1].type == CONLONG) && (TEMP[i-1].val >= 0 && TEMP[i-1].val <= 255)))
     				{
-    				    symdel(i);
+    				    delete_sym(i);
     				    goto sss;
     				}
     			}
 				TEMP[i].type=TK_LcC;
-			} else if (c[s_top-1]) {
-				TEMP[id[s_top-1]].val=((long)i2f(TEMP[id[s_top-1]].val))&0xff;
-				symdel(i);
+			} else if (c[stack_top-1]) {
+				TEMP[id[stack_top-1]].val=((long)i2f(TEMP[id[stack_top-1]].val))&0xff;
+				delete_sym(i);
 				goto sss;
 			} else {
 				TEMP[i].type=TK_FcI;
-				f[s_top-1]=0;
-				ins_sym(i+1,TK_LcC);
+				f[stack_top-1]=0;
+				emit_symbol(i+1,TK_LcC);
 				goto sss;
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		case T_INT:
-			if (!f[s_top-1]) {
+			if (!f[stack_top-1]) {
 				TEMP[i].type=TK_LcI;
-			} else if (c[s_top-1]) {
-				TEMP[id[s_top-1]].val=((long)i2f(TEMP[id[s_top-1]].val))&0xffff;
-				if (TEMP[id[s_top-1]].val&0x8000) TEMP[id[s_top-1]].val|=0xffff0000;
-				symdel(i);
+			} else if (c[stack_top-1]) {
+				TEMP[id[stack_top-1]].val=((long)i2f(TEMP[id[stack_top-1]].val))&0xffff;
+				if (TEMP[id[stack_top-1]].val&0x8000) TEMP[id[stack_top-1]].val|=0xffff0000;
+				delete_sym(i);
 				goto sss;
 			} else {
 				TEMP[i].type=TK_FcI;
-				f[s_top-1]=0;
-				ins_sym(i+1,TK_LcI);
+				f[stack_top-1]=0;
+				emit_symbol(i+1,TK_LcI);
 				goto sss;
 			}
-			id[s_top-1]=i;
+			id[stack_top-1]=i;
 			break;
 		default:
 			t=TEMP[i].type;
@@ -4645,11 +4645,11 @@ sss:
 				if (t==TK_SYSTEM) t=osfnum[TEMP[i-1].val]+1;
 				else if (t==TK_MATH) t=mathfnum[TEMP[i-1].val]+1;
 				else t=sysfnum[t-TK_PUTCHAR];
-				s_top-=(t-1);
-				c[s_top-1]=0;
-				if (TEMP[i].type==TK_MATH) f[s_top-1]=1;
-				else f[s_top-1]=0;
-				id[s_top-1]=i;
+				stack_top-=(t-1);
+				c[stack_top-1]=0;
+				if (TEMP[i].type==TK_MATH) f[stack_top-1]=1;
+				else f[stack_top-1]=0;
+				id[stack_top-1]=i;
 			}
 		}
 	}
@@ -4678,7 +4678,7 @@ sss:
 	}
 }
 
-void arm_youhua()
+void arm_optimize()
 {
 	int i,t,max,cur_lev;
 
@@ -4799,13 +4799,13 @@ void exp_make_code()
 	int i,j,t;
 	char *p;
 
-	type_change();
-	jianhua();
-	let();
-	jianhua();
-	jiasu();
-	jianhua();
-	if (RamBits>16) arm_youhua();
+	apply_type_cast();
+	simplify_expr();
+	generate_let();
+	simplify_expr();
+	optimize_add();
+	simplify_expr();
+	if (RamBits>16) arm_optimize();
 	p=opcode+curr_op;
 	for (i=0;i<total_sym;i++) {
 		if (TEMP[i].type==0) {
@@ -4966,7 +4966,7 @@ int get_const_eval(int* val, int makecode)
 int preset_length = 0;
 char preset_string[0x10000];
 extern int cur_tok;
-void void_in_func(int fnum)
+void sys_void_call(int fnum)
 {
     int rec_op = curr_op;
     int address = 0, length = 0, is_const = 0;
@@ -5078,7 +5078,7 @@ void void_in_func(int fnum)
 		*(opcode+curr_op++)=TK_VOID;
 }
 
-int void_out_func(int fnum)
+int user_void_call(int fnum)
 {
 	int i, num, is_va_list;
 	int val, jmp_op, call_addr;
