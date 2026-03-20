@@ -223,6 +223,8 @@ int val_out_func(int fnum)
 void xstruct(int count,int var_id,int flag)
 {
 	int i;
+	int struct_size = var[var_id].bytes;
+	int struct_type = var[var_id].type;  // 结构体类型索引
 
 	put_token();
 	for (i=0;i<count-1;i++) {
@@ -232,15 +234,31 @@ void xstruct(int count,int var_id,int flag)
 	if (var[var_id].attrib[0]) {
 		if (RamBits>16||(var[var_id].type0>=P_CHAR&&var[var_id].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 		else TEMP[total_sym].type=LVINT;
-	} else {
-		if (flag) TEMP[total_sym].type=LLONG;
-		else TEMP[total_sym].type=CONLONG;	
-	}
-	TEMP[total_sym].val=var[var_id].addr;
-	total_sym++;
-	if (count) {
-		TEMP[total_sym].type=TK_ADD;
+		TEMP[total_sym].val=var[var_id].addr;
 		total_sym++;
+		if (count) {
+			TEMP[total_sym].type=TK_ADD;
+			total_sym++;
+		}
+	} else if (flag) {
+		// flag=1 表示取地址，使用普通类型
+		TEMP[total_sym].type=LLONG;
+		TEMP[total_sym].val=var[var_id].addr;
+		total_sym++;
+		if (count) {
+			TEMP[total_sym].type=TK_ADD;
+			total_sym++;
+		}
+	} else {
+		// flag=0 表示可能用于赋值，使用 TK_SVAR 标记结构体变量
+		// val 存储变量索引（用于获取结构体信息）
+		TEMP[total_sym].type=TK_SVAR;
+		TEMP[total_sym].val=var_id;  // 存储变量索引
+		total_sym++;
+		if (count) {
+			TEMP[total_sym].type=TK_ADD;
+			total_sym++;
+		}
 	}
 }
 
@@ -278,6 +296,7 @@ void struct_var(int t,int flag)
 
 	count=0;
 	tt=t;
+	type=var[t].type;  // 初始化为变量的类型（对于结构体变量，这是结构体索引）
 	dim=var[t].param[0];
 	for (i=0;i<dim;i++) {
 		get_token();
@@ -368,7 +387,7 @@ void struct_var(int t,int flag)
 		}
 		//
 		if (tok.name[0]!='.') {
-			xstruct(count,tt,0);
+			xstruct(count,tt,flag);
 			return;
 		}
     LABEL_IS_MEMBER:
@@ -418,7 +437,7 @@ void struct_var(int t,int flag)
 					total_sym++;
 				}
 				count++;
-				xstruct(count,tt,0);
+				xstruct(count,tt,flag);
 				return;
 			}
 			if (i) {
@@ -487,7 +506,14 @@ void struct_var(int t,int flag)
 			TEMP[total_sym].type=TK_ADD;
 		}*/
 	} else {
-		if (type==VFLOAT)
+		// 检查成员是否是结构体类型
+		if (type >= 0x100) {
+			// 结构体成员，使用 TK_LGSVAR 标记全局结构体成员
+			TEMP[total_sym].type=TK_LGSVAR;
+			// 存储成员的结构体索引（type & 0xff）和父变量索引
+			// val 的高16位存储成员结构体索引，低16位存储变量索引
+			TEMP[total_sym].val=((type & 0xff) << 16) | tt;
+		} else if (type==VFLOAT)
 			TEMP[total_sym].type=GFLOAT;
 		else
 			TEMP[total_sym].type=type+GCHAR-VCHAR;
@@ -514,6 +540,7 @@ void struct_lvar(int t,int flag)
 
 	count=0;
 	tt=t;
+	type=var[t].type;  // 初始化为变量的类型
 	dim=var[t].param[0];
 	for (i=0;i<dim;i++) {
 		get_token();
@@ -604,7 +631,7 @@ void struct_lvar(int t,int flag)
 		}
 		//
 		if (tok.name[0]!='.') {
-			xstruct(count,tt,1);
+			xstruct(count,tt,flag);
 			return;
 		}
     LABEL_IS_MEMBER:
@@ -644,7 +671,7 @@ void struct_lvar(int t,int flag)
 					total_sym++;
 				}
 				count++;
-				xstruct(count,tt,1);
+				xstruct(count,tt,flag);
 				return;
 			}
 			if (i) {
@@ -713,11 +740,20 @@ void struct_lvar(int t,int flag)
 			TEMP[total_sym].type=TK_ADD;
 		}
 	} else {
-		if (type==LVFLOAT)
-			TEMP[total_sym].type=LGFLOAT;
-		else
-			TEMP[total_sym].type=type+LGCHAR-VCHAR;
-		TEMP[total_sym].val=var[tt].addr;
+		// 检查成员是否是结构体类型
+		if (type >= 0x100) {
+			// 结构体成员，使用 TK_SVAR 标记局部结构体成员
+			TEMP[total_sym].type=TK_SVAR;
+			// 存储成员的结构体索引（type & 0xff）和父变量索引
+			// val 的高16位存储成员结构体索引，低16位存储变量索引
+			TEMP[total_sym].val=((type & 0xff) << 16) | tt;
+		} else {
+			if (type==LVFLOAT)
+				TEMP[total_sym].type=LGFLOAT;
+			else
+				TEMP[total_sym].type=type+LGCHAR-VCHAR;
+			TEMP[total_sym].val=var[tt].addr;
+		}
 		if (var[tt].attrib[0]) { //是引用
 			if (RamBits>16||(var[tt].type0>=P_CHAR&&var[tt].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 			else TEMP[total_sym].type=LVINT;
@@ -3406,6 +3442,8 @@ void let()
 		case LVCHAR:
 		case LVINT:
 		case LVLONG:
+		case TK_SVAR:		// 局部结构体变量
+		case TK_LGSVAR:		// 全局结构体变量
 			id[s_top++]=i;
 			if (s_top>=64) serror(10,tok.line);
 			break;
@@ -3632,7 +3670,29 @@ void let()
 			id[s_top-1]=-1;
 			if (t<0)
 				serror(8,tok.line);
-			if (t<1000) {
+			// 检查是否是结构体变量赋值
+			if (t<1000 && (TEMP[t].type == TK_SVAR || TEMP[t].type == TK_LGSVAR)) {
+				// 结构体整体赋值：生成 memcpy 调用
+				int packed_val = TEMP[t].val;
+				int member_struct_idx = packed_val >> 16;  // 成员结构体索引
+				int var_idx = packed_val & 0xFFFF;          // 变量索引
+				int struct_size, struct_addr;
+				
+				if (member_struct_idx > 0) {
+					// 成员是结构体类型，使用成员结构体的大小
+					struct_size = dstruct[member_struct_idx].bytes;
+				} else {
+					// 整个变量是结构体类型
+					struct_size = var[var_idx].bytes;
+				}
+				struct_addr = var[var_idx].addr;
+				
+				// 标记为结构体赋值，后续生成 memcpy 字节码
+				TEMP[t].val = struct_addr;    // 存储地址
+				TEMP[i].type = TK_MEMCPY;     // 使用 TK_MEMCPY 标记
+				TEMP[i].val = struct_size;    // 存储大小
+			}
+			else if (t<1000) {
 				if (RamBits>16) {
 					switch (TEMP[t].type) {
 					case VCHAR:

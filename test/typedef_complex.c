@@ -152,4 +152,164 @@ KillerMove* get_killer_moves_at_depth(int depth);
 // SEE 静态交换评估
 int see_evaluate(Board board, Move move, Color color);
 
+int main() {
+    // 1. typedef int bool - 基本类型别名
+    bool is_valid = 1;
+    bool is_game_over = 0;
+    
+    // 2. typedef enum PieceType - 枚举类型
+    PieceType piece_type;
+    piece_type = PIECE_KING;
+    PieceType piece2 = PIECE_ROOK;
+    PieceType piece3 = PIECE_CANNON;
+    PieceType piece4 = PIECE_KNIGHT;
+    PieceType piece5 = PIECE_ELEPHANT;
+    PieceType piece6 = PIECE_ADVISOR;
+    PieceType piece7 = PIECE_PAWN;
+    PieceType piece8 = PIECE_EMPTY;
+    
+    // 3. typedef enum Color - 枚举类型
+    Color color;
+    color = COLOR_RED;
+    Color color2 = COLOR_BLACK;
+    Color color3 = COLOR_NONE;
+    Color opponent = get_opponent(color);
+    
+    // 4. typedef struct Piece - 结构体类型
+    Piece piece;
+    piece.type = PIECE_ROOK;
+    piece.color = COLOR_RED;
+    
+    Piece black_king;
+    black_king.type = PIECE_KING;
+    black_king.color = COLOR_BLACK;
+    
+    Piece empty_piece;
+    empty_piece.type = PIECE_EMPTY;
+    empty_piece.color = COLOR_NONE;
+    
+    // 5. typedef Piece Board[BOARD_ROWS][BOARD_COLS] - 数组类型别名
+    Board board;
+    // 初始化棋盘
+    int i, j;
+    for (i = 0; i < BOARD_ROWS; i++) {
+        for (j = 0; j < BOARD_COLS; j++) {
+            board[i][j].type = PIECE_EMPTY;
+            board[i][j].color = COLOR_NONE;
+        }
+    }
+    // 放置一些棋子
+    board[0][0].type = PIECE_ROOK;
+    board[0][0].color = COLOR_BLACK;
+    board[9][0].type = PIECE_ROOK;
+    board[9][0].color = COLOR_RED;
+    board[0][4].type = PIECE_KING;
+    board[0][4].color = COLOR_BLACK;
+    board[9][4].type = PIECE_KING;
+    board[9][4].color = COLOR_RED;
+    
+    // 6. typedef struct Move - 结构体类型
+    Move move;
+    move.from_row = 9;
+    move.from_col = 0;
+    move.to_row = 7;
+    move.to_col = 0;
+    
+    Move move2;
+    move2.from_row = 0;
+    move2.from_col = 1;
+    move2.to_row = 2;
+    move2.to_col = 2;
+    
+    // 7. typedef struct MoveRecord - 包含嵌套结构体
+    MoveRecord record;
+    record.move = move;
+    record.captured_piece.type = PIECE_PAWN;
+    record.captured_piece.color = COLOR_BLACK;
+    
+    MoveRecord record2;
+    record2.move.from_row = 7;
+    record2.move.from_col = 7;
+    record2.move.to_row = 5;
+    record2.move.to_col = 7;
+    record2.captured_piece.type = PIECE_EMPTY;
+    record2.captured_piece.color = COLOR_NONE;
+    
+    // 8. typedef struct PositionRecord - 包含多种类型成员
+    PositionRecord pos_record;
+    pos_record.hash = 12345678L;
+    pos_record.is_check = 1;
+    pos_record.is_chase = 0;
+    pos_record.move = move;
+    
+    PositionRecord pos_record2;
+    pos_record2.hash = 87654321L;
+    pos_record2.is_check = 0;
+    pos_record2.is_chase = 1;
+    pos_record2.move.from_row = 2;
+    pos_record2.move.from_col = 1;
+    pos_record2.move.to_row = 3;
+    pos_record2.move.to_col = 3;
+    
+    // 9. typedef struct GameState - 复杂结构体（包含数组、嵌套结构体等）
+    GameState game_state;
+    // 初始化棋盘
+    for (i = 0; i < BOARD_ROWS; i++) {
+        for (j = 0; j < BOARD_COLS; j++) {
+            game_state.board[i][j].type = PIECE_EMPTY;
+            game_state.board[i][j].color = COLOR_NONE;
+        }
+    }
+    game_state.current_player = COLOR_RED;
+    game_state.in_check = 0;
+    game_state.move_count = 0;
+    game_state.game_over = 0;
+    game_state.has_last_move = 0;
+    game_state.last_move = move;
+    game_state.has_prev_move = 1;
+    game_state.prev_move = move2;
+    game_state.history_count = 0;
+    game_state.current_history_index = -1;
+    game_state.position_history_count = 0;
+    
+    // 设置一些历史记录
+    game_state.move_history[0].move = move;
+    game_state.move_history[0].captured_piece = piece;
+    game_state.history_count = 1;
+    
+    // 设置位置历史
+    game_state.position_history[0] = pos_record;
+    game_state.position_history_count = 1;
+    
+    // 10. typedef struct KillerMove - 包含数组的结构体
+    KillerMove killer;
+    killer.moves[0] = move;
+    killer.moves[1] = move2;
+    killer.count = 2;
+    
+    KillerMove killer2;
+    killer2.moves[0].from_row = 0;
+    killer2.moves[0].from_col = 0;
+    killer2.moves[0].to_row = 1;
+    killer2.moves[0].to_col = 0;
+    killer2.count = 1;
+    
+    // 11. typedef struct HistoryEntry - 简单结构体
+    HistoryEntry history;
+    history.from_row = 9;
+    history.from_col = 0;
+    history.to_row = 7;
+    history.to_col = 0;
+    history.value = 100;
+    
+    HistoryEntry history2;
+    history2.from_row = 0;
+    history2.from_col = 1;
+    history2.to_row = 2;
+    history2.to_col = 2;
+    history2.value = 50;
+    
+    return 0;
+}
+
 
