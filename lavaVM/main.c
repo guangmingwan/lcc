@@ -38,7 +38,7 @@
 #include "type.h"
 #include <string.h>
 #include <SDL2/SDL.h>
-#include "platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
+#include "../common/platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
 
 #ifdef USE_SDL
 
@@ -685,7 +685,8 @@ static void draw_unit_test_info()
 	g = (byte*)gCurrSurface->pixels + (box_y + 58) * gCurrSurface->pitch + (box_x + 10) * PIXEL_SIZE;
 	mesDrawString(g, gCurrSurface->pitch, "Dir:", 0xffe0, -1);
 	g = (byte*)gCurrSurface->pixels + (box_y + 58) * gCurrSurface->pitch + (box_x + 40) * PIXEL_SIZE;
-	snprintf(buf, sizeof(buf), "%s", unit_test_dir);
+	strncpy(buf, unit_test_dir, sizeof(buf) - 1);
+	buf[sizeof(buf) - 1] = '\0';
 	buf[28] = '\0'; // 限制长度
 	mesDrawString(g, gCurrSurface->pitch, buf, 0x7bef, -1);
 }
@@ -2050,7 +2051,7 @@ int main(int argc, char* args[])
 #ifdef _WIN32
 	DpiAwareness();  // Windows: 设置 DPI 感知
 #endif
-#ifdef __ANDROID__};
+#ifdef __ANDROID__
     // Android: 请求存储权限
     if (!SDL_AndroidRequestPermission("android.permission.WRITE_EXTERNAL_STORAGE")) {
         mylog("No write permission for external storage!");
@@ -2105,7 +2106,7 @@ int main(int argc, char* args[])
 		if (arg[0] != '/') {
 			char cwd[PATH_MAX];
 			if (getcwd(cwd, sizeof(cwd)) != NULL) {
-				char absPath[PATH_MAX];
+				char absPath[PATH_MAX + 256];
 				snprintf(absPath, sizeof(absPath), "%s/%s", cwd, arg);
 				arg = absPath;
 			}
