@@ -90,6 +90,8 @@ a32 eval_stack;
 byte patbuf[0x400];
 
 /** @brief RAM 基地址指针（用于某些需要绝对地址的操作） */
+byte *ram_base;
+
 /** @brief LavaX 字节码程序起始地址指针 */
 byte *pLAVA;
 
@@ -1030,19 +1032,6 @@ void push_char()
 	lRam[eval_stack+eval_top++]=0;
 }
 
-/**
- * @brief 字节码处理：压入整数常量
- * 
- * 从字节码读取两个字节，作为 16 位有符号整数扩展为 32 位后压入求值栈。
- */
-
-void push_char()
-{
-	lRam[eval_stack+eval_top++]=getcode();
-	lRam[eval_stack+eval_top++]=0;
-	lRam[eval_stack+eval_top++]=0;
-	lRam[eval_stack+eval_top++]=0;
-}
 
 void push_int()
 {
@@ -1492,17 +1481,6 @@ void push_gbuf()
 
 /* ========== 算术运算函数 ========== */
 
-/**
- * @brief 字节码处理：一元负号运算
- * 
- * 从求值栈弹出一个值，取负后压回。
- */
-void push_sub0()
-{
-	get_val();
-	a1=0-a1;
-	put_val();
-}
 
 /**
  * @brief 自增/自减运算的通用处理
@@ -3995,6 +3973,7 @@ static char verbose_buf[256];
 /** @brief verbose 缓冲区当前长度 */
 static int verbose_buf_len = 0;
 
+void cout(byte c)
 /**
  * @brief 输出单个字符到控制台
  * 
@@ -4358,6 +4337,7 @@ a32 fenxi_fmt(a32 s,int *digit,int *flag)
  * - %s: 字符串
  * - %%: 百分号
  */
+void c_printf()
 {
 	a32 fmt_str,str2;
 	byte c;
@@ -5664,6 +5644,7 @@ void c_settime()
  * 加载并执行另一个 .lav 程序。
  * 当前程序上下文被保存到任务栈，子程序退出后恢复执行。
  */
+void c_exec()
 {
 	byte *lav;
 	char *p;
