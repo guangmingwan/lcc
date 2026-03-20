@@ -585,11 +585,11 @@ extern int _ff;
 int coneval(char *ff)
 {
 	int id[64], f[64];
-	int i, s_top;
+	int i, stack_top;
 
 	total_sym = 0;
 	conexpr();
-	s_top = 0;
+	stack_top = 0;
 	for (i = 0; i < 64; i++)
 	{
 		id[i] = 0;
@@ -600,30 +600,30 @@ int coneval(char *ff)
 		switch (TEMP[i].type)
 		{
 		case CONLONG:
-			f[s_top] = TEMP[i].name[1];
-			id[s_top++] = TEMP[i].val;
-			if (s_top >= 64)
+			f[stack_top] = TEMP[i].name[1];
+			id[stack_top++] = TEMP[i].val;
+			if (stack_top >= 64)
 				serror(10, tok.line);
 			break;
 		case TK_sub:
-			if (f[s_top - 1])
+			if (f[stack_top - 1])
 			{
-				id[s_top - 1] = f2i(0 - i2f(id[s_top - 1]));
+				id[stack_top - 1] = f2i(0 - i2f(id[stack_top - 1]));
 			}
 			else
-				id[s_top - 1] = 0 - id[s_top - 1];
+				id[stack_top - 1] = 0 - id[stack_top - 1];
 			break;
 		case TK_not:
-			if (f[s_top - 1])
+			if (f[stack_top - 1])
 				serror(62, tok.line);
-			id[s_top - 1] ^= 0xffffffff;
+			id[stack_top - 1] ^= 0xffffffff;
 			break;
 		case TK_NOT:
-			if (id[s_top - 1])
-				id[s_top - 1] = LFALSE;
+			if (id[stack_top - 1])
+				id[stack_top - 1] = LFALSE;
 			else
-				id[s_top - 1] = LTRUE;
-			f[s_top - 1] = 0;
+				id[stack_top - 1] = LTRUE;
+			f[stack_top - 1] = 0;
 			break;
 		case TK_ADD:
 		case TK_SUB:
@@ -637,8 +637,8 @@ int coneval(char *ff)
 		case TK_LS:
 		case TK_AND:
 		case TK_OR:
-			s_top--;
-			id[s_top - 1] = con_cal(id[s_top - 1], id[s_top], f[s_top - 1], f[s_top], TEMP[i].type, &f[s_top - 1]);
+			stack_top--;
+			id[stack_top - 1] = con_cal(id[stack_top - 1], id[stack_top], f[stack_top - 1], f[stack_top], TEMP[i].type, &f[stack_top - 1]);
 			break;
 		case TK_MOD:
 		case TK_LSHIFT:
@@ -646,16 +646,16 @@ int coneval(char *ff)
 		case TK_and:
 		case TK_or:
 		case TK_xor:
-			s_top--;
-			if (f[s_top] || f[s_top - 1])
+			stack_top--;
+			if (f[stack_top] || f[stack_top - 1])
 				serror(62, tok.line);
-			id[s_top - 1] = con_cal(id[s_top - 1], id[s_top], f[s_top - 1], f[s_top], TEMP[i].type, &f[s_top - 1]);
+			id[stack_top - 1] = con_cal(id[stack_top - 1], id[stack_top], f[stack_top - 1], f[stack_top], TEMP[i].type, &f[stack_top - 1]);
 			break;
 		default:
 			serror(7, tok.line);
 		}
 	}
-	if (s_top != 1)
+	if (stack_top != 1)
 		serror(7, tok.line);
 	_ff = *ff = f[0];
 	if (f[0])
