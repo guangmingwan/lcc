@@ -1072,9 +1072,9 @@ int handle_fptr_call(int var_idx, int index_val)
 	
 	// 变量索引：暂时不支持
 	// 用户可以使用 __PFUNC 函数和 _call() 辅助函数来实现变量索引调用
-	// 参考 test/func_ptr_array1.c
+	// 参考 test/func_ptr_array.c
 	if(debug_verbose) fprintf(stderr, "[DEBUG] 变量索引调用暂不支持，请使用 __PFUNC 方案\n");
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 参考 test/func_ptr_array1.c 中的 func_call 宏\n");
+	if(debug_verbose) fprintf(stderr, "[DEBUG] 参考 test/func_ptr_array.c 中的 func_call 宏\n");
 	
 	// 恢复标志
 	in_fptr_call = saved_in_fptr_call;
@@ -1573,13 +1573,14 @@ void cvar(int flag)
 		    			int is_fptr_call = 0;  // 0=否, 1=变量索引, 2=常量索引
 		    			int const_index = -1;
     		    			
-    		    			// 检查是否可能是函数指针调用（防止递归）
-    		    			if (in_fptr_call == 0 && flag == 0 && (var[t].type0 == P_VOID || var[t].type0 == P_FUNC)) {
-    		    				// 预读取来检测模式
-    		    				get_token();
-    		    				if (tok.name[0] == '[') {
-    		    					// 是数组访问
-    		    					get_token();
+		    			// 检查是否可能是函数指针调用（防止递归）
+		    			if (in_fptr_call == 0 && flag == 0 && (var[t].type0 == P_VOID || var[t].type0 == P_FUNC)) {
+		    				// 预读取来检测模式
+		    				get_token();
+		    				if (tok.name[0] == '[') {
+		    					int bracket_tok_pos = cur_tok - 1;
+		    					// 是数组访问
+		    					get_token();
     		    					// 检查索引是否是常量
     		    					if (tok.type == ICON) {
     		    						const_index = tok.val;
@@ -1610,7 +1611,7 @@ void cvar(int flag)
     		    						put_token();  // 回退非ICON的token
     		    						// 现在需要检测是否有 `]` 后跟 `(`
     		    						// 使用 expr() 解析索引表达式，然后检测
-    		    						int saved_tok_pos = cur_tok;  // 保存当前token位置
+						int saved_tok_pos = cur_tok;  // 恢复到 '[' 后的索引表达式起点，供变量索引函数指针调用解析
     		    						// 解析索引表达式直到 `]`
     		    						
     		    						// 简单方法：一直get_token直到找到 `]`，然后看下一个是否是 `(`
@@ -1628,14 +1629,14 @@ void cvar(int flag)
     		    							put_token();  // 回退 ']'
     		    							// 回退到 `[` 后面，需要恢复到开始位置
     		    							// 由于我们没有精确的位置记录，使用 saved_tok_pos
-    		    							cur_tok = saved_tok_pos;
-    		    							is_fptr_call = 1;  // 变量索引函数指针调用
-    		    						} else {
-    		    							// 不是函数指针调用，恢复
-    		    							put_token();
-    		    							put_token();  // 回退 ']'
-    		    							cur_tok = saved_tok_pos;
-    		    						}
+		    							cur_tok = saved_tok_pos;
+		    							is_fptr_call = 1;  // 变量索引函数指针调用
+		    						} else {
+		    							// 不是函数指针调用，恢复
+		    							put_token();
+		    							put_token();  // 回退 ']'
+		    							cur_tok = bracket_tok_pos;
+		    						}
     		    					}
     		    				} else {
     		    					put_token();

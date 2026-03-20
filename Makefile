@@ -187,12 +187,17 @@ TEST_DIR = test
 TEST_FILES = $(wildcard $(TEST_DIR)/*.c)
 TEST_OUTPUT = $(TEST_FILES:.c=.lav)
 
-build_tests: $(TARGET) $(TEST_OUTPUT)
+build_tests: $(TARGET)
+	@for src in $(TEST_FILES); do \
+		out="$${src%.c}.lav"; \
+		if [ -f "$$out" ]; then \
+			echo "Skipped: $$src (exists: $$out)"; \
+		else \
+			./$(TARGET) "$$src" -o "$$out" -a || exit 1; \
+			echo "Compiled: $$src"; \
+		fi; \
+	done
 	@echo "All tests compiled successfully"
-
-$(TEST_DIR)/%.lav: $(TEST_DIR)/%.c $(TARGET)
-	./$(TARGET) $< -o $@ -a
-	@echo "Compiled: $<"
 
 # LAV 字节码解释器 (无图形版本)
 INTERPRETER = lav_interpreter
