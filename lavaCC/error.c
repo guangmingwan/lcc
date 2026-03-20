@@ -165,7 +165,7 @@ void cexit()
 	if (initvar)
 		free(initvar);
 	IncFree();
-	exit(0);
+	exit(have_err ? 1 : 0);
 }
 
 #if _USE_ERROR_EX == 1
