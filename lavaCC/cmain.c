@@ -969,7 +969,7 @@ static int convert_lava_directives(const char *infile, const char *outfile,int d
 }
 
 // 辅助函数：恢复 LavaX 指令并转换行号格式
-static int restore_lava_directives(const char *infile, const char *outfile, int debug_verbose)
+static int restore_lava_directives(const char *infile, const char *outfile, const char *src_name, int debug_verbose)
 {
 	FILE *fin = fopen(infile, "r");
 	FILE *fout = fopen(outfile, "w");
@@ -978,7 +978,9 @@ static int restore_lava_directives(const char *infile, const char *outfile, int 
 		if (fout) fclose(fout);
 		return -1;
 	}
-	if(debug_verbose) printf("Reverting %s to %s ,debug_verbose[%d]\n", get_filename(infile), get_filename(outfile), debug_verbose);
+	if(debug_verbose) printf("Reverting %s to %s (src_name=%s), debug_verbose[%d]\n", 
+	                         get_filename(infile), get_filename(outfile), 
+	                         src_name ? src_name : "(null)", debug_verbose);
 
 	char line[2048];
 	
@@ -1001,15 +1003,39 @@ static int restore_lava_directives(const char *infile, const char *outfile, int 
 				// 找到文件名开始位置
 				char *quote = strchr(line, '"');
 				if (quote) {
-					// 移除末尾的数字（可选）
+					// 提取文件名
 					char *last_quote = strrchr(quote, '"');
 					if (last_quote) {
-						// 保留到第二个引号结束
-						*(last_quote + 1) = '\n';
-						*(last_quote + 2) = '\0';
+						// 检查文件名是否是中间文件（_nospec.c 后缀）
+						char fname[512];
+						int fname_len = last_quote - quote - 1;
+						if (fname_len > 0 && fname_len < (int)sizeof(fname)) {
+							strncpy(fname, quote + 1, fname_len);
+							fname[fname_len] = '\0';
+							
+							// 检查是否是 _nospec.c 后缀的中间文件
+							int is_intermediate = 0;
+							if (fname_len > 9 && strcmp(fname + fname_len - 9, "_nospec.c") == 0)
+								is_intermediate = 1;
+							
+							if (debug_verbose) {
+								printf("[DEBUG] #line: fname='%s', is_intermediate=%d, src_name='%s'\n",
+								       fname, is_intermediate, src_name ? src_name : "(null)");
+							}
+							
+							if (is_intermediate && src_name && src_name[0]) {
+								// 使用原始源文件名替换中间文件名
+								fprintf(fout, "#line %.*s \"%s\"\n", 
+								        (int)(quote - num_start), num_start, src_name);
+							} else {
+								// 保留原始文件名
+								*(last_quote + 1) = '\n';
+								*(last_quote + 2) = '\0';
+								fprintf(fout, "#line %s", num_start);
+							}
+							continue;
+						}
 					}
-					fprintf(fout, "#line %s", num_start);
-					continue;
 				}
 			}
 			fputs(line, fout);
@@ -1236,7 +1262,7 @@ byte *cmd_line(int argc, char *argv[])
 						// 步骤3: 后处理 - 恢复 LavaX 指令，转换 lpp 输出格式
 						if (CppName[0])
 						{
-							error_no = restore_lava_directives(tmp_file, CppName, debug_verbose);
+							error_no = restore_lava_directives(tmp_file, CppName, SrcName, debug_verbose);
 							if (error_no != 0)
 							{
 								printf("Sed processing failed, error code: %d\n", error_no);

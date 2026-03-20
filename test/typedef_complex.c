@@ -1,6 +1,8 @@
 
 #define BOARD_ROWS 10
 #define BOARD_COLS 9
+
+typedef int bool;
 #define MAX_MOVES 200
 #define MAX_DEPTH 5  // 根据 FC 硬件限制，最大搜索深度 5 层
 #define MAX_HISTORY 200
@@ -47,7 +49,7 @@ typedef struct {
 #define MAX_POSITION_HISTORY 1000
 
 typedef struct {
-    unsigned long long hash;
+    long hash;
     bool is_check;
     bool is_chase;
     Move move;
@@ -71,43 +73,43 @@ typedef struct {
 } GameState;
 
 // 棋子价值表
-extern const int PIECE_VALUES_PY[];
-extern const int PIECE_VALUES_FC[];
+// extern const int PIECE_VALUES_PY[];  // 编译器不支持 extern const
+// extern const int PIECE_VALUES_FC[];
 
 // 动态获取棋子价值（根据开局阶段调整）
 int get_piece_value_dynamic(PieceType type, int move_count);
 // 设置当前回合数
 
 // 棋子中文名称
-extern const char* PIECE_NAMES[];
+// extern char* PIECE_NAMES[];  // 编译器不支持 extern const
 
 // 位置加成表
-extern int POSITION_BONUS[BOARD_ROWS][BOARD_COLS];
+// extern int POSITION_BONUS[BOARD_ROWS][BOARD_COLS];  // 编译器不支持 extern
 
 // 函数声明
 Color get_opponent(Color color);
 bool is_in_palace(int row, int col, Color color);
-bool can_attack_square(const Board board, int row, int col, Color attacker_color);
-int evaluate_position(const Board board, Color color);
+bool can_attack_square(Board board, int row, int col, Color attacker_color);
+int evaluate_position(Board board, Color color);
 void initialize_position_bonus();
-const char* get_piece_char(Piece piece);
-bool is_in_check(const Board board, Color color);
-bool has_piece_under_threat(const Board board, Color color);  // 检查是否有棋子被威胁
-bool has_capture_opportunity(const Board board, Color color);  // 检查是否有吃子机会
-bool has_check_opportunity(const Board board, Color color);  // 检查是否有将军机会
-bool is_facing_kings(const Board board);
-bool find_king(const Board board, Color color, int *row, int *col);
-bool is_valid_move_basic(const Board board, int from_row, int from_col, int to_row, int to_col);
+char* get_piece_char(Piece piece);
+bool is_in_check(Board board, Color color);
+bool has_piece_under_threat(Board board, Color color);  // 检查是否有棋子被威胁
+bool has_capture_opportunity(Board board, Color color);  // 检查是否有吃子机会
+bool has_check_opportunity(Board board, Color color);  // 检查是否有将军机会
+bool is_facing_kings(Board board);
+bool find_king(Board board, Color color, int *row, int *col);
+bool is_valid_move_basic(Board board, int from_row, int from_col, int to_row, int to_col);
  
-int generate_moves(const Board board, Color color, Move *moves, int max_moves);
-bool move_causes_chase(const Board board, Move move, Color color);
+int generate_moves(Board board, Color color, Move *moves, int max_moves);
+bool move_causes_chase(Board board, Move move, Color color);
 bool make_move(Board board, int from_row, int from_col, int to_row, int to_col);
 char* move_to_notation(Move move, char* buffer);
-char* move_to_chinese_notation(Move move, const Board board, char* buffer);  // 标准棋谱记法
-bool is_valid_move(const Board board, int from_row, int from_col, int to_row, int to_col);
+char* move_to_chinese_notation(Move move, Board board, char* buffer);  // 标准棋谱记法
+bool is_valid_move(Board board, int from_row, int from_col, int to_row, int to_col);
 void init_board(Board board);
-void print_board(const Board board);
-unsigned long long compute_board_hash(const Board board);
+void print_board(Board board);
+long compute_board_hash(Board board);
 void init_position_history(GameState* state);
 bool is_valid_position(int row, int col);
 void record_move_to_history(GameState* state, Move move);
@@ -118,7 +120,7 @@ void reset_search_history(void);  // 重置搜索历史（调试用）
 Move ai_move(GameState* state, int max_depth, int timeout_seconds);
 
 // 求和判断
-bool should_ai_accept_draw(const Board board);
+bool should_ai_accept_draw(Board board);
 
 // 悔棋功能
 void undo_move_game(GameState* state);      // 撤销一步
@@ -148,6 +150,6 @@ int get_history_value(Move move);
 KillerMove* get_killer_moves_at_depth(int depth);
 
 // SEE 静态交换评估
-int see_evaluate(const Board board, Move move, Color color);
+int see_evaluate(Board board, Move move, Color color);
 
 

@@ -132,6 +132,10 @@ struct stype
 	int struct_idx;		// 如果是 struct 类型，存储 struct 索引，否则为 -1
 	int type;			// 完整类型编码 (如 VCHAR, VINT, P_CHAR 等)
 	int bytes;			// 类型大小
+	// 数组类型支持
+	int is_array;		// 是否是数组类型 (0=非数组, 1=数组)
+	int array_dims;		// 数组维度数量
+	int array_size[8];	// 各维度的数组大小 (最多支持8维)
 };
 
 // enum 枚举常量结构

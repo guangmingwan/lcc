@@ -629,6 +629,19 @@ void decvar()
 		var[cur_var].type0 = tt0;
 		t = 0;
 		get_token();
+		
+		// 处理 typedef 定义的数组类型：预设数组维度
+		if (dtype_idx >= 0 && dtype[dtype_idx].is_array)
+		{
+			int ad;
+			for (ad = 0; ad < dtype[dtype_idx].array_dims && ad < 8; ad++)
+			{
+				var[cur_var].param[ad + 1] = dtype[dtype_idx].array_size[ad];
+				num *= dtype[dtype_idx].array_size[ad];
+			}
+			t = dtype[dtype_idx].array_dims;
+		}
+		
 		while (tok.name[0] == '[')
 		{
 			get_token();
@@ -1168,6 +1181,20 @@ int declvar(int flag)
 		var[cur_var].type0 = tt0;
 		t = 0;
 		get_token();
+		
+		// 处理 typedef 定义的数组类型：预设数组维度
+		if (dtype_idx >= 0 && dtype[dtype_idx].is_array)
+		{
+			int ad;
+			is_array = 1;
+			for (ad = 0; ad < dtype[dtype_idx].array_dims && ad < 8; ad++)
+			{
+				var[cur_var].param[ad + 1] = dtype[dtype_idx].array_size[ad];
+				num *= dtype[dtype_idx].array_size[ad];
+			}
+			t = dtype[dtype_idx].array_dims;
+		}
+		
 		while (tok.name[0] == '[')
 		{
 			is_array = 1;
@@ -1423,6 +1450,7 @@ void sdefine()
 	do
 	{
 		int tt2 = 0;
+		dtype_idx = -1;  // 每次循环重置
 		if (tok.type == TYPE || tok.name[0] == STRUCT)
 		{
 			// 检查是否是 typedef 定义的类型
@@ -1443,6 +1471,7 @@ void sdefine()
 			}
 			else
 			{
+				dtype_idx = -1;  // 不是 typedef 类型
 				switch (tt = tok.name[0])
 				{
 				case XCHAR:
@@ -1506,6 +1535,19 @@ void sdefine()
 				dstruct[cur_struct].member[cur_member].addr = s_offset;
 				t = 0;
 				get_token();
+				
+				// 处理 typedef 定义的数组类型：预设数组维度
+				if (dtype_idx >= 0 && dtype[dtype_idx].is_array)
+				{
+					int ad;
+					for (ad = 0; ad < dtype[dtype_idx].array_dims && ad < 8; ad++)
+					{
+						dstruct[cur_struct].member[cur_member].param[ad + 1] = dtype[dtype_idx].array_size[ad];
+						num *= dtype[dtype_idx].array_size[ad];
+					}
+					t = dtype[dtype_idx].array_dims;
+				}
+				
 				while (tok.name[0] == '[')
 				{
 					tok.val = coneval(&ff);
@@ -1899,7 +1941,7 @@ int keystruct(int flag)
 					{
 						int member_type = 0, member_bytes = 0, member_tt = 0;
 						int tt2 = 0;
-						int is_dtype = 0;  // 标记是否是 typedef 类型
+						int is_dtype = -1;  // 标记是否是 typedef 类型，-1 表示不是
 						
 						if (tok.type == TYPE || tok.name[0] == STRUCT)
 						{
@@ -1910,7 +1952,7 @@ int keystruct(int flag)
 								member_type = dtype[idx].type;
 								member_bytes = dtype[idx].bytes;
 								member_tt = dtype[idx].base_type;
-								is_dtype = 1;
+								is_dtype = idx;  // 存储 typedef 索引
 								if (dtype[idx].ptr_level > 0)
 								{
 									tt2 = member_type;
@@ -1990,6 +2032,19 @@ int keystruct(int flag)
 								{
 									int t = 0;
 									get_token();
+									
+									// 处理 typedef 定义的数组类型：预设数组维度
+									if (is_dtype >= 0 && dtype[is_dtype].is_array)
+									{
+										int ad;
+										for (ad = 0; ad < dtype[is_dtype].array_dims && ad < 8; ad++)
+										{
+											dstruct[cur_struct].member[cur_member].param[ad + 1] = dtype[is_dtype].array_size[ad];
+											num *= dtype[is_dtype].array_size[ad];
+										}
+										t = dtype[is_dtype].array_dims;
+									}
+									
 									while (tok.name[0] == '[')
 									{
 										tok.val = coneval(&ff);
@@ -2158,9 +2213,54 @@ int keystruct(int flag)
 		dtype[cur_dtype].struct_idx = struct_idx;
 		dtype[cur_dtype].type = type;
 		dtype[cur_dtype].bytes = bytes;
-		cur_dtype++;
-	
+		dtype[cur_dtype].is_array = 0;
+		dtype[cur_dtype].array_dims = 0;
+		
+		// 检查是否有数组维度: typedef Type Name[size1][size2]...;
 		get_token();
+		while (tok.name[0] == '[')
+		{
+			char ff;
+			int array_len;
+			
+			get_token();
+			if (tok.name[0] == ']')
+			{
+				// 空数组维度，报错
+				serror(7, tok.line);
+			}
+			else
+			{
+				// 解析数组大小
+				put_token();
+				array_len = coneval(&ff);
+				if (ff)
+					serror(62, tok.line);
+				if (array_len <= 0)
+					serror(7, tok.line);
+			}
+			
+			get_token();
+			if (tok.name[0] != ']')
+				serror(7, tok.line);
+			
+			// 存储数组维度
+			if (dtype[cur_dtype].array_dims < 8)
+			{
+				dtype[cur_dtype].array_size[dtype[cur_dtype].array_dims] = array_len;
+				dtype[cur_dtype].array_dims++;
+			}
+			
+			get_token();
+		}
+		
+		// 如果有数组维度，标记为数组类型
+		if (dtype[cur_dtype].array_dims > 0)
+		{
+			dtype[cur_dtype].is_array = 1;
+		}
+		
+		cur_dtype++;
 	
 		// 检查分号
 		if (tok.name[0] != ';')
