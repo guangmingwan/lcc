@@ -53,7 +53,7 @@ static int gui_auto_refresh = 1;           /* 自动刷新标志，Refresh()后�
 static int gui_scale = 2;                  /* 缩放倍数 */
 
 /* 8x8 位图字体 (ASCII 32-126) - 保留用于兼容 */
-static const uint8_t font8x8[95][8] = {
+static const uint8_t font8x8[95][8] __attribute__((unused)) = {
     {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}, /* space */
     {0x18,0x18,0x18,0x18,0x00,0x18,0x18,0x00}, /* ! */
     {0x6C,0x6C,0x24,0x00,0x00,0x00,0x00,0x00}, /* " */
@@ -2201,7 +2201,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             if (gui_mode && gui_vdc) {
                 int x = args[0], y = args[1];
                 int w = args[2], h = args[3];
-                int type = args[4];
+                (void)args[4]; /* type - reserved for future use */
                 int32_t data_addr = args[5];
                 uint8_t *data = resolve_addr(interp, data_addr);
                 
@@ -3686,7 +3686,7 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     }
 
     /* 读取整个文件到代码段 */
-    fread(interp->code, 1, interp->code_size, fp);
+    if (fread(interp->code, 1, interp->code_size, fp) != (size_t)interp->code_size) {}
     fclose(fp);
 
     /* 首先分配 lRam (统一内存空间) */

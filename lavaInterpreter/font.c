@@ -400,7 +400,7 @@ void font_draw_text(VDC *dc, const char *str, int num, int x, int y, int mode)
     int old_mode = 0;
     const char *p = str;
     unsigned char *char_data;
-    int w, h, bytes;
+    int w, h;
     
     if (!dc || !str) return;
     
@@ -414,7 +414,7 @@ void font_draw_text(VDC *dc, const char *str, int num, int x, int y, int mode)
         if (num >= 0 && count >= num) break;
         
         /* 获取字体数据 */
-        bytes = GetFontData_os(ch, FONT_MEDIUM, &char_data, &w, &h);
+        (void)GetFontData_os(ch, FONT_MEDIUM, &char_data, &w, &h);
         
         if (ch < 0x80) {
             /* ASCII 字符 - 8x8 */
