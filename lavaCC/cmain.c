@@ -1172,8 +1172,16 @@ byte *cmd_line(int argc, char *argv[])
 			*find = 0;
 			// 调用lpp预处理
 			char cpp_cmd[512];
-			char tmp_file[L_tmpnam + 16];
-			char tmp_name[L_tmpnam];
+			char tmp_file[MAX_PATH + 16];
+			char tmp_name[MAX_PATH];
+#ifdef _WIN32
+			// Windows: 使用 GetTempPath 获取临时目录
+			char temp_path[MAX_PATH];
+			GetTempPath(sizeof(temp_path), temp_path);
+			GetTempFileName(temp_path, "lc", 0, tmp_name);
+			snprintf(tmp_file, sizeof(tmp_file), "%s.c", tmp_name);
+#else
+			// POSIX: 使用 /tmp 目录
 			strcpy(tmp_name, "/tmp/lcXXXXXX");
 			int tmp_fd = mkstemp(tmp_name);
 			if (tmp_fd == -1) {
@@ -1182,6 +1190,7 @@ byte *cmd_line(int argc, char *argv[])
 			}
 			snprintf(tmp_file, sizeof(tmp_file), "%s.c", tmp_name);
 			close(tmp_fd);
+#endif
 
 			if (debug_verbose) printf("[DEBUG] exe_path after find: %s\n", exe_path);
 			// 检查 lpp 是否存在（跨平台方式）
