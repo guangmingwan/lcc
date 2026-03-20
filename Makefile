@@ -277,4 +277,4 @@ test/test_font: test/test_font.c src/font.c
 # $(TEST_LPP_BIN): test_lpp.c
 # 	$(CC) $(CFLAGS) -o $@ test_lpp.c
 
-.PHONY: all debug clean install uninstall help test interpreter lvm2 run_tests build_tests unit_tests lpp lpp_debug package package-clean
+.PHONY: all debug clean install uninstall help test interpreter lc lvm1 lvm2 run_tests build_tests unit_tests lpp lpp_debug package package-clean
