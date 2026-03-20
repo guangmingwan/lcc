@@ -1,4 +1,3 @@
-
 #define BOARD_ROWS 10
 #define BOARD_COLS 9
 
@@ -307,8 +306,15 @@ int main() {
     history2.to_row = 2;
     history2.to_col = 2;
     history2.value = 50;
+
+    printf("typedef_complex: piece=%d/%d move=%d,%d->%d,%d\n",
+        piece.type, piece.color,
+        move.from_row, move.from_col, move.to_row, move.to_col);
+    printf("record.move=%d,%d->%d,%d pos.hash=%d history=%d killer=%d\n",
+        record.move.from_row, record.move.from_col,
+        record.move.to_row, record.move.to_col,
+        (int)pos_record.hash, game_state.position_history_count, killer.count);
+    printf("PASS OK!\n");
     
     return 0;
 }
-
-
