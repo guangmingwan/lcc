@@ -173,7 +173,6 @@ int main() {
     color = COLOR_RED;
     Color color2 = COLOR_BLACK;
     Color color3 = COLOR_NONE;
-    Color opponent = get_opponent(color);
     
     // 4. typedef struct Piece - 结构体类型
     Piece piece;
