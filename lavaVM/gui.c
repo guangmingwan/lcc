@@ -290,8 +290,18 @@ void gui_init(SDL_Renderer *sdlRenderer, int width, int height)
     /* 保存渲染器引用 */
     gRenderer = sdlRenderer;
     
-    /* 创建 32 位 RGBA 格式的绘制表面 */
-    gUISurface = SDL_CreateRGBSurface(0, width, height, 32, 0xff0000, 0xff, 0xff, 0xff000000);
+    /* 创建 32 位 RGBA 格式的绘制表面（ABGR8888 格式，适配 little-endian 系统） */
+    gUISurface = SDL_CreateRGBSurface(0, width, height, 32, 
+                                      0x000000ff,  /* Rmask: 红色在低字节 */
+                                      0x0000ff00,  /* Gmask: 绿色在第二字节 */
+                                      0x00ff0000,  /* Bmask: 蓝色在第三字节 */
+                                      0xff000000); /* Amask: alpha 在高字节 */
+    
+    /* 检查表面创建是否成功 */
+    if (!gUISurface) {
+        fprintf(stderr, "gui_init: Failed to create surface: %s\n", SDL_GetError());
+        return;
+    }
     
     /* 初始化虚拟绘图上下文 */
     memset(&vdc, 0, sizeof(vdc));
