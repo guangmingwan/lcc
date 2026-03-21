@@ -4013,20 +4013,22 @@ void cout(byte c)
 		fflush(stdout);
 #endif
 	}
-	if (scr_y>=curr_RPS) scr_up();
-	if (c==0x0d) return;
-	if (c==0x0a) {
-		scr_x=0;
-		scr_y++;
+	else {
 		if (scr_y>=curr_RPS) scr_up();
-		else scr_off=scr_y*curr_CPR;
-		return;
-	}
-	if (c==9) c=0x20;
-	lRam[TextBuffer+scr_off++]=c;
-	if (++scr_x>=curr_CPR) {
-		scr_x=0;
-		scr_y++;
+		if (c==0x0d) return;
+		if (c==0x0a) {
+			scr_x=0;
+			scr_y++;
+			if (scr_y>=curr_RPS) scr_up();
+			else scr_off=scr_y*curr_CPR;
+			return;
+		}
+		if (c==9) c=0x20;
+		lRam[TextBuffer+scr_off++]=c;
+		if (++scr_x>=curr_CPR) {
+			scr_x=0;
+			scr_y++;
+		}
 	}
 }
 
@@ -4342,11 +4344,13 @@ void c_printf()
 	a32 fmt_str,str2;
 	byte c;
 	int digit,flag=0;
-
+	
 	get_val();
 	eval_top-=(byte)(a1<<2);
 	func_x=eval_top;
-	if (RamBits>16) fmt_str=*(int32_t *)(lRam+eval_stack+eval_top)&0xffffff;
+	if(!verbose_mode) {
+		if (RamBits>16) fmt_str=*(int32_t *)(lRam+eval_stack+eval_top)&0xffffff;
+	}
 	else fmt_str=*(word *)(lRam+eval_stack+eval_top);
 	for (;;) {
 		c=lRamRead(fmt_str++);
@@ -4387,7 +4391,12 @@ void c_printf()
 			cout(c);
 		}
 	}
-	update_lcd_0();
+	if(verbose_mode) {
+		return;
+	}
+	else {
+		update_lcd_0();
+	}
 }
 
 void c_strcpy()
