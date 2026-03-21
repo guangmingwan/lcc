@@ -221,6 +221,60 @@ int user_val_call(int fnum)
 	return 0;
 }
 
+// 编译返回结构体的函数调用
+int compile_struct_call(int func_idx)
+{
+	int struct_size;
+	int ret_addr;
+
+	if (func_idx < 0) return 0;
+	if (var[func_idx].type < 0x100) return 0;
+	struct_size = var[func_idx].bytes;
+	ret_addr = var[func_idx].ret_addr;
+	if (ret_addr == 0) return 0;
+
+	TEMP[total_sym].type = TK_CALL;
+	TEMP[total_sym].val = func_idx;
+	total_sym++;
+	TEMP[total_sym].type = TK_SCALL;
+	TEMP[total_sym].val = ret_addr;
+	TEMP[total_sym].name[0] = 1;
+	memcpy(TEMP[total_sym].name + 1, &struct_size, sizeof(int));
+	total_sym++;
+	return 1;
+}
+
+// 编译结构体返回值复制（用于 return 语句）
+int compile_struct_return_copy(int func_idx)
+{
+	int struct_size;
+	int ret_addr;
+
+	if (func_idx < 0) return 0;
+	if (var[func_idx].type < 0x100) return 0;
+	struct_size = var[func_idx].bytes;
+	ret_addr = var[func_idx].ret_addr;
+	if (ret_addr == 0) return 0;
+
+	TEMP[total_sym].type = CONLONG;
+	TEMP[total_sym].val = ret_addr;
+	total_sym++;
+	TEMP[total_sym].type = TK_CALL;
+	TEMP[total_sym].val = func_idx;
+	total_sym++;
+	TEMP[total_sym].type = CONLONG;
+	TEMP[total_sym].val = struct_size;
+	total_sym++;
+	TEMP[total_sym].type = TK_MEMCPY;
+	total_sym++;
+	TEMP[total_sym].type = TK_LGSVAR;
+	TEMP[total_sym].val = ret_addr;
+	TEMP[total_sym].name[0] = 1;
+	memcpy(TEMP[total_sym].name + 1, &struct_size, sizeof(int));
+	total_sym++;
+	return 1;
+}
+
 void build_struct_offset(int count,int var_id,int flag)
 {
 	int i;
@@ -249,10 +303,15 @@ void build_struct_offset(int count,int var_id,int flag)
 			total_sym++;
 		}
 	} else {
-		// flag=0 表示可能用于赋值，使用 TK_SVAR 标记结构体变量
-		// val 存储变量索引（用于获取结构体信息）
-		TEMP[total_sym].type=TK_SVAR;
-		TEMP[total_sym].val=var_id;  // 存储变量索引
+		// flag=0 表示可能用于赋值，使用普通的局部变量类型
+		// 注意：这里 count>0 表示有成员偏移，不是结构体整体
+		// 使用 LVINT/LVLONG 而不是 TK_SVAR，避免被误认为是结构体整体赋值
+		if (RamBits>16) {
+			TEMP[total_sym].type=LVLONG;
+		} else {
+			TEMP[total_sym].type=LVINT;
+		}
+		TEMP[total_sym].val=var[var_id].addr;
 		total_sym++;
 		if (count) {
 			TEMP[total_sym].type=TK_ADD;
@@ -1525,18 +1584,8 @@ void parse_identifier_expr(int flag)
     	}
     	//
 	    if (vid<0x4000) {
-    		if (var[vid].type>=0x100) { //结构
-    			parse_global_struct_access(vid,flag);
-    		} else if (var[vid].param[0]==0) { //变量
-    			if (flag) {
-    				TEMP[total_sym].type=CONLONG;
-    				TEMP[total_sym].val=var[vid].addr; //变量的地址
-    			} else {
-    				TEMP[total_sym].type=var[vid].type;
-    				TEMP[total_sym].val=var[vid].addr;
-    			}
-    			total_sym++;
-    		} else if (var[vid].param[0]>=0x100) { //外部函数
+    		// 先检查是否是函数（param[0] >= 0x100）
+    		if (var[vid].param[0]>=0x100) { //外部函数
     			if (flag) serror(7,tok.line); //不能对函数&操作
     			//if (var[vid].type==0) serror(36,tok.line);
     			if (var[vid].type==0)
@@ -1556,10 +1605,15 @@ void parse_identifier_expr(int flag)
     			{// 有值函数
         			if (user_val_call(vid) == 0)
         			{
-        			    if (first_ptr == 0) first_ptr = var[vid].type;
-            			TEMP[total_sym].type=TK_CALL;
-            			TEMP[total_sym].val=vid;
-            			total_sym++;
+        			    // 检查是否返回结构体
+        			    if (compile_struct_call(vid)) {
+        			        // compile_struct_call 已经处理了
+        			    } else {
+        			        if (first_ptr == 0) first_ptr = var[vid].type;
+            			    TEMP[total_sym].type=TK_CALL;
+            			    TEMP[total_sym].val=vid;
+            			    total_sym++;
+            		    }
             		}
             		else
             		{// 只有函数名, 当成函数指针值
@@ -1568,7 +1622,18 @@ void parse_identifier_expr(int flag)
             			total_sym++;
             		}
             	}
-			} else { //数组
+			} else if (var[vid].type>=0x100) { //局部结构体变量
+    			parse_local_struct_access(vid,flag);
+    		} else if (var[vid].param[0]==0) { //变量
+    			if (flag) {
+    				TEMP[total_sym].type=CONLONG;
+    				TEMP[total_sym].val=var[vid].addr; //变量的地址
+    			} else {
+    				TEMP[total_sym].type=var[vid].type;
+    				TEMP[total_sym].val=var[vid].addr;
+    			}
+    			total_sym++;
+    		} else { //数组
 		    			int arr_idx = vid;
 		    			int is_fptr_call = 0;  // 0=否, 1=变量索引, 2=常量索引
 		    			int const_index = -1;
@@ -3492,6 +3557,7 @@ void generate_let()
 		case LVLONG:
 		case TK_SVAR:		// 局部结构体变量
 		case TK_LGSVAR:		// 全局结构体变量
+		case TK_SCALL:		// 返回结构体的函数调用
 			id[stack_top++]=i;
 			if (stack_top>=64) serror(10,tok.line);
 			break;
@@ -3717,41 +3783,90 @@ void generate_let()
 			rhs=id[stack_top];
 			tmp_val=id[stack_top-1];
 			id[stack_top-1]=-1;
+			if (debug_verbose) printf("[DEBUG] TK_LET: tmp_val=%d, rhs=%d\n", tmp_val, rhs);
 			if (tmp_val<0)
 				serror(8,tok.line);
+			if (tmp_val>=0 && tmp_val<1000 && debug_verbose) {
+				printf("[DEBUG] TEMP[tmp_val].type=%d (TK_SVAR=%d, TK_LGSVAR=%d, TK_SCALL=%d)\n",
+					TEMP[tmp_val].type, TK_SVAR, TK_LGSVAR, TK_SCALL);
+			}
 			// 检查是否是结构体变量赋值
 			if (tmp_val<1000 && (TEMP[tmp_val].type == TK_SVAR || TEMP[tmp_val].type == TK_LGSVAR)) {
-				// 结构体整体赋值：改写为后缀式 memcpy(dst, src, size)
+				// 结构体整体赋值：改写为 memcpy(dst, src, size)
+				// MEMCPY 参数顺序：pop size -> pop src -> pop dst
+				// 栈（从底到顶）：dst, src, size
 				int struct_size, struct_addr, src_addr;
+				int lhs_is_local = 0;
+				int rhs_is_local = 0;
+				int lhs_var_idx, rhs_var_idx;
+				
+				// 获取 lhs（目标）信息
 				if ((unsigned char)TEMP[tmp_val].name[0] == 1) {
+					// name[0]==1 表示直接存储了地址和大小
 					memcpy(&struct_size, TEMP[tmp_val].name + 1, sizeof(int));
 					struct_addr = TEMP[tmp_val].val;
+					lhs_var_idx = -1;
+					// 检查地址范围判断是否是局部变量
+					// 局部变量地址通常在 0-0x4000 范围内（相对于 local_bp）
+					// 全局变量地址在 VAR_START_ADDR 以上
+					if (struct_addr < VAR_START_ADDR) {
+						lhs_is_local = 1;
+					}
 				} else {
-					int packed_val = TEMP[tmp_val].val;
-					int member_struct_idx = packed_val >> 16;
-					int var_idx = packed_val & 0xFFFF;
-
-					if (member_struct_idx > 0) struct_size = dstruct[member_struct_idx].bytes;
-					else struct_size = var[var_idx].bytes;
-					struct_addr = var[var_idx].addr;
+					// 否则 val 存储的是变量索引 var_id
+					lhs_var_idx = TEMP[tmp_val].val;
+					struct_size = var[lhs_var_idx].bytes;
+					struct_addr = var[lhs_var_idx].addr;
+					// 检查是否是局部变量（func_id != 0 表示局部变量）
+					if (lhs_var_idx < 0x4000 && var[lhs_var_idx].func_id != 0) lhs_is_local = 1;
 				}
-				if (rhs < 0 || rhs >= 1000 || (TEMP[rhs].type != TK_SVAR && TEMP[rhs].type != TK_LGSVAR))
+				
+				// 获取 rhs（源）信息
+				if (rhs < 0 || rhs >= 1000 || (TEMP[rhs].type != TK_SVAR && TEMP[rhs].type != TK_LGSVAR && TEMP[rhs].type != TK_SCALL))
 					serror(8,tok.line);
-				if ((unsigned char)TEMP[rhs].name[0] == 1) {
+				if (TEMP[rhs].type == TK_SCALL) {
+					// 函数返回结构体
 					src_addr = TEMP[rhs].val;
+					rhs_is_local = 1;
+					rhs_var_idx = -1;
+				} else if ((unsigned char)TEMP[rhs].name[0] == 1) {
+					// name[0]==1 表示直接存储了地址和大小
+					src_addr = TEMP[rhs].val;
+					rhs_var_idx = -1;
+					// 检查地址范围判断是否是局部变量
+					if (src_addr < VAR_START_ADDR) {
+						rhs_is_local = 1;
+					}
 				} else {
-					int packed_val = TEMP[rhs].val;
-					int var_idx = packed_val & 0xFFFF;
-					src_addr = var[var_idx].addr;
+					// 否则 val 存储的是变量索引 var_id
+					rhs_var_idx = TEMP[rhs].val;
+					src_addr = var[rhs_var_idx].addr;
+					// 检查是否是局部变量
+					if (rhs_var_idx < 0x4000 && var[rhs_var_idx].func_id != 0) rhs_is_local = 1;
 				}
-				TEMP[tmp_val].type = CONLONG;
+				
+				// 生成 dst 地址（局部用 LLONG，全局用 CONLONG）
+				if (lhs_is_local) {
+					TEMP[tmp_val].type = LLONG;
+				} else {
+					TEMP[tmp_val].type = CONLONG;
+				}
 				TEMP[tmp_val].val = struct_addr;
-				TEMP[rhs].type = CONLONG;
+				
+				// 生成 src 地址
+				if (rhs_is_local) {
+					TEMP[rhs].type = LLONG;
+				} else {
+					TEMP[rhs].type = CONLONG;
+				}
 				TEMP[rhs].val = src_addr;
+				
+				// 生成 size
 				emit_symbol(i, CONLONG);
 				TEMP[i].val = struct_size;
-				i++;
-				TEMP[i].type = TK_MEMCPY;
+				
+				// 生成 MEMCPY
+				TEMP[i+1].type = TK_MEMCPY;
 			}
 			else if (tmp_val<1000) {
 				if (RamBits>16) {

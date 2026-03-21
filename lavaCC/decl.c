@@ -219,6 +219,7 @@ void keyfunc()
 	many = 1;
 	cur_xvar = 0;
 	cur_xlabel = 0;
+	var[cur_tvar].ret_addr = 0;
 	// cur_tvar=cur_var++;
 	if (RamBits > 16)
 		tvar_addr = 8;
@@ -354,6 +355,14 @@ void keyfunc()
 	}
 	else
 		ismain = 0;
+	if (var[cur_tvar].type >= 0x100)
+	{
+		edit_addr(&tvar_addr, var[cur_tvar].bytes);
+		var[cur_tvar].ret_addr = tvar_addr;
+		tvar_addr += var[cur_tvar].bytes;
+		if (debug_verbose) printf("[DEBUG] keyfunc: func=%s, type=0x%X, ret_addr=%d, bytes=%d\n",
+			var[cur_tvar].name, var[cur_tvar].type, var[cur_tvar].ret_addr, var[cur_tvar].bytes);
+	}
 	// 记录局部变量设置位置
 	local_var_op = curr_op;
 	*(opcode + curr_op++) = TK_ADDBP;
@@ -1402,6 +1411,22 @@ void declare()
 		put_token();
 		put_token();
 		var[cur_var].type = type;
+		if (type >= 0x100)
+		{
+			var[cur_var].bytes = dstruct[type & 0xff].bytes;
+		}
+		else if (type == VCHAR)
+		{
+			var[cur_var].bytes = 1;
+		}
+		else if (type == VINT)
+		{
+			var[cur_var].bytes = 2;
+		}
+		else
+		{
+			var[cur_var].bytes = 4;
+		}
 		var[cur_var].type0 = tt0;
 		cur_funcid++;
 		in_func = 1;

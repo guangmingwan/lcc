@@ -793,6 +793,13 @@ void code()
 						serror(41, tok.line);
 					put_token();
 					eval0();
+					if (var[cur_func].type >= 0x100)
+					{
+						if (compile_struct_return_copy(cur_func) == 0)
+						{
+							serror(8, tok.line);
+						}
+					}
 					get_token();
 					if (tok.name[0] != ';')
 						serror(12, tok.line);

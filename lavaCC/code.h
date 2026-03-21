@@ -103,6 +103,7 @@ struct svar
 	int type;
 	int bytes;
 	int addr;
+	int ret_addr;
 	int func_id;
 	int param[10];
 	int attrib[10];
@@ -235,3 +236,5 @@ extern void keyenum();
 extern void keytypedef();
 extern int sys_func(char *name);
 extern void keyfunc();
+extern int compile_struct_call(int func_idx);
+extern int compile_struct_return_copy(int func_idx);
