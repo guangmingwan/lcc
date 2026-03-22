@@ -61,6 +61,4 @@ void main()
     b = 3;
     c = (a > 3) && (b < 5);
     printf("(5 > 3) && (3 < 5) = %d\n", c);
-
-    getchar();
 }

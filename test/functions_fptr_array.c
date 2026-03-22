@@ -46,5 +46,4 @@ void main()
         func[n]("hello world", i);  /* 传递参数调用2 */
     
     }
-    getchar();
 }

@@ -30,5 +30,4 @@ void main()
     }
     
     printf("Done\n");
-    getchar();
 }

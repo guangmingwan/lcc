@@ -21,7 +21,6 @@ void main()
         pf += 1;
 	pf[0] = 3.14;
 	printf("%f,%f", f1,f2);
-	printf("请按任意键继续...");getchar();
 	//
 	p=a;
 	for (i=0;i<N1;i++) {
@@ -51,16 +50,12 @@ void main()
 	}
 	for (i=0;i<N1;i++) printf("%f ",d[i]);
 	
-	printf("请按任意键继续...");
-	getchar();
 	
 	printf("char size %d",sizeof(char));
 	printf("\nint size %d",sizeof(int));
 	printf("\nlong size %d",sizeof(long));
 	printf("\nfloat size %d",sizeof(float));
 	
-	printf("请按任意键继续...");
-	getchar();
 	
 	printf("\n%d",(char)0x12348765);
 	printf("\n%d",(int)0x12348765);

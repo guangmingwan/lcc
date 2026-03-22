@@ -31,6 +31,4 @@ void main()
     for (i = 0; i < 3; i++) {
         printf("strs[%d] = \"%s\"\n", i, strs[i]);
     }
-
-    getchar();
 }

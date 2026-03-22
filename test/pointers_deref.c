@@ -18,7 +18,5 @@ int main()
     if (*p == 100 && p[1] == 200) {
         printf("pointer arith ok\n");
     }
-
-    getchar();
     return 0;
 }

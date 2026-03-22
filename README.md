@@ -5,6 +5,7 @@ LavaX 是一个嵌入式 C 语言编译器和虚拟机系统，用于编译和�
 ## 项目组成
 
 - **lc** - LavaX 编译器，将 C 源码编译为 .lav 字节码
+- **ldc** - LavaX 字节码反编译器，将 .lav 还原为可读指令清单
 - **lpp** - LPP 预处理器（基于 tinycc 移植）
 - **lvm2** - SDL2 版 LavaX 虚拟机（基于sdl2，纯gui，无控制台）
 - **lvm1** - SDL1 版 LavaX 虚拟机（基于sdl1，兼容cli模式，终端有stdout和stdin）
@@ -54,6 +55,15 @@ LavaX 是一个嵌入式 C 语言编译器和虚拟机系统，用于编译和�
 
 # 显示帮助
 ./lc --help
+
+### ldc 反编译器
+
+```bash
+./ldc program.lav
+./ldc program.lav -o program.lasm
+./ldc program.lav --pseudo-c
+./ldc --help
+```
 ```
 
 ### lvm2 虚拟机

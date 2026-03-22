@@ -28,5 +28,4 @@ void main()
     funcs[2](102);
     
     printf("Done\n");
-    getchar();
 }

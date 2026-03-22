@@ -44,6 +44,4 @@ void main()
         i++;
     } while (i <= 10);
     printf("sum of 0..10 = %d (expected 55)\n", sum);
-
-    getchar();
 }

@@ -44,6 +44,5 @@ int main()
     }
     
     printf("=== 测试完成 ===\n");
-    getchar();
     return 0;
 }

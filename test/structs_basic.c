@@ -28,7 +28,7 @@ void main()
 	addr s_addr,gs_addr,ls_addr;
 	int i,j;
 	
-	printf("%d\n", sizeof(s)); printf("请按任意键继续..."); getchar();
+	printf("%d\n", sizeof(s));
 	
 	s_addr=&laji+1;
 	gs_addr=(s_addr+3)&RAM_4;

@@ -10,6 +10,5 @@ int main()
     printf("你好，世界\n");
     printf("こんにちは、世界\n");
     printf("(C)2003-2026 LeeSoft\n");
-    getchar();
     return 0;
 }

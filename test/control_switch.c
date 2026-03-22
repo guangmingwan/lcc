@@ -120,6 +120,5 @@ int main()
     }
     
     printf("\n=== All tests completed ===\n");
-    getchar();
     return 0;
 }

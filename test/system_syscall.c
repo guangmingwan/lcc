@@ -41,6 +41,4 @@ void main()
         printf("未检测到按键\n");
     }
     
-    printf("\n请按任意键继续...");
-    getchar();
 }

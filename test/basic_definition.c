@@ -10,6 +10,5 @@ int main() {
         int b = A;
         printf("b = %d\n", b);
     }
-    getchar();
     return 0;
 }

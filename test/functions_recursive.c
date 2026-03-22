@@ -36,6 +36,4 @@ void main()
         result = fibonacci(i);
         printf("fibonacci(%d) = %d\n", i, result);
     }
-
-    getchar();
 }

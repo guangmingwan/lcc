@@ -96,6 +96,5 @@ int main() {
     test_delay();
     
     printf("\n=== 测试完成 ===\n");
-    getchar();
     return 0;
 }

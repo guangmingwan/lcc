@@ -31,6 +31,4 @@ void main()
     if (a > b && a != b) {
         printf("\na > b && a != b: true\n");
     }
-
-    getchar();
 }

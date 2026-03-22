@@ -41,6 +41,4 @@ void main()
     printf("rand2=%d\n", rand());
     printf("rand3=%d\n", rand());
     
-    printf("\n请按任意键继续...");
-    getchar();
 }

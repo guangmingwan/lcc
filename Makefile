@@ -71,8 +71,8 @@ LPP = lpp$(EXESUF)
 LPP_DEBUG = lpp_debug$(EXESUF)
 
 # 默认目标
-all: lc lvm1 lvm2 lpp
-	@echo "Build complete: $(TARGET), lvm1, lvm2, $(LPP)"
+all: lc lvm1 lvm2 lpp ldc
+	@echo "Build complete: $(TARGET), lvm1, lvm2, $(LPP), ldc"
 
 # ============== Windows 打包 ==============
 # 打包文件名 (带日期)
@@ -117,6 +117,10 @@ lvm1:
 lc: lpp
 	$(MAKE) -C lavaCC
 
+# 编译 ldc (调用 lavaDecompiler 目录)
+ldc:
+	$(MAKE) -C lavaDecompiler
+
 # 调试版本
 debug:
 	$(MAKE) -C lavaCC debug
@@ -143,6 +147,7 @@ else
 	rm -f $(LPP) $(LPP_DEBUG)
 endif
 	$(MAKE) -C lavaCC clean
+	$(MAKE) -C lavaDecompiler clean
 	$(MAKE) -C lavaVM clean
 	$(MAKE) -C lavaInterpreter clean
 	@echo "Clean complete"
@@ -150,26 +155,29 @@ endif
 # 安装（可选）
 install: $(TARGET) lvm1 lpp
 	install -m 755 $(TARGET) /usr/local/bin/
+	install -m 755 ldc /usr/local/bin/
 	install -m 755 lvm1 /usr/local/bin/
 	install -m 755 $(LPP) /usr/local/bin/
 	$(MAKE) -C lavaVM install
-	@echo "Installed to /usr/local/bin/$(TARGET), lvm1, lvm2, $(LPP)"
+	@echo "Installed to /usr/local/bin/$(TARGET), ldc, lvm1, lvm2, $(LPP)"
 
 # 卸载
 uninstall:
 	rm -f /usr/local/bin/$(TARGET)
+	rm -f /usr/local/bin/ldc
 	rm -f /usr/local/bin/lvm1
 	rm -f /usr/local/bin/lvm2
 	rm -f /usr/local/bin/$(LPP)
-	@echo "Uninstalled /usr/local/bin/$(TARGET), lvm1, lvm2, $(LPP)"
+	@echo "Uninstalled /usr/local/bin/$(TARGET), ldc, lvm1, lvm2, $(LPP)"
 
 # 显示帮助
 help:
 	@echo "LavaX C Compiler Makefile"
 	@echo ""
 	@echo "Targets:"
-	@echo "  all      - Build release version (default: lc, lvm1, lvm2, lpp)"
+	@echo "  all      - Build release version (default: lc, lvm1, lvm2, lpp, ldc)"
 	@echo "  debug    - Build debug version"
+	@echo "  ldc      - Build LavaX bytecode decompiler"
 	@echo "  lvm1     - Build LAV interpreter v1 (SDL1 graphics)"
 	@echo "  lvm2     - Build LAV interpreter v2 (SDL2 graphics)"
 	@echo "  lpp      - Build LavaX preprocessor"

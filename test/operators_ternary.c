@@ -99,6 +99,5 @@ int main()
     printf("嵌套三目：MAX(%d,%d)>15 ? MAX : MIN = %d\n", a, b, c);
     
     printf("=== 测试完成 ===\n");
-    getchar();
     return 0;
 }

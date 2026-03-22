@@ -29,6 +29,4 @@ void main()
 
     c = 'A';
     printf("'A': tolower='%c', isxdigit=%d\n", tolower(c), isxdigit(c));
-
-    getchar();
 }

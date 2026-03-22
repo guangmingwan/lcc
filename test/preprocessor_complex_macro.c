@@ -244,6 +244,5 @@ int main()
     printf("MAKE_WORD(HIGH(0x%x), LOW(0x%x)) = 0x%x\n", b, a, c);
     
     printf("\n=== 测试完成 ===\n");
-    getchar();
     return 0;
 }

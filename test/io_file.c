@@ -16,8 +16,6 @@ void main()
     fp = fopen("/lav_test.dat", "w+");
     if (fp == 0) {
         printf("创建文件失败!\n");
-        printf("请按任意键继续...");
-        getchar();
         return;
     }
     
@@ -58,6 +56,4 @@ void main()
         printf("删除失败!\n");
     }
     
-    printf("\n请按任意键继续...");
-    //getchar();
 }

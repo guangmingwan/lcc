@@ -8,6 +8,4 @@ void main() {
     printf("源字符串：%s\n", src);
     strcpy(dest, src);
     printf("目标字符串：%s\n", dest);
-    
-    getchar();
 }

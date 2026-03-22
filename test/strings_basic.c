@@ -52,6 +52,4 @@ void main()
     strcpy(s1, "");
     sprintf(s1, "Number: %d, String: %s", 42, "test");
     printf("sprintf: \"%s\"\n", s1);
-
-    getchar();
 }

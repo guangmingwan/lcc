@@ -63,7 +63,6 @@ int main() {
     printf("PIECE_KING = %d\n", PIECE_KING);
     printf("PIECE_ROOK = %d\n", PIECE_ROOK);
     printf("PIECE_CANNON = %d\n", PIECE_CANNON);
-    getchar();
     // 测试 enum 变量
     a = COLOR_RED;
     printf("COLOR_RED = %d\n", a);
@@ -74,7 +73,6 @@ int main() {
     b = 'A';
     c = 0x12345678;
     printf("a = %d, b = %c, c = %x\n", a, b, c);
-   getchar();
     // 测试 typedef struct
     piece.type = PIECE_KING;
     piece.color = COLOR_RED;
@@ -84,6 +82,5 @@ int main() {
     pt.x = 10;
     pt.y = 20;
     printf("pt.x = %d, pt.y = %d\n", pt.x, pt.y);
-    getchar();
     return 0;
 }

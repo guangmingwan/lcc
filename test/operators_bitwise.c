@@ -47,6 +47,4 @@ void main()
     a = 5;
     a ^= 3;
     printf("5 ^= 3, a=%d (expected 6)\n", a);
-
-    getchar();
 }

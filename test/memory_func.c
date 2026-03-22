@@ -32,6 +32,4 @@ void main()
     crc = Crc16(src, strlen(src));
     printf("Crc16(\"%s\")=%d\n", src, crc);
     
-    printf("\n请按任意键继续...");
-    getchar();
 }

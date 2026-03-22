@@ -40,5 +40,4 @@ void main()
     }
 
     printf("\nDone\n");
-    getchar();
 }

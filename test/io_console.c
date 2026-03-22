@@ -28,15 +28,10 @@ void main()
     
     /* 测试 SetScreen */
     printf("\n=== SetScreen 测试 ===\n");
-    printf("按任意键切换到小字体...\n");
-    getchar();
+    printf("切换到小字体...\n");
     SetScreen(1);
     printf("这是小字体模式\n");
-    printf("按任意键切换回大字体...\n");
-    getchar();
+    printf("切换回大字体...\n");
     SetScreen(0);
     printf("已恢复大字体\n");
-    
-    printf("\n请按任意键继续...");
-    getchar();
 }

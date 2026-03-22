@@ -40,6 +40,4 @@ void main()
         }
         printf("i=%d, j stopped at %d\n", i, j);
     }
-
-    getchar();
 }

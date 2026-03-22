@@ -31,6 +31,4 @@ void main()
     q = &a;
     printf("*q = %c (0x%x)\n", *q, *q);
     
-    printf("\n请按任意键继续...");
-    getchar();
 }

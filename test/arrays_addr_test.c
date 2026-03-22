@@ -25,5 +25,4 @@ void main()
     for (i = 0; i < 3; i++) {
         printf("  str[%d]=%d (ASCII '%c')\n", i, str[i], str[i]);
     }
-    getchar();
 }

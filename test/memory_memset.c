@@ -12,6 +12,5 @@ void test_memset() {
 
 int main() {
     test_memset();
-    getchar();
     return 0;
 }

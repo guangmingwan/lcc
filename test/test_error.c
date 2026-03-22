@@ -4,6 +4,4 @@ void main() {
     int x; x = 1; 
     printf("x = %d\n", x);
     int z = 0;
-    
-    getchar();
 }

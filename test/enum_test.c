@@ -56,7 +56,5 @@ int main() {
     // 多成员enum
     printf("PIECE_EMPTY=%d, PIECE_KING=%d, PIECE_ROOK=%d\n",
            PIECE_EMPTY, PIECE_KING, PIECE_ROOK);
-
-    getchar();
     return 0;
 }

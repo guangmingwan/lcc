@@ -42,5 +42,4 @@ void main()
     printf("str[2]=%s\n", str[2]);
 
     SetScreen(0);
-    getchar();
 }
