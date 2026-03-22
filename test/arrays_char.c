@@ -1,4 +1,7 @@
-char arr[][10] = {"Hello", "world"};
+#encoding utf8
+char arr[][10] = {"Hello", "world", "你好", "世界"};
 int main() {
-	printf("arr[0]:%s", arr[0]);
+	for(int i=0; i<4; i++) {
+	printf("arr[0]:%s\n", arr[i]);
+	}
 }
