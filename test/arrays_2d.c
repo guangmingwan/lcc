@@ -21,41 +21,26 @@ void main()
     strcpy(str[1], "World");
     strcpy(str[2], "LavaX");
     
-    fp = fopen("log.txt", "w");
-    if (fp == 0) {
-        printf("Cannot open file\n");
-        return;
-    }
-    
-    fwrite("=== int 2D array ===\n", 1, 20, fp);
+    printf("=== int 2D array ===\n");
     for (i = 0; i < 2; i++) {
         for (j = 0; j < 3; j++) {
             val = arr[i][j];
-            if (val == 1) fwrite("1 ", 1, 2, fp);
-            else if (val == 2) fwrite("2 ", 1, 2, fp);
-            else if (val == 3) fwrite("3 ", 1, 2, fp);
-            else if (val == 4) fwrite("4 ", 1, 2, fp);
-            else if (val == 5) fwrite("5 ", 1, 2, fp);
-            else if (val == 6) fwrite("6 ", 1, 2, fp);
-            else fwrite("? ", 1, 2, fp);
+            if (val == 1) printf("1 ");
+            else if (val == 2) printf("2 ");
+            else if (val == 3) printf("3 ");
+            else if (val == 4) printf("4 ");
+            else if (val == 5) printf("5 ");
+            else if (val == 6) printf("6 ");
+            else printf("? ");
         }
-        fwrite("\n", 1, 1, fp);
+        printf("\n");
     }
-    
-    fwrite("\n=== string 2D array ===\n", 1, 23, fp);
-    fwrite("str[0]=", 1, 7, fp);
-    fwrite(str[0], 1, strlen(str[0]), fp);
-    fwrite("\n", 1, 1, fp);
-    fwrite("str[1]=", 1, 7, fp);
-    fwrite(str[1], 1, strlen(str[1]), fp);
-    fwrite("\n", 1, 1, fp);
-    fwrite("str[2]=", 1, 7, fp);
-    fwrite(str[2], 1, strlen(str[2]), fp);
-    fwrite("\n", 1, 1, fp);
-    
-    fclose(fp);
-    
+
+    printf("\n=== string 2D array ===\n");
+    printf("str[0]=%s\n", str[0]);
+    printf("str[1]=%s\n", str[1]);
+    printf("str[2]=%s\n", str[2]);
+
     SetScreen(0);
-    printf("Done! Check log.txt\n");
     getchar();
 }
