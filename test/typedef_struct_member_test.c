@@ -27,5 +27,6 @@ int main() {
     state.current_player = COLOR_RED;
     state.board[0][0].type = PIECE_KING;
     state.board[0][0].color = COLOR_RED;
+    printf("%d,%d", state.board[0][0].type, state.board[0][0].color);
     return 0;
 }
