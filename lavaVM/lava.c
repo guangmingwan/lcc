@@ -4348,9 +4348,7 @@ void c_printf()
 	get_val();
 	eval_top-=(byte)(a1<<2);
 	func_x=eval_top;
-	if(!verbose_mode) {
-		if (RamBits>16) fmt_str=*(int32_t *)(lRam+eval_stack+eval_top)&0xffffff;
-	}
+	if (RamBits>16) fmt_str=*(int32_t *)(lRam+eval_stack+eval_top)&0xffffff;
 	else fmt_str=*(word *)(lRam+eval_stack+eval_top);
 	for (;;) {
 		c=lRamRead(fmt_str++);
@@ -6117,4 +6115,3 @@ void main_loop()
 		}
 	}
 }
-
