@@ -2,6 +2,11 @@
 // 测试 typedef 和 enum 功能
 
 // 测试 enum 定义
+typedef enum {
+    DIFFICULTY_MENU_ACTIVE,
+    DIFFICULTY_MENU_HIDDEN
+} DifficultyMenuState;
+
 enum {
     PIECE_EMPTY = 0,
     PIECE_KING,
