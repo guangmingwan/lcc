@@ -30,25 +30,28 @@ int main()
     Piece test_board[BOARD_ROWS][BOARD_COLS];
     board[0][0].type = 1;
     board[0][0].color = 2;
+    printf("read global board from main\n");
     printf("board[0][0].type = %d\n", board[0][0].type);
     printf("board[0][0].color = %d\n", board[0][0].color);
-    
+
     copy_board(&test_board);
 
-
+    printf("read global board from main\n");
     printf("board[0][0].type = %d\n", board[0][0].type);
     printf("board[0][0].color = %d\n", board[0][0].color);
 
 
 
-
+    test_board[0][0].type = 3;
+    test_board[0][0].color = 4;
+    printf("read local test_board from main\n");
     printf("test_board[0][0].type = %d\n", test_board[0][0].type);
     printf("test_board[0][0].color = %d\n", test_board[0][0].color);
 
 
     board[0][0].type = 3;
     board[0][0].color = 4;
-
+    printf("read local board from main\n");
     printf("board[0][0].type = %d\n", board[0][0].type);
     printf("board[0][0].color = %d\n", board[0][0].color);
 
