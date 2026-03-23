@@ -41,13 +41,14 @@ TARGET_DEBUG = ../ldc_debug$(EXESUF)
 
 LOCAL_SRCS = main.c
 PLATFORM_SRC = ../common/platform_posix.c
+UTF8GB_SRC = ../lavaVM/utf8gb.c
 
 ifeq ($(IS_WINDOWS),1)
     PLATFORM_SRC = ../common/platform_win.c
 endif
 
-OBJS = main.o platform_support.o
-OBJS_DEBUG = main_debug.o platform_support_debug.o
+OBJS = main.o platform_support.o utf8gb.o
+OBJS_DEBUG = main_debug.o platform_support_debug.o utf8gb_debug.o
 
 all: $(TARGET)
 
@@ -70,6 +71,12 @@ platform_support.o: $(PLATFORM_SRC)
 
 platform_support_debug.o: $(PLATFORM_SRC)
 	$(CC) $(DEBUG_CFLAGS) -I. -I../common -I../lavaCC -c $< -o $@
+
+utf8gb.o: $(UTF8GB_SRC)
+	$(CC) $(CFLAGS) -I. -I../common -I../lavaCC -I../lavaVM -c $< -o $@
+
+utf8gb_debug.o: $(UTF8GB_SRC)
+	$(CC) $(DEBUG_CFLAGS) -I. -I../common -I../lavaCC -I../lavaVM -c $< -o $@
 
 clean:
 ifeq ($(IS_WINDOWS),1)

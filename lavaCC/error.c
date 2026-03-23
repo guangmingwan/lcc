@@ -183,11 +183,15 @@ void serror(int error, int line)
 	char error_msg[256];
 	//char* gbk_error = utf8_to_gb_static("出错1"); // Windows 平台将错误消息转换为 GBK 编码，确保在终端正确显示中文
 	if (line > 0) {
+		#ifdef _WIN32
+		sprintf(error_msg,"%s:%d:1: %serror%s: %s\n", getIncName(), line, COLOR_RED, COLOR_RESET,  utf8_to_gb_static(e[error]));
+		#else
 		sprintf(error_msg,"%s:%d:1: %serror%s: %s\n", getIncName(), line, COLOR_RED, COLOR_RESET,  e[error]);
+		#endif
     	//printf("%s:%d:1: %serror%s: %s\n", getIncName(), line, COLOR_RED, COLOR_RESET, gbk_error);
 		
 	} else {
-		sprintf(error_msg,"%serror%s: %s\n", COLOR_RED, COLOR_RESET, e[error]);
+		sprintf(error_msg,"[%serror%s: %s\n", COLOR_RED, COLOR_RESET, e[error]);
 	}
 	printf("%s", error_msg);
 

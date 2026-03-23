@@ -5,26 +5,55 @@ typedef struct {
 
 #define BOARD_ROWS 10
 #define BOARD_COLS 9
+Piece board[BOARD_ROWS][BOARD_COLS] = {0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};  // 初始化棋盘，示例数据
 
-void copy_board(Piece board[BOARD_ROWS][BOARD_COLS])
+void copy_board(Piece *test_board[BOARD_ROWS][BOARD_COLS])
 {
-    Piece test_board[BOARD_ROWS][BOARD_COLS];
+    
     int copy_row;
     int copy_col;
-
+    printf("===copy_board called===\n");
+    printf("board[0][0].type = %d\n", board[0][0].type);
+    printf("board[0][0].color = %d\n", board[0][0].color);
+    printf("===copy_board starting===\n");
     for (copy_row = 0; copy_row < BOARD_ROWS; copy_row++) {
         for (copy_col = 0; copy_col < BOARD_COLS; copy_col++) {
             test_board[copy_row][copy_col].type = board[copy_row][copy_col].type;
             test_board[copy_row][copy_col].color = board[copy_row][copy_col].color;
+            
         }
     }
+    printf("===copy_board done===\n");
 }
-
 int main()
 {
-    Piece board[BOARD_ROWS][BOARD_COLS];
+    Piece test_board[BOARD_ROWS][BOARD_COLS];
     board[0][0].type = 1;
     board[0][0].color = 2;
-    copy_board(board);
+    printf("board[0][0].type = %d\n", board[0][0].type);
+    printf("board[0][0].color = %d\n", board[0][0].color);
+    
+    copy_board(&test_board);
+
+
+    printf("board[0][0].type = %d\n", board[0][0].type);
+    printf("board[0][0].color = %d\n", board[0][0].color);
+
+
+
+
+    printf("test_board[0][0].type = %d\n", test_board[0][0].type);
+    printf("test_board[0][0].color = %d\n", test_board[0][0].color);
+
+
+    board[0][0].type = 3;
+    board[0][0].color = 4;
+
+    printf("board[0][0].type = %d\n", board[0][0].type);
+    printf("board[0][0].color = %d\n", board[0][0].color);
+
+    printf("test_board[0][0].type = %d\n", test_board[0][0].type);
+    printf("test_board[0][0].color = %d\n", test_board[0][0].color);
+
     return 0;
 }
