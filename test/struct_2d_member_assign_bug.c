@@ -5,14 +5,19 @@ typedef struct {
 
 #define BOARD_ROWS 10
 #define BOARD_COLS 9
-Piece board[BOARD_ROWS][BOARD_COLS] = {0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};  // 初始化棋盘，示例数据
-
+Piece board[BOARD_ROWS][BOARD_COLS] = {0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};  // 初始化棋盘，示例数据
+int array[2][5] = 
+    {1,2,3,4,5,
+    6,7,8,9,10};
+char g_msg[] = "Hello world!";
 void copy_board(Piece *test_board[BOARD_ROWS][BOARD_COLS])
 {
     
     int copy_row;
     int copy_col;
+    printf("%s\n", g_msg);
     printf("===copy_board called===\n");
+    printf("read global array from array[0][1] = %d\n", array[0][1]);
     printf("board[0][0].type = %d\n", board[0][0].type);
     printf("board[0][0].color = %d\n", board[0][0].color);
     printf("===copy_board starting===\n");

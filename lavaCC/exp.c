@@ -1,4 +1,4 @@
-﻿#include <stdio.h>
+#include <stdio.h>
 #include "code.h"
 
 #define USE_YH  1
@@ -14,7 +14,7 @@ int is_lava1 = 1;
 int qsub_qadd_op = 0;
 int is_eval_alone = 0;
 int _ff = 0;
-int in_fptr_call = 0;  // 防止函数指针调用递归的标志
+int in_fptr_call = 0;  // ָֹõݹı־
 
 void expr();
 void parse_identifier_expr(int flag);
@@ -221,7 +221,7 @@ int user_val_call(int fnum)
 	return 0;
 }
 
-// 编译返回结构体的函数调用
+// 뷵ؽṹĺ
 int compile_struct_call(int func_idx)
 {
 	int struct_size;
@@ -244,7 +244,7 @@ int compile_struct_call(int func_idx)
 	return 1;
 }
 
-// 编译结构体返回值复制（用于 return 语句）
+// ṹ巵ֵƣ return 䣩
 int compile_struct_return_copy(int func_idx)
 {
 	int struct_size;
@@ -275,7 +275,7 @@ int compile_struct_return_copy(int func_idx)
 	return 1;
 }
 
-void build_struct_offset(int count,int var_id,int flag)
+void build_struct_offset(int count,int var_id,int flag,int is_global)
 {
 	int i;
 
@@ -285,6 +285,7 @@ void build_struct_offset(int count,int var_id,int flag)
 		total_sym++;
 	}
 	if (var[var_id].attrib[0]) {
+		// ͣʹþֲʷʽΪô洢ǵַ
 		if (RamBits>16||(var[var_id].type0>=P_CHAR&&var[var_id].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 		else TEMP[total_sym].type=LVINT;
 		TEMP[total_sym].val=var[var_id].addr;
@@ -294,7 +295,7 @@ void build_struct_offset(int count,int var_id,int flag)
 			total_sym++;
 		}
 	} else if (flag) {
-		// flag=1 表示取地址，使用普通类型
+		// flag=1 ʾȡַʹ LLONG ַͣͣ
 		TEMP[total_sym].type=LLONG;
 		TEMP[total_sym].val=var[var_id].addr;
 		total_sym++;
@@ -303,13 +304,23 @@ void build_struct_offset(int count,int var_id,int flag)
 			total_sym++;
 		}
 	} else {
-		// flag=0 表示可能用于赋值，使用普通的局部变量类型
-		// 注意：这里 count>0 表示有成员偏移，不是结构体整体
-		// 使用 LVINT/LVLONG 而不是 TK_SVAR，避免被误认为是结构体整体赋值
-		if (RamBits>16) {
-			TEMP[total_sym].type=LVLONG;
+		// flag=0 ʾڶдֵ
+		// is_global=1 ʾȫֱʹ VINT/VLONG
+		// is_global=0 ʾֲʹ LVINT/LVLONG
+		if (is_global) {
+			// ȫֱ
+			if (RamBits>16) {
+				TEMP[total_sym].type=VLONG;
+			} else {
+				TEMP[total_sym].type=VINT;
+			}
 		} else {
-			TEMP[total_sym].type=LVINT;
+			// ֲ
+			if (RamBits>16) {
+				TEMP[total_sym].type=LVLONG;
+			} else {
+				TEMP[total_sym].type=LVINT;
+			}
 		}
 		TEMP[total_sym].val=var[var_id].addr;
 		total_sym++;
@@ -320,7 +331,7 @@ void build_struct_offset(int count,int var_id,int flag)
 	}
 }
 
-int is_n2(int x) //优化对2的n次方的乘法为<<,用于数组索引
+int is_n2(int x) //Ż2nηĳ˷Ϊ<<,
 {
 	int i,t;
 
@@ -355,7 +366,7 @@ void parse_global_struct_access(int t,int flag)
 
 	count=0;
 	tt=t;
-	type=var[t].type;  // 初始化为变量的类型（对于结构体变量，这是结构体索引）
+	type=var[t].type;  // ʼΪͣڽṹǽṹ
 	dim=var[t].param[0];
 	sym_start=total_sym;
 	const_offset=0;
@@ -364,7 +375,7 @@ void parse_global_struct_access(int t,int flag)
 		get_token();
 		if (tok.name[0]!='[') {
 			if (i==0) {
-				TEMP[total_sym].type=CONLONG; //数组的地址
+				TEMP[total_sym].type=CONLONG; //ĵַ
 				TEMP[total_sym].val=var[t].addr;
 				total_sym++;		
 			} else {
@@ -460,7 +471,7 @@ void parse_global_struct_access(int t,int flag)
 				total_sym++;
 				return;
 			}
-			build_struct_offset(count,tt,flag);
+			build_struct_offset(count,tt,flag,1);  // is_global=1 ʾȫֱ
 			return;
 		}
     LABEL_IS_MEMBER:
@@ -475,7 +486,7 @@ void parse_global_struct_access(int t,int flag)
 				if (i==0) {
 					TEMP[total_sym].type=CONLONG;
 					TEMP[total_sym].val=dstruct[cs].member[t].addr;
-					/*if (dstruct[cs].member[t].attrib[0]&&(dstruct[cs].member[t].type0<P_CHAR||!flag)) { //是引用
+					/*if (dstruct[cs].member[t].attrib[0]&&(dstruct[cs].member[t].type0<P_CHAR||!flag)) { //
     					if (RamBits>16||(dstruct[cs].member[t].type0>=P_CHAR&&dstruct[cs].member[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
     					else TEMP[total_sym].type=VINT;
     				}*/
@@ -501,7 +512,7 @@ void parse_global_struct_access(int t,int flag)
 					}
 					TEMP[total_sym].type=OFFSET;
 					TEMP[total_sym].val=dstruct[cs].member[t].addr;
-					/*if (dstruct[cs].member[t].attrib[0]) { //是引用
+					/*if (dstruct[cs].member[t].attrib[0]) { //
     					if (RamBits>16||(dstruct[cs].member[t].type0>=P_CHAR&&dstruct[cs].member[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
     					else TEMP[total_sym].type=VINT;
     					total_sym++;
@@ -510,7 +521,7 @@ void parse_global_struct_access(int t,int flag)
 					total_sym++;
 				}
 				count++;
-				build_struct_offset(count,tt,flag);
+				build_struct_offset(count,tt,flag,1);  // is_global=1 ʾȫֱ
 				return;
 			}
 			if (i) {
@@ -573,7 +584,7 @@ void parse_global_struct_access(int t,int flag)
 	if (flag) {
 			TEMP[total_sym].type=OFFSET;
 			TEMP[total_sym].val=var[tt].addr;
-		/*if (dstruct[cs].member[t].attrib[0]) { //是引用
+		/*if (dstruct[cs].member[t].attrib[0]) { //
 			if (RamBits>16||(dstruct[cs].member[t].type0>=P_CHAR&&dstruct[cs].member[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
 			else TEMP[total_sym].type=VINT;
 			total_sym++;
@@ -589,25 +600,25 @@ void parse_global_struct_access(int t,int flag)
 			total_sym++;
 			return;
 		}
-		// 检查成员是否是结构体类型
+		// ԱǷǽṹ
 		if (type >= 0x100) {
-			// 结构体成员，使用 TK_LGSVAR 标记全局结构体成员
+			// ṹԱʹ TK_LGSVAR ȫֽṹԱ
 			TEMP[total_sym].type=TK_LGSVAR;
-			// 存储成员的结构体索引（type & 0xff）和父变量索引
-			// val 的高16位存储成员结构体索引，低16位存储变量索引
+			// 洢ԱĽṹtype & 0xff͸
+			// val ĸ16λ洢Աṹ16λ洢
 			TEMP[total_sym].val=((type & 0xff) << 16) | tt;
 		} else if (type==VFLOAT)
 			TEMP[total_sym].type=GFLOAT;
 		else
 			TEMP[total_sym].type=type+GCHAR-VCHAR;
 		TEMP[total_sym].val=var[tt].addr;
-		/*if (dstruct[cs].member[t].attrib[0]) { //是引用
+		/*if (dstruct[cs].member[t].attrib[0]) { //
 			if (RamBits>16||(dstruct[cs].member[t].type0>=P_CHAR&&dstruct[cs].member[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
 			else TEMP[total_sym].type=VINT;
 			total_sym++;
 			TEMP[total_sym].type=TK_ADD;
 			total_sym++;
-			TEMP[total_sym].type=get_ptr(dstruct[cs].member[t].type);//debug:已测试, 和原始类型修改时互斥, 无碍
+			TEMP[total_sym].type=get_ptr(dstruct[cs].member[t].type);//debug:Ѳ, ԭʼ޸ʱ, ް
 			if (TEMP[total_sym].type == GINT || TEMP[total_sym].type == GLONG)
 			{
 			    TEMP[total_sym].val = 0;
@@ -624,7 +635,7 @@ void parse_local_struct_access(int t,int flag)
 
 	count=0;
 	tt=t;
-	type=var[t].type;  // 初始化为变量的类型
+	type=var[t].type;  // ʼΪ
 	dim=var[t].param[0];
 	sym_start=total_sym;
 	const_offset=0;
@@ -633,7 +644,7 @@ void parse_local_struct_access(int t,int flag)
 		get_token();
 		if (tok.name[0]!='[') {
 			if (i==0) {
-				TEMP[total_sym].type=LLONG; //数组的地址
+				TEMP[total_sym].type=LLONG; //ĵַ
 				TEMP[total_sym].val=var[t].addr;
 				total_sym++;		
 			} else {
@@ -729,7 +740,7 @@ void parse_local_struct_access(int t,int flag)
 				total_sym++;
 				return;
 			}
-			build_struct_offset(count,tt,flag);
+			build_struct_offset(count,tt,flag,0);  // is_global=0 ʾֲ
 			return;
 		}
     LABEL_IS_MEMBER:
@@ -769,7 +780,7 @@ void parse_local_struct_access(int t,int flag)
 					total_sym++;
 				}
 				count++;
-				build_struct_offset(count,tt,flag);
+				build_struct_offset(count,tt,flag,0);  // is_global=0 ʾֲ
 				return;
 			}
 			if (i) {
@@ -832,7 +843,7 @@ void parse_local_struct_access(int t,int flag)
 	if (flag) {
 		TEMP[total_sym].type=LOFFSET;
 		TEMP[total_sym].val=var[tt].addr;
-		if (var[tt].attrib[0]) { //是引用
+		if (var[tt].attrib[0]) { //
 			if (RamBits>16||(var[tt].type0>=P_CHAR&&var[tt].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 			else TEMP[total_sym].type=LVINT;
 			total_sym++;
@@ -848,12 +859,12 @@ void parse_local_struct_access(int t,int flag)
 			total_sym++;
 			return;
 		}
-		// 检查成员是否是结构体类型
+		// ԱǷǽṹ
 		if (type >= 0x100) {
-			// 结构体成员，使用 TK_SVAR 标记局部结构体成员
+			// ṹԱʹ TK_SVAR ǾֲṹԱ
 			TEMP[total_sym].type=TK_SVAR;
-			// 存储成员的结构体索引（type & 0xff）和父变量索引
-			// val 的高16位存储成员结构体索引，低16位存储变量索引
+			// 洢ԱĽṹtype & 0xff͸
+			// val ĸ16λ洢Աṹ16λ洢
 			TEMP[total_sym].val=((type & 0xff) << 16) | tt;
 		} else {
 			if (type==LVFLOAT)
@@ -862,7 +873,7 @@ void parse_local_struct_access(int t,int flag)
 				TEMP[total_sym].type=type+LGCHAR-VCHAR;
 			TEMP[total_sym].val=var[tt].addr;
 		}
-		if (var[tt].attrib[0]) { //是引用
+		if (var[tt].attrib[0]) { //
 			if (RamBits>16||(var[tt].type0>=P_CHAR&&var[tt].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 			else TEMP[total_sym].type=LVINT;
 			total_sym++;
@@ -888,9 +899,9 @@ void parse_global_array_access(int t,int flag)
 		get_token();
 		if (tok.name[0]!='[') {
 			if (i==0) {
-				TEMP[total_sym].type=CONLONG; //数组的地址
+				TEMP[total_sym].type=CONLONG; //ĵַ
 				TEMP[total_sym].val=var[t].addr;
-				if (var[t].attrib[0]&&(var[t].type0<P_CHAR||!flag)) { //是引用
+				if (var[t].attrib[0]&&(var[t].type0<P_CHAR||!flag)) { //
 					if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
 					else TEMP[total_sym].type=VINT;
 				}
@@ -917,7 +928,7 @@ void parse_global_array_access(int t,int flag)
 				}
 				TEMP[total_sym].type=OFFSET;
 				TEMP[total_sym].val=var[t].addr;
-				if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //是引用
+				if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //
 					if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
 					else TEMP[total_sym].type=VINT;
 					total_sym++;
@@ -952,7 +963,7 @@ void parse_global_array_access(int t,int flag)
 			if (tok.name[0]!=']') serror(35,tok.line);
 		}
 	}
-	//debug:修改P_CHAR和P_INT产生的字长不足问题
+	//debug:޸P_CHARP_INTֳ
 	tt = var[t].type;
 	if (var[t].attrib[0]==0 && var[t].type0>=P_CHAR && var[t].type0<=P_INT)
 	{
@@ -974,10 +985,10 @@ void parse_global_array_access(int t,int flag)
 		TEMP[total_sym].type=TK_LSHIFT;
 		total_sym++;
 	}
-	if (flag) { //数组元素的地址
+	if (flag) { //Ԫصĵַ
 		TEMP[total_sym].type=OFFSET;
 		TEMP[total_sym].val=var[t].addr;
-		if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //是引用
+		if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //
 			if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
 			else TEMP[total_sym].type=VINT;
 			total_sym++;
@@ -991,13 +1002,13 @@ void parse_global_array_access(int t,int flag)
 			TEMP[total_sym].type=tt+GCHAR-VCHAR;
 		}
 		TEMP[total_sym].val=var[t].addr;
-		if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //是引用
+		if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //
 			if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=VLONG;
 			else TEMP[total_sym].type=VINT;
 			total_sym++;
 			TEMP[total_sym].type=TK_ADD;
 			total_sym++;
-			TEMP[total_sym].type=get_ptr(tt);//debug:已测试, 和原始类型修改时互斥, 无碍
+			TEMP[total_sym].type=get_ptr(tt);//debug:Ѳ, ԭʼ޸ʱ, ް
 			if (TEMP[total_sym].type == GINT || TEMP[total_sym].type == GLONG)
 			{
 			    TEMP[total_sym].val = 0;
@@ -1006,29 +1017,29 @@ void parse_global_array_access(int t,int flag)
 	}
 	total_sym++;
 	
-	// 检测函数指针调用: array[index](args)
-	// 如果下一个token是'('，可能是函数指针调用
+	// ⺯ָ: array[index](args)
+	// һtoken'('Ǻָ
 	if (flag == 0 && (var[t].type0 == P_VOID || var[t].type0 == P_FUNC)) {
 		get_token();
 		if (tok.name[0] == '(') {
-			// 这是一个函数指针调用
-			// 回退并让调用者处理
+			// һָ
+			// ˲õߴ
 			put_token();
-			// 设置一个标记，表示需要处理函数指针调用
-			// 实际处理在 parse_identifier_expr 函数中
+			// һǣʾҪָ
+			// ʵʴ parse_identifier_expr 
 		} else {
 			put_token();
 		}
 	}
 }
 
-// 函数指针调用：生成跳转表代码
-// 当遇到 func_array[index](args) 模式时调用
-// 参数：
-//   var_idx - 函数指针数组的变量索引
-//   index_val - 如果索引是常量，则为索引值；否则为 -1
-// 返回：
-//   1 表示成功处理，0 表示不是函数指针调用
+// ָãת
+//  func_array[index](args) ģʽʱ
+// 
+//   var_idx - ָı
+//   index_val - ǳΪֵΪ -1
+// أ
+//   1 ʾɹ0 ʾǺָ
 int handle_fptr_call(int var_idx, int index_val)
 {
 	int i, num_params, fptr_count;
@@ -1038,30 +1049,30 @@ int handle_fptr_call(int var_idx, int index_val)
 	if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call: var=%s type0=%d fptr_count=%d index=%d\n",
 		var[var_idx].name, var[var_idx].type0, var[var_idx].fptr_count, index_val);
 	
-	// 检查是否是函数指针数组
+	// ǷǺָ
 	if (var[var_idx].type0 != P_VOID && var[var_idx].type0 != P_FUNC) {
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 不是函数指针数组: type0=%d\n", var[var_idx].type0);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] Ǻָ: type0=%d\n", var[var_idx].type0);
 		return 0;
 	}
 	
-	// 获取追踪的函数数量
+	// ȡ׷ٵĺ
 	fptr_count = var[var_idx].fptr_count;
 	if (fptr_count == 0) {
-		// 没有追踪信息，无法处理
-		if(debug_verbose) fprintf(stderr, "[DEBUG] fptr_count=0, 无法处理\n");
+		// û׷Ϣ޷
+		if(debug_verbose) fprintf(stderr, "[DEBUG] fptr_count=0, ޷\n");
 		return 0;
 	}
 	
-	// 如果索引是常量，直接调用对应函数
+	// ǳֱӵöӦ
 	if (index_val >= 0 && index_val < fptr_count) {
 		func_addr = var[var_idx].fptr_funcs[index_val];
 		if(debug_verbose) fprintf(stderr, "[DEBUG] func_addr=0x%x\n", func_addr);
 		if (func_addr == 0) {
-			// 该位置没有函数
+			// λûк
 			return 0;
 		}
 		
-		// 解析参数
+		// 
 		get_token();
 		if(debug_verbose) fprintf(stderr, "[DEBUG] after get_token: tok='%c'\n", tok.name[0]);
 		if (tok.name[0] != '(') {
@@ -1069,21 +1080,21 @@ int handle_fptr_call(int var_idx, int index_val)
 			return 0;
 		}
 		
-		// 设置递归保护标志
+		// õݹ鱣־
 		saved_in_fptr_call = in_fptr_call;
 		in_fptr_call = 1;
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 开始解析参数\n");
+		if(debug_verbose) fprintf(stderr, "[DEBUG] ʼ\n");
 		
-		// 解析参数列表（模仿 val_out_func，不重置符号表）
+		// бģ val_out_func÷ű
 		num_params = 0;
 		get_token();
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 参数检查: tok='%c' type=%d\n", tok.name[0], tok.type);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] : tok='%c' type=%d\n", tok.name[0], tok.type);
 		if (tok.name[0] != ')') {
 			put_token();
-			if(debug_verbose) fprintf(stderr, "[DEBUG] 开始解析参数表达式\n");
+			if(debug_verbose) fprintf(stderr, "[DEBUG] ʼʽ\n");
 			do {
 				expr();
-				if(debug_verbose) fprintf(stderr, "[DEBUG] 参数 %d 解析完成\n", num_params);
+				if(debug_verbose) fprintf(stderr, "[DEBUG]  %d \n", num_params);
 				if (RamBits > 16) {
 					TEMP[total_sym].type = TK_PASS;
 					TEMP[total_sym].val = num_params * 4 + 8;
@@ -1094,10 +1105,10 @@ int handle_fptr_call(int var_idx, int index_val)
 			} while (tok.name[0] == ',');
 			if (tok.name[0] != ')') serror(22, tok.line);
 		}
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 参数解析完成，共 %d 个参数\n", num_params);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] ɣ %d \n", num_params);
 		
-		// 查找函数对应的变量索引
-		// fptr_funcs 存储的是函数地址，需要找到对应的变量索引
+		// ҺӦı
+		// fptr_funcs 洢ǺַҪҵӦı
 		int func_var_idx = -1;
 		for (i = 0; i < cur_var; i++) {
 			if (var[i].addr == func_addr && var[i].param[0] >= 0x100) {
@@ -1107,44 +1118,44 @@ int handle_fptr_call(int var_idx, int index_val)
 		}
 		
 		if (func_var_idx == -1) {
-			if(debug_verbose) fprintf(stderr, "[DEBUG] 找不到函数变量索引, func_addr=0x%x\n", func_addr);
-			// 使用备用方案：直接生成调用代码
+			if(debug_verbose) fprintf(stderr, "[DEBUG] Ҳ, func_addr=0x%x\n", func_addr);
+			// ʹñ÷ֱɵô
 			*(opcode + curr_op++) = TK_CALL;
 			*(opcode + curr_op++) = func_addr;
 			*(opcode + curr_op++) = func_addr >> 8;
 			*(opcode + curr_op++) = func_addr >> 16;
 		} else {
-			if(debug_verbose) fprintf(stderr, "[DEBUG] 生成 TK_CALL 符号, func_var_idx=%d, addr=0x%x\n", func_var_idx, func_addr);
-			// 生成函数调用符号（模仿正常函数调用的方式）
+			if(debug_verbose) fprintf(stderr, "[DEBUG]  TK_CALL , func_var_idx=%d, addr=0x%x\n", func_var_idx, func_addr);
+			// ɺ÷ţģõķʽ
 			TEMP[total_sym].type = TK_CALL;
-			TEMP[total_sym].val = func_var_idx;  // 存储变量索引
+			TEMP[total_sym].val = func_var_idx;  // 洢
 			total_sym++;
 		}
-		if(debug_verbose) fprintf(stderr, "[DEBUG] TK_CALL 符号生成完成\n");
+		if(debug_verbose) fprintf(stderr, "[DEBUG] TK_CALL \n");
 		
-		// 恢复标志
+		// ָ־
 		in_fptr_call = saved_in_fptr_call;
 		
-		if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call 返回 1\n");
+		if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call  1\n");
 		return 1;
 	}
 	
-	// 变量索引：暂时不支持
-	// 用户可以使用 __PFUNC 函数和 _call() 辅助函数来实现变量索引调用
-	// 参考 test/func_ptr_array.c
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 变量索引调用暂不支持，请使用 __PFUNC 方案\n");
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 参考 test/func_ptr_array.c 中的 func_call 宏\n");
+	// ʱ֧
+	// ûʹ __PFUNC  _call() ʵֱ
+	// ο test/func_ptr_array.c
+	if(debug_verbose) fprintf(stderr, "[DEBUG] ݲ֧֣ʹ __PFUNC \n");
+	if(debug_verbose) fprintf(stderr, "[DEBUG] ο test/func_ptr_array.c е func_call \n");
 	
-	// 恢复标志
+	// ָ־
 	in_fptr_call = saved_in_fptr_call;
 	
 	return 0;
 }
 
-// 处理变量索引的函数指针调用
-// var_idx: 函数指针数组的变量索引
-// 注意：调用时 token 位置已在 '[' 后面
-// 返回: 1 成功, 0 失败
+// ĺָ
+// var_idx: ָı
+// ע⣺ʱ token λ '[' 
+// : 1 ɹ, 0 ʧ
 int handle_var_fptr_call(int var_idx)
 {
 	int i, j, k, fptr_count;
@@ -1155,10 +1166,10 @@ int handle_var_fptr_call(int var_idx)
 	if(debug_verbose) fprintf(stderr, "[DEBUG] handle_var_fptr_call: var=%s type0=%d fptr_count=%d\n",
 		var[var_idx].name, var[var_idx].type0, var[var_idx].fptr_count);
 	
-	// 记录开始位置用于调试输出
+	// ¼ʼλڵ
 	int start_op = curr_op;
 	
-	// 检查是否是函数指针数组
+	// ǷǺָ
 	if (var[var_idx].type0 != P_VOID && var[var_idx].type0 != P_FUNC) {
 		return 0;
 	}
@@ -1168,23 +1179,23 @@ int handle_var_fptr_call(int var_idx)
 		return 0;
 	}
 	
-	// 设置递归保护
+	// õݹ鱣
 	saved_in_fptr_call = in_fptr_call;
 	in_fptr_call = 1;
 	
-	// 注意：token 位置已在 '[' 后面，直接解析索引表达式
+	// ע⣺token λ '[' 棬ֱӽʽ
 	int idx_sym_start = total_sym;
 	expr();
 	int idx_sym_end = total_sym;
 	
-	get_token();  // 应该是 ']'
+	get_token();  // Ӧ ']'
 	if (tok.name[0] != ']') {
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 期望 ']' 但得到 '%c'\n", tok.name[0]);
+		if(debug_verbose) fprintf(stderr, "[DEBUG]  ']' õ '%c'\n", tok.name[0]);
 		in_fptr_call = saved_in_fptr_call;
 		return 0;
 	}
 	
-	// 解析参数
+	// 
 	get_token();
 	if (tok.name[0] != '(') {
 		put_token();
@@ -1192,7 +1203,7 @@ int handle_var_fptr_call(int var_idx)
 		return 0;
 	}
 	
-	// 解析参数列表
+	// б
 	int param_start = total_sym;
 	num_params = 0;
 	get_token();
@@ -1211,12 +1222,12 @@ int handle_var_fptr_call(int var_idx)
 		if (tok.name[0] != ')') serror(22, tok.line);
 	}
 	int param_end = total_sym;
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 参数解析完成，共 %d 个参数\n", num_params);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] ɣ %d \n", num_params);
 	
-	// 保存符号表状态，用于后续恢复
+	// ű״̬ںָ
 	int saved_total_sym = total_sym;
 	
-	// 分配数组存储跳转地址位置，初始化为 -1
+	// 洢תַλãʼΪ -1
 	int *jmpe_positions = (int*)malloc(fptr_count * sizeof(int));
 	int *call_positions = (int*)malloc(fptr_count * sizeof(int));
 	int *jmp_to_end_positions = (int*)malloc(fptr_count * sizeof(int));
@@ -1226,13 +1237,13 @@ int handle_var_fptr_call(int var_idx)
 		jmp_to_end_positions[i] = -1;
 	}
 	
-	// 生成比较跳转序列，直接写入字节码
-	// 结构：if (idx==0) goto call_0; if (idx==1) goto call_1; ... goto end;
+	// ɱȽתУֱдֽ
+	// ṹif (idx==0) goto call_0; if (idx==1) goto call_1; ... goto end;
 	for (i = 0; i < fptr_count; i++) {
 		func_addr = var[var_idx].fptr_funcs[i];
 		if (func_addr == 0) continue;
 		
-		// 查找函数变量索引
+		// Һ
 		int func_var_idx = -1;
 		for (j = 0; j < cur_var; j++) {
 			if (var[j].addr == func_addr && var[j].param[0] >= 0x100) {
@@ -1242,9 +1253,9 @@ int handle_var_fptr_call(int var_idx)
 		}
 		if (func_var_idx == -1) continue;
 		
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 生成函数 %d (var_idx=%d, addr=0x%x) 的比较跳转\n", i, func_var_idx, func_addr);
+		if(debug_verbose) fprintf(stderr, "[DEBUG] ɺ %d (var_idx=%d, addr=0x%x) ıȽת\n", i, func_var_idx, func_addr);
 		
-		// 1. 生成索引表达式代码
+		// 1. ʽ
 		for (k = idx_sym_start; k < idx_sym_end; k++) {
 			TEMP[total_sym] = TEMP[k];
 			total_sym++;
@@ -1252,56 +1263,56 @@ int handle_var_fptr_call(int var_idx)
 		exp_make_code();
 		total_sym = saved_total_sym;
 		
-		// 2. 压入常量 i
+		// 2. ѹ볣 i
 		*(opcode + curr_op++) = CONLONG;
 		*(opcode + curr_op++) = i;
 		*(opcode + curr_op++) = i >> 8;
 		*(opcode + curr_op++) = i >> 16;
 		*(opcode + curr_op++) = i >> 24;
 		
-		// 3. 比较相等
+		// 3. Ƚ
 		*(opcode + curr_op++) = TK_EQL;
 		
-		// 4. 条件跳转（如果相等即非0，跳转到调用代码）
-		// TK_JMPN: 如果值非0则跳转
+		// 4. תȼ0תô룩
+		// TK_JMPN: ֵ0ת
 		*(opcode + curr_op++) = TK_pop;
-		*(opcode + curr_op++) = TK_JMPN;  // 如果 idx==i 为真(非0)，跳转到调用代码
+		*(opcode + curr_op++) = TK_JMPN;  //  idx==i Ϊ(0)תô
 		jmpe_positions[i] = curr_op;
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 函数 %d 的 JMPE 位置 = %d\n", i, curr_op);
-		curr_op += 3;  // 预留3字节给跳转地址
+		if(debug_verbose) fprintf(stderr, "[DEBUG]  %d  JMPE λ = %d\n", i, curr_op);
+		curr_op += 3;  // Ԥ3ֽڸתַ
 		
-		// 不匹配时，继续下一个比较（什么都不做，继续循环）
+		// ƥʱһȽϣʲôѭ
 	}
 	
-	// 所有比较都不匹配，跳转到结束
+	// бȽ϶ƥ䣬ת
 	int default_jmp_pos = curr_op;
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 生成默认跳转: TK_JMP=%d (0x%02X), curr_op=%d\n", TK_JMP, TK_JMP, curr_op);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] Ĭת: TK_JMP=%d (0x%02X), curr_op=%d\n", TK_JMP, TK_JMP, curr_op);
 	*(opcode + curr_op++) = TK_JMP;
-	curr_op += 3;  // 预留3字节给跳转地址
+	curr_op += 3;  // Ԥ3ֽڸתַ
 	
-	// 验证写入
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 验证: opcode[%d]=0x%02X (应该是 0x%02X)\n", 
+	// ֤д
+	if(debug_verbose) fprintf(stderr, "[DEBUG] ֤: opcode[%d]=0x%02X (Ӧ 0x%02X)\n", 
 		default_jmp_pos, opcode[default_jmp_pos] & 0xFF, TK_JMP);
 	
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 比较序列结束位置=%d, 默认跳转位置=%d\n", curr_op, default_jmp_pos);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] Ƚнλ=%d, Ĭתλ=%d\n", curr_op, default_jmp_pos);
 	
-	// 生成各个函数的调用代码
+	// ɸĵô
 	for (i = 0; i < fptr_count; i++) {
-		// 只处理有效的跳转位置
+		// ֻЧתλ
 		if (jmpe_positions[i] == -1) continue;
 		
 		func_addr = var[var_idx].fptr_funcs[i];
 		
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 生成函数 %d 的调用代码，curr_op=%d, jmpe_pos=%d\n", 
+		if(debug_verbose) fprintf(stderr, "[DEBUG] ɺ %d ĵô룬curr_op=%d, jmpe_pos=%d\n", 
 			i, curr_op, jmpe_positions[i]);
 		
-		// 回填 JMPE 跳转地址
+		//  JMPE תַ
 		call_positions[i] = curr_op;
 		*(opcode + jmpe_positions[i]) = curr_op;
 		*(opcode + jmpe_positions[i] + 1) = curr_op >> 8;
 		*(opcode + jmpe_positions[i] + 2) = curr_op >> 16;
 		
-		// 生成参数代码
+		// ɲ
 		for (k = param_start; k < param_end; k++) {
 			TEMP[total_sym] = TEMP[k];
 			total_sym++;
@@ -1309,61 +1320,61 @@ int handle_var_fptr_call(int var_idx)
 		exp_make_code();
 		total_sym = saved_total_sym;
 		
-		// 生成函数调用
+		// ɺ
 		*(opcode + curr_op++) = TK_CALL;
 		*(opcode + curr_op++) = func_addr;
 		*(opcode + curr_op++) = func_addr >> 8;
 		*(opcode + curr_op++) = func_addr >> 16;
 		
-		// 跳转到结束
+		// ת
 		jmp_to_end_positions[i] = curr_op;
 		*(opcode + curr_op++) = TK_JMP;
-		curr_op += 3;  // 预留3字节给跳转地址
+		curr_op += 3;  // Ԥ3ֽڸתַ
 	}
 	
-	// 结束位置 - 回填所有跳转到结束的地址
+	// λ - תĵַ
 	int end_pos = curr_op;
 	
-	// 回填默认跳转 (注意：default_jmp_pos 是 TK_JMP 指令的位置，地址从 +1 开始)
+	// Ĭת (ע⣺default_jmp_pos  TK_JMP ָλãַ +1 ʼ)
 	*(opcode + default_jmp_pos + 1) = end_pos;
 	*(opcode + default_jmp_pos + 2) = end_pos >> 8;
 	*(opcode + default_jmp_pos + 3) = end_pos >> 16;
 	
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 回填默认跳转: pos=%d, end=%d, 验证 opcode[%d]=0x%02X\n",
+	if(debug_verbose) fprintf(stderr, "[DEBUG] Ĭת: pos=%d, end=%d, ֤ opcode[%d]=0x%02X\n",
 		default_jmp_pos, end_pos, default_jmp_pos, opcode[default_jmp_pos] & 0xFF);
 	
-	// 回填各个函数的跳转到结束
+	// ת
 	for (i = 0; i < fptr_count; i++) {
-		// 只处理有效的跳转位置
+		// ֻЧתλ
 		if (jmp_to_end_positions[i] == -1) continue;
 		
-		if(debug_verbose) fprintf(stderr, "[DEBUG] 回填函数 %d 的跳转到结束，jmp_pos=%d, end_pos=%d\n",
+		if(debug_verbose) fprintf(stderr, "[DEBUG]  %d תjmp_pos=%d, end_pos=%d\n",
 			i, jmp_to_end_positions[i], end_pos);
 		
-		// 注意：jmp_to_end_positions[i] 是 TK_JMP 指令的位置，地址从 +1 开始
+		// ע⣺jmp_to_end_positions[i]  TK_JMP ָλãַ +1 ʼ
 		*(opcode + jmp_to_end_positions[i] + 1) = end_pos;
 		*(opcode + jmp_to_end_positions[i] + 2) = end_pos >> 8;
 		*(opcode + jmp_to_end_positions[i] + 3) = end_pos >> 16;
 	}
 	
-	if(debug_verbose) fprintf(stderr, "[DEBUG] 跳转表生成完成，结束位置=%d\n", end_pos);
+	if(debug_verbose) fprintf(stderr, "[DEBUG] תɣλ=%d\n", end_pos);
 	
-	// 打印生成的字节码片段用于调试
-	if(debug_verbose) fprintf(stderr, "[DEBUG] ===== 生成的字节码 (从 %d 到 %d) =====\n", start_op, end_pos);
+	// ӡɵֽƬڵ
+	if(debug_verbose) fprintf(stderr, "[DEBUG] ===== ɵֽ ( %d  %d) =====\n", start_op, end_pos);
 	for (i = start_op; i < end_pos; i++) {
 		if ((i - start_op) % 16 == 0) {if(debug_verbose) fprintf(stderr, "\n[DEBUG] %04d: ", i);}
 		if(debug_verbose) fprintf(stderr, "%02X ", opcode[i] & 0xFF);
 	}
-	if(debug_verbose) fprintf(stderr, "\n[DEBUG] ===== 字节码结束 =====\n");
+	if(debug_verbose) fprintf(stderr, "\n[DEBUG] ===== ֽ =====\n");
 	
 	free(jmpe_positions);
 	free(call_positions);
 	free(jmp_to_end_positions);
 	
-	// 恢复符号表
+	// ָű
 	total_sym = saved_total_sym;
 	
-	// 恢复标志
+	// ָ־
 	in_fptr_call = saved_in_fptr_call;
 	
 	return 1;
@@ -1379,9 +1390,9 @@ void parse_local_array_access(int t,int flag)
 		get_token();
 		if (tok.name[0]!='[') {
 			if (i==0) {
-				TEMP[total_sym].type=LLONG; //数组的地址
+				TEMP[total_sym].type=LLONG; //ĵַ
 				TEMP[total_sym].val=var[t].addr;
-				if (var[t].attrib[0]&&(var[t].type0<P_CHAR||!flag)) { //是引用
+				if (var[t].attrib[0]&&(var[t].type0<P_CHAR||!flag)) { //
 					if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 					else TEMP[total_sym].type=LVINT;
 				}
@@ -1408,7 +1419,7 @@ void parse_local_array_access(int t,int flag)
 				}
 				TEMP[total_sym].type=LOFFSET;
 				TEMP[total_sym].val=var[t].addr;
-				if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //是引用
+				if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //
 					if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 					else TEMP[total_sym].type=LVINT;
 					total_sym++;
@@ -1447,7 +1458,7 @@ void parse_local_array_access(int t,int flag)
 			if (tok.name[0]!=']') serror(35,tok.line);
 		}
 	}
-	//debug:修改P_CHAR和P_INT产生的字长不足问题
+	//debug:޸P_CHARP_INTֳ
 	tt = var[t].type;
 	if (var[t].attrib[0]==0 && var[t].type0>=P_CHAR && var[t].type0<=P_INT)
 	{
@@ -1469,10 +1480,10 @@ void parse_local_array_access(int t,int flag)
 		TEMP[total_sym].type=TK_LSHIFT;
 		total_sym++;
 	}
-	if (flag) { //数组元素的地址
+	if (flag) { //Ԫصĵַ
 		TEMP[total_sym].type=LOFFSET;
 		TEMP[total_sym].val=var[t].addr;
-		if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //是引用
+		if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //
 			if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 			else TEMP[total_sym].type=LVINT;
 			total_sym++;
@@ -1486,13 +1497,13 @@ void parse_local_array_access(int t,int flag)
 			TEMP[total_sym].type=tt+LGCHAR-LVCHAR;
 		}
 		TEMP[total_sym].val=var[t].addr;
-		if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //是引用
+		if (var[t].attrib[0]/*&&(var[t].type0<P_CHAR||!flag)*/) { //
 			if (RamBits>16||(var[t].type0>=P_CHAR&&var[t].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
 			else TEMP[total_sym].type=LVINT;
 			total_sym++;
 			TEMP[total_sym].type=TK_ADD;
 			total_sym++;
-			TEMP[total_sym].type=get_ptr(tt);//debug:已测试, 和原始类型修改时互斥, 无碍
+			TEMP[total_sym].type=get_ptr(tt);//debug:Ѳ, ԭʼ޸ʱ, ް
 			if (TEMP[total_sym].type == GINT || TEMP[total_sym].type == GLONG)
 			{
 			    TEMP[total_sym].val = 0;
@@ -1504,8 +1515,8 @@ void parse_local_array_access(int t,int flag)
 
 static int find_var_type = 0;
 int near_var_index = 0;
-int near_var_type1[32], near_star1[32];//++v用
-int near_var_type2 = 0, near_star2 = 0;//v++用, near_star2实际没用上
+int near_var_type1[32], near_star1[32];//++v
+int near_var_type2 = 0, near_star2 = 0;//v++, near_star2ʵû
 int first_ptr = 0, is_star = 0;
 int _arg_ptr[256] = {0};
 #define arg_ptr _arg_ptr[expr_lev & 255]
@@ -1515,7 +1526,7 @@ void parse_identifier_expr(int flag)
 	extern int cur_tok;
 	int vid,ext_id;
 	if ((vid=find_var((char *)tok.name))==-1) {
-		if (flag) serror(7,tok.line); //不能对函数&操作
+		if (flag) serror(7,tok.line); //ܶԺ&
 		if ((vid=sys_func((char *)tok.name))) {
 			if (vid==TK_SETGRAPH) 
 				have_set_graph=1;
@@ -1526,7 +1537,7 @@ void parse_identifier_expr(int flag)
 				if (tok.type!=ID) serror(27,tok.line);
 				ext_id=get_system_func((char *)tok.name);
 				if (ext_id==-1) serror(27,tok.line);
-				val_system_func(ext_id); //os函数
+				val_system_func(ext_id); //os
 				TEMP[total_sym].type=CONCHAR;
 				TEMP[total_sym].val=ext_id;
 				total_sym++;
@@ -1539,7 +1550,7 @@ void parse_identifier_expr(int flag)
 				if (tok.type!=ID) serror(27,tok.line);
 				ext_id=get_math_func((char *)tok.name);
 				if (ext_id==-1) serror(27,tok.line);
-				val_math_func(ext_id); //math函数
+				val_math_func(ext_id); //math
 				TEMP[total_sym].type=CONCHAR;
 				TEMP[total_sym].val=ext_id;
 				total_sym++;
@@ -1548,7 +1559,7 @@ void parse_identifier_expr(int flag)
 			} else if (sysvoid[vid-TK_PUTCHAR])
 				serror(36,tok.line);
 			else {
-				sys_val_call(vid); //内部函数
+				sys_val_call(vid); //ڲ
 				TEMP[total_sym].type=vid;
 				total_sym++;
 			}
@@ -1576,20 +1587,20 @@ void parse_identifier_expr(int flag)
     	}
     	if (type0)
     	{
-    	    if (near_var_type1[near_var_index]==0) near_var_type1[near_var_index]=type0; //++v --v用
-    	    if (near_var_type2==0) near_var_type2=type0; //v++ v--用
+    	    if (near_var_type1[near_var_index]==0) near_var_type1[near_var_index]=type0; //++v --v
+    	    if (near_var_type2==0) near_var_type2=type0; //v++ v--
     	    if (first_ptr==0 && is_star==0 && (flag||is_star2==0) && type0>=P_CHAR && type0<=P_FLOAT) first_ptr=type0;
     	    if (arg_ptr==0 && is_star==0 && (flag||is_star2==0) && type0>=P_CHAR && type0<=P_FLOAT) arg_ptr=type0;
-    	    if (find_var_type == -1) find_var_type = type0; //*(指针+offset)用
+    	    if (find_var_type == -1) find_var_type = type0; //*(ָ+offset)
     	}
     	//
 	    if (vid<0x4000) {
-    		// 先检查是否是函数（param[0] >= 0x100）
-    		if (var[vid].param[0]>=0x100) { //外部函数
-    			if (flag) serror(7,tok.line); //不能对函数&操作
+    		// ȼǷǺparam[0] >= 0x100
+    		if (var[vid].param[0]>=0x100) { //ⲿ
+    			if (flag) serror(7,tok.line); //ܶԺ&
     			//if (var[vid].type==0) serror(36,tok.line);
     			if (var[vid].type==0)
-    			{// void函数
+    			{// void
     			    if (user_void_call(vid) == 0)
         			{
             			serror(36,tok.line);
@@ -1602,12 +1613,12 @@ void parse_identifier_expr(int flag)
             		}
     			}
     			else
-    			{// 有值函数
+    			{// ֵ
         			if (user_val_call(vid) == 0)
         			{
-        			    // 检查是否返回结构体
+        			    // Ƿ񷵻ؽṹ
         			    if (compile_struct_call(vid)) {
-        			        // compile_struct_call 已经处理了
+        			        // compile_struct_call Ѿ
         			    } else {
         			        if (first_ptr == 0) first_ptr = var[vid].type;
             			    TEMP[total_sym].type=TK_CALL;
@@ -1616,54 +1627,54 @@ void parse_identifier_expr(int flag)
             		    }
             		}
             		else
-            		{// 只有函数名, 当成函数指针值
+            		{// ֻк, ɺֵָ
             		    TEMP[total_sym].type=CONLONG;
             			TEMP[total_sym].val=var[vid].addr;
             			total_sym++;
             		}
             	}
-			} else if (var[vid].type>=0x100) { //局部结构体变量
-    			parse_local_struct_access(vid,flag);
-    		} else if (var[vid].param[0]==0) { //变量
+			} else if (var[vid].type>=0x100) { //ֲṹ
+    			parse_global_struct_access(vid,flag);
+    		} else if (var[vid].param[0]==0) { //
     			if (flag) {
     				TEMP[total_sym].type=CONLONG;
-    				TEMP[total_sym].val=var[vid].addr; //变量的地址
+    				TEMP[total_sym].val=var[vid].addr; //ĵַ
     			} else {
     				TEMP[total_sym].type=var[vid].type;
     				TEMP[total_sym].val=var[vid].addr;
     			}
     			total_sym++;
-    		} else { //数组
+    		} else { //
 		    			int arr_idx = vid;
-		    			int is_fptr_call = 0;  // 0=否, 1=变量索引, 2=常量索引
+		    			int is_fptr_call = 0;  // 0=, 1=, 2=
 		    			int const_index = -1;
     		    			
-		    			// 检查是否可能是函数指针调用（防止递归）
+		    			// ǷǺָãֹݹ飩
 		    			if (in_fptr_call == 0 && flag == 0 && (var[vid].type0 == P_VOID || var[vid].type0 == P_FUNC)) {
-		    				// 预读取来检测模式
+		    				// Ԥȡģʽ
 		    				get_token();
 		    				if (tok.name[0] == '[') {
 		    					int bracket_tok_pos = cur_tok - 1;
-		    					// 是数组访问
+		    					// 
 		    					get_token();
-    		    					// 检查索引是否是常量
+    		    					// Ƿǳ
     		    					if (tok.type == ICON) {
     		    						const_index = tok.val;
     		    						get_token();
     		    						if (tok.name[0] == ']') {
     		    							get_token();
     		    							if (tok.name[0] == '(') {
-    		    								// 常量索引的函数指针调用
-    		    								put_token();  // 回退 '('
-    		    								put_token();  // 回退 ']'
-    		    								put_token();  // 回退 常量
-    		    								put_token();  // 回退 '['
-    		    								is_fptr_call = 2;  // 常量索引函数指针调用
+    		    								// ĺָ
+    		    								put_token();  //  '('
+    		    								put_token();  //  ']'
+    		    								put_token();  //  
+    		    								put_token();  //  '['
+    		    								is_fptr_call = 2;  // ָ
     		    							} else {
-    		    								put_token();  // 回退非'('的token
-    		    								put_token();  // 回退 ']'
-    		    								put_token();  // 回退常量
-    		    								put_token();  // 回退 '['
+    		    								put_token();  // ˷'('token
+    		    								put_token();  //  ']'
+    		    								put_token();  // ˳
+    		    								put_token();  //  '['
     		    							}
     		    						} else {
     		    							put_token();
@@ -1671,35 +1682,35 @@ void parse_identifier_expr(int flag)
     		    							put_token();
     		    						}
     		    					} else {
-    		    						// 索引不是常量，可能是变量索引
-    		    						// 继续检测是否是 `变量](...` 模式
-    		    						put_token();  // 回退非ICON的token
-    		    						// 现在需要检测是否有 `]` 后跟 `(`
-    		    						// 使用 expr() 解析索引表达式，然后检测
-						int saved_tok_pos = cur_tok;  // 恢复到 '[' 后的索引表达式起点，供变量索引函数指针调用解析
-    		    						// 解析索引表达式直到 `]`
+    		    						// ǳǱ
+    		    						// Ƿ `](...` ģʽ
+    		    						put_token();  // ˷ICONtoken
+    		    						// ҪǷ `]`  `(`
+    		    						// ʹ expr() ʽȻ
+						int saved_tok_pos = cur_tok;  // ָ '[' ʽ㣬ָý
+    		    						// ʽֱ `]`
     		    						
-    		    						// 简单方法：一直get_token直到找到 `]`，然后看下一个是否是 `(`
+    		    						// 򵥷һֱget_tokenֱҵ `]`ȻһǷ `(`
     		    						int bracket_depth = 1;
     		    						while (bracket_depth > 0) {
     		    							get_token();
     		    							if (tok.name[0] == '[') bracket_depth++;
     		    							else if (tok.name[0] == ']') bracket_depth--;
     		    						}
-    		    						// 现在 tok 是 `]`
+    		    						//  tok  `]`
     		    						get_token();
     		    						if (tok.name[0] == '(') {
-    		    							// 变量索引的函数指针调用！
-    		    							put_token();  // 回退 '('
-    		    							put_token();  // 回退 ']'
-    		    							// 回退到 `[` 后面，需要恢复到开始位置
-    		    							// 由于我们没有精确的位置记录，使用 saved_tok_pos
+    		    							// ĺָã
+    		    							put_token();  //  '('
+    		    							put_token();  //  ']'
+    		    							// ˵ `[` 棬Ҫָʼλ
+    		    							// ûоȷλü¼ʹ saved_tok_pos
 		    							cur_tok = saved_tok_pos;
-		    							is_fptr_call = 1;  // 变量索引函数指针调用
+		    							is_fptr_call = 1;  // ָ
 		    						} else {
-		    							// 不是函数指针调用，恢复
+		    							// Ǻָãָ
 		    							put_token();
-		    							put_token();  // 回退 ']'
+		    							put_token();  //  ']'
 		    							cur_tok = bracket_tok_pos;
 		    						}
     		    					}
@@ -1709,51 +1720,51 @@ void parse_identifier_expr(int flag)
     		    			}
     		    			
     		    						if (is_fptr_call == 2 && const_index >= 0 && var[arr_idx].fptr_count > 0) {
-    		    							// 常量索引函数指针调用
-    		    							// 跳过数组访问部分 '[' index ']'
+    		    							// ָ
+    		    							// ʲ '[' index ']'
     		    							get_token();  // '['
-    		    							get_token();  // index (常量)
+    		    							get_token();  // index ()
     		    							get_token();  // ']'
     		    							
-    		    							if(debug_verbose) fprintf(stderr, "[DEBUG] 调用 handle_fptr_call 前\n");
-    		    							// 直接调用对应函数
+    		    							if(debug_verbose) fprintf(stderr, "[DEBUG]  handle_fptr_call ǰ\n");
+    		    							// ֱӵöӦ
     		    							if (handle_fptr_call(arr_idx, const_index)) {
-    		    								// 成功处理
-    		    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call 返回成功\n");
+    		    								// ɹ
+    		    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call سɹ\n");
     		    							} else {
-    		    								// 处理失败，报错
-    		    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call 返回失败\n");
-    		    								serror(76, tok.line);  // 函数指针调用错误
+    		    								// ʧܣ
+    		    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_fptr_call ʧ\n");
+    		    								serror(76, tok.line);  // ָô
     		    							}
     		    						    						} else if (is_fptr_call == 1 && var[arr_idx].fptr_count > 0) {
-    		    						    							// 变量索引函数指针调用
-    		    						    							if(debug_verbose) fprintf(stderr, "[DEBUG] 变量索引函数指针调用\n");
+    		    						    							// ָ
+    		    						    							if(debug_verbose) fprintf(stderr, "[DEBUG] ָ\n");
     		    						    							if (handle_var_fptr_call(arr_idx)) {
-    		    						    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_var_fptr_call 返回成功\n");
+    		    						    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_var_fptr_call سɹ\n");
     		    						    							} else {
-    		    						    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_var_fptr_call 返回失败\n");
-    		    						    								serror(76, tok.line);  // 函数指针调用错误
+    		    						    								if(debug_verbose) fprintf(stderr, "[DEBUG] handle_var_fptr_call ʧ\n");
+    		    						    								serror(76, tok.line);  // ָô
     		    						    							}
     		    						    						} else {
-    		    						    							// 普通数组访问
+    		    						    							// ͨ
     		    						    							parse_global_array_access(vid, flag);
     		    						    						}    					}
     				} else {
     					vid&=0x3fff;
-    					if (var[vid].type>=0x100) { //结构
+    					if (var[vid].type>=0x100) { //ṹ
     			parse_local_struct_access(vid,flag);
     		} else if (var[vid].param[0]==0) {
     			if (flag) {
     				TEMP[total_sym].type=LLONG;
-    				TEMP[total_sym].val=var[vid].addr; //变量的地址
-    				if (var[vid].attrib[0]/*&&(var[vid].type0<P_CHAR||!flag)*/) { //是引用
+    				TEMP[total_sym].val=var[vid].addr; //ĵַ
+    				if (var[vid].attrib[0]/*&&(var[vid].type0<P_CHAR||!flag)*/) { //
     					if (RamBits>16||(var[vid].type0>=P_CHAR&&var[vid].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
     					else TEMP[total_sym].type=LVINT;
     				}
     			} else {
     				TEMP[total_sym].type=var[vid].type;
     				TEMP[total_sym].val=var[vid].addr;
-    				if (var[vid].attrib[0]/*&&(var[vid].type0<P_CHAR||!flag)*/) { //是引用
+    				if (var[vid].attrib[0]/*&&(var[vid].type0<P_CHAR||!flag)*/) { //
     					if (RamBits>16||(var[vid].type0>=P_CHAR&&var[vid].type0<=P_LONG)) TEMP[total_sym].type=LVLONG;
     					else TEMP[total_sym].type=LVINT;
     					total_sym++;
@@ -1766,30 +1777,30 @@ void parse_identifier_expr(int flag)
     			}
     			total_sym++;
     		} else {
-    			// 局部变量数组，检测函数指针调用
+    			// ֲ飬⺯ָ
     			if (check_local_fptr_call(vid, flag)) {
-    				// 函数指针调用已处理
+    				// ָѴ
     			} else {
     				parse_local_array_access(vid,flag);
     			}
     		}
     	}
     }
-    if(debug_verbose) fprintf(stderr, "[DEBUG] parse_identifier_expr 函数退出\n");
+    if(debug_verbose) fprintf(stderr, "[DEBUG] parse_identifier_expr ˳\n");
 }
 
-// 检测局部变量数组是否是函数指针调用
+// ֲǷǺָ
 int check_local_fptr_call(int var_idx, int flag)
 {
 	int const_index = -1;
 	int is_fptr_call = 0;
 	
-	if (in_fptr_call != 0) return 0;  // 防止递归
+	if (in_fptr_call != 0) return 0;  // ֹݹ
 	if (flag != 0) return 0;
 	if (var[var_idx].type0 != P_VOID && var[var_idx].type0 != P_FUNC) return 0;
 	if (var[var_idx].fptr_count == 0) return 0;
 	
-	// 预读取来检测模式
+	// Ԥȡģʽ
 	get_token();
 	if (tok.name[0] == '[') {
 		get_token();
@@ -1824,7 +1835,7 @@ int check_local_fptr_call(int var_idx, int flag)
 	}
 	
 	if (is_fptr_call == 2 && const_index >= 0) {
-		// 跳过数组访问部分
+		// ʲ
 		get_token();  // '['
 		get_token();  // index
 		get_token();  // ']'
@@ -1867,7 +1878,7 @@ void parse_unary_primary_expr()
 	near_star2 = 0;
 lv0x:
 	get_token();
-	if (tok.type==ICON) { //整常量
+	if (tok.type==ICON) { //
 		if (tok.name[1])
 		{
 			TEMP[total_sym].type=CONFLOAT;
@@ -1877,17 +1888,17 @@ lv0x:
 			TEMP[total_sym].type=CONLONG;
 		TEMP[total_sym].val=tok.val;
 		total_sym++;
-	} else if (tok.type==STRING) { //字符串常量
+	} else if (tok.type==STRING) { //ַ
 		TEMP[total_sym].type=CONSTRING;
 		TEMP[total_sym].val=tok.val;
 		if (source_encoding == 1) {
-			// UTF-8 转 GBK
+			// UTF-8 ת GBK
 			char tempStr[256];
 			int gbLen = 0;
 			memset(tempStr, 0, sizeof(tempStr));
 			utf8_to_gb((char *)tok.name, tempStr);
 			gbLen = strlen(tempStr);
-			TEMP[total_sym].val = gbLen;  // 使用转换后的实际长度
+			TEMP[total_sym].val = gbLen;  // ʹתʵʳ
 			strcpy(TEMP[total_sym].name, tempStr);
 		} else {
 			strcpy(TEMP[total_sym].name,(char *)tok.name);
@@ -1965,7 +1976,7 @@ lv0x:
 	} else if (tok.name[0]=='*') {
 	    int tmp;
 	    int is_inc = 0;
-		//debug:加入P_INT和P_LONG代码
+		//debug:P_INTP_LONG
 		is_read_ptr = 1;
 		is_star = 1;
 		//
@@ -1992,7 +2003,7 @@ lv0x:
 		if (tmp == P_INT)
 		{
 		    if (is_lava1)
-			{//debug:新增
+			{//debug:
 			    TEMP[total_sym].type=GINT;
 			    TEMP[total_sym].val=0;
 			}
@@ -2005,7 +2016,7 @@ lv0x:
 		else if (tmp == P_LONG)
 		{
 		    if (is_lava1)
-			{//debug:新增
+			{//debug:
 			    TEMP[total_sym].type=GLONG;
 			    TEMP[total_sym].val=0;
 			}
@@ -2033,7 +2044,7 @@ lv0x:
 		    total_sym++;
 		}
 		is_star = 0;
-		/*//原本代码如下
+		/*//ԭ
 		parse_unary_primary_expr();
 		TEMP[total_sym].type=TK_PTR;
 		total_sym++;*/
@@ -2055,7 +2066,7 @@ lv0x:
 			    goto LABEL_PTR_TYPE;
 			}
 			get_token();
-			if (tok.name[0]=='*') {//debug:用is_read_ptr屏蔽原本的(int*)等用法读取指针
+			if (tok.name[0]=='*') {//debug:is_read_ptrԭ(int*)÷ȡָ
 			LABEL_PTR_TYPE:
 			    if (find_var_type == -1)
     			{
@@ -2066,7 +2077,7 @@ lv0x:
 				if (is_read_ptr == 0)
 				{
 				    if (paren_count >= XCHAR && paren_count <= XLONG)
-				    {// (xxx*)强制类型转换, 变为指针类型
+				    {// (xxx*)ǿת, Ϊָ
 				        paren_count = paren_count - XCHAR + P_CHAR;
 				    }
 				    else if (paren_count == XFLOAT)
@@ -2091,7 +2102,7 @@ lv0x:
 				case P_INT:
 				case XINT:
 				    if (is_lava1)
-				    {//debug:新增
+				    {//debug:
 				        TEMP[total_sym].type=GINT;
 					    TEMP[total_sym].val=0;
 					}
@@ -2104,7 +2115,7 @@ lv0x:
 			    case P_LONG:
 				case XLONG:
 				    if (is_lava1)
-				    {//debug:新增
+				    {//debug:
 				        TEMP[total_sym].type=GLONG;
 					    TEMP[total_sym].val=0;
 				    }
@@ -2131,12 +2142,12 @@ lv0x:
     			    find_var_type = paren_count;
     			}
     		}
-        LABEL_CONVERT_TYPE://只能从is_read_ptr==0的位置跳转过来
+        LABEL_CONVERT_TYPE://ֻܴis_read_ptr==0λת
 			if (tok.name[0]!=')') serror(6,tok.line);
 			parse_unary_primary_expr();
 			//debug:
 			if (is_read_ptr)
-			{// #lang C模式下不会被执行到
+			{// #lang Cģʽ²ᱻִе
 			    is_read_ptr = 0;
 			    if (paren_count != P_CHAR)
 		        {
@@ -2163,7 +2174,7 @@ lv0x:
 				TEMP[total_sym].type=T_INT;
 				total_sym++;
 				break;
-			//debug:加入P_INT和P_LONG代码
+			//debug:P_INTP_LONG
 			case P_CHAR:
 			    TEMP[total_sym].type=T_LONG;
 				total_sym++;
@@ -2190,7 +2201,7 @@ lv0x:
 			put_token();
 			expr();
 			get_token();
-			//逗号表达式
+			//űʽ
 			while (tok.name[0]==',')
 			{
 			    first_ptr = 0;
@@ -2226,7 +2237,7 @@ lv0x:
     				serror(68,tok.line);
 			        break;
 			    case P_LONG:
-    			    {//debug:新增
+    			    {//debug:
     			        /*TEMP[total_sym].type=CONLONG;
     					TEMP[total_sym].val=2;
     					total_sym++;
@@ -2366,7 +2377,7 @@ lv0x:
         	    if (tok.type!=ID) serror(54,tok.line);
         	    member = find_member((char *)tok.name,cs);
         	    if (member == -1)
-        	    {// 不存在的结构体成员
+        	    {// ڵĽṹԱ
         	        serror(54, tok.line);
         	        return;
         	    }
@@ -2389,7 +2400,7 @@ lv0x:
                 	}
         	    }
         	    /*if (i > 0 && i == dim_count)
-        	    {// 结构体暂时不支持指针数组
+        	    {// ṹʱָ֧
         	        if (dstruct[cs].member[member].type0 == P_CHAR) sz=1; else
         	        if (dstruct[cs].member[member].type0 == P_INT) sz=2; else
         	        if (dstruct[cs].member[member].type0 == P_LONG) sz=4; else
@@ -2717,36 +2728,36 @@ lv7x:
 		for (i = r_inc_pos; i < r_inc_count; i++)
     	{
     	    if (r_inc[i].type == TK_INC || r_inc[i].type == TK_DEC)
-    	    {// TK_INC或TK_DEC: 类型字长为1的A++或A--
-    	        if (tok.name[1])// 只有+=等需要后移hack, 但是原版的++ --有bug, 改为统一后移
-    	        {// A++ ?= (B)  变成 A ?= (B)
-    	            // 保留A, 删除后面的++
+    	    {// TK_INCTK_DEC: ֳΪ1A++A--
+    	        if (tok.name[1])// ֻ+=Ҫhack, ԭ++ --bug, Ϊͳһ
+    	        {// A++ ?= (B)   A ?= (B)
+    	            // A, ɾ++
             	    memmove(&TEMP[r_inc[i].sym], &TEMP[r_inc[i].sym + 1], sizeof(TEMP[0]) * (total_sym - r_inc[i].sym - 1));
             	    total_sym -= 1;
             	}
             	else
-            	{// A++ = (B)   不变
+            	{// A++ = (B)   
             	    r_inc[i].len = 0;
             	}
     	    }
     	    else
-    	    {// TK_ADD或TK_SUB: 类型字长为2/4的(A+=2)-2)或(A-=2)+2)
-            	// 保留A, 删除后面的A 2 + = 2 -
+    	    {// TK_ADDTK_SUB: ֳΪ2/4(A+=2)-2)(A-=2)+2)
+            	// A, ɾA 2 + = 2 -
             	memmove(&TEMP[r_inc[i].sym], &TEMP[r_inc[i].sym + r_inc[i].len + 5], sizeof(TEMP[0]) * (total_sym - r_inc[i].sym - r_inc[i].len - 5));
             	total_sym -= r_inc[i].len + 5;
             }
         }
         r_inc_pos = r_inc_count;
         //
-	    //printf("警告:(LINE=%d):ltype=%02x\n", tok.line, TEMP[total_sym - 1].type);
-	    // 如果只是普通赋值, 则指针状态无效
+	    //printf(":(LINE=%d):ltype=%02x\n", tok.line, TEMP[total_sym - 1].type);
+	    // ֵֻͨ, ָ״̬Ч
 	    last_type = TEMP[total_sym - 1].type;
 	    if (last_type == GINT || last_type == GLONG || last_type == TK_IPTR || last_type == TK_LPTR || last_type == TK_FPTR)
 	    {
 	        first_ptr = 0;
 	    }
 	    if (tok.name[1])
-	    {// A ?(= B)变成 A A (B) ? (=)
+	    {// A ?(= B) A A (B) ? (=)
 	        flag[num] = tok.name[1];
 	        memmove(&TEMP[total_sym], &TEMP[pos[j]], sizeof(TEMP[0]) * (total_sym - pos[j]));
 	        total_sym += total_sym - pos[j];
@@ -2767,11 +2778,11 @@ lv7x:
 		if (num > 0)
 		{
     		for (i=num-1;i>=0;i--)
-    		{ //妙 把a=b=c翻译成了后缀表达式a b c = =
+    		{ // a=b=c˺׺ʽa b c = =
     		    int ttype = ptr[i];
-    		    //printf("警告:(line=%d):flag=%02x,type=%d,ptr=%d,ltype=%02x\n", tok.line, flag[i], ttype, first_ptr, TEMP[total_sym - 1].type);
+    		    //printf(":(line=%d):flag=%02x,type=%d,ptr=%d,ltype=%02x\n", tok.line, flag[i], ttype, first_ptr, TEMP[total_sym - 1].type);
     		    if (flag[i])
-    		    {// +=, -=等
+    		    {// +=, -=
     		        if (ttype >= P_INT && ttype <= P_FLOAT)
     		        {
     		            if (flag[i] == TK_ADD || flag[i] == TK_SUB)
@@ -2796,9 +2807,9 @@ lv7x:
     			    total_sym++;
     		    }
     		    else if (ttype >= P_INT && ttype <= P_FLOAT) 
-    		    {// 等号左边是int* long* float*
+    		    {// Ⱥint* long* float*
     		        if (TEMP[total_sym- 1].type == CONLONG && TEMP[total_sym - 1].val == 0)
-    		        {// 0或者NULL不报错
+    		        {// 0NULL
     		        }
     		        else if (ttype != first_ptr)
     		        {
@@ -2823,7 +2834,7 @@ lv7x:
     		    {
     		        if (r_inc[i].len > 0)
     		        {
-        		        // 复制A, 到当前位置
+        		        // A, ǰλ
             		    memmove(&TEMP[total_sym], &TEMP[r_inc[i].sym - r_inc[i].len], sizeof(TEMP[0]) * r_inc[i].len);
                 		total_sym += r_inc[i].len;
                 		//
@@ -2836,10 +2847,10 @@ lv7x:
     		    }
     		    else
     		    {
-        		    // 复制A, 到当前位置
+        		    // A, ǰλ
         		    memmove(&TEMP[total_sym], &TEMP[r_inc[i].sym - r_inc[i].len], sizeof(TEMP[0]) * r_inc[i].len);
             		total_sym += r_inc[i].len;
-            		// 复制A, 到当前位置
+            		// A, ǰλ
         		    memmove(&TEMP[total_sym], &TEMP[r_inc[i].sym - r_inc[i].len], sizeof(TEMP[0]) * r_inc[i].len);
             		total_sym += r_inc[i].len;
             		//
@@ -2857,9 +2868,9 @@ lv7x:
     		}
     		r_inc_pos = 0;
     		r_inc_count = 0;
-    		r_inc_index = 0;//debug:从下面移上来, 修复*p++ = *q++
+    		r_inc_index = 0;//debug:, ޸*p++ = *q++
     	}
-    	//r_inc_index = 0; //debug:移动到上面
+    	//r_inc_index = 0; //debug:ƶ
     	//
 		pos[j] = total_sym;
 		return;
@@ -2902,7 +2913,7 @@ void expr()
     expr_lev++;
 	parse_assignment_expr();
 	expr_lev--;
-	//check_question();   //检测是为为?:三元表达式
+	//check_question();   //ΪΪ?:Ԫʽ
 }
 
 void delete_sym(int x)
@@ -2934,8 +2945,8 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:优化添加
-				//debug:添加优化LVLONG
+				//debug:Ż
+				//debug:ŻLVLONG
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVLONG || TEMP[i-2].type==VLONG) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -2946,7 +2957,7 @@ void simplify_expr()
         				t=1;
         			}
 				}
-				//debug:添加优化结构体指针
+				//debug:Żṹָ
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -2957,7 +2968,7 @@ void simplify_expr()
     					t=1;
     				}
 				}
-				//debug:添加优化结构体数组
+				//debug:Żṹ
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -2999,7 +3010,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:添加优化结构体指针
+				//debug:Żṹָ
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -3010,7 +3021,7 @@ void simplify_expr()
     					t=1;
     				}
 				}
-				//debug:添加优化结构体数组
+				//debug:Żṹ
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -3032,7 +3043,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:添加优化结构体指针
+				//debug:Żṹָ
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -3043,7 +3054,7 @@ void simplify_expr()
     					t=1;
     				}
 				}
-				//debug:添加优化结构体数组
+				//debug:Żṹ
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -3087,7 +3098,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:添加优化结构体指针
+				//debug:Żṹָ
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -3098,7 +3109,7 @@ void simplify_expr()
     					t=1;
     				}
 				}
-				//debug:添加优化结构体数组
+				//debug:Żṹ
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -3120,7 +3131,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:添加优化结构体指针
+				//debug:Żṹָ
 				else if (USE_YH && TEMP[i-1].type==TK_ADD && (TEMP[i-2].type==LVINT || TEMP[i-2].type==VINT) && TEMP[i-3].type<=CONLONG) {
 				    int tmp = TEMP[i].val + TEMP[i-3].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -3131,7 +3142,7 @@ void simplify_expr()
     					t=1;
     				}
 				}
-				//debug:添加优化结构体数组
+				//debug:Żṹ
 				else if (USE_YH && TEMP[i-1].type==TK_QADD) {
 				    int tmp = TEMP[i].val + TEMP[i-1].val;
 				    if ((tmp >= -32768 && tmp <=32767) || RamBits > 16)
@@ -3179,7 +3190,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:优化添加LLONG
+				//debug:ŻLLONG
 				else if (USE_YH && TEMP[i-1].type<=CONLONG && TEMP[i-2].type==LLONG) {
 					TEMP[i-2].val+=TEMP[i-1].val;
 					delete_sym(i-1);
@@ -3194,7 +3205,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:优化添加LLONG
+				//debug:ŻLLONG
 				else if (USE_YH && TEMP[i-1].type<=CONLONG && TEMP[i-2].type==LLONG) {
 					TEMP[i-2].val-=TEMP[i-1].val;
 					delete_sym(i-1);
@@ -3202,7 +3213,7 @@ void simplify_expr()
 					t=1;
 				}
 				break;
-		    //debug:优化添加QADD
+		    //debug:ŻQADD
 			case TK_QADD:
 			    if (USE_YH && TEMP[i-1].type==TK_QADD) {
 			        int tmp = TEMP[i].val + TEMP[i-1].val;
@@ -3228,7 +3239,7 @@ void simplify_expr()
 					t=1;
 				}
 			    break;
-			//debug:优化添加QSUB
+			//debug:ŻQSUB
 			case TK_QSUB:
 			    if (USE_YH && TEMP[i-1].type==TK_QADD) {
 			        int tmp = TEMP[i-1].val - TEMP[i].val;
@@ -3254,7 +3265,7 @@ void simplify_expr()
 					t=1;
 				}
 			    break;
-			//debug:优化添加QMUL
+			//debug:ŻQMUL
 			case TK_QMUL:
 			    if (USE_YH && TEMP[i-1].type==TK_QMUL) {
 			        int tmp = TEMP[i-1].val * TEMP[i].val;
@@ -3271,7 +3282,7 @@ void simplify_expr()
 					 t=1;
 				}
 			    break;
-			//debug:优化添加QDIV
+			//debug:ŻQDIV
 			case TK_QDIV:
 			    if (USE_YH && TEMP[i].val == 0)
 			    {
@@ -3324,7 +3335,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:优化添加*0
+				//debug:Ż*0
 				else if (USE_YH && (TEMP[i-1].type<=VLONG || (TEMP[i-1].type>=LVCHAR && TEMP[i-1].type<=LVLONG))
 				    && TEMP[i-2].type<=CONLONG && TEMP[i-2].val==0)
 				{
@@ -3350,7 +3361,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:优化添加0/
+				//debug:Ż0/
 				else if (USE_YH && (TEMP[i-1].type<=VLONG || (TEMP[i-1].type>=LVCHAR && TEMP[i-1].type<=LVLONG))
 				    && TEMP[i-2].type<=CONLONG && TEMP[i-2].val==0)
 				{
@@ -3367,7 +3378,7 @@ void simplify_expr()
 					delete_sym(i-1);
 					t=1;
 				}
-				//debug:优化添加0%
+				//debug:Ż0%
 				else if (USE_YH && (TEMP[i-1].type<=VLONG || (TEMP[i-1].type>=LVCHAR && TEMP[i-1].type<=LVLONG))
 				    && TEMP[i-2].type<=CONLONG && TEMP[i-2].val==0)
 				{
@@ -3555,9 +3566,9 @@ void generate_let()
 		case LVCHAR:
 		case LVINT:
 		case LVLONG:
-		case TK_SVAR:		// 局部结构体变量
-		case TK_LGSVAR:		// 全局结构体变量
-		case TK_SCALL:		// 返回结构体的函数调用
+		case TK_SVAR:		// ֲṹ
+		case TK_LGSVAR:		// ȫֽṹ
+		case TK_SCALL:		// ؽṹĺ
 			id[stack_top++]=i;
 			if (stack_top>=64) serror(10,tok.line);
 			break;
@@ -3736,13 +3747,13 @@ void generate_let()
 				if (RamBits>16) {
 					if (tmp_val<2300) {
 						tmp_val-=2000;
-						TEMP[i].val=1; //强制为字符地址
+						TEMP[i].val=1; //ǿΪַַ
 					} else if (tmp_val<2600) {
 						tmp_val-=2300;
-						TEMP[i].val=2; //强制为int地址
+						TEMP[i].val=2; //ǿΪintַ
 					} else {
 						tmp_val-=2600;
-						TEMP[i].val=0; //强制为long地址
+						TEMP[i].val=0; //ǿΪlongַ
 					}
 					switch (TEMP[i].type) {
 					case TK_inc:
@@ -3763,13 +3774,13 @@ void generate_let()
 				} else {
 					if (tmp_val<2300) {
 						tmp_val-=2000;
-						TEMP[tmp_val].type=TK_CPTR; //强制为字符地址
+						TEMP[tmp_val].type=TK_CPTR; //ǿΪַַ
 					} else if (tmp_val<2600) {
 						tmp_val-=2300;
-						TEMP[tmp_val].type=TK_CIPTR; //强制为int地址
+						TEMP[tmp_val].type=TK_CIPTR; //ǿΪintַ
 					} else {
 						tmp_val-=2600;
-						TEMP[tmp_val].type=TK_CLPTR; //强制为long地址
+						TEMP[tmp_val].type=TK_CLPTR; //ǿΪlongַ
 					}
 				}
 			} else
@@ -3790,62 +3801,62 @@ void generate_let()
 				printf("[DEBUG] TEMP[tmp_val].type=%d (TK_SVAR=%d, TK_LGSVAR=%d, TK_SCALL=%d)\n",
 					TEMP[tmp_val].type, TK_SVAR, TK_LGSVAR, TK_SCALL);
 			}
-			// 检查是否是结构体变量赋值
+			// Ƿǽṹֵ
 			if (tmp_val<1000 && (TEMP[tmp_val].type == TK_SVAR || TEMP[tmp_val].type == TK_LGSVAR)) {
-				// 结构体整体赋值：改写为 memcpy(dst, src, size)
-				// MEMCPY 参数顺序：pop size -> pop src -> pop dst
-				// 栈（从底到顶）：dst, src, size
+				// ṹ帳ֵдΪ memcpy(dst, src, size)
+				// MEMCPY ˳pop size -> pop src -> pop dst
+				// ջӵ׵dst, src, size
 				int struct_size, struct_addr, src_addr;
 				int lhs_is_local = 0;
 				int rhs_is_local = 0;
 				int lhs_var_idx, rhs_var_idx;
 				
-				// 获取 lhs（目标）信息
+				// ȡ lhsĿ꣩Ϣ
 				if ((unsigned char)TEMP[tmp_val].name[0] == 1) {
-					// name[0]==1 表示直接存储了地址和大小
+					// name[0]==1 ʾֱӴ洢˵ַʹС
 					memcpy(&struct_size, TEMP[tmp_val].name + 1, sizeof(int));
 					struct_addr = TEMP[tmp_val].val;
 					lhs_var_idx = -1;
-					// 检查地址范围判断是否是局部变量
-					// 局部变量地址通常在 0-0x4000 范围内（相对于 local_bp）
-					// 全局变量地址在 VAR_START_ADDR 以上
+					// ַΧжǷǾֲ
+					// ֲַͨ 0-0x4000 Χڣ local_bp
+					// ȫֱַ VAR_START_ADDR 
 					if (struct_addr < VAR_START_ADDR) {
 						lhs_is_local = 1;
 					}
 				} else {
-					// 否则 val 存储的是变量索引 var_id
+					//  val 洢Ǳ var_id
 					lhs_var_idx = TEMP[tmp_val].val;
 					struct_size = var[lhs_var_idx].bytes;
 					struct_addr = var[lhs_var_idx].addr;
-					// 检查是否是局部变量（func_id != 0 表示局部变量）
+					// ǷǾֲfunc_id != 0 ʾֲ
 					if (lhs_var_idx < 0x4000 && var[lhs_var_idx].func_id != 0) lhs_is_local = 1;
 				}
 				
-				// 获取 rhs（源）信息
+				// ȡ rhsԴϢ
 				if (rhs < 0 || rhs >= 1000 || (TEMP[rhs].type != TK_SVAR && TEMP[rhs].type != TK_LGSVAR && TEMP[rhs].type != TK_SCALL))
 					serror(8,tok.line);
 				if (TEMP[rhs].type == TK_SCALL) {
-					// 函数返回结构体
+					// ؽṹ
 					src_addr = TEMP[rhs].val;
 					rhs_is_local = 1;
 					rhs_var_idx = -1;
 				} else if ((unsigned char)TEMP[rhs].name[0] == 1) {
-					// name[0]==1 表示直接存储了地址和大小
+					// name[0]==1 ʾֱӴ洢˵ַʹС
 					src_addr = TEMP[rhs].val;
 					rhs_var_idx = -1;
-					// 检查地址范围判断是否是局部变量
+					// ַΧжǷǾֲ
 					if (src_addr < VAR_START_ADDR) {
 						rhs_is_local = 1;
 					}
 				} else {
-					// 否则 val 存储的是变量索引 var_id
+					//  val 洢Ǳ var_id
 					rhs_var_idx = TEMP[rhs].val;
 					src_addr = var[rhs_var_idx].addr;
-					// 检查是否是局部变量
+					// ǷǾֲ
 					if (rhs_var_idx < 0x4000 && var[rhs_var_idx].func_id != 0) rhs_is_local = 1;
 				}
 				
-				// 生成 dst 地址（局部用 LLONG，全局用 CONLONG）
+				//  dst ֲַ LLONGȫ CONLONG
 				if (lhs_is_local) {
 					TEMP[tmp_val].type = LLONG;
 				} else {
@@ -3853,7 +3864,7 @@ void generate_let()
 				}
 				TEMP[tmp_val].val = struct_addr;
 				
-				// 生成 src 地址
+				//  src ַ
 				if (rhs_is_local) {
 					TEMP[rhs].type = LLONG;
 				} else {
@@ -3861,11 +3872,11 @@ void generate_let()
 				}
 				TEMP[rhs].val = src_addr;
 				
-				// 生成 size
+				//  size
 				emit_symbol(i, CONLONG);
 				TEMP[i].val = struct_size;
 				
-				// 生成 MEMCPY
+				//  MEMCPY
 				TEMP[i+1].type = TK_MEMCPY;
 			}
 			else if (tmp_val<1000) {
@@ -3965,26 +3976,26 @@ void generate_let()
 				if (RamBits>16) {
 					if (tmp_val<2300) {
 						tmp_val-=2000;
-						TEMP[i].val=1; //强制为字符地址
+						TEMP[i].val=1; //ǿΪַַ
 					} else if (tmp_val<2600) {
 						tmp_val-=2300;
-						TEMP[i].val=2; //强制为int地址
+						TEMP[i].val=2; //ǿΪintַ
 					} else {
 						tmp_val-=2600;
-						TEMP[i].val=0; //强制为long地址
+						TEMP[i].val=0; //ǿΪlongַ
 					}
 					TEMP[i].type=TK_LETX;
 					TEMP[tmp_val].type=TK_NOP;
 				} else {
 					if (tmp_val<2300) {
 						tmp_val-=2000;
-						TEMP[tmp_val].type=TK_CPTR; //强制为字符地址
+						TEMP[tmp_val].type=TK_CPTR; //ǿΪַַ
 					} else if (tmp_val<2600) {
 						tmp_val-=2300;
-						TEMP[tmp_val].type=TK_CIPTR; //强制为int地址
+						TEMP[tmp_val].type=TK_CIPTR; //ǿΪintַ
 					} else {
 						tmp_val-=2600;
-						TEMP[tmp_val].type=TK_CLPTR; //强制为long地址
+						TEMP[tmp_val].type=TK_CLPTR; //ǿΪlongַ
 					}
 				}
 			} else
@@ -4302,7 +4313,7 @@ sss:
 			break;
 		case TK_ADD:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量+
+			if (c[stack_top-1] && c[stack_top]) { //+
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4319,7 +4330,7 @@ sss:
 			break;
 		case TK_SUB:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量-
+			if (c[stack_top-1] && c[stack_top]) { //-
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4336,7 +4347,7 @@ sss:
 			break;
 		case TK_MUL:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量*
+			if (c[stack_top-1] && c[stack_top]) { //*
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4353,7 +4364,7 @@ sss:
 			break;
 		case TK_DIV:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量/
+			if (c[stack_top-1] && c[stack_top]) { ///
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4371,7 +4382,7 @@ sss:
 		case TK_MOD:
 			stack_top--;
 			if (f[stack_top-1] || f[stack_top]) serror(62,tok.line);
-			if (c[stack_top-1] && c[stack_top]) { //常量%
+			if (c[stack_top-1] && c[stack_top]) { //%
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4381,7 +4392,7 @@ sss:
 			break;
 		case TK_LS:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量<
+			if (c[stack_top-1] && c[stack_top]) { //<
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4403,7 +4414,7 @@ sss:
 			break;
 		case TK_GT:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量<
+			if (c[stack_top-1] && c[stack_top]) { //<
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4425,7 +4436,7 @@ sss:
 			break;
 		case TK_EQL:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量<
+			if (c[stack_top-1] && c[stack_top]) { //<
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4447,7 +4458,7 @@ sss:
 			break;
 		case TK_NEQ:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量<
+			if (c[stack_top-1] && c[stack_top]) { //<
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4469,7 +4480,7 @@ sss:
 			break;
 		case TK_LEQ:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量<
+			if (c[stack_top-1] && c[stack_top]) { //<
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4491,7 +4502,7 @@ sss:
 			break;
 		case TK_GEQ:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量<
+			if (c[stack_top-1] && c[stack_top]) { //<
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4514,7 +4525,7 @@ sss:
 		case TK_AND:
 		case TK_OR:
 			stack_top--;
-			if (c[stack_top-1] && c[stack_top]) { //常量&&,||
+			if (c[stack_top-1] && c[stack_top]) { //&&,||
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4544,7 +4555,7 @@ sss:
 			id[stack_top-1]=i;
 			break;
 		case TK_NOT:
-			if (c[stack_top-1]) { //常量!
+			if (c[stack_top-1]) { //!
 				const_fold_2op(id[stack_top-1],i);
 				goto sss;
 			} else {
@@ -4563,7 +4574,7 @@ sss:
 		case TK_xor:
 			stack_top--;
 			if (f[stack_top-1] || f[stack_top]) serror(62,tok.line);
-			if (c[stack_top-1] && c[stack_top]) { //常量&
+			if (c[stack_top-1] && c[stack_top]) { //&
 				const_fold_3op(id[stack_top-1],id[stack_top],i);
 				goto sss;
 			} else {
@@ -4573,7 +4584,7 @@ sss:
 			break;
 		case TK_not:
 			if (f[stack_top-1]) serror(62,tok.line);
-			if (c[stack_top-1]) { //常量~
+			if (c[stack_top-1]) { //~
 				const_fold_2op(id[stack_top-1],i);
 				goto sss;
 			}
@@ -4601,7 +4612,7 @@ sss:
 			id[stack_top-1]=i;
 			break;
 		case TK_sub:
-			if (c[stack_top-1]) { //常量-
+			if (c[stack_top-1]) { //-
 				const_fold_2op(id[stack_top-1],i);
 				goto sss;
 			} else {
@@ -4643,7 +4654,7 @@ sss:
 			break;
 		case TK_LET:
 			stack_top--;
-			if (c[stack_top]) { //常量=
+			if (c[stack_top]) { //=
 				if (f[stack_top-1]) {
 					if (!f[stack_top]) {
 						TEMP[id[stack_top]].val=f2i((float)TEMP[id[stack_top]].val);
@@ -4896,7 +4907,7 @@ void arm_optimize()
 				cur_lev++;
 				break;
 			default:
-				printf("\n(%d行) 错误:无效的虚拟码",tok.line);
+				printf("\n(%d) :Ч",tok.line);
 			}
 		} else {
 			if (t==TK_SYSTEM) ;
@@ -4906,7 +4917,7 @@ void arm_optimize()
 		if (cur_lev>max) max=cur_lev;
 	}
 	if (max>5)
-		printf("\n(%d行) LEV:%d",tok.line,max);
+		printf("\n(%d) LEV:%d",tok.line,max);
 }
 
 void exp_make_code()
@@ -4976,7 +4987,7 @@ void exp_make_code()
 			*p++=TEMP[i].val;
 			*p++=TEMP[i].val>>8;
 			*p++=TEMP[i].val>>16;*/
-		} else if (TEMP[i].type==TK_JMPE) {// ?:;的?才产生, A ?(pop jmpe_C) B(jmp_END): C(END)
+		} else if (TEMP[i].type==TK_JMPE) {// ?:;?Ų, A ?(pop jmpe_C) B(jmp_END): C(END)
 		    *p++=TK_pop;
     	    *p++=TK_JMPE;
     	    que_jmpe[que_level] = p-opcode;
@@ -4986,7 +4997,7 @@ void exp_make_code()
     	    {
     	        serror(85,tok.line);
     	    }
-		} else if (TEMP[i].type==TK_JMP) {// ?:;的:才产生
+		} else if (TEMP[i].type==TK_JMP) {// ?:;:Ų
 		    if (--que_level < 0)
 		    {
 		        serror(86,tok.line);
@@ -5004,7 +5015,7 @@ void exp_make_code()
 		        *(opcode+jmpe_addr+2)=(p-opcode)>>16;
 		    }
 		    que_level++;
-		} else if (TEMP[i].type==TK_JMPN) {// ?:;的;才产生
+		} else if (TEMP[i].type==TK_JMPN) {// ?:;;Ų
 		    if (--que_level < 0)
 		    {
 		        serror(86,tok.line);
@@ -5038,8 +5049,8 @@ void eval()
 	if (is_eval_alone)
 	{
 	    if (curr_op - 3 == qsub_qadd_op && (*(opcode+curr_op-3) == TK_QADD || *(opcode+curr_op-3) == TK_QSUB))
-	    {// 指针q = p++为了方便实现成了 q = (p+=1) - 1, 而p++独立存在时末尾的 - 1是多余的可以删减掉
-	        //printf("警告:(%d) 删减qadd, qsub指令! %d=%d\n", tok.line, curr_op - 3, qsub_qadd_op);
+	    {// ָq = p++Ϊ˷ʵֳ q = (p+=1) - 1, p++ʱĩβ - 1ǶĿɾ
+	        //printf(":(%d) ɾqadd, qsubָ! %d=%d\n", tok.line, curr_op - 3, qsub_qadd_op);
 	        curr_op = qsub_qadd_op;
 	    }
 	}
@@ -5064,7 +5075,7 @@ int get_const_eval(int* val, int makecode)
     switch (*op)
     {
         case CONCHAR: t = (unsigned char*)opcode + curr_op - op - 2; *val = op[1]; break;
-        case CONINT:  t = (unsigned char*)opcode + curr_op - op - 3; *val = op[1] | op[2]<<8; *val = (long)(short)*val; break;//int必须做整型提升
+        case CONINT:  t = (unsigned char*)opcode + curr_op - op - 3; *val = op[1] | op[2]<<8; *val = (long)(short)*val; break;//int
         case CONLONG: t = (unsigned char*)opcode + curr_op - op - 5; *val = op[1] | op[2]<<8 | op[3]<<16 | op[4]<<24; break;
         default: t = -1;
     }
@@ -5098,13 +5109,13 @@ void sys_void_call(int fnum)
 		    if (fnum==TK_MEMCPY && RamBits<=16)
 		    {
 		        if (i==0)
-		        {// 检测第1个参数为常量地址(全局变量)
+		        {// 1Ϊַ(ȫֱ)
 		            is_const = get_const_eval(&address, 1)==0 ? 1 : 0;
 		            total_sym=0;
 		            need_expr = 0;
 		        }
 		        else if (is_const && i == 1)
-		        {// 检测第2个参数为常量字符串
+		        {// 2Ϊַ
 		            preset_length = -1;
 		            eval0();
 		            total_sym=0;
@@ -5116,7 +5127,7 @@ void sys_void_call(int fnum)
 		            }
 		        }
 		        else if (is_const && i == 2)
-		        {// 检测第3个参数为常量长度
+		        {// 3Ϊ
 		            is_const = get_const_eval(&length, 1)==0 ? 1 : 0;
 		            total_sym=0;
 		            need_expr = 0;
@@ -5125,7 +5136,7 @@ void sys_void_call(int fnum)
 		            {
 		                get_token();
 	                    if (tok.name[0]!=')') serror(22,tok.line);
-	                    curr_op = rec_op;//取消掉memcpy开始生成的指令, 改为全局变量初始化指令
+	                    curr_op = rec_op;//ȡmemcpyʼɵָ, Ϊȫֱʼָ
 	                    //
 	                    *(opcode+curr_op++)=TK_PRESET;
 					    *(opcode+curr_op++)=address;
@@ -5234,7 +5245,7 @@ int user_void_call(int fnum)
 			get_token();
 			if (tok.name[0]!=',') break;
 		}
-		//交换参数顺序
+		//˳
 		num=i+1;
 		rec[num] = total_sym;
 		memcpy(&temp[rec[0]], &TEMP[rec[0]], sizeof(TEMP[0]) * (rec[num]-rec[0]));
