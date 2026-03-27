@@ -3,10 +3,10 @@
   "version": "1.0.5",
   "description": "LavaX C compiler and virtual machine - An embedded C language compilation system for compiling and running .lav bytecode",
   "bin": {
-    "lc": "./bin/lavac.js",
-    "lvm1": "./bin/lavacli.js",
-    "lvm2": "./bin/lavavm2.js",
-    "lpp": "./bin/lavapp.js"
+    "lc": "bin/lavac.js",
+    "lvm1": "bin/lavacli.js",
+    "lvm2": "bin/lavavm2.js",
+    "lpp": "bin/lavapp.js"
   },
   "scripts": {
     "build": "node build.js",
