@@ -6,6 +6,7 @@ void main()
     int a, b;
     long p;
     addr q;
+    int *pp;
     
     SetScreen(0);
     
@@ -20,7 +21,8 @@ void main()
     
     /* 通过指针取值 */
     b = (int *)p;
-    printf("(int *)p = %d\n", b);
+    pp = &a;
+    printf("(int *)p = %d\n", *pp);
     
     /* addr 类型 */
     q = &a;

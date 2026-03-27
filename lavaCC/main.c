@@ -85,6 +85,34 @@ extern void exp_make_code();
 extern void edit_addr(int *addr, int bytes);
 extern int tvar_addr;
 
+static void skip_extern_decl()
+{
+	int paren_depth = 0;
+	int bracket_depth = 0;
+
+	/* Minimal extern support: accept declarations/prototypes and ignore them. */
+	do
+	{
+		get_token();
+		if (tok.type == FEND)
+			serror(12, tok.line);
+		if (tok.name[0] == '(')
+			paren_depth++;
+		else if (tok.name[0] == ')')
+		{
+			if (paren_depth > 0)
+				paren_depth--;
+		}
+		else if (tok.name[0] == '[')
+			bracket_depth++;
+		else if (tok.name[0] == ']')
+		{
+			if (bracket_depth > 0)
+				bracket_depth--;
+		}
+	} while (tok.name[0] != ';' || paren_depth > 0 || bracket_depth > 0);
+}
+
 #define MAX_CASE_ID 1024
 int case_id[10][MAX_CASE_ID];
 int case_addr[10][MAX_CASE_ID];
@@ -900,6 +928,7 @@ void code()
 				}
 				break;
 			case EXTERN:
+				skip_extern_decl();
 				break;
 			case TYPEDEF:
 				keytypedef();

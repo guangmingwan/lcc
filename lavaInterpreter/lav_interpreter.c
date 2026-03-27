@@ -32,6 +32,13 @@ static FILE *file_handles[MAX_FILES] = {NULL};
 static char console_gbk_buf[256];
 static int console_gbk_len = 0;
 
+/* 单元测试模式 - 必须在 USE_SDL 块之前定义 */
+int unit_test_mode = 0;          /* 单元测试模式标志 */
+char unit_test_func[256] = "";   /* 测试函数名 */
+char lav_prog_args[256] = "";    /* 传递给 LavaX 程序的参数 */
+unsigned long unit_test_start_time = 0;  /* 测试开始时间 (毫秒) */
+static int force_exit_lav = 0;
+
 /* SDL1 图形支持 (条件编译) */
 #ifdef USE_SDL
 
@@ -47,6 +54,8 @@ __attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
 #include "lcd.h"
 #include "font.h"
 
+extern const unsigned char lav_font[];
+
 /* 图形状态 - 使用新的 VDC 结构 */
 static SDL_Surface *gui_surface = NULL;
 static VDC *gui_vdc = NULL;                /* VDC 虚拟设备上下文 */
@@ -55,6 +64,568 @@ static int gui_height = 240;
 static int gui_initialized = 0;
 static int gui_auto_refresh = 1;           /* 自动刷新标志，Refresh()后关闭 */
 static int gui_scale = 2;                  /* 缩放倍数 */
+static int gui_graph_mode = GRAPH_MODE_1BIT;
+static int gui_fg_index = 15;
+static int gui_bg_index = 0;
+static uint32_t *gui_saved_mem = NULL;
+static uint32_t *gui_help_mem = NULL;
+static uint16_t gui_vk = 0x0fff;
+static uint8_t gui_cur_keyb[128];
+static uint8_t gui_old_keyb[128];
+static uint8_t gui_lav_key = 0;
+static int gui_show_keymap = 0;
+static int gui_force_redraw = 0;
+static int gui_dirty = 0;
+static int gui_default_width = LCD_WIDTH;
+static int gui_default_height = LCD_HEIGHT;
+static int gui_default_graph_mode = GRAPH_MODE_1BIT;
+
+void gui_refresh(void);
+
+#define GUI_NDS_UP      64
+#define GUI_NDS_DOWN    128
+#define GUI_NDS_LEFT    32
+#define GUI_NDS_RIGHT   16
+#define GUI_NDS_A       1
+#define GUI_NDS_B       2
+#define GUI_NDS_SELECT  4
+#define GUI_NDS_START   8
+#define GUI_NDS_R1      256
+#define GUI_NDS_L1      512
+#define GUI_NDS_X       1024
+#define GUI_NDS_Y       2048
+
+static const uint8_t gui_key_code[] = {
+    0, 0x14, 0x15, 0x17, 0x16, 0x0d, 0x1b, 0x1c, 0x1d, 0x13, 0x0e, 0x1f, 0x19,
+    0, 0, 0, 0, 0, 0, 28, 29, 30, 31,
+    'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p',
+    'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 13,
+    'z', 'x', 'c', 'v', 'b', 'n', 'm', 19, 20, 14,
+    25, 26, 18, 27, '0', '.', ' ', 23, 21, 22
+};
+
+static int gui_mode_mask(void)
+{
+    if (gui_graph_mode == GRAPH_MODE_8BIT) return 0xff;
+    if (gui_graph_mode == GRAPH_MODE_4BIT) return 0x0f;
+    return 0x01;
+}
+
+static int gui_palette_entries(void)
+{
+    if (gui_graph_mode == GRAPH_MODE_8BIT) return 256;
+    if (gui_graph_mode == GRAPH_MODE_4BIT) return 16;
+    return 2;
+}
+
+static int gui_fg_pixel_index(void)
+{
+    if (gui_graph_mode == GRAPH_MODE_1BIT) return 1;
+    return gui_fg_index & gui_mode_mask();
+}
+
+static int gui_bg_pixel_index(void)
+{
+    if (gui_graph_mode == GRAPH_MODE_1BIT) return 0;
+    return gui_bg_index & gui_mode_mask();
+}
+
+static uint32_t gui_palette_color(int index)
+{
+    if (gui_graph_mode == GRAPH_MODE_1BIT) {
+        index = index ? 1 : 0;
+    } else {
+        index &= gui_mode_mask();
+    }
+    return lcd_get_palette_color(index);
+}
+
+static void gui_sync_colors(void)
+{
+    if (!gui_vdc) return;
+    vw_SetBgColor(gui_vdc, gui_palette_color(gui_bg_pixel_index()));
+    vw_SetFgColor(gui_vdc, gui_palette_color(gui_fg_pixel_index()));
+}
+
+static int gui_color_to_index(uint32_t color)
+{
+    int i;
+    int count = gui_palette_entries();
+
+    for (i = 0; i < count; i++) {
+        if (gui_palette_color(i) == color) return i;
+    }
+
+    return gui_bg_pixel_index();
+}
+
+static int gui_get_pixel_index(int x, int y)
+{
+    if (!gui_vdc) return gui_bg_pixel_index();
+    if (x < 0 || x >= gui_width || y < 0 || y >= gui_height) {
+        return gui_bg_pixel_index();
+    }
+    return gui_color_to_index(gui_vdc->mem[y * gui_width + x]);
+}
+
+static void gui_set_pixel_index(int x, int y, int index)
+{
+    if (!gui_vdc) return;
+    if (x < 0 || x >= gui_width || y < 0 || y >= gui_height) return;
+    gui_vdc->mem[y * gui_width + x] = gui_palette_color(index);
+}
+
+static int gui_apply_type_to_index(int old_index, int type)
+{
+    if (type == 0) return gui_bg_pixel_index();
+    if (type == 1) return gui_fg_pixel_index();
+    if (type == 2) return old_index ^ gui_mode_mask();
+    return gui_fg_pixel_index();
+}
+
+static void gui_plot_type(int x, int y, int type)
+{
+    int old_index = gui_get_pixel_index(x, y);
+    gui_set_pixel_index(x, y, gui_apply_type_to_index(old_index, type));
+}
+
+static void gui_plot_raw_mode(int x, int y, int raw_mode, int src_index)
+{
+    int old_index;
+    int new_index;
+    int mask;
+
+    if (!gui_vdc) return;
+    if (x < 0 || x >= gui_width || y < 0 || y >= gui_height) return;
+
+    old_index = gui_get_pixel_index(x, y);
+    mask = gui_mode_mask();
+    src_index &= mask;
+
+    switch (raw_mode & 7) {
+        case 2: /* NOT */
+            new_index = src_index ^ mask;
+            break;
+        case 3: /* OR */
+            new_index = old_index | src_index;
+            break;
+        case 4: /* AND */
+            new_index = old_index & src_index;
+            break;
+        case 5: /* XOR */
+            new_index = old_index ^ src_index;
+            break;
+        case 6: /* transparent copy */
+            new_index = src_index ? src_index : old_index;
+            break;
+        case 0:
+        case 1: /* COPY */
+        default:
+            new_index = src_index;
+            break;
+    }
+
+    if (raw_mode & 8) {
+        new_index ^= mask;
+    }
+    gui_set_pixel_index(x, y, new_index);
+}
+
+static int gui_vdc_mode_from_raw(int raw_mode)
+{
+    int base;
+
+    switch (raw_mode & 7) {
+        case 2: base = DRAW_COPY | DRAW_NOT; break;
+        case 3: base = DRAW_OR; break;
+        case 4: base = DRAW_AND; break;
+        case 5: base = DRAW_XOR; break;
+        case 6: base = DRAW_SPRITE; break;
+        case 1:
+        default:
+            base = DRAW_COPY;
+            break;
+    }
+    if (raw_mode & 8) base |= DRAW_NOT;
+    return base;
+}
+
+static void gui_apply_graph_mode_defaults(int mode)
+{
+    gui_graph_mode = mode;
+    gui_bg_index = 0;
+    gui_fg_index = (mode == GRAPH_MODE_8BIT) ? 255 : 15;
+
+    if (mode == GRAPH_MODE_8BIT) {
+        lcd_palette_256();
+    } else if (mode == GRAPH_MODE_4BIT) {
+        lcd_palette_16();
+    } else {
+        lcd_palette_2();
+    }
+    gui_sync_colors();
+}
+
+static int gui_read_packed_pixel(const uint8_t *row, int px, int graph_mode)
+{
+    if (graph_mode == GRAPH_MODE_1BIT) {
+        return (row[px >> 3] >> (7 - (px & 7))) & 1;
+    }
+    if (graph_mode == GRAPH_MODE_4BIT) {
+        uint8_t packed = row[px >> 1];
+        return (px & 1) ? (packed & 0x0f) : (packed >> 4);
+    }
+    return row[px];
+}
+
+static void gui_draw_bitmap_1bpp(int x, int y, int width, int height,
+                                 const uint8_t *data, int stride,
+                                 int raw_mode, int mirror_x)
+{
+    int py;
+    int px;
+
+    if (!data || width <= 0 || height <= 0) return;
+
+    for (py = 0; py < height; py++) {
+        const uint8_t *row = data + py * stride;
+        for (px = 0; px < width; px++) {
+            int sx = mirror_x ? (width - 1 - px) : px;
+            int bit = (row[sx >> 3] >> (7 - (sx & 7))) & 1;
+            int src_index = bit ? gui_fg_pixel_index() : gui_bg_pixel_index();
+            gui_plot_raw_mode(x + px, y + py, raw_mode, src_index);
+        }
+    }
+}
+
+static void gui_draw_writeblock_pixels(int x, int y, int width, int height,
+                                       const uint8_t *data, int graph_mode,
+                                       int raw_mode, int mirror_x)
+{
+    int py;
+    int px;
+    int row_stride;
+
+    if (!data || width <= 0 || height <= 0) return;
+
+    if (graph_mode == GRAPH_MODE_1BIT) row_stride = (width + 7) >> 3;
+    else if (graph_mode == GRAPH_MODE_4BIT) row_stride = (width + 1) >> 1;
+    else row_stride = width;
+
+    for (py = 0; py < height; py++) {
+        const uint8_t *row = data + py * row_stride;
+        for (px = 0; px < width; px++) {
+            int sx = mirror_x ? (width - 1 - px) : px;
+            int src_index = gui_read_packed_pixel(row, sx, graph_mode);
+            gui_plot_raw_mode(x + px, y + py, raw_mode, src_index);
+        }
+    }
+}
+
+static const uint8_t *gui_get_legacy_ascii_6x12(uint8_t ch)
+{
+    return lav_font + ch * 12;
+}
+
+static const uint8_t *gui_get_legacy_ascii_8x16(uint8_t ch)
+{
+    return lav_font + 0x600 + ch * 16;
+}
+
+static const uint8_t *gui_get_legacy_gb12(uint8_t c1, uint8_t c2)
+{
+    if (c1 < 0xa1 || c1 > 0xfe || c2 < 0xa1 || c2 > 0xfe) return NULL;
+    if (c1 < 0xb0) {
+        return lav_font + 0x0e00 + (((c1 - 0xa1) * 94 + (c2 - 0xa1)) * 24);
+    }
+    return lav_font + 0x0e00 + (((c1 - 0xa7) * 94 + (c2 - 0xa1)) * 24);
+}
+
+static const uint8_t *gui_get_legacy_gb16(uint8_t c1, uint8_t c2)
+{
+    if (c1 < 0xa1 || c1 > 0xfe || c2 < 0xa1 || c2 > 0xfe) return NULL;
+    if (c1 < 0xb0) {
+        return lav_font + 0x2d7d0 + (((c1 - 0xa1) * 94 + (c2 - 0xa1)) * 32);
+    }
+    return lav_font + 0x2d7d0 + (((c1 - 0xa7) * 94 + (c2 - 0xa1)) * 32);
+}
+
+static int gui_keyid(uint8_t scan_code)
+{
+    int i;
+    for (i = 1; i < (int)sizeof(gui_key_code); i++) {
+        if (gui_key_code[i] == scan_code) return i;
+    }
+    return 0;
+}
+
+static uint8_t gui_keyval(uint8_t key_id)
+{
+    if (key_id < sizeof(gui_key_code)) return gui_key_code[key_id];
+    return 0;
+}
+
+static void gui_update_keyboard_state(void)
+{
+    int i;
+
+    memcpy(gui_old_keyb, gui_cur_keyb, sizeof(gui_cur_keyb));
+    memset(gui_cur_keyb, 0, sizeof(gui_cur_keyb));
+
+    if ((gui_vk & GUI_NDS_UP) == 0) gui_cur_keyb[1] = 1;
+    if ((gui_vk & GUI_NDS_DOWN) == 0) gui_cur_keyb[2] = 1;
+    if ((gui_vk & GUI_NDS_LEFT) == 0) gui_cur_keyb[3] = 1;
+    if ((gui_vk & GUI_NDS_RIGHT) == 0) gui_cur_keyb[4] = 1;
+    if ((gui_vk & GUI_NDS_A) == 0) gui_cur_keyb[5] = 1;
+    if ((gui_vk & GUI_NDS_B) == 0) gui_cur_keyb[6] = 1;
+    if ((gui_vk & GUI_NDS_SELECT) == 0) gui_cur_keyb[7] = 1;
+    if ((gui_vk & GUI_NDS_START) == 0) gui_cur_keyb[8] = 1;
+    if ((gui_vk & GUI_NDS_L1) == 0) gui_cur_keyb[9] = 1;
+    if ((gui_vk & GUI_NDS_R1) == 0) gui_cur_keyb[10] = 1;
+    if ((gui_vk & GUI_NDS_X) == 0) gui_cur_keyb[11] = 1;
+    if ((gui_vk & GUI_NDS_Y) == 0) gui_cur_keyb[12] = 1;
+
+    if (gui_lav_key < 128) {
+        for (i = 1; i < (int)sizeof(gui_key_code); i++) {
+            if (gui_cur_keyb[i] && !gui_old_keyb[i]) {
+                gui_lav_key = gui_key_code[i] | 0x80;
+                break;
+            }
+        }
+    }
+}
+
+static void gui_handle_keydown(SDLKey sym, SDLMod mod)
+{
+    switch (sym) {
+        case SDLK_UP: gui_vk &= ~GUI_NDS_UP; break;
+        case SDLK_DOWN: gui_vk &= ~GUI_NDS_DOWN; break;
+        case SDLK_LEFT: gui_vk &= ~GUI_NDS_LEFT; break;
+        case SDLK_RIGHT: gui_vk &= ~GUI_NDS_RIGHT; break;
+        case SDLK_l:
+        case SDLK_SPACE: gui_vk &= ~GUI_NDS_A; break;
+        case SDLK_k:
+        case SDLK_LCTRL: gui_vk &= ~GUI_NDS_B; break;
+        case SDLK_p:
+        case SDLK_LSHIFT: gui_vk &= ~GUI_NDS_X; break;
+        case SDLK_o:
+        case SDLK_LALT: gui_vk &= ~GUI_NDS_Y; break;
+        case SDLK_PAGEUP:
+        case SDLK_TAB: gui_vk &= ~GUI_NDS_L1; break;
+        case SDLK_PAGEDOWN:
+        case SDLK_BACKSPACE: gui_vk &= ~GUI_NDS_R1; break;
+        case SDLK_5:
+        case SDLK_RCTRL:
+            if ((gui_vk & (GUI_NDS_L1 | GUI_NDS_R1)) == GUI_NDS_R1) {
+                /* reserved: grid toggle */
+            } else if ((gui_vk & (GUI_NDS_L1 | GUI_NDS_R1)) == GUI_NDS_L1) {
+                /* reserved: fps toggle */
+            }
+            gui_vk &= ~GUI_NDS_SELECT;
+            break;
+        case SDLK_6:
+        case SDLK_RETURN:
+            if ((mod & KMOD_ALT) && sym == SDLK_RETURN) {
+                break;
+            }
+            if ((gui_vk & GUI_NDS_SELECT) == 0) {
+                force_exit_lav = 1;
+            }
+            gui_vk &= ~GUI_NDS_START;
+            break;
+        case SDLK_ESCAPE:
+            force_exit_lav = 1;
+            gui_vk &= ~(GUI_NDS_L1 | GUI_NDS_R1 | GUI_NDS_START);
+            break;
+        case SDLK_F1:
+            if (!gui_show_keymap) {
+                if (gui_help_mem && gui_vdc) {
+                    memcpy(gui_help_mem, gui_vdc->mem,
+                           (size_t)gui_width * gui_height * sizeof(uint32_t));
+                }
+                gui_show_keymap = 1;
+            } else {
+                gui_show_keymap = 0;
+                if (gui_help_mem && gui_vdc) {
+                    memcpy(gui_vdc->mem, gui_help_mem,
+                           (size_t)gui_width * gui_height * sizeof(uint32_t));
+                }
+            }
+            gui_force_redraw = 1;
+            break;
+        default:
+            break;
+    }
+
+    gui_update_keyboard_state();
+}
+
+static void gui_handle_keyup(SDLKey sym)
+{
+    switch (sym) {
+        case SDLK_UP: gui_vk |= GUI_NDS_UP; break;
+        case SDLK_DOWN: gui_vk |= GUI_NDS_DOWN; break;
+        case SDLK_LEFT: gui_vk |= GUI_NDS_LEFT; break;
+        case SDLK_RIGHT: gui_vk |= GUI_NDS_RIGHT; break;
+        case SDLK_l:
+        case SDLK_SPACE: gui_vk |= GUI_NDS_A; break;
+        case SDLK_k:
+        case SDLK_LCTRL: gui_vk |= GUI_NDS_B; break;
+        case SDLK_p:
+        case SDLK_LSHIFT: gui_vk |= GUI_NDS_X; break;
+        case SDLK_o:
+        case SDLK_LALT: gui_vk |= GUI_NDS_Y; break;
+        case SDLK_PAGEUP:
+        case SDLK_TAB: gui_vk |= GUI_NDS_L1; break;
+        case SDLK_PAGEDOWN:
+        case SDLK_BACKSPACE: gui_vk |= GUI_NDS_R1; break;
+        case SDLK_5:
+        case SDLK_RCTRL: gui_vk |= GUI_NDS_SELECT; break;
+        case SDLK_6:
+        case SDLK_RETURN: gui_vk |= GUI_NDS_START; break;
+        case SDLK_ESCAPE: gui_vk |= (GUI_NDS_L1 | GUI_NDS_R1 | GUI_NDS_START); break;
+        default:
+            break;
+    }
+
+    gui_update_keyboard_state();
+}
+
+static void gui_pump_events(void)
+{
+    SDL_Event event;
+
+    if (!gui_initialized) return;
+
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_QUIT) {
+            force_exit_lav = 1;
+        } else if (event.type == SDL_KEYDOWN) {
+            gui_handle_keydown(event.key.keysym.sym, event.key.keysym.mod);
+        } else if (event.type == SDL_KEYUP) {
+            gui_handle_keyup(event.key.keysym.sym);
+        }
+    }
+}
+
+static int gui_consume_key_event(void)
+{
+    gui_pump_events();
+    if (gui_lav_key < 128) return 0;
+    {
+        int key = gui_lav_key & 0x7f;
+        gui_lav_key &= 0x7f;
+        return key;
+    }
+}
+
+static int gui_check_key_state(int scan_code)
+{
+    int key_id;
+
+    gui_pump_events();
+    if (scan_code < 128) {
+        key_id = gui_keyid((uint8_t)scan_code);
+        if (key_id && gui_cur_keyb[key_id]) return 1;
+        return 0;
+    }
+
+    for (key_id = 1; key_id < (int)sizeof(gui_key_code); key_id++) {
+        if (gui_cur_keyb[key_id]) return gui_keyval((uint8_t)key_id);
+    }
+    return 0;
+}
+
+static void gui_release_key_state(int scan_code)
+{
+    int key_id;
+
+    if (scan_code < 128) {
+        key_id = gui_keyid((uint8_t)scan_code);
+        if (key_id) {
+            gui_cur_keyb[key_id] = 0;
+            if (((uint8_t)scan_code | 0x80) == gui_lav_key) {
+                gui_lav_key = (uint8_t)scan_code;
+            }
+        }
+    } else {
+        gui_lav_key = 0;
+        memset(gui_cur_keyb, 0, sizeof(gui_cur_keyb));
+        memset(gui_old_keyb, 0, sizeof(gui_old_keyb));
+        gui_vk = 0x0fff;
+    }
+}
+
+static void gui_draw_keymap_overlay(void)
+{
+    static const char *rows[][4] = {
+        {"Arrows", "D-Pad", "Tab/PgUp", "L1"},
+        {"L/Space", "A", "BS/PgDn", "R1"},
+        {"K/LCtrl", "B", "5/RCtrl", "SEL"},
+        {"P/LShift", "X", "6/Enter", "Start"},
+        {"O/LAlt", "Y", "F1", "Help"},
+        {"SEL+Start", "Exit", "Esc", "Quit"},
+        {NULL, NULL, NULL, NULL}
+    };
+    int i;
+    int y;
+    int box_w;
+    int box_h;
+    int box_x;
+    int box_y;
+
+    if (!gui_vdc) return;
+
+    box_w = (gui_width > 240) ? 235 : (gui_width - 12);
+    box_h = (gui_height > 150) ? 140 : (gui_height - 12);
+    box_x = (gui_width - box_w) / 2;
+    box_y = (gui_height - box_h) / 2;
+
+    vw_SetFgColor(gui_vdc, RGBA(20, 28, 44, 255));
+    vw_FillRect(gui_vdc, box_x, box_y, box_x + box_w - 1, box_y + box_h - 1);
+    vw_SetFgColor(gui_vdc, COLOR_WHITE);
+    vw_DrawRect(gui_vdc, box_x, box_y, box_x + box_w - 1, box_y + box_h - 1);
+
+    vw_SetFgColor(gui_vdc, COLOR_WHITE);
+    font_draw_text(gui_vdc, "Key Mapping", -1, box_x + 12, box_y + 8, DRAW_COPY);
+
+    vw_SetFgColor(gui_vdc, COLOR_GREEN);
+    vw_DrawLine(gui_vdc, box_x + 4, box_y + 20, box_x + box_w - 5, box_y + 20);
+    vw_DrawLine(gui_vdc, box_x + box_w / 2, box_y + 21, box_x + box_w / 2, box_y + box_h - 26);
+
+    y = box_y + 28;
+    for (i = 0; rows[i][0]; i++) {
+        vw_SetFgColor(gui_vdc, COLOR_YELLOW);
+        font_draw_text(gui_vdc, rows[i][0], -1, box_x + 6, y, DRAW_COPY);
+        vw_SetFgColor(gui_vdc, COLOR_WHITE);
+        font_draw_text(gui_vdc, rows[i][1], -1, box_x + 68, y, DRAW_COPY);
+        vw_SetFgColor(gui_vdc, COLOR_YELLOW);
+        font_draw_text(gui_vdc, rows[i][2], -1, box_x + box_w / 2 + 6, y, DRAW_COPY);
+        vw_SetFgColor(gui_vdc, COLOR_WHITE);
+        font_draw_text(gui_vdc, rows[i][3], -1, box_x + box_w / 2 + 68, y, DRAW_COPY);
+        y += 12;
+    }
+
+    vw_SetFgColor(gui_vdc, COLOR_GREEN);
+    vw_DrawLine(gui_vdc, box_x + 4, box_y + box_h - 24, box_x + box_w - 5, box_y + box_h - 24);
+
+    vw_SetFgColor(gui_vdc, RGB(180, 255, 255));
+    font_draw_text(gui_vdc, "F1 to hide", -1, box_x + 40, box_y + box_h - 20, DRAW_COPY);
+    vw_SetFgColor(gui_vdc, RGB(190, 190, 190));
+    font_draw_text(gui_vdc, "lvm1 compatibility", -1, box_x + 12, box_y + box_h - 10, DRAW_COPY);
+}
+
+static void gui_mark_dirty(void)
+{
+    gui_dirty = 1;
+}
+
+static void gui_flush_if_dirty(void)
+{
+    if (gui_dirty || gui_force_redraw) {
+        gui_refresh();
+    }
+}
 
 /* 8x8 位图字体 (ASCII 32-126) - 保留用于兼容 */
 static const uint8_t font8x8[95][8] __attribute__((unused)) = {
@@ -198,15 +769,40 @@ int gui_init(int width, int height) {
         return -1;
     }
     
-    /* 设置文曲星风格的默认颜色 */
-    vw_SetBgColor(gui_vdc, 0xFFC0D8C0);  /* 浅灰绿背景 */
-    vw_SetFgColor(gui_vdc, 0xFF202020);  /* 深灰/黑色前景 */
-    vw_SetKeyColor(gui_vdc, 0xFF000000); /* 黑色为透明色 */
-
     /* 初始化 LCD 缓冲区和调色板 */
     lcd_init();
     lcd_set_size(gui_width, gui_height);
-    lcd_palette_16();  /* 使用 16 级灰度调色板 */
+    gui_saved_mem = (uint32_t*)calloc((size_t)gui_width * gui_height, sizeof(uint32_t));
+    if (!gui_saved_mem) {
+        vw_DestroyVDC(gui_vdc);
+        gui_vdc = NULL;
+        lcd_cleanup();
+        font_cleanup();
+        SDL_Quit();
+        eprintf("图形缓冲区分配失败\n");
+        return -1;
+    }
+    gui_help_mem = (uint32_t*)calloc((size_t)gui_width * gui_height, sizeof(uint32_t));
+    if (!gui_help_mem) {
+        free(gui_saved_mem);
+        gui_saved_mem = NULL;
+        vw_DestroyVDC(gui_vdc);
+        gui_vdc = NULL;
+        lcd_cleanup();
+        font_cleanup();
+        SDL_Quit();
+        eprintf("帮助缓冲区分配失败\n");
+        return -1;
+    }
+    vw_SetKeyColor(gui_vdc, 0xFF000000);
+    gui_apply_graph_mode_defaults(gui_default_graph_mode);
+    gui_vk = 0x0fff;
+    memset(gui_cur_keyb, 0, sizeof(gui_cur_keyb));
+    memset(gui_old_keyb, 0, sizeof(gui_old_keyb));
+    gui_lav_key = 0;
+    gui_show_keymap = 0;
+    gui_force_redraw = 0;
+    gui_dirty = 0;
 
     gui_initialized = 1;
     gui_clear_screen();
@@ -218,6 +814,10 @@ int gui_init(int width, int height) {
 void gui_cleanup(void) {
     if (!gui_initialized) return;
 
+    free(gui_saved_mem);
+    gui_saved_mem = NULL;
+    free(gui_help_mem);
+    gui_help_mem = NULL;
     if (gui_vdc) vw_DestroyVDC(gui_vdc);
     lcd_cleanup();
     font_cleanup();
@@ -228,7 +828,13 @@ void gui_cleanup(void) {
 
 /* 更新显示 */
 void gui_refresh(void) {
+    int need_second_pass;
+
     if (!gui_initialized || !gui_vdc) return;
+
+    need_second_pass = gui_force_redraw;
+    gui_force_redraw = 0;
+    gui_pump_events();
 
     /* 将 VDC 像素数据缩放并复制到 SDL 屏幕 */
     SDL_LockSurface(gui_surface);
@@ -273,8 +879,18 @@ void gui_refresh(void) {
             }
         }
     }
+
+    if (gui_show_keymap) {
+        gui_draw_keymap_overlay();
+    }
     SDL_UnlockSurface(gui_surface);
     SDL_Flip(gui_surface);
+
+    if (gui_force_redraw && !need_second_pass) {
+        gui_refresh();
+        return;
+    }
+    gui_dirty = 0;
 }
 
 /* 设置像素点 (支持 type=0/1/2 模式) - 兼容旧代码 */
@@ -326,83 +942,158 @@ int gui_poll_event(void) {
 /* 清屏 */
 void gui_clear_screen(void) {
     if (!gui_initialized || !gui_vdc) return;
+    gui_sync_colors();
     vw_ClearArea(gui_vdc);
     gui_refresh();
 }
 
 /* 设置颜色 (RGB) - 文曲星风格灰度色调 */
 uint32_t gui_color(int color) {
-    /* 文曲星风格颜色映射: 0-15 灰度为主 */
-    static const uint32_t colors[16] = {
-        0xFF000000, 0xFF404040, 0xFF505050, 0xFF606060,
-        0xFF707070, 0xFF808080, 0xFF909090, 0xFFA0A0A0,
-        0xFFB0B0B0, 0xFFC0C0C0, 0xFFD0D0D0, 0xFFE0E0E0,
-        0xFF101010, 0xFF303030, 0xFFE8E8E8, 0xFFFFFFFF
-    };
-    if (color >= 0 && color < 16) return colors[color];
-    return gui_vdc ? gui_vdc->fgcolor : 0xFF202020;  /* 默认前景色 */
+    return gui_palette_color(color);
 }
 
 /* 画点 (type: 0=背景色, 1=前景色, 2=XOR取反) */
 void gui_draw_point(int x, int y, int type) {
-    gui_set_pixel(x, y, type);
+    gui_plot_type(x, y, type);
 }
 
 /* 画线 (Bresenham算法) */
 void gui_draw_line(int x1, int y1, int x2, int y2, int type) {
+    int dx, sx, dy, sy, err, e2;
+
     if (!gui_initialized || !gui_vdc) return;
-    
-    /* 根据类型设置绘图模式 */
-    int old_mode = gui_vdc->draw_mode;
-    if (type == 2) {
-        vw_SetDrawMode(gui_vdc, DRAW_XOR);
+
+    dx = abs(x2 - x1);
+    sx = x1 < x2 ? 1 : -1;
+    dy = -abs(y2 - y1);
+    sy = y1 < y2 ? 1 : -1;
+    err = dx + dy;
+
+    for (;;) {
+        gui_plot_type(x1, y1, type);
+        if (x1 == x2 && y1 == y2) break;
+        e2 = err << 1;
+        if (e2 >= dy) {
+            err += dy;
+            x1 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y1 += sy;
+        }
     }
-    
-    vw_DrawLine(gui_vdc, x1, y1, x2, y2);
-    
-    vw_SetDrawMode(gui_vdc, old_mode);
 }
 
 /* 画矩形 */
 void gui_draw_box(int x1, int y1, int x2, int y2, int mode, int type) {
+    int x, y, t;
+
     if (!gui_initialized || !gui_vdc) return;
-    
-    /* 根据类型设置绘图模式 */
-    int old_mode = gui_vdc->draw_mode;
-    if (type == 2) {
-        vw_SetDrawMode(gui_vdc, DRAW_XOR);
-    }
-    
-    if (mode == 0) {
-        /* 填充矩形 */
-        vw_FillRect(gui_vdc, x1, y1, x2, y2);
+    if (x1 > x2) { t = x1; x1 = x2; x2 = t; }
+    if (y1 > y2) { t = y1; y1 = y2; y2 = t; }
+
+    if (mode) {
+        for (y = y1; y <= y2; y++) {
+            for (x = x1; x <= x2; x++) {
+                gui_plot_type(x, y, type);
+            }
+        }
     } else {
-        /* 空心矩形 */
-        vw_DrawRect(gui_vdc, x1, y1, x2, y2);
+        for (x = x1; x <= x2; x++) {
+            gui_plot_type(x, y1, type);
+            gui_plot_type(x, y2, type);
+        }
+        for (y = y1; y <= y2; y++) {
+            gui_plot_type(x1, y, type);
+            gui_plot_type(x2, y, type);
+        }
     }
-    
-    vw_SetDrawMode(gui_vdc, old_mode);
 }
 
 /* 画圆 (中点圆算法) */
-void gui_draw_circle(int cx, int cy, int r, int type) {
+void gui_draw_circle(int cx, int cy, int r, int fill, int type) {
+    uint32_t old_fg;
+    int old_mode;
+
     if (!gui_initialized || !gui_vdc) return;
     if (r < 0) return;
-    
-    /* 根据类型设置绘图模式 */
-    int old_mode = gui_vdc->draw_mode;
-    if (type == 2) {
-        vw_SetDrawMode(gui_vdc, DRAW_XOR);
-    }
-    
-    vw_DrawCircle(gui_vdc, cx, cy, r);
-    
+
+    old_fg = gui_vdc->fgcolor;
+    old_mode = gui_vdc->draw_mode;
+    vw_SetFgColor(gui_vdc, (type == 0) ? gui_palette_color(gui_bg_pixel_index())
+                                       : gui_palette_color(gui_fg_pixel_index()));
+    vw_SetDrawMode(gui_vdc, (type == 2) ? DRAW_XOR : DRAW_COPY);
+    if (fill) vw_FillCircle(gui_vdc, cx, cy, r);
+    else vw_DrawCircle(gui_vdc, cx, cy, r);
     vw_SetDrawMode(gui_vdc, old_mode);
+    vw_SetFgColor(gui_vdc, old_fg);
 }
 
 /* 填充区域 */
 void gui_draw_fill(int x1, int y1, int x2, int y2, int type) {
-    gui_draw_box(x1, y1, x2, y2, 0, type);  /* mode=0 填充 */
+    gui_draw_box(x1, y1, x2, y2, 1, type);
+}
+
+void gui_draw_ellipse(int cx, int cy, int rx, int ry, int fill, int type) {
+    uint32_t old_fg;
+    int old_mode;
+
+    if (!gui_initialized || !gui_vdc) return;
+    if (rx < 0 || ry < 0) return;
+
+    old_fg = gui_vdc->fgcolor;
+    old_mode = gui_vdc->draw_mode;
+    vw_SetFgColor(gui_vdc, (type == 0) ? gui_palette_color(gui_bg_pixel_index())
+                                       : gui_palette_color(gui_fg_pixel_index()));
+    vw_SetDrawMode(gui_vdc, (type == 2) ? DRAW_XOR : DRAW_COPY);
+    if (fill) vw_FillEllipse(gui_vdc, cx, cy, rx, ry);
+    else vw_DrawEllipse(gui_vdc, cx, cy, rx, ry);
+    vw_SetDrawMode(gui_vdc, old_mode);
+    vw_SetFgColor(gui_vdc, old_fg);
+}
+
+void gui_draw_text_mode(int x, int y, const char *str, int mode) {
+    const unsigned char *p = (const unsigned char *)str;
+    int raw_mode = mode & 0x0f;
+    int mirror_x = (mode & 0x20) ? 1 : 0;
+
+    if (!gui_initialized || !gui_vdc || !str) return;
+
+    while (*p) {
+        if (mode & 0x80) {
+            if (*p < 0x80) {
+                gui_draw_bitmap_1bpp(x, y, 8, 16, gui_get_legacy_ascii_8x16(*p),
+                                     1, raw_mode, mirror_x);
+                x += 8;
+                p++;
+            } else if (p[1]) {
+                const uint8_t *glyph = gui_get_legacy_gb16(p[0], p[1]);
+                if (glyph) {
+                    gui_draw_bitmap_1bpp(x, y, 16, 16, glyph, 2, raw_mode, mirror_x);
+                }
+                x += 16;
+                p += 2;
+            } else {
+                break;
+            }
+        } else {
+            if (*p < 0x80) {
+                gui_draw_bitmap_1bpp(x, y, 6, 12, gui_get_legacy_ascii_6x12(*p),
+                                     1, raw_mode, mirror_x);
+                x += 6;
+                p++;
+            } else if (p[1]) {
+                const uint8_t *glyph = gui_get_legacy_gb12(p[0], p[1]);
+                if (glyph) {
+                    gui_draw_bitmap_1bpp(x, y, 12, 12, glyph, 2, raw_mode, mirror_x);
+                }
+                x += 12;
+                p += 2;
+            } else {
+                break;
+            }
+        }
+    }
 }
 
 /* 绘制字符 (8x8位图字体) - 使用新字体模块 */
@@ -420,7 +1111,7 @@ void gui_draw_text(int x, int y, const char *str, int color) {
     if (!gui_initialized || !gui_vdc) return;
     
     /* 使用前景色绘制，确保与背景色有对比 */
-    uint32_t c = (color >= 0 && color < 16) ? gui_color(color) : gui_vdc->fgcolor;
+    uint32_t c = gui_color(color);
     uint32_t old_fg = vw_SetFgColor(gui_vdc, c);
     
     /* 使用新的字体模块绘制文本，支持中文 */
@@ -432,34 +1123,70 @@ void gui_draw_text(int x, int y, const char *str, int color) {
 /* 获取按键状态 (返回文曲星键码) */
 int gui_check_key(int mode) {
     if (!gui_initialized) return 0;
+    if (force_exit_lav) return -1;
+    return gui_check_key_state(mode);
+}
+
+/* 绘制单元测试信息面板 */
+void draw_unit_test_info(void) {
+    if (!unit_test_mode || !gui_initialized || !gui_vdc) return;
     
-    SDL_Event event;
-    while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_QUIT) {
-            return -1;  /* 特殊值表示窗口关闭 */
-        }
-        if (event.type == SDL_KEYDOWN) {
-            /* 转换SDL按键到文曲星编码 */
-            switch (event.key.keysym.sym) {
-                case SDLK_LEFT: return 23;   /* LEFT_ARROW */
-                case SDLK_RIGHT: return 22;  /* RIGHT_ARROW */
-                case SDLK_UP: return 20;     /* UP_ARROW */
-                case SDLK_DOWN: return 21;   /* DOWN_ARROW */
-                case SDLK_RETURN: return '\n';
-                case SDLK_ESCAPE: return 27;
-                case SDLK_F1: return 1;      /* F1 */
-                case SDLK_F2: return 2;      /* F2 - 删除/退格 */
-                case SDLK_BACKSPACE: return 29; /* 退格 */
-                case SDLK_DELETE: return 23;    /* 删除 */
-                default:
-                    if (event.key.keysym.sym >= 32 && event.key.keysym.sym <= 126) {
-                        return event.key.keysym.sym;
-                    }
-                    break;
-            }
-        }
-    }
-    return 0;
+    char buf[256];
+    char time_buf[16];
+    int box_w = 280, box_h = 60;
+    int box_x = (gui_width - box_w) / 2;
+    int box_y = (gui_height - box_h) / 2;
+    
+    /* 计算流逝时间 */
+#ifdef _WIN32
+    unsigned long elapsed_ms = GetTickCount() - unit_test_start_time;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    unsigned long current_time = ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+    unsigned long elapsed_ms = current_time - unit_test_start_time;
+#endif
+    unsigned int total_sec = elapsed_ms / 1000;
+    unsigned int hh = total_sec / 3600;
+    unsigned int mm = (total_sec % 3600) / 60;
+    unsigned int ss = total_sec % 60;
+    sprintf(time_buf, "%02u:%02u:%02u", hh, mm, ss);
+    
+    /* 绘制半透明背景 */
+    uint32_t old_fg = gui_vdc->fgcolor;
+    uint32_t old_bg = gui_vdc->bgcolor;
+    uint32_t old_key = gui_vdc->keycolor;
+    
+    vw_SetBgColor(gui_vdc, 0xFF183050);  /* 深蓝色背景 */
+    vw_SetFgColor(gui_vdc, 0xFFFFFFFF);  /* 白色前景 */
+    vw_FillRect(gui_vdc, box_x, box_y, box_x + box_w - 1, box_y + box_h - 1);
+    
+    /* 绘制边框 */
+    vw_SetFgColor(gui_vdc, 0xFFFFFFFF);
+    vw_DrawRect(gui_vdc, box_x, box_y, box_x + box_w - 1, box_y + box_h - 1);
+    
+    /* 标题 "Unit Test" */
+    vw_SetFgColor(gui_vdc, 0xFFFFFFFF);
+    font_draw_text(gui_vdc, "Unit Test", -1, box_x + 10, box_y + 8, DRAW_COPY);
+    
+    /* 显示测试函数名 */
+    vw_SetFgColor(gui_vdc, 0xFFFFFF00);  /* 黄色 */
+    font_draw_text(gui_vdc, "Func:", -1, box_x + 10, box_y + 24, DRAW_COPY);
+    vw_SetFgColor(gui_vdc, 0xFFFFFFFF);
+    snprintf(buf, sizeof(buf), "%s", unit_test_func);
+    buf[30] = '\0';
+    font_draw_text(gui_vdc, buf, -1, box_x + 60, box_y + 24, DRAW_COPY);
+    
+    /* 显示流逝时间 */
+    vw_SetFgColor(gui_vdc, 0xFFFFFF00);  /* 黄色 */
+    font_draw_text(gui_vdc, "Time:", -1, box_x + 10, box_y + 40, DRAW_COPY);
+    vw_SetFgColor(gui_vdc, 0xFFC0C0C0);  /* 浅灰色 */
+    font_draw_text(gui_vdc, time_buf, -1, box_x + 60, box_y + 40, DRAW_COPY);
+    
+    /* 恢复颜色设置 */
+    vw_SetFgColor(gui_vdc, old_fg);
+    vw_SetBgColor(gui_vdc, old_bg);
+    vw_SetKeyColor(gui_vdc, old_key);
 }
 
 #endif /* USE_SDL2 */
@@ -678,16 +1405,32 @@ static void flush_console_gbk(void) {
         fputs(utf8_buf, stdout);
     }
 #endif
+    memset(console_gbk_buf, 0, sizeof(console_gbk_buf));
     console_gbk_len = 0;
 }
 
 static void console_put_byte(uint8_t c) {
-    if (c < 0x80 || c == '\n' || c == '\r') {
+    // GBK 编码规则：
+    // 高字节: 0x81-0xFE
+    // 低字节: 0x40-0xFE (包括 0x40-0x7E 和 0x80-0xFE)
+    // 
+    // 当缓存中有高字节时，下一个字节必须被视为低字节，
+    // 即使它 < 0x80（如 "馬" = 0xF1 0x52，低字节 0x52 < 0x80）
+    if (console_gbk_len > 0) {
+        // 缓存中有高字节，这个字节是低字节
+        console_gbk_buf[console_gbk_len++] = (char)c;
         flush_console_gbk();
+        return;
+    }
+    
+    // 缓存为空
+    if (c < 0x80 || c == '\n' || c == '\r') {
+        // ASCII 字符或换行
         putchar(c);
         return;
     }
-
+    
+    // GBK 高字节，缓存起来等待低字节
     if (console_gbk_len >= (int)sizeof(console_gbk_buf) - 2) {
         flush_console_gbk();
     }
@@ -1148,6 +1891,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_SETPALETTE: param_count = 3; break; /* start, num, pal_addr */
         case TK_FADE: param_count = 1; break;       /* bright */
         case TK_MATH: param_count = 1; break;       /* 数学函数模式 */
+        case TK_GETCMDLINE: param_count = 1; break; /* addr */
         case TK_RELEASEKEY: param_count = 1; break; /* key */
         default:
             /* 未知系统调用，尝试获取参数 */
@@ -1178,40 +1922,18 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
         case TK_GETCHAR:
 #ifdef USE_SDL
             if (gui_mode) {
-                /* GUI模式：从SDL事件获取按键 */
-                SDL_Event event;
                 result = 0;
-                while (1) {
-                    /* 先处理所有待处理事件 */
-                    while (SDL_PollEvent(&event)) {
-                        if (event.type == SDL_QUIT) {
-                            interp->running = 0;
-                            return 0;
-                        }
-                        if (event.type == SDL_KEYDOWN) {
-                            /* 转换SDL按键到文曲星编码 */
-                            switch (event.key.keysym.sym) {
-                                case SDLK_LEFT: result = 23; break;   /* LEFT_ARROW */
-                                case SDLK_RIGHT: result = 22; break;  /* RIGHT_ARROW */
-                                case SDLK_UP: result = 20; break;     /* UP_ARROW */
-                                case SDLK_DOWN: result = 21; break;   /* DOWN_ARROW */
-                                case SDLK_RETURN: result = '\n'; break;
-                                case SDLK_ESCAPE: result = 27; break;
-                                case SDLK_F1: result = 1; break;      /* F1 */
-                                case SDLK_F2: result = 2; break;      /* F2 */
-                                default:
-                                    if (event.key.keysym.sym >= 32 && event.key.keysym.sym <= 126) {
-                                        result = event.key.keysym.sym;
-                                    }
-                                    break;
-                            }
-                            if (result) return result;
-                        }
+                while (!result && interp->running) {
+                    result = gui_consume_key_event();
+                    if (result) break;
+                    if (force_exit_lav) {
+                        interp->running = 0;
+                        return 0;
                     }
-                    /* 没有按键，刷新显示并短暂等待 */
-                    gui_refresh();
+                    gui_flush_if_dirty();
                     SDL_Delay(10);
                 }
+                return result;
             } else
 #endif
             {
@@ -1478,10 +2200,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 Uint32 delay_ms = args[0];
                 int quit_requested = 0;
                 while (SDL_GetTicks() - start_time < delay_ms && !quit_requested) {
-                    /* 刷新窗口显示 */
-                    if (gui_auto_refresh) {
-                        gui_refresh();
-                    }
+                    gui_flush_if_dirty();
                     /* 处理 SDL 事件 */
                     SDL_Event event;
                     while (SDL_PollEvent(&event)) {
@@ -1710,6 +2429,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             break;
         case TK_RELEASEKEY:
             /* ReleaseKey(key) - 释放按键 */
+#ifdef USE_SDL
+            if (gui_mode) {
+                gui_release_key_state(args[0]);
+            }
+#endif
             result = 0;
             break;
         case TK_FILELIST:
@@ -1819,26 +2543,16 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 int32_t x = args[0], y = args[1];
                 int32_t str_addr = args[2];
                 int32_t mode = args[3];  /* mode: 颜色/样式 */
-                const char *str;
-                if (str_addr > 0x10 && str_addr < (int32_t)interp->code_size) {
-                    str = (const char*)(interp->code + str_addr);
-                } else if (str_addr < (int)interp->local_vars_size) {
-                    str = (const char*)(interp->local_vars + str_addr);
-                } else if (str_addr >= 0x2000 && str_addr < (int32_t)(0x2000 + interp->data_size)) {
-                    str = (const char*)(interp->data + str_addr - 0x2000);
-                } else {
-                    str = "";
-                }
+                const char *str = (const char*)resolve_addr(interp, str_addr);
+                if (!str) str = "";
 #ifdef USE_SDL
                 if (gui_mode) {
                     if (verbose_mode) {
                         eprintf("[TextOut] 坐标(%d,%d), 文本=\"%s\", mode=0x%02X\n",
                                 x, y, str, mode);
                     }
-                    /* mode: 0x81=反白(黑底白字), 0x41=正常(白底黑字) 等 */
-                    int color = (mode & 0x80) ? 15 : 1;  /* 高亮度或普通前景色 */
-                    gui_draw_text(x, y, str, color);
-                    if (gui_auto_refresh) gui_refresh();
+                    gui_draw_text_mode(x, y, str, mode);
+                    gui_mark_dirty();
                 } else
 #endif
                 {
@@ -1854,7 +2568,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 gui_draw_box(args[0], args[1], args[2], args[3], args[4], args[5]);
-                if (gui_auto_refresh) gui_refresh();
+                gui_mark_dirty();
             }
 #endif
             result = 0;
@@ -1868,7 +2582,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                             args[0], args[1], args[2], args[3], args[4]);
                 }
                 gui_draw_line(args[0], args[1], args[2], args[3], args[4]);
-                if (gui_auto_refresh) gui_refresh();
+                gui_mark_dirty();
             }
 #endif
             result = 0;
@@ -1882,7 +2596,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                             args[0], args[1], args[2]);
                 }
                 gui_draw_point(args[0], args[1], args[2]);
-                if (gui_auto_refresh) gui_refresh();
+                gui_mark_dirty();
             }
 #endif
             result = 0;
@@ -1892,11 +2606,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode) {
                 if (verbose_mode) {
-                    eprintf("[Circle] 中心(%d,%d), 半径=%d, color=%d\n",
-                            args[0], args[1], args[2], args[4]);
+                    eprintf("[Circle] 中心(%d,%d), 半径=%d, fill=%d, color=%d\n",
+                            args[0], args[1], args[2], args[3], args[4]);
                 }
-                gui_draw_circle(args[0], args[1], args[2], args[4]);
-                if (gui_auto_refresh) gui_refresh();
+                gui_draw_circle(args[0], args[1], args[2], args[3], args[4]);
+                gui_mark_dirty();
             }
 #endif
             result = 0;
@@ -1910,7 +2624,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                             args[0], args[1], args[2], args[3], args[4]);
                 }
                 gui_draw_fill(args[0], args[1], args[2], args[3], args[4]);
-                if (gui_auto_refresh) gui_refresh();
+                gui_mark_dirty();
             }
 #endif
             result = 0;
@@ -1923,6 +2637,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                     eprintf("[ClearScreen] 清除屏幕\n");
                 }
                 gui_clear_screen();
+                gui_mark_dirty();
             } else
 #endif
             {
@@ -1935,9 +2650,8 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             /* CheckKey(mode) - 检测按键 */
 #ifdef USE_SDL
             if (gui_mode) {
-                result = gui_check_key(args[0]);
-                if (result == -1) {
-                    /* 窗口关闭 */
+                result = gui_check_key_state(args[0]);
+                if (force_exit_lav) {
                     interp->running = 0;
                 }
             } else
@@ -1966,112 +2680,23 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
              */
 #ifdef USE_SDL
             if (gui_mode) {
-                /* 调试：打印所有参数 */
-                eprintf( "[WriteBlock] args: [%d,%d,%d,%d,%d,0x%04X]\n",
-                        args[0], args[1], args[2], args[3], args[4], args[5]);
-                
                 int bx = args[0], by = args[1];
                 int bw = args[2], bh = args[3];
                 int btype = args[4];
                 int32_t data_addr = args[5];
-                uint8_t *data_ptr;
-                int draw_mode = btype & 0x07;  /* bit2-0: 绘图模式 */
-                int invert = (btype & 0x08) ? 1 : 0;  /* bit3: 取反 */
-                
-                /* 获取数据地址 - 数据通过 TK_PRESET 复制到 data 段 */
-                uint32_t data_offset = (data_addr >= 0x2000) ? (data_addr - 0x2000) : data_addr;
-                if (data_offset < interp->data_size) {
-                    data_ptr = interp->data + data_offset;
-                } else if (data_addr < (int)interp->local_vars_size) {
-                    data_ptr = interp->local_vars + data_addr;
-                } else {
-                    data_ptr = NULL;
-                    eprintf("[WriteBlock] 无效地址 0x%04X\n", data_addr);
-                }
-                eprintf("  data_offset=0x%lx, data_size=%ld, local_vars_size=%ld\n",
-                        (unsigned long)data_offset, interp->data_size, interp->local_vars_size);
-                if (data_ptr) {
-                    eprintf( "  data[0:8] = %02X %02X %02X %02X %02X %02X %02X %02X\n",
-                            data_ptr[0], data_ptr[1], data_ptr[2], data_ptr[3],
-                            data_ptr[4], data_ptr[5], data_ptr[6], data_ptr[7]);
-                } else {
-                    eprintf( "  ERROR: data_ptr is NULL!\n");
-                }
-                
+                uint8_t *data_ptr = resolve_addr(interp, data_addr);
+
                 if (data_ptr && bw > 0 && bh > 0) {
-                    /* 数据格式：每行2字节(16位)，共h行 */
-                    /* 高位对应左边像素 */
-                    int row_bytes = 2;
-                    int pixels_drawn = 0;
-
-                    if (verbose_mode) {
-                        eprintf("[WriteBlock] 开始绘制: data_offset=0x%x, size=%dx%d, mode=%d, invert=%d\n",
-                                data_offset, bw, bh, draw_mode, invert);
-                    }
-
-                    for (int py = 0; py < bh; py++) {
-                        /* 读取一行数据（2字节） */
-                        uint16_t row_data = (data_ptr[py * row_bytes] << 8) | data_ptr[py * row_bytes + 1];
-                        if (verbose_mode && py < 4) {  /* 只打印前4行 */
-                            eprintf("[WriteBlock] 行%d: 0x%04X -> 二进制: ", py, row_data);
-                            for (int bit = 15; bit >= 15 - bw; bit--) {
-                                eprintf( "%d", (row_data >> bit) & 1);
-                            }
-                            eprintf( "\n");
-                        }
-
-                        for (int px = 0; px < bw && px < 16; px++) {
-                            /* 高位在左，检查对应位 */
-                            int bit = (row_data >> (15 - px)) & 1;
-                            if (invert) bit = !bit;
-
-                            if (bit) {
-                                pixels_drawn++;
-                                /* 根据绘图模式处理 */
-                                int x = bx + px, y = by + py;
-                                if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
-                                    uint32_t *pixels = gui_vdc->mem;
-                                    int idx = y * gui_width + x;
-                                    uint32_t existing = pixels[idx];
-                                    uint32_t fg = 0xFF202020;  /* 前景色：黑色 */
-                                    uint32_t bg = 0xFFC0D8C0;  /* 背景色：浅灰绿 */
-                                    
-                                    switch (draw_mode) {
-                                        case 1: /* copy - 直接画 */
-                                        case 6: /* 透明copy - 仅画1 */
-                                            pixels[idx] = fg;
-                                            break;
-                                        case 2: /* not - 取反 */
-                                            pixels[idx] = (existing == fg) ? bg : fg;
-                                            break;
-                                        case 3: /* or - 或运算 */
-                                            pixels[idx] = fg;
-                                            break;
-                                        case 4: /* and - 与运算 */
-                                            if (existing != fg) pixels[idx] = bg;
-                                            break;
-                                        case 5: /* xor - 异或 */
-                                            if (existing == fg) pixels[idx] = bg;
-                                            else pixels[idx] = fg;
-                                            break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (verbose_mode) {
-                        eprintf( "[WriteBlock] 完成: 共绘制 %d 个像素\n", pixels_drawn);
-                    }
-                    /* 刷新屏幕 */
-                    gui_refresh();
+                    gui_draw_writeblock_pixels(bx, by, bw, bh, data_ptr,
+                                               gui_graph_mode, btype & 0x0f,
+                                               (btype & 0x20) ? 1 : 0);
+                    gui_mark_dirty();
+                    if (btype & 0x40) gui_refresh();
                 }
-            } else
-#endif
-            {
-                /* 非GUI模式：WriteBlock 无操作 */
                 result = 0;
+                break;
             }
+#endif
             result = 0;
             break;
         case TK_REFRESH:
@@ -2095,51 +2720,30 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #endif
             result = 0;
             break;
-        case TK_INKEY:
+        case TK_INKEY: {
             /* Inkey() - 非阻塞读取按键 */
+            result = 0;
 #ifdef USE_SDL
             if (gui_mode) {
-                SDL_Event event;
-                result = 0;
-                while (SDL_PollEvent(&event)) {
-                    if (event.type == SDL_QUIT) {
-                        interp->running = 0;
-                        return 0;
-                    }
-                    if (event.type == SDL_KEYDOWN) {
-                        switch (event.key.keysym.sym) {
-                            case SDLK_LEFT: result = 23; break;
-                            case SDLK_RIGHT: result = 22; break;
-                            case SDLK_UP: result = 20; break;
-                            case SDLK_DOWN: result = 21; break;
-                            case SDLK_RETURN: result = '\n'; break;
-                            case SDLK_ESCAPE: result = 27; break;
-                            default:
-                                if (event.key.keysym.sym >= 32 && event.key.keysym.sym <= 126) {
-                                    result = event.key.keysym.sym;
-                                }
-                                break;
-                        }
-                        if (result) break;
-                    }
-                }
-            } else
-#endif
-            {
-                /* 终端模式：检查标准输入是否有数据 */
-                fd_set readfds;
-                struct timeval tv;
-                FD_ZERO(&readfds);
-                FD_SET(STDIN_FILENO, &readfds);
-                tv.tv_sec = 0;
-                tv.tv_usec = 0;
-                if (select(1, &readfds, NULL, NULL, &tv) > 0) {
-                    result = getchar();
-                } else {
+                result = gui_consume_key_event();
+                if (force_exit_lav) {
+                    interp->running = 0;
                     result = 0;
                 }
+                break;
+            }
+#endif
+            fd_set readfds;
+            struct timeval tv;
+            FD_ZERO(&readfds);
+            FD_SET(STDIN_FILENO, &readfds);
+            tv.tv_sec = 0;
+            tv.tv_usec = 0;
+            if (select(1, &readfds, NULL, NULL, &tv) > 0) {
+                result = getchar();
             }
             break;
+        }
         case TK_FOPEN:
             /* fopen(filename, mode) - 返回文件句柄 */
             {
@@ -2372,7 +2976,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                         gui_set_pixel(x, y, type);
                     }
                 }
-                if (gui_auto_refresh) gui_refresh();
+                gui_mark_dirty();
             }
 #endif
             result = 0;
@@ -2400,7 +3004,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                     gui_set_pixel(x1, y, type);
                     gui_set_pixel(x2, y, type);
                 }
-                if (gui_auto_refresh) gui_refresh();
+                gui_mark_dirty();
             }
 #endif
             result = 0;
@@ -2409,26 +3013,8 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             /* Ellipse(x, y, a, b, fill, type) - 椭圆 */
 #ifdef USE_SDL
             if (gui_mode && gui_vdc) {
-                int cx = args[0], cy = args[1];
-                int rx = args[2], ry = args[3];
-                int fill = args[4];
-                int type = args[5];
-                
-                /* 根据类型设置绘图模式 */
-                int old_mode = gui_vdc->draw_mode;
-                if (type == 2) {
-                    vw_SetDrawMode(gui_vdc, DRAW_XOR);
-                }
-                
-                /* 使用新的 VDC 椭圆函数 */
-                if (fill) {
-                    vw_FillEllipse(gui_vdc, cx, cy, rx, ry);
-                } else {
-                    vw_DrawEllipse(gui_vdc, cx, cy, rx, ry);
-                }
-                
-                vw_SetDrawMode(gui_vdc, old_mode);
-                if (gui_auto_refresh) gui_refresh();
+                gui_draw_ellipse(args[0], args[1], args[2], args[3], args[4], args[5]);
+                gui_mark_dirty();
             }
 #endif
             result = 0;
@@ -2438,11 +3024,7 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode && gui_vdc) {
                 int x = args[0], y = args[1];
-                if (x >= 0 && x < gui_width && y >= 0 && y < gui_height) {
-                    result = (gui_vdc->mem[y * gui_width + x] == 0xFF202020) ? 1 : 0;
-                } else {
-                    result = 0;
-                }
+                result = gui_get_pixel_index(x, y);
             } else
 #endif
             {
@@ -2455,24 +3037,32 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
             if (gui_mode && gui_vdc) {
                 int x = args[0], y = args[1];
                 int w = args[2], h = args[3];
-                (void)args[4]; /* type - reserved for future use */
+                int row_stride;
+                int dx, dy;
                 int32_t data_addr = args[5];
                 uint8_t *data = resolve_addr(interp, data_addr);
-                
+
+                if (gui_graph_mode == GRAPH_MODE_1BIT) row_stride = (w + 7) >> 3;
+                else if (gui_graph_mode == GRAPH_MODE_4BIT) row_stride = (w + 1) >> 1;
+                else row_stride = w;
+
                 if (data && w > 0 && h > 0) {
-                    /* 从 VDC 获取图形数据 */
-                    for (int dy = 0; dy < h; dy++) {
-                        for (int dx = 0; dx < w; dx++) {
-                            int px = x + dx;
-                            int py = y + dy;
-                            if (px >= 0 && px < gui_width && py >= 0 && py < gui_height) {
-                                uint32_t pixel = gui_vdc->mem[py * gui_width + px];
-                                /* 简化为 1 位颜色 */
-                                data[(dy * w + dx) / 8] |= ((pixel & 0xFFFFFF) < 0x808080 ? 1 : 0) << (7 - (dx % 8));
+                    memset(data, 0, (size_t)row_stride * h);
+                    for (dy = 0; dy < h; dy++) {
+                        for (dx = 0; dx < w; dx++) {
+                            int idx = gui_get_pixel_index(x + dx, y + dy);
+                            if (gui_graph_mode == GRAPH_MODE_1BIT) {
+                                if (idx & 1) data[dy * row_stride + (dx >> 3)] |= 1 << (7 - (dx & 7));
+                            } else if (gui_graph_mode == GRAPH_MODE_4BIT) {
+                                uint8_t *cell = &data[dy * row_stride + (dx >> 1)];
+                                if (dx & 1) *cell |= (uint8_t)(idx & 0x0f);
+                                else *cell |= (uint8_t)((idx & 0x0f) << 4);
+                            } else {
+                                data[dy * row_stride + dx] = (uint8_t)idx;
                             }
                         }
                     }
-                    result = w * h;
+                    result = (int)((size_t)row_stride * h);
                 } else {
                     result = 0;
                 }
@@ -2554,10 +3144,14 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                         }
                         break;
                     case 6:  /* 屏幕保存 (已在 VDC 中) */
+                        if (gui_saved_mem) {
+                            memcpy(gui_saved_mem, gui_vdc->mem,
+                                   (size_t)gui_width * gui_height * sizeof(uint32_t));
+                        }
                     default:
                         break;
                 }
-                if (gui_auto_refresh) gui_refresh();
+                gui_mark_dirty();
                 result = mode;
             } else
 #endif
@@ -2597,27 +3191,18 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode && gui_vdc) {
                 int mode = args[0];
-                int old_mode = 1;  /* 默认2色模式 */
-                
+                int old_mode = gui_graph_mode;
+
                 if (mode == 0) {
-                    /* 获取当前模式 */
                     result = old_mode;
-                } else if (mode == 1) {
-                    /* 2色模式 - 文曲星风格黑绿配色 */
-                    lcd_palette_2();
-                    vw_SetFgColor(gui_vdc, 0xFF202020);  /* 黑色前景 */
-                    vw_SetBgColor(gui_vdc, 0xFFC0D8C0);  /* 浅绿背景 */
-                    result = old_mode;
-                } else if (mode == 4) {
-                    /* 16色灰度模式 */
-                    lcd_palette_16();
-                    result = old_mode;
-                } else if (mode == 8) {
-                    /* 256色模式 */
-                    lcd_palette_256();
+                } else if (mode == 1 || mode == 4 || mode == 8) {
+                    if (mode != gui_graph_mode) {
+                        gui_apply_graph_mode_defaults(mode);
+                        gui_clear_screen();
+                    }
                     result = old_mode;
                 } else {
-                    result = 0;  /* 不支持的模式 */
+                    result = 0;
                 }
             } else
 #endif
@@ -2630,20 +3215,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode && gui_vdc) {
                 int color = args[0];
-                uint32_t old_color = gui_vdc->fgcolor;
-                
-                /* 根据当前模式处理颜色 */
-                if (color >= 0 && color < 16) {
-                    /* 16色模式: 映射到灰度 */
-                    uint32_t gray = 0xFF000000 | ((15 - color) * 17) | 
-                                   (((15 - color) * 17) << 8) | 
-                                   (((15 - color) * 17) << 16);
-                    vw_SetFgColor(gui_vdc, gray);
-                } else if (color < 256) {
-                    /* 256色模式 */
-                    vw_SetFgColor(gui_vdc, 0xFF000000 | (color << 16) | (color << 8) | color);
-                }
-                result = (int32_t)old_color;
+                int old_color = gui_fg_index;
+
+                gui_fg_index = color & ((gui_graph_mode == GRAPH_MODE_8BIT) ? 0xff : 0x0f);
+                gui_sync_colors();
+                result = old_color;
             } else
 #endif
             {
@@ -2655,17 +3231,11 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode && gui_vdc) {
                 int color = args[0];
-                uint32_t old_color = gui_vdc->bgcolor;
-                
-                if (color >= 0 && color < 16) {
-                    uint32_t gray = 0xFF000000 | ((15 - color) * 17) | 
-                                   (((15 - color) * 17) << 8) | 
-                                   (((15 - color) * 17) << 16);
-                    vw_SetBgColor(gui_vdc, gray);
-                } else if (color < 256) {
-                    vw_SetBgColor(gui_vdc, 0xFF000000 | (color << 16) | (color << 8) | color);
-                }
-                result = (int32_t)old_color;
+                int old_color = gui_bg_index;
+
+                gui_bg_index = color & ((gui_graph_mode == GRAPH_MODE_8BIT) ? 0xff : 0x0f);
+                gui_sync_colors();
+                result = old_color;
             } else
 #endif
             {
@@ -2699,19 +3269,51 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
 #ifdef USE_SDL
             if (gui_mode && gui_vdc) {
                 int bright = args[0];
-                
-                /* 简单实现：调整整体亮度 */
-                if (bright >= 0 && bright <= 15) {
-                    /* 通过调整调色板实现淡入淡出 */
-                    /* TODO: 实现完整的 Fade 效果 */
-                    result = bright;
-                } else {
+                int x, y;
+                int min_index;
+
+                if (bright < 0) bright = 0;
+                if (bright > 15) bright = 15;
+                if (gui_graph_mode == GRAPH_MODE_1BIT) {
                     result = 0;
+                } else {
+                    min_index = 15 - bright;
+                    for (y = 0; y < gui_height; y++) {
+                        for (x = 0; x < gui_width; x++) {
+                            int idx = gui_get_pixel_index(x, y);
+                            if (idx < min_index) idx = min_index;
+                            gui_set_pixel_index(x, y, idx);
+                        }
+                    }
+                    gui_mark_dirty();
+                    result = bright;
                 }
             } else
 #endif
             {
                 result = 0;
+            }
+            break;
+        case TK_GETCMDLINE:
+            /* GetCmdLine(addr) - 获取命令行参数 */
+            {
+                int32_t addr = args[0];
+                uint8_t *dest = resolve_addr(interp, addr);
+                if (dest) {
+                    /* 构建命令行字符串：文件名 + 测试函数名 */
+                    const char *filename = strrchr(interp->code_size ? "test.lav" : "test.lav", '/');
+                    if (filename) filename++; else filename = "test.lav";
+                    
+                    /* 复制文件名和测试参数 */
+                    strncpy((char*)dest, filename, 255);
+                    if (lav_prog_args[0] != '\0') {
+                        strncat((char*)dest, " ", 255 - strlen((char*)dest));
+                        strncat((char*)dest, lav_prog_args, 255 - strlen((char*)dest));
+                    }
+                    result = strlen((char*)dest);
+                } else {
+                    result = 0;
+                }
             }
             break;
         default:
@@ -2730,6 +3332,12 @@ int execute_instruction(Interpreter *interp) {
     int32_t a, b, result;
     uint32_t instruction_start_ip = ip;  /* 记录指令起始地址用于 trace */
     
+    /* 指令历史追踪 - 记录最近 16 条指令的地址 */
+    static uint32_t ip_history[16];
+    static int ip_history_idx = 0;
+    ip_history[ip_history_idx & 15] = (uint32_t)ip;
+    ip_history_idx++;
+    
     static int call_count = 0;
     call_count++;
     if (debug_mode && call_count <= 5) {
@@ -2737,7 +3345,17 @@ int execute_instruction(Interpreter *interp) {
     }
 
     if (ip >= (int32_t)interp->code_size) {
-        eprintf( "错误：指令指针超出范围!\n");
+        eprintf( "错误：指令指针超出范围! ip=0x%04X (%d), code_size=0x%zX (%zu)\n", 
+                 ip, ip, interp->code_size, interp->code_size);
+        eprintf( "  最近指令历史:\n");
+        for (int i = 0; i < 16; i++) {
+            int idx = (ip_history_idx - 16 + i) & 15;
+            if (ip_history[idx] < (uint32_t)interp->code_size) {
+                eprintf( "    0x%04X: opcode=0x%02X\n", ip_history[idx], code[ip_history[idx]]);
+            }
+        }
+        eprintf( "  local_bp=0x%04X, local_sp=0x%04X, eval_top=%d\n",
+                 interp->local_bp, interp->local_sp, interp->eval_top);
         interp->running = 0;
         return -1;
     }
@@ -3378,20 +3996,15 @@ int execute_instruction(Interpreter *interp) {
                 /* 函数调用：保存返回地址到 lRam (Lvm-linux 模式) */
                 uint32_t return_addr = ip;  /* 返回地址是下一条指令 */
                 
+                if (verbose_mode) {
+                    eprintf( "  [TK_CALL] 调用函数 0x%04X, 返回地址=0x%04X, local_sp=0x%04X\n",
+                            operand, return_addr, interp->local_sp);
+                }
+                
                 /* 写入返回地址到 lRam[local_sp...] */
                 lRamWrite(interp, interp->local_sp, return_addr & 0xFF);
                 lRamWrite(interp, interp->local_sp + 1, (return_addr >> 8) & 0xFF);
                 lRamWrite(interp, interp->local_sp + 2, (return_addr >> 16) & 0xFF);
-                
-                if (debug_mode && operand > 0x1000) {
-                    eprintf( "  [TK_CALL] 调用函数 0x%04X, 返回地址=0x%04X, local_sp=0x%04X\n",
-                            operand, return_addr, interp->local_sp);
-                    eprintf( "  [TK_CALL] eval_top=%d, eval_stack 前 3 个值: %d %d %d\n",
-                            interp->eval_top,
-                            interp->eval_top >= 4 ? *(int32_t*)(interp->eval_stack + interp->eval_top - 4) : 0,
-                            interp->eval_top >= 8 ? *(int32_t*)(interp->eval_stack + interp->eval_top - 8) : 0,
-                            interp->eval_top >= 12 ? *(int32_t*)(interp->eval_stack + interp->eval_top - 12) : 0);
-                }
                 
                 /* 跳转到目标地址 */
                 ip = operand;
@@ -3446,6 +4059,19 @@ int execute_instruction(Interpreter *interp) {
                 
                 /* 设置新的 local_bp = local_sp */
                 interp->local_bp = interp->local_sp;
+                
+                if (verbose_mode) {
+                    eprintf( "  [TK_ADDBP] old_bp=0x%04X, new_bp=0x%04X, local_sp=0x%04X\n",
+                            old_local_bp, interp->local_bp, interp->local_sp);
+                }
+                
+                /* 检查 local_bp 是否在有效范围内 */
+                if (interp->local_bp >= interp->lRam_size) {
+                    eprintf( "错误：TK_ADDBP local_bp 超出范围! local_bp=0x%04X, lRam_size=0x%zX\n",
+                             interp->local_bp, interp->lRam_size);
+                    interp->running = 0;
+                    return -1;
+                }
                 
                 /* 保存旧的 local_bp 到 lRam[local_bp+3..5] */
                 lRamWrite(interp, interp->local_bp + 3, old_local_bp & 0xFF);
@@ -3530,9 +4156,22 @@ int execute_instruction(Interpreter *interp) {
                 
                 interp->local_bp = old_local_bp;
                 
-                if (debug_mode) {
-                    eprintf( "  [TK_SUBBP] 返回: IP=0x%04X, local_bp=0x%04X, eval_top=%d\n", 
-                            return_addr, interp->local_bp, interp->eval_top);
+                if (debug_mode || verbose_mode) {
+                    eprintf( "  [TK_SUBBP] 返回: IP=0x%04X, old_local_bp=0x%04X, local_bp=0x%04X, eval_top=%d\n", 
+                            return_addr, old_local_bp, interp->local_bp, interp->eval_top);
+                }
+
+                /* 验证返回地址有效性 */
+                if (return_addr >= (uint32_t)interp->code_size) {
+                    eprintf( "错误：TK_SUBBP 返回地址无效! return_addr=0x%04X, code_size=0x%zX\n", 
+                             return_addr, interp->code_size);
+                    eprintf( "  local_bp=0x%04X, lRam[local_bp..+2]=0x%02X 0x%02X 0x%02X\n",
+                             interp->local_bp,
+                             lRamRead(interp, interp->local_bp),
+                             lRamRead(interp, interp->local_bp + 1),
+                             lRamRead(interp, interp->local_bp + 2));
+                    interp->running = 0;
+                    return -1;
                 }
 
                 if (interp->call_depth > 0) {
@@ -4179,12 +4818,30 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     
     /* 初始化随机数种子 */
     srand((unsigned int)time(NULL));
+
+    gui_default_width = interp->code[9] ? (interp->code[9] << 4) : LCD_WIDTH;
+    gui_default_height = interp->code[10] ? (interp->code[10] << 4) : LCD_HEIGHT;
+    switch (interp->code[8] & 0x60) {
+        case 0x40:
+            gui_default_graph_mode = GRAPH_MODE_4BIT;
+            break;
+        case 0x60:
+            gui_default_graph_mode = GRAPH_MODE_8BIT;
+            break;
+        default:
+            gui_default_graph_mode = GRAPH_MODE_1BIT;
+            break;
+    }
     
     printf("LAV 解释器：已加载 '%s'\n", filename);
     printf("  代码大小：%zu 字节\n", interp->code_size);
     printf("  代码起始：0x%04X\n", code_start_addr);
     printf("  入口地址：0x%04X\n", main_addr);
     printf("  RamBits: %d\n", RamBits);
+    if (gui_mode) {
+        printf("  图形模式: %d, 屏幕: %dx%d\n",
+               gui_default_graph_mode, gui_default_width, gui_default_height);
+    }
     
     return 0;
 }
@@ -4235,6 +4892,13 @@ int interpreter_run(Interpreter *interp) {
                interp->data_size, interp->local_vars_size, interp->stack_size);
     }
 
+    /* 单元测试模式下的上次刷新时间 */
+#ifdef _WIN32
+    unsigned long last_unit_test_refresh = 0;
+#else
+    unsigned long last_unit_test_refresh = 0;
+#endif
+
     while (interp->running && count < max_instructions) {
         /* 断点检查 */
         if (break_count > 0 && check_breakpoint(interp->ip)) {
@@ -4260,6 +4924,24 @@ int interpreter_run(Interpreter *interp) {
             break;
         }
         count++;
+        
+        /* 单元测试模式：定期刷新单元测试信息显示 */
+#ifdef USE_SDL
+        if (unit_test_mode && gui_mode && gui_initialized) {
+#ifdef _WIN32
+            unsigned long current_time = GetTickCount();
+#else
+            struct timespec ts;
+            clock_gettime(CLOCK_MONOTONIC, &ts);
+            unsigned long current_time = ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+#endif
+            if (current_time - last_unit_test_refresh >= 250) {
+                draw_unit_test_info();
+                gui_refresh();
+                last_unit_test_refresh = current_time;
+            }
+        }
+#endif
     }
     
     if (count >= max_instructions) {
@@ -4327,7 +5009,7 @@ int main(int argc, char *argv[]) {
                 }
             }
         } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
-            printf("用法：%s [选项] <file.lav>\n", prog_name);
+            printf("用法：%s [选项] <file.lav> [test_func]\n", prog_name);
             printf("\nLavaX 字节码解释器\n\n");
             printf("选项:\n");
             printf("  -s, --step       单步执行模式\n");
@@ -4336,16 +5018,43 @@ int main(int argc, char *argv[]) {
             printf("  -g, --gui        启用SDL2图形模式\n");
             printf("  -b, --break <addr>  设置断点地址（十六进制或十进制）\n");
             printf("  -h, --help       显示帮助信息\n");
+            printf("\n单元测试模式:\n");
+            printf("  %s <file.lav> <test_func>  # 运行指定的测试函数\n", prog_name);
+            printf("  %s -g <file.lav> <test_func>  # 图形模式运行测试\n", prog_name);
+            printf("\n示例:\n");
+            printf("  %s test.lav              # 正常运行程序\n", prog_name);
+            printf("  %s test.lav test_main    # 运行 test_main 函数\n", prog_name);
+            printf("  %s -g game.lav test_ai   # 图形模式运行 AI 测试\n", prog_name);
             return 0;
         } else if (argv[i][0] != '-') {
-            filename = argv[i];
+            if (filename == NULL) {
+                filename = argv[i];
+            } else if (unit_test_func[0] == '\0') {
+                /* 第二个非选项参数：测试函数名 */
+                unit_test_mode = 1;
+                strncpy(unit_test_func, argv[i], sizeof(unit_test_func) - 1);
+                printf("Unit test mode: func=%s\n", unit_test_func);
+            }
         }
     }
     
     if (filename == NULL) {
-        printf("用法：%s [选项] <file.lav>\n", prog_name);
+        printf("用法：%s [选项] <file.lav> [test_func]\n", prog_name);
         printf("使用 -h 查看帮助\n");
         return 1;
+    }
+    
+    /* 如果是单元测试模式，记录开始时间并构建程序参数 */
+    if (unit_test_mode) {
+#ifdef _WIN32
+        unit_test_start_time = GetTickCount();
+#else
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        unit_test_start_time = ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+#endif
+        /* 构建传递给程序的命令行参数 */
+        snprintf(lav_prog_args, sizeof(lav_prog_args), "%s", unit_test_func);
     }
 
     {
@@ -4378,7 +5087,7 @@ int main(int argc, char *argv[]) {
 #ifdef USE_SDL
     /* GUI模式自动初始化窗口 */
     if (gui_mode) {
-        if (gui_init(320, 240) < 0) {
+        if (gui_init(gui_default_width, gui_default_height) < 0) {
             eprintf( "图形初始化失败，回退到终端模式\n");
             gui_mode = 0;
         }

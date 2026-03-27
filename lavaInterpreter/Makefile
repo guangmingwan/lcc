@@ -1,9 +1,6 @@
 # Makefile for LavaX Interpreter (lvm1)
 # SDL1 version with stdout support
 
-# 包含根目录的配置文件 (如果存在)
--include ../Makefile.config
-
 # 检测操作系统
 ifeq ($(OS),Windows_NT)
     IS_WINDOWS = 1
@@ -18,51 +15,83 @@ else
     endif
 endif
 
-# 编译器设置 (可被 Makefile.config 覆盖)
-CC ?= gcc
+# 配置文件
+CONFIG_FILE := Makefile.config
 
-# 根据平台设置编译选项
+# 如果 Makefile.config 不存在且目标不是 clean/config/help，则提示运行 configure
+ifeq ($(wildcard $(CONFIG_FILE)),)
+    ifneq ($(MAKECMDGOALS),clean)
+    ifneq ($(MAKECMDGOALS),config)
+    ifneq ($(MAKECMDGOALS),help)
+        $(warning Makefile.config not found. Run 'make config' first or it will be auto-generated.)
+        CONFIG_MISSING := 1
+    endif
+    endif
+    endif
+endif
+
+# 包含配置文件
+-include $(CONFIG_FILE)
+
+# 编译器设置 (Makefile.config 已定义则使用其值，否则使用默认值)
+ifndef CC
+    CC = gcc
+endif
+
+# 根据平台设置编译选项 (Makefile.config 可覆盖)
+ifndef CFLAGS
+    ifeq ($(IS_WINDOWS),1)
+        CFLAGS = -Wall -O2 -D_WIN32
+    else
+        CFLAGS = -Wall -O2 -D_LINUX
+    endif
+endif
+
+ifndef LDFLAGS
+    ifeq ($(IS_WINDOWS),1)
+        LDFLAGS = -lws2_32 -lmingw32 -lSDLmain -lSDL
+    else
+        LDFLAGS = -lSDL -lm
+    endif
+endif
+
+# 平台相关源文件
 ifeq ($(IS_WINDOWS),1)
-    # Windows 平台 (MinGW/MSYS2)
-    CFLAGS ?= -Wall -O2 -D_WIN32
-    LDFLAGS ?= -lws2_32 -lmingw32 -lSDLmain -lSDL
     PLATFORM_SRC = ../common/platform_win.c
     PLATFORM_OBJ = platform_win.o
     EXESUF = .exe
 else
-    # Linux / macOS 平台
-    CFLAGS ?= -Wall -O2 -D_LINUX
-    # 如果 Makefile.config 定义了 SDL_CFLAGS 和 SDL_LIBS，则使用它们
-    ifdef SDL_CFLAGS
-        CFLAGS += $(SDL_CFLAGS)
-    endif
-    ifdef SDL_LIBS
-        LDFLAGS += $(SDL_LIBS) -lm
-    else
-        LDFLAGS += -lSDL -lm
-    endif
     PLATFORM_SRC = ../common/platform_posix.c
     PLATFORM_OBJ = platform_posix.o
     EXESUF =
 endif
 
-# SDL1 支持
+# SDL1 支持 (追加到 CFLAGS)
 CFLAGS += -DUSE_SDL -I../common
 
 # 目标文件
 BIN = ../lvm1$(EXESUF)
 
 # 源文件
-SRCS = lav_interpreter.c graph_vw.c lcd.c font.c ../lavaVM/utf8gb.c
+SRCS = lav_interpreter.c graph_vw.c lcd.c font.c ../lavaVM/font.c ../lavaVM/utf8gb.c
 OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ)
 
-# 默认目标
-all: $(BIN)
+# 默认目标 - 依赖配置文件
+all: $(CONFIG_FILE) $(BIN)
 	@echo "Build complete: $(BIN) (SDL1 + stdout version)"
+
+# 自动生成配置文件
+$(CONFIG_FILE): configure
+	@echo "Generating $(CONFIG_FILE)..."
+	@bash ./configure
+
+# 重新配置
+config: $(CONFIG_FILE)
+	@echo "Configuration updated."
 
 # 链接
 $(BIN): $(OBJS)
-	$(CC) $(OBJS) -o $(BIN) $(LDFLAGS)
+	$(CC) -o $(BIN) $(OBJS) $(LDFLAGS)
 
 # 编译
 %.o: %.c
@@ -83,4 +112,17 @@ clean:
 install: $(BIN)
 	install -m 755 $(BIN) $(PREFIX)/bin/
 
-.PHONY: all clean install
+# 帮助
+help:
+	@echo "LavaX Interpreter (lvm1) - SDL1 版本"
+	@echo ""
+	@echo "可用目标:"
+	@echo "  all      - 编译项目 (默认)"
+	@echo "  clean    - 清理编译文件"
+	@echo "  config   - 重新运行 configure"
+	@echo "  install  - 安装到 $(PREFIX)/bin"
+	@echo "  help     - 显示此帮助信息"
+	@echo ""
+	@echo "首次运行会自动执行 ./configure 生成 Makefile.config"
+
+.PHONY: all clean install config help

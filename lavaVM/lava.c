@@ -3973,6 +3973,26 @@ static char verbose_buf[256];
 /** @brief verbose 缓冲区当前长度 */
 static int verbose_buf_len = 0;
 
+static void flush_verbose_buf(void)
+{
+	if (verbose_buf_len <= 0) {
+		return;
+	}
+
+	verbose_buf[verbose_buf_len] = '\0';
+#ifndef _WIN32
+	{
+		char utf8_buf[512];
+		gb_to_utf8(verbose_buf, utf8_buf);
+		fputs(utf8_buf, stdout);
+	}
+#else
+	fputs(verbose_buf, stdout);
+#endif
+	memset(verbose_buf, 0, sizeof(verbose_buf));
+	verbose_buf_len = 0;
+}
+
 void cout(byte c)
 /**
  * @brief 输出单个字符到控制台
@@ -3985,30 +4005,30 @@ void cout(byte c)
 {
 	if (verbose_mode) {
 #ifndef _WIN32
-		// Linux 平台：需要将 GBK 转换为 UTF-8
-		if (c < 0x80 || c == 0x0a || c == 0x0d) {
-			// ASCII 或换行符：直接输出缓冲区并清空
-			if (verbose_buf_len > 0) {
-				char utf8_buf[512];
-				gb_to_utf8(verbose_buf, utf8_buf);
-				fputs(utf8_buf, stdout);
-				verbose_buf_len = 0;
-			}
+		/* Linux/macOS: GBK 编码处理
+		 * GBK 高字节: 0x81-0xFE
+		 * GBK 低字节: 0x40-0xFE (包括 0x40-0x7E 和 0x80-0xFE)
+		 * 当缓存中有高字节时，下一个字节必须被视为低字节
+		 */
+		if (verbose_buf_len > 0) {
+			/* 缓存中有 GBK 高字节，这个字节是低字节 */
+			verbose_buf[verbose_buf_len++] = c;
+			flush_verbose_buf();
+			fflush(stdout);
+		} else if (c < 0x80 || c == 0x0a || c == 0x0d) {
+			/* ASCII 字符或控制字符 */
 			putchar(c);
 			fflush(stdout);
 		} else {
-			// GBK 字符：添加到缓冲区
+			/* GBK 高字节，缓存等待低字节 */
 			verbose_buf[verbose_buf_len++] = c;
 			if (verbose_buf_len >= sizeof(verbose_buf) - 1) {
-				// 缓冲区满，刷新
-				char utf8_buf[512];
-				gb_to_utf8(verbose_buf, utf8_buf);
-				fputs(utf8_buf, stdout);
-				verbose_buf_len = 0;
+				flush_verbose_buf();
 			}
 		}
 #else
-		// Windows 平台：直接输出（GBK）
+		/* Windows 控制台直接输出 GBK。 */
+		flush_verbose_buf();
 		putchar(c);
 		fflush(stdout);
 #endif

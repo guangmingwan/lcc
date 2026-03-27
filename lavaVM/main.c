@@ -217,9 +217,9 @@ int single_program_mode = 0;  // 单程序模式：命令行指定.lav文件时�
 /**
  * @brief 详细模式标志
  *
- * --verbose 参数启用，将所有调试信息输出到控制台。
+ * 默认启用，将所有调试信息输出到控制台。
  */
-int verbose_mode = 0;  // --verbose 模式：所有调试信息输出到控制台
+int verbose_mode = 1;  // 默认启用详细模式
 
 /** @brief 显示按键映射帮助标志 */
 static int show_keymap = 0;

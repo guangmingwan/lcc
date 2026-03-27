@@ -1,0 +1,193 @@
+#!/bin/bash
+# configure script for LavaX Interpreter (lvm1)
+# 生成 Makefile.config
+
+# 默认值
+PREFIX="/usr/local"
+DEBUG_MODE="no"
+
+# 检测操作系统
+detect_os() {
+    if [[ "$OS" == "Windows_NT" ]]; then
+        IS_WINDOWS=1
+    else
+        UNAME_S=$(uname -s 2>/dev/null)
+        if [[ "$UNAME_S" == *MINGW* ]]; then
+            IS_WINDOWS=1
+        elif [[ "$UNAME_S" == *MSYS* ]]; then
+            IS_WINDOWS=1
+        else
+            IS_WINDOWS=0
+        fi
+    fi
+}
+
+# 检测编译器
+detect_compiler() {
+    if [[ $IS_WINDOWS -eq 1 ]]; then
+        # 优先使用 ucrt64 的 gcc (MSYS2)
+        if [[ -x "/ucrt64/bin/gcc" ]]; then
+            CC="/ucrt64/bin/gcc"
+            echo "检测到 UCRT64 GCC: $CC"
+        elif [[ -x "/mingw64/bin/gcc" ]]; then
+            CC="/mingw64/bin/gcc"
+            echo "检测到 MinGW64 GCC: $CC"
+        elif command -v gcc &> /dev/null; then
+            CC="gcc"
+            echo "检测到系统 GCC: $(which gcc)"
+        else
+            echo "错误: 未找到 GCC 编译器" >&2
+            exit 1
+        fi
+    else
+        # Linux/macOS
+        if command -v gcc &> /dev/null; then
+            CC="gcc"
+        elif command -v clang &> /dev/null; then
+            CC="clang"
+        else
+            echo "错误: 未找到 C 编译器" >&2
+            exit 1
+        fi
+        echo "检测到编译器: $CC"
+    fi
+}
+
+# 检测 SDL 库
+detect_sdl() {
+    if [[ $IS_WINDOWS -eq 1 ]]; then
+        # Windows: 检测 MSYS2 SDL 库位置
+        SDL_PATHS=("/ucrt64" "/mingw64" "/mingw32")
+        
+        for path in "${SDL_PATHS[@]}"; do
+            if [[ -f "$path/lib/libSDL.a" ]] || [[ -f "$path/lib/libSDL.dll.a" ]]; then
+                SDL_DIR="$path"
+                echo "检测到 SDL1 库: $SDL_DIR"
+                break
+            fi
+        done
+        
+        if [[ -z "$SDL_DIR" ]]; then
+            echo "警告: 未找到 SDL1 库，请确保已安装 mingw-w64-x86_64-SDL" >&2
+            SDL_DIR="/ucrt64"  # 默认值
+        fi
+        
+        SDL_CFLAGS="-D_GNU_SOURCE=1 -Dmain=SDL_main -I$SDL_DIR/include/SDL"
+        SDL_LIBS="-L$SDL_DIR/lib -lmingw32 -lSDLmain -lSDL"
+        SDL_VERSION="SDL1"
+    else
+        # Linux/macOS: 使用 sdl-config 或 pkg-config
+        if command -v sdl-config &> /dev/null; then
+            SDL_CFLAGS=$(sdl-config --cflags)
+            SDL_LIBS=$(sdl-config --libs)
+            SDL_VERSION="SDL1"
+            echo "检测到 SDL1 (sdl-config)"
+        elif command -v pkg-config &> /dev/null && pkg-config --exists sdl; then
+            SDL_CFLAGS=$(pkg-config --cflags sdl)
+            SDL_LIBS=$(pkg-config --libs sdl)
+            SDL_VERSION="SDL1"
+            echo "检测到 SDL1 (pkg-config)"
+        else
+            echo "警告: 未找到 SDL1，尝试默认设置" >&2
+            SDL_CFLAGS=""
+            SDL_LIBS="-lSDL"
+            SDL_VERSION="SDL1"
+        fi
+    fi
+}
+
+# 生成 Makefile.config
+generate_config() {
+    echo "生成 Makefile.config ..."
+    
+    if [[ $IS_WINDOWS -eq 1 ]]; then
+        OS_NAME="Windows (MinGW/MSYS2)"
+        CFLAGS="-Wall -O2 -D_WIN32 -mconsole $SDL_CFLAGS"
+        LDFLAGS="$SDL_LIBS -lws2_32"
+        DEBUG_CFLAGS="-Wall -g -D_WIN32 -mconsole -DDEBUG $SDL_CFLAGS"
+    else
+        OS_NAME="Linux/Unix"
+        CFLAGS="-Wall -O2 -D_LINUX $SDL_CFLAGS"
+        LDFLAGS="$SDL_LIBS -lm"
+        DEBUG_CFLAGS="-Wall -g -D_LINUX -DDEBUG $SDL_CFLAGS"
+    fi
+    
+    cat > Makefile.config << EOF
+# Makefile.config - 由 configure 脚本自动生成
+# 不要手动编辑此文件，运行 ./configure 重新生成
+
+# 安装目录
+PREFIX = $PREFIX
+
+# 编译器设置
+CC = $CC
+CFLAGS = $CFLAGS
+LDFLAGS = $LDFLAGS
+
+# 调试模式
+DEBUG_MODE = $DEBUG_MODE
+DEBUG_CFLAGS = $DEBUG_CFLAGS
+
+# SDL 配置
+SDL_CFLAGS = $SDL_CFLAGS
+SDL_LIBS = $SDL_LIBS
+SDL_VERSION = $SDL_VERSION
+ENABLE_SDL = yes
+ENABLE_GRAPHICS = yes
+
+# 系统信息
+OS_NAME = $OS_NAME
+OS_ARCH = $(uname -m 2>/dev/null || echo "unknown")
+EOF
+    
+    echo "完成！生成的 Makefile.config:"
+    echo "---"
+    cat Makefile.config
+    echo "---"
+    echo ""
+    echo "现在可以运行 'make' 来编译项目"
+}
+
+# 解析命令行参数
+parse_args() {
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            --prefix=*)
+                PREFIX="${1#*=}"
+                shift
+                ;;
+            --debug)
+                DEBUG_MODE="yes"
+                shift
+                ;;
+            --help)
+                echo "用法: ./configure [选项]"
+                echo ""
+                echo "选项:"
+                echo "  --prefix=DIR    安装目录 (默认: /usr/local)"
+                echo "  --debug         启用调试模式"
+                echo "  --help          显示此帮助信息"
+                exit 0
+                ;;
+            *)
+                echo "未知选项: $1" >&2
+                exit 1
+                ;;
+        esac
+    done
+}
+
+# 主函数
+main() {
+    echo "配置 LavaX Interpreter (lvm1 - SDL1 版本)"
+    echo "=========================================="
+    echo ""
+    
+    parse_args "$@"
+    detect_os
+    detect_compiler
+    detect_sdl
+    generate_config
+}
+
+main "$@"

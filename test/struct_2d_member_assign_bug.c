@@ -10,7 +10,7 @@ int array[2][5] =
     {1,2,3,4,5,
     6,7,8,9,10};
 char g_msg[] = "Hello world!";
-void copy_board(Piece *test_board[BOARD_ROWS][BOARD_COLS])
+void copy_board(Piece test_board[BOARD_ROWS][BOARD_COLS])
 {
     
     int copy_row;

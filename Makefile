@@ -183,6 +183,7 @@ help:
 	@echo "  lpp      - Build LavaX preprocessor"
 	@echo "  lpp_debug- Build LavaX preprocessor (debug)"
 	@echo "  clean    - Clean build artifacts"
+	@echo "  clean_tests - Clean test .lav files"
 	@echo "  install  - Install to /usr/local/bin"
 	@echo "  uninstall- Uninstall from /usr/local/bin"
 	@echo "  help     - Show this help"
@@ -237,6 +238,11 @@ run_tests: $(TARGET) lvm1 build_tests
 	done
 	@echo "All tests completed"
 
+# 清理测试文件
+clean_tests:
+	rm -f $(TEST_DIR)/*.lav
+	@echo "Test files cleaned"
+
 # ============== 单元测试 ==============
 
 # 单元测试源文件
@@ -290,4 +296,4 @@ test/test_font: test/test_font.c src/font.c
 # $(TEST_LPP_BIN): test_lpp.c
 # 	$(CC) $(CFLAGS) -o $@ test_lpp.c
 
-.PHONY: all debug clean install uninstall help test interpreter lc lvm1 lvm2 run_tests build_tests unit_tests lpp lpp_debug package package-clean
+.PHONY: all debug clean clean_tests install uninstall help test interpreter lc lvm1 lvm2 run_tests build_tests unit_tests lpp lpp_debug package package-clean

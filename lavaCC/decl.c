@@ -93,17 +93,28 @@ int find_member(char *name, int snum)
 int find_var(char *name)
 {
 	int i;
-	for (i = 0; i < cur_var; i++)
+	int global_idx = -1;
+	/* 优先查找当前函数的局部变量和参数 */
+	for (i = cur_var - 1; i >= 0; i--)
 	{
 		if (strcmp(var[i].name, name) == 0)
 		{
-			if (var[i].func_id == 0 || var[i].func_id == -cur_funcid)
+			/* 全局变量，记录下来最后返回 */
+			if (var[i].func_id == 0)
+			{
+				global_idx = i;
+				continue;
+			}
+			/* 当前函数的参数 */
+			if (var[i].func_id == -cur_funcid)
 				return i;
-			else if (var[i].func_id == cur_funcid)
+			/* 当前函数的局部变量 */
+			if (var[i].func_id == cur_funcid)
 				return i | 0x4000;
 		}
 	}
-	return -1;
+	/* 没找到局部变量，返回全局变量（如果有的话） */
+	return global_idx;
 }
 
 void del_local()
@@ -248,6 +259,21 @@ void keyfunc()
 			if (tok.type == TYPE)
 			{
 				t = declvar(0x80);
+				if (cur_var > 0 && var[cur_var - 1].type >= 0x100)
+				{
+					t = var[cur_var - 1].type;
+					if (have_declare)
+					{
+						if (var[cur_tvar].param[many] != t || var[cur_tvar].attrib[many] != 1)
+							serror(20, tok.line);
+					}
+					else
+					{
+						var[cur_tvar].param[many] = t;
+						var[cur_tvar].attrib[many] = 1;
+					}
+					goto NEXT_PARAM;
+				}
 				if (have_declare)
 				{
 					if (var[cur_tvar].param[many] != (t & 0xff) || var[cur_tvar].attrib[many] != (t >> 8))
@@ -260,16 +286,25 @@ void keyfunc()
 				}
 			}
 			else if (tok.name[0] == STRUCT)
-			{ // 结构引用做形参
+			{ // 结构体作为形参（指针、引用或传值）
+				int struct_type;
 				if (have_declare)
 				{
-					if (var[cur_tvar].param[many] != keystruct(2) || var[cur_tvar].attrib[many] != 1)
+					struct_type = keystruct(2);
+					// 检查参数类型是否匹配
+					if ((var[cur_tvar].param[many] & ~0x200) != (struct_type & ~0x200))
+						serror(20, tok.line);
+					// 检查参数属性是否匹配
+					int expected_attr = (struct_type & 0x200) ? 2 : 1;  // 指针=2, 引用=1
+					if (var[cur_tvar].attrib[many] != expected_attr)
 						serror(20, tok.line);
 				}
 				else
 				{
-					var[cur_tvar].param[many] = keystruct(2);
-					var[cur_tvar].attrib[many] = 1;
+					struct_type = keystruct(2);
+					var[cur_tvar].param[many] = struct_type;
+					// attrib: 1=引用, 2=指针
+					var[cur_tvar].attrib[many] = (struct_type & 0x200) ? 2 : 1;
 				}
 			}
 			else
@@ -289,6 +324,7 @@ void keyfunc()
 				is_va_list = 1;
 				break;
 			}
+NEXT_PARAM:
 			many++;
 			if (tok.name[0] == ')')
 				break;
@@ -490,6 +526,8 @@ extern int _ff;
 extern int get_const_eval(int *val, int makecode);
 extern int preset_length;
 extern char preset_string[0x10000];
+extern int source_encoding;
+extern int utf8_to_gb(char *utf8, char *gb);
 void decvar()
 {
 	int bytes = 0, num, t, t2, type = 0, group_blank, i, num0;
@@ -627,6 +665,7 @@ void decvar()
 		//
 		if (tok.type != ID)
 			serror(14, tok.line);
+		/* 全局变量定义：不允许重复定义 */
 		if (find_var((char *)tok.name) != -1)
 			serror(16, tok.line);
 		strcpy(var[cur_var].name, (char *)tok.name);
@@ -691,7 +730,7 @@ void decvar()
 		{
 			serror(73, tok.line);
 		}
-		if ((tt2 || tt3) && t == 0)
+		if ((tt2 || tt3) && t == 0 && !(tt0 & 0x200))
 		{ // 无数组的指针可以当成引用来使用
 			t++;
 			var[cur_var].param[0] = t;
@@ -716,6 +755,77 @@ void decvar()
 						goto xxx;
 					if (tok.name[0] != '"')
 						goto xxx; // serror(7,tok.line);
+					/* 支持 char *str = "string" 指针初始化 */
+					/* tt0 >= P_CHAR && tt0 <= P_LONG 表示指针类型 */
+					int is_ptr_init = (tt0 >= P_CHAR && tt0 <= P_VOID) && (t == 0 || (t == 1 && var[cur_var].param[1] == 1));
+					if (is_ptr_init)
+					{
+						/* 指针初始化为字符串地址: 存储字符串，然后设置指针指向它 */
+						int str_addr = var_addr;
+						/* UTF-8 到 GBK 编码转换 */
+						if (source_encoding == 1) {
+							char tempStr[256];
+							memset(tempStr, 0, sizeof(tempStr));
+							utf8_to_gb((char *)tok.name, tempStr);
+							strcpy((char *)tok.name, tempStr);
+							if (preset_length > 0) {
+								memset(tempStr, 0, sizeof(tempStr));
+								utf8_to_gb(preset_string, tempStr);
+								strcpy(preset_string, tempStr);
+								preset_length = strlen(preset_string) + 1;
+							}
+						}
+						/* 计算字符串长度 */
+						int str_len = 0;
+						if (preset_length <= 0) {
+							for (i = 1; tok.name[i]; i++) str_len++;
+							str_len++; /* 包含结尾 \0 */
+						} else {
+							str_len = preset_length;
+						}
+						/* 存储字符串内容 */
+						*(pcode + op++) = TK_PRESET;
+						*(pcode + op++) = str_addr;
+						*(pcode + op++) = str_addr >> 8;
+						if (RamBits > 16)
+							*(pcode + op++) = str_addr >> 16;
+						group_blank = op;
+						op += 2;
+						if (preset_length <= 0) {
+							for (i = 1;; i++) {
+								*(pcode + op++) = tok.name[i];
+								if (tok.name[i] == 0) break;
+							}
+						} else {
+							for (i = 1; i <= preset_length; i++) {
+								*(pcode + op++) = preset_string[i - 1];
+							}
+						}
+						preset_length = -1;
+						t2 = op - group_blank - 2;
+						*(pcode + group_blank) = t2;
+						*(pcode + group_blank + 1) = t2 >> 8;
+						var_addr += t2;
+						/* 设置指针变量的值为字符串地址 */
+						{
+							int ptr_size = (RamBits > 16) ? 4 : 2;
+							*(pcode + op++) = TK_PRESET;
+							*(pcode + op++) = var[cur_var].addr;
+							*(pcode + op++) = var[cur_var].addr >> 8;
+							if (RamBits > 16)
+								*(pcode + op++) = var[cur_var].addr >> 16;
+							*(pcode + op++) = ptr_size;
+							*(pcode + op++) = ptr_size >> 8;
+							*(pcode + op++) = str_addr;
+							*(pcode + op++) = str_addr >> 8;
+							if (RamBits > 16) {
+								*(pcode + op++) = str_addr >> 16;
+								*(pcode + op++) = str_addr >> 24;
+							}
+						}
+						get_token();
+						goto init_done;
+					}
 					if (t != 1)
 						serror(7, tok.line);
 					if (bytes != 1)
@@ -727,6 +837,20 @@ void decvar()
 						*(pcode + op++) = (var_addr - bytes * num) >> 16;
 					group_blank = op;
 					op += 2;
+					// UTF-8 到 GBK 编码转换
+					if (source_encoding == 1) {
+						char tempStr[256];
+						memset(tempStr, 0, sizeof(tempStr));
+						utf8_to_gb((char *)tok.name, tempStr);
+						strcpy((char *)tok.name, tempStr);
+						// 同时转换 preset_string
+						if (preset_length > 0) {
+							memset(tempStr, 0, sizeof(tempStr));
+							utf8_to_gb(preset_string, tempStr);
+							strcpy(preset_string, tempStr);
+							preset_length = strlen(preset_string) + 1;
+						}
+					}
 					if (num == 1 && num0 == 0)
 					{
 						if (preset_length <= 0)
@@ -845,20 +969,100 @@ void decvar()
 				// 初始化函数指针数组追踪
 				cur_fptr_array_idx = 0;
 				var[cur_var].fptr_count = 0;
+				// 扁平化处理嵌套的花括号
+				int brace_depth = 1;  // 外层 { 已经读取
+				int elem_count = 0;   // 统计元素个数，用于推导数组长度
+				int is_ptr_array = (tt0 >= P_CHAR && tt0 <= P_VOID);  // 是否是指针数组
+				/* 对于指针数组初始化，使用两遍处理 */
+				#define MAX_PTR_ARRAY_ELEMS 64
+				static char ptr_array_strings[MAX_PTR_ARRAY_ELEMS][256];  // 存储字符串内容
+				static int ptr_array_str_len[MAX_PTR_ARRAY_ELEMS];  // 每个字符串的长度
+				int ptr_array_elem_count = 0;
+				int ptr_array_total_str_len = 0;
 				for (;;)
 				{
 					get_token();
+					// 处理嵌套的 {}
+					if (tok.name[0] == '{')
+					{
+						brace_depth++;
+						continue;  // 跳过内层 {
+					}
 					if (tok.name[0] == '}')
-						break;
+					{
+						brace_depth--;
+						if (brace_depth == 0)
+							break;  // 外层 } 退出循环
+						else
+							continue;  // 跳过内层 }
+					}
+					// 跳过逗号（包括外层逗号）
+					if (tok.name[0] == ',')
+						continue;
+					elem_count++;  // 统计元素个数
 					if (tok.type != ICON)
 					{
 						if (tok.name[0] == '-')
 							goto xxx2;
 						if (tok.name[0] != '"')
 							goto xxx2; // serror(7,tok.line);
+						/* 支持 char *strs[] = {"hello", "world"} 指针数组初始化 */
+						if (is_ptr_array && bytes == 4)
+						{
+							/* 第一遍：收集字符串信息 */
+							if (ptr_array_elem_count < MAX_PTR_ARRAY_ELEMS)
+							{
+								/* UTF-8 到 GBK 编码转换 */
+								if (source_encoding == 1) {
+									char tempStr[256];
+									memset(tempStr, 0, sizeof(tempStr));
+									utf8_to_gb((char *)tok.name, tempStr);
+									strcpy((char *)tok.name, tempStr);
+									if (preset_length > 0) {
+										memset(tempStr, 0, sizeof(tempStr));
+										utf8_to_gb(preset_string, tempStr);
+										strcpy(preset_string, tempStr);
+										preset_length = strlen(preset_string) + 1;
+									}
+								}
+								/* 复制字符串内容 */
+								int str_idx = 0;
+								if (preset_length <= 0) {
+									for (i = 1; tok.name[i]; i++) {
+										if (str_idx < 255)
+											ptr_array_strings[ptr_array_elem_count][str_idx++] = tok.name[i];
+									}
+									ptr_array_strings[ptr_array_elem_count][str_idx] = 0;
+								} else {
+									for (i = 0; i < preset_length && i < 256; i++) {
+										ptr_array_strings[ptr_array_elem_count][i] = preset_string[i];
+									}
+									str_idx = preset_length;
+								}
+								ptr_array_str_len[ptr_array_elem_count] = str_idx + 1;  // 包含 \0
+								ptr_array_total_str_len += str_idx + 1;
+								preset_length = -1;
+								ptr_array_elem_count++;
+							}
+							continue;
+						}
 						if (bytes != 1)
 							serror(7, tok.line);
 						t2 = var[cur_var].param[t];
+						// UTF-8 到 GBK 编码转换
+						if (source_encoding == 1) {
+							char tempStr[256];
+							memset(tempStr, 0, sizeof(tempStr));
+							utf8_to_gb((char *)tok.name, tempStr);
+							strcpy((char *)tok.name, tempStr);
+							// 同时转换 preset_string
+							if (preset_length > 0) {
+								memset(tempStr, 0, sizeof(tempStr));
+								utf8_to_gb(preset_string, tempStr);
+								strcpy(preset_string, tempStr);
+								preset_length = strlen(preset_string) + 1;
+							}
+						}
 						if (preset_length <= 0)
 						{
 							for (i = 1; i <= t2; i++)
@@ -937,17 +1141,67 @@ void decvar()
 					if (op - 2 - group_blank > bytes * num && var[cur_var].param[1] > 1)
 						serror(43, tok.line);
 					get_token();
+					// 处理嵌套的 {}
+					if (tok.name[0] == '{')
+					{
+						brace_depth++;
+						continue;  // 跳过内层 {
+					}
 					if (tok.name[0] == '}')
-						break;
+					{
+						brace_depth--;
+						if (brace_depth == 0)
+							break;  // 外层 } 退出循环
+						else
+							continue;  // 跳过内层 }
+					}
 					if (tok.name[0] != ',')
 						serror(7, tok.line);
 				} // end for
+				/* 第二遍：对于指针数组，填充指针值和字符串内容 */
+				if (is_ptr_array && ptr_array_elem_count > 0)
+				{
+					int ptr_size = (RamBits > 16) ? 4 : 2;
+					/* 字符串存储起始地址 = 数组起始地址 + 指针数组大小(元素数*ptr_size) */
+					int str_area_start = var[cur_var].addr + ptr_array_elem_count * ptr_size;
+					int str_offset = 0;
+					/* 先存储所有指针值 */
+					for (i = 0; i < ptr_array_elem_count; i++)
+					{
+						int str_addr = str_area_start + str_offset;
+						*(pcode + op++) = str_addr;
+						*(pcode + op++) = str_addr >> 8;
+						if (RamBits > 16) {
+							*(pcode + op++) = str_addr >> 16;
+							*(pcode + op++) = str_addr >> 24;
+						}
+						str_offset += ptr_array_str_len[i];
+					}
+					/* 再存储所有字符串内容 */
+					for (i = 0; i < ptr_array_elem_count; i++)
+					{
+						for (int j = 0; ptr_array_strings[i][j]; j++)
+						{
+							*(pcode + op++) = ptr_array_strings[i][j];
+						}
+						*(pcode + op++) = 0;  /* 字符串结尾 \0 */
+					}
+				}
 				t2 = op - 2 - group_blank;
 				*(pcode + group_blank) = t2;
 				*(pcode + group_blank + 1) = t2 >> 8;
-				if (var[cur_var].param[1] == 1)
+				/* 使用 elem_count 推导数组长度 */
+				if (var[cur_var].param[1] == 1 || var[cur_var].param[t] == 1)
 				{
-					if (t2 > bytes * num)
+					/* 对于指针数组，使用元素个数 */
+					if (is_ptr_array && elem_count > 0)
+					{
+						var[cur_var].param[t] = elem_count;
+						var_addr += (elem_count - 1) * bytes;
+						if (RamBits == 16 && var_addr > VAR_END_ADDR)
+							serror(15, tok.line);
+					}
+					else if (t2 > bytes * num)
 					{
 						t2 = (t2 + bytes * num - 1) / (bytes * num);
 						var[cur_var].param[1] = t2;
@@ -959,6 +1213,7 @@ void decvar()
 				get_token();
 			}
 		}
+init_done:
 		// 添加#watch对象
 		{
 			char chk_name[32 + 1 + 32 + 1];
@@ -1142,6 +1397,12 @@ int declvar(int flag)
 				tt0 = P_FLOAT;
 				tt3 = LVFLOAT;
 			}
+			else if ((dtype_idx >= 0 && dtype[dtype_idx].type >= 0x100) || type0 >= 0x100)
+			{
+				int struct_type = (dtype_idx >= 0 && dtype[dtype_idx].type >= 0x100) ? dtype[dtype_idx].type : type0;
+				tt0 = (struct_type & 0xff) | 0x200;
+				tt3 = LVLONG;
+			}
 			get_token();
 		}
 		else if (tt == XVOID)
@@ -1177,8 +1438,23 @@ int declvar(int flag)
 				serror(14, tok.line);
 		}
 		if (find_var((char *)tok.name) != -1)
-			serror(16, tok.line);
+		{
+			t = find_var((char *)tok.name);
+			if (t >= 0x4000 || (var[t].func_id != 0 && var[t].func_id != -cur_funcid))
+				serror(16, tok.line); /* 局部变量重复定义 */
+			else if (var[t].func_id == 0)
+			{
+				/* 区分函数参数遮蔽和局部变量遮蔽 */
+				if (flag & 0x80)
+					swarning(82, tok.line); /* 函数参数遮蔽全局变量 */
+				else
+					swarning(83, tok.line); /* 局部变量遮蔽全局变量 */
+			}
+		}
 		strcpy(var[cur_var].name, (char *)tok.name);
+
+		if ((flag & 0x80) && type >= 0x100)
+			bytes = 4;
 		//
 		var[cur_var].type = type;
 		var[cur_var].bytes = bytes;
@@ -1186,6 +1462,11 @@ int declvar(int flag)
 		var[cur_var].addr = tvar_addr;
 		var[cur_var].attrib[0] = yinyong_flag;
 		var[cur_var].type0 = tt0;
+		if ((flag & 0x80) && type >= 0x100)
+		{
+			var[cur_var].attrib[0] = 1;
+			var[cur_var].type0 = (type & 0xff) | 0x100;
+		}
 		t = 0;
 		get_token();
 		
@@ -1200,6 +1481,12 @@ int declvar(int flag)
 				num *= dtype[dtype_idx].array_size[ad];
 			}
 			t = dtype[dtype_idx].array_dims;
+			// 数组作为函数参数时，自动设置为引用传递
+			if ((flag & 0x80) && (!yinyong_flag))
+			{
+				yinyong_flag = 1;
+				var[cur_var].attrib[0] = yinyong_flag;
+			}
 		}
 		
 		while (tok.name[0] == '[')
@@ -1251,7 +1538,7 @@ int declvar(int flag)
 		{
 			serror(73, tok.line);
 		}
-		if ((tt2 || tt3) && t == 0)
+		if ((tt2 || tt3) && t == 0 && !(tt0 & 0x200))
 		{ // 无数组的指针可以当成引用来使用
 			t++;
 			var[cur_var].param[0] = t;
@@ -1364,6 +1651,12 @@ void declare()
 		{
 			tt0 = P_FLOAT;
 			tt3 = VFLOAT;
+		}
+		else if ((dtype_idx >= 0 && dtype[dtype_idx].type >= 0x100) || type0 >= 0x100)
+		{
+			int struct_type = (dtype_idx >= 0 && dtype[dtype_idx].type >= 0x100) ? dtype[dtype_idx].type : type0;
+			tt0 = (struct_type & 0xff) | 0x200;
+			tt3 = VLONG;
 		}
 		get_token();
 	}
@@ -1631,6 +1924,7 @@ int keystruct(int flag)
 	char ff;
 	int is_static_struct = 0;
 	int is_array;
+	int struct_ptr_flag = 0;  // 结构体指针标记
 	if (tok.name[0] == STATIC)
 	{
 		get_token(); // 已经验证过是STRUCT再进来的
@@ -1659,21 +1953,33 @@ int keystruct(int flag)
 	{
 		is_array = 0;
 		yinyong_flag = 0;
+		struct_ptr_flag = 0;  // 重置结构体指针标记
 		num = 1;
 		get_token();
 		if (flag == 2)
 		{
-			if (tok.name[0] != '&' && tok.name[0] != '*')
-				serror(57, tok.line);
-			get_token();
-			yinyong_flag = 1;
+			// 形参定义：支持 * (指针)、& (引用)、无符号 (传值)
+			if (tok.name[0] == '*')
+			{
+				get_token();
+				struct_ptr_flag = 1;  // 标记为结构体指针
+			}
+			else if (tok.name[0] == '&')
+			{
+				get_token();
+				yinyong_flag = 1;  // 标记为引用
+			}
+			// 不带任何符号时，表示传值
 		}
 		else if (flag == 1)
 		{
-			if (tok.name[0] == '&' || tok.name[0] == '*')
+			if (tok.name[0] == '*' || tok.name[0] == '&')
 			{
+				if (tok.name[0] == '*')
+					struct_ptr_flag = 1;
+				else
+					yinyong_flag = 1;
 				get_token();
-				yinyong_flag = 1;
 			}
 		}
 		if (tok.type != ID)
@@ -1682,16 +1988,32 @@ int keystruct(int flag)
 				serror(52, tok.line);
 			serror(14, tok.line);
 		}
-		if (find_var((char *)tok.name) != -1)
-			serror(16, tok.line);
+		/* 检测变量遮蔽：全局变量遮蔽用警告，局部变量重复定义用错误 */
+		t = find_var((char *)tok.name);
+		if (t != -1)
+		{
+			if (t >= 0x4000 || (var[t].func_id != 0 && var[t].func_id != -cur_funcid))
+				serror(16, tok.line); /* 局部变量重复定义 */
+			else if (var[t].func_id == 0)
+				swarning(82, tok.line); /* 遮蔽全局变量，仅警告 */
+		}
 		strcpy(var[cur_var].name, (char *)tok.name);
-		var[cur_var].type = type;
-		var[cur_var].bytes = bytes;
-		if (yinyong_flag)
-			var[cur_var].attrib[0] = 1;
+		// 结构体指针：type=VLONG，type0存储结构体索引|0x200
+		// 结构体参数（传值/引用）：type=结构体类型|0x100，但按地址传递
+		if (struct_ptr_flag)
+			var[cur_var].type = VLONG;
 		else
-			var[cur_var].attrib[0] = 0;
-		var[cur_var].type0 = 0; // debug:
+			var[cur_var].type = type;
+		// 结构体参数总是占4字节（存储地址）
+		var[cur_var].bytes = 4;
+		// 结构体参数总是按地址传递（attrib[0]=1），类似数组的行为
+		var[cur_var].attrib[0] = 1;
+		// 使用 type0 标记结构体指针类型: 结构体索引 | 0x200
+		// 指针用 0x200 标记，普通结构体参数用 0x100 标记
+		if (struct_ptr_flag)
+			var[cur_var].type0 = (type & 0xff) | 0x200;
+		else
+			var[cur_var].type0 = (type & 0xff) | 0x100;  // 标记为结构体参数
 		if (in_func && !is_static_struct)
 		{
 			edit_addr(&tvar_addr, 4);
@@ -1740,10 +2062,8 @@ int keystruct(int flag)
 		var[cur_var].param[0] = t;
 		if (in_func && !is_static_struct)
 		{
-			if (yinyong_flag)
-				tvar_addr += 4; // 形参固定占4字节
-			else
-				tvar_addr += bytes * num;
+			// 结构体形参总是占4字节（存储地址），类似数组
+			tvar_addr += 4;
 			if (RamBits == 16 && tvar_addr + var_addr > VAR_END_ADDR)
 				serror(15, tok.line);
 		}
@@ -1770,7 +2090,13 @@ int keystruct(int flag)
 		}
 		cur_var++;
 		if (flag == 2)
-			return type; // 单变量定义，用于形参
+		{
+			// 返回类型，带结构体指针标记
+			if (struct_ptr_flag)
+				return type | 0x200;  // 结构体指针
+			else
+				return type;
+		}
 		if (tok.name[0] == '=' && is_array == 0 && flag == 1)
 		{
 			put_token();
