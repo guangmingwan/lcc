@@ -1213,6 +1213,7 @@ static int read_token(int i)
 		case '{':
 		case '}':
 		case '^':
+		case '#':
 		case ':':
 		case '.':
 		case '~':
@@ -1276,20 +1277,6 @@ static int read_token(int i)
 			toks[i].type = DELIMITER;
 			toks[i].line = line;
 			break;
-
-		/* ----- 预处理器指令处理 ----- */
-		case '#':
-			/* 跳过 #line 和 # 数字 格式的预处理器输出 */
-			/* 格式: #line 123 "filename" 或 # 123 "filename" */
-			if (strncmp((char*)rcp, "line", 4) == 0 && !(map[rcp[4]] & LETTER)) {
-				/* #line 格式: 跳过到行尾 */
-				rcp += 4; /* 跳过 "line" */
-			}
-			/* 跳过到行尾 */
-			while (*rcp && *rcp != '\n' && *rcp != '\r') {
-				rcp++;
-			}
-			continue;  /* 继续下一个 token */
 
 		/* ----- 换行符处理 ----- */
 		case '\r':
