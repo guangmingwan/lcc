@@ -8,22 +8,20 @@ ifndef TOP
  INCLUDED = no
 endif
 
-# 检查 config.mak 是否存在
-ifeq ($(wildcard $(TOP)/config.mak),)
-  ifneq ($(findstring $(MAKECMDGOALS),clean distclean),)
-    # clean/distclean 目标允许 config.mak 不存在
-  else ifeq ($(MAKECMDGOALS),)
-    # 默认目标，提示运行 configure
-    $(error config.mak 不存在，请先运行：./configure)
-  else
-    # 其他目标，提示运行 configure
-    $(error config.mak 不存在，请先运行：./configure)
+# 检查 config.mak 是否存在，不存在则自动运行 configure
+CONFIG_MAK := $(TOP)/config.mak
+
+# 定义需要跳过 config.mak 检查的目标
+SKIP_CONFIG_CHECK := clean distclean
+
+# 如果目标不是 clean/distclean，则检查并生成 config.mak
+ifeq ($(filter $(SKIP_CONFIG_CHECK),$(MAKECMDGOALS)),)
+  # config.mak 不存在时自动运行 configure
+  ifeq ($(wildcard $(CONFIG_MAK)),)
+    $(info 正在运行 ./configure 生成配置文件...)
+    DUMMY := $(shell ./configure 2>&1)
   endif
-else
-  # config.mak 存在时才包含
-  ifeq ($(findstring $(MAKECMDGOALS),clean distclean),)
-   include $(TOP)/config.mak
-  endif
+  include $(CONFIG_MAK)
 endif
 
 ifeq (-$(GCC_MAJOR)-$(findstring $(GCC_MINOR),56789)-,-4--)

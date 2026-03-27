@@ -25,22 +25,20 @@ ifndef TOP
  INCLUDED = no
 endif
 
-# 检查 config.mk 是否存在
-ifeq ($(wildcard $(TOP)/config.mk),)
-  ifneq ($(findstring $(MAKECMDGOALS),clean distclean),)
-    # clean/distclean 目标允许 config.mk 不存在
-  else ifeq ($(MAKECMDGOALS),)
-    # 默认目标，提示运行 configure
-    $(error config.mk 不存在，请先运行：./configure)
-  else
-    # 其他目标，提示运行 configure
-    $(error config.mk 不存在，请先运行：./configure)
+# 检查 config.mk 是否存在，不存在则自动运行 configure
+CONFIG_MK := $(TOP)/config.mk
+
+# 定义需要跳过 config.mk 检查的目标
+SKIP_CONFIG_CHECK := clean distclean
+
+# 如果目标不是 clean/distclean，则检查并生成 config.mk
+ifeq ($(filter $(SKIP_CONFIG_CHECK),$(MAKECMDGOALS)),)
+  # config.mk 不存在时自动运行 configure
+  ifeq ($(wildcard $(CONFIG_MK)),)
+    $(info 正在运行 ./configure 生成配置文件...)
+    DUMMY := $(shell chmod +x ./configure 2>/dev/null; ./configure 2>&1)
   endif
-else
-  # config.mk 存在时才包含
-  ifeq ($(findstring $(MAKECMDGOALS),clean distclean),)
-   include $(TOP)/config.mk
-  endif
+  include $(CONFIG_MK)
 endif
 ifeq ($(IS_WINDOWS),1)
     # Windows 平台 (MinGW/MSYS2)
