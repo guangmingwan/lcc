@@ -50,6 +50,7 @@ __attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
 #endif
 
 #include <SDL/SDL.h>
+#include <SDL/SDL_main.h>
 #include "graph_vw.h"
 #include "lcd.h"
 #include "font.h"

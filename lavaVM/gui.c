@@ -19,6 +19,7 @@
  */
 
 #include <SDL.h>
+#include <stdio.h>
 #include "graph_vw.h"
 #include "base.h"
 
