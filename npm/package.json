@@ -1,6 +1,6 @@
 {
   "name": "@netwan/lava",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "LavaX C compiler and virtual machine - An embedded C language compilation system for compiling and running .lav bytecode",
   "bin": {
     "lc": "./bin/lavac.js",
