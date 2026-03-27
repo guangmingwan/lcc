@@ -1,3 +1,4 @@
+#encoding utf8
 /**
  * @file test_struct_ptr_param4.c
  * @brief 测试 LavaX - 使用全局数组替代参数传递

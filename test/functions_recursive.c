@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 递归函数测试
 int fibonacci(int n)
 {

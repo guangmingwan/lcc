@@ -1,11 +1,12 @@
+#encoding utf8
+
 /**
  * @file test_int_array_param.c
  * @brief 测试 int 数组作为函数参数传递
- * 
+ *
  * 测试目标：验证 LavaX 编译器是否正确支持 int 数组参数传递
  */
 
-#encoding utf8
 /* 全局 int 数组 */
 int g_int_array[10];
 

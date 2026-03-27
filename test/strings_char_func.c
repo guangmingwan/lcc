@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 字符函数测试
 // isalpha, isdigit, isalnum, islower, isupper, tolower, toupper, isspace, ispunct, isxdigit
 

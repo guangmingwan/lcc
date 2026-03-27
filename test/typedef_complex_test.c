@@ -1,3 +1,4 @@
+#encoding utf8
 #define BOARD_ROWS 10
 #define BOARD_COLS 9
 

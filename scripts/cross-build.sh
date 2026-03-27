@@ -254,13 +254,16 @@ build_linux_arm64() {
     # 检查是否有 ARM64 SDL 库
     if dpkg -l | grep -q "libsdl2-dev:arm64"; then
         info "检测到 ARM64 SDL2 库，编译 lvm2..."
-        
+
         cd "${PROJECT_ROOT}/lavaVM"
         rm -f ${BUILD_DIR}/arm64_lvm2_*.o
+
+        # 添加 arm64 SDL2 头文件路径（SDL2 的头文件在 /usr/include/SDL2）
+        local SDL_CFLAGS="-I/usr/include/SDL2"
         
         for src in main.c lava.c graph_vw.c lcd.c font.c file.c hardware.c utf8gb.c gui.c myctype.c pinyin.c py2gb.c; do
             if [ -f "$src" ]; then
-                $CC $CFLAGS -DUSE_SDL -I../common -c "$src" -o "${BUILD_DIR}/arm64_lvm2_${src%.c}.o" 2>/dev/null || true
+                $CC $CFLAGS $SDL_CFLAGS -DUSE_SDL -I../common -c "$src" -o "${BUILD_DIR}/arm64_lvm2_${src%.c}.o"
             fi
         done
         $CC $CFLAGS -c "${PROJECT_ROOT}/common/platform_posix.c" -o "${BUILD_DIR}/arm64_lvm2_platform.o"

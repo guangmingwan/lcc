@@ -1,3 +1,5 @@
+#encoding utf8
+
 #define void_func_t         void*
 #define func_call(f, arg)   {_PUSH arg; _call(f);}
 void _call(void* base)

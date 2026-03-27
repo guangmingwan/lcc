@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 字符串函数综合测试
 // strcpy, strlen, strcat, strcmp, strchr, strstr
 

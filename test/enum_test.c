@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 测试 enum 各种用法
 // 1. 无encoding 2. 有encoding 3. 无初始值 4. 简单初始值 5. 单个初始化 6. 多成员
 

@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 测试 #define 后面接各种注释的语法
 
 // 1. #define 后面接 /**/ 注释

@@ -1,3 +1,4 @@
+#encoding utf8
 /**
  * @file test_struct_ptr_param2.c
  * @brief 测试 LavaX 对结构体指针参数的解决方案

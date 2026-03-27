@@ -1,3 +1,5 @@
+#encoding utf8
+
 // break 和 continue 测试
 void main()
 {

@@ -1,3 +1,5 @@
+#encoding utf8
+
 typedef int PieceType;
 typedef int Color;
 

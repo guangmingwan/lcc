@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 数组基础测试
 void main()
 {

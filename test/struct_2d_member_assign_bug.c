@@ -1,3 +1,5 @@
+#encoding utf8
+
 typedef struct {
     int type;
     int color;

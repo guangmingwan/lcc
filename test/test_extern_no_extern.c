@@ -1,3 +1,4 @@
+#encoding utf8
 /**
  * @file test_extern_no_extern.c
  * @brief 测试 LavaX 兼容写法：不使用 extern

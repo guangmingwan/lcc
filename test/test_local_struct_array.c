@@ -1,3 +1,4 @@
+#encoding utf8
 /**
  * @file test_local_struct_array.c
  * @brief 测试 LavaX 编译器对局部结构体数组的处理

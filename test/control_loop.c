@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 循环测试: while, for
 void main()
 {

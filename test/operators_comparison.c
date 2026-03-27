@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 比较运算测试
 void main()
 {

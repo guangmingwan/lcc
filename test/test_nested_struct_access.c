@@ -1,3 +1,4 @@
+#encoding utf8
 /**
  * @file test_nested_struct_access.c
  * @brief 测试 LavaX 对嵌套结构体成员访问的支持

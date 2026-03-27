@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 测试各种指针数组初始化
 char *names[] = {
     "alice",

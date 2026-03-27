@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 位运算测试: AND, OR, XOR, NOT, 移位
 void main()
 {

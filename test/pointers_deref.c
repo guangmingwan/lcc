@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 指针解引用测试
 int main()
 {

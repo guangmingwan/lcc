@@ -18,7 +18,7 @@
  * - 底部：Select/Start 按钮
  */
 
-#include <SDL.h>
+#include <SDL2/SDL.h>
 #include <stdio.h>
 #include "graph_vw.h"
 #include "base.h"

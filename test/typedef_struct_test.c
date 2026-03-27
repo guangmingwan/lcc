@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 简单测试 typedef struct
 typedef struct {
     int type;

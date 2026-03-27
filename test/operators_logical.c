@@ -1,3 +1,5 @@
+#encoding utf8
+
 // 逻辑运算测试: &&, ||, !
 void main()
 {

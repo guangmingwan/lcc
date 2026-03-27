@@ -1,3 +1,5 @@
+#encoding utf8
+
 typedef struct {
     int x;
     int y;
