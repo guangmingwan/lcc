@@ -218,8 +218,15 @@ void swarning(int error, int line)
 {
 	init_color();
 	// VSCode 终端可点击格式
+	char error_msg[256];
 	if (line > 0)
-		printf("%s:%d:1: " COLOR_YELLOW "warning" COLOR_RESET ": %s\n", getIncName(), line, e[error]);
+		
+		#ifdef _WIN32
+		sprintf(error_msg,"%s:%d:1: " COLOR_YELLOW "warning" COLOR_RESET ": %s\n", getIncName(), line, utf8_to_gb_static(e[error]));
+		#else
+		sprintf(error_msg,"%s:%d:1: " COLOR_YELLOW "warning" COLOR_RESET ": %s\n", getIncName(), line, e[error]);
+		#endif
 	else
-		printf(COLOR_YELLOW "warning" COLOR_RESET ": %s\n", e[error]);
+		sprintf(error_msg,"%swarning%s: %s\n", COLOR_YELLOW, COLOR_RESET, e[error]);
+	printf("%s", error_msg);
 }
