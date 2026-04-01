@@ -5,122 +5,122 @@
 
 enum
 {
-	CONCHAR = 1,
-	CONINT,
-	CONLONG,
-	VCHAR,
-	VINT,
-	VLONG,
-	GCHAR,
-	GINT,
-	GLONG,
-	ACHAR,
-	AINT,
-	ALONG,
-	CONSTRING,
-	LVCHAR,
-	LVINT,
-	LVLONG,
-	LGCHAR,
-	LGINT,
-	LGLONG,
-	LACHAR,
-	LAINT,
-	LALONG,
-	OFFSET,
-	LOFFSET,
-	LLONG,
-	TK_TEXT,
-	TK_GRAPH,
-	TK_sub,
-	TK_inc,
-	TK_dec,
-	TK_INC,
-	TK_DEC,
-	TK_ADD,
-	TK_SUB,
-	TK_and,
-	TK_or,
-	TK_not,
-	TK_xor,
-	TK_AND,
-	TK_OR,
-	TK_NOT,
-	TK_MUL,
-	TK_DIV,
-	TK_MOD,
-	TK_LSHIFT,
-	TK_RSHIFT,
-	TK_EQL,
-	TK_NEQ,
-	TK_LEQ,
-	TK_GEQ,
-	TK_GT,
-	TK_LS,
-	TK_LET,
-	TK_PTR,
-	TK_CPTR,
-	TK_pop,
-	TK_JMPE,
-	TK_JMPN,
-	TK_JMP,
-	TK_SETSP,
-	TK_CALL,
-	TK_ADDBP,
-	TK_SUBBP,
-	TK_EXIT,
-	TK_PRESET,
-	TK_GBUF,
-	TK_SECRET,
-	TK_LOADALL,
-	TK_QADD,
-	TK_QSUB,
-	TK_QMUL,
-	TK_QDIV,
-	TK_QMOD,
-	TK_QLSHIFT,
-	TK_QRSHIFT,
-	TK_QEQU,
-	TK_QNEQ,
-	TK_QGREAT,
-	TK_QLESS,
-	TK_QGE,
-	TK_QLE,
-	TK_IPTR,
-	TK_LPTR,
-	TK_IcF,
-	TK_FcI,
-	TK_ADDff,
-	TK_ADDf,
-	TK_ADD0f,
-	TK_SUBff,
-	TK_SUBf,
-	TK_SUB0f,
-	TK_MULff,
-	TK_MULf,
-	TK_MUL0f,
-	TK_DIVff,
-	TK_DIVf,
-	TK_DIV0f,
-	TK_subf,
-	TK_LSf,
-	TK_GTf,
-	TK_EQLf,
-	TK_NEQf,
-	TK_LEQf,
-	TK_GEQf,
-	TK_f0,
-	TK_CIPTR,
-	TK_CLPTR,
-	TK_LcC,
-	TK_LcI,
-	TK_LETX,
-	TK_AX,
-	TK_IDX,
-	TK_PASS,
-	TK_VOID,
-	TK_DEBUG,
-	TK_FUNCID,
+	CONCHAR = 1,//1
+	CONINT,		//2
+	CONLONG,	//3
+	VCHAR,      //4
+	VINT,		//5
+	VLONG,		//6
+	GCHAR,		//7
+	GINT,		//8
+	GLONG,		//9
+	ACHAR,		//10
+	AINT,		//11
+	ALONG,		//12
+	CONSTRING,	//13
+	LVCHAR,		//14
+	LVINT,		//15
+	LVLONG,		//16
+	LGCHAR,		//17
+	LGINT,		//18
+	LGLONG,		//19
+	LACHAR,		//20
+	LAINT,		//21
+	LALONG,		//22
+	OFFSET,		//23
+	LOFFSET,	//24
+	LLONG,		//25
+	TK_TEXT,	//26
+	TK_GRAPH,	//27
+	TK_sub,		//28
+	TK_inc,		//29
+	TK_dec,		//30
+	TK_INC,		//31
+	TK_DEC,		//32
+	TK_ADD,		//33
+	TK_SUB,		//34
+	TK_and,		//35
+	TK_or,		//36
+	TK_not,		//37
+	TK_xor,		//38
+	TK_AND,		//39
+	TK_OR,		//40
+	TK_NOT,		//41
+	TK_MUL,		//42
+	TK_DIV,		//43
+	TK_MOD,		//44
+	TK_LSHIFT,	//45
+	TK_RSHIFT,	//46
+	TK_EQL,		//47
+	TK_NEQ,		//48
+	TK_LEQ,		//49
+	TK_GEQ,		//50
+	TK_GT,		//51
+	TK_LS,		//52
+	TK_LET,		//53
+	TK_PTR,		//54
+	TK_CPTR,	//55
+	TK_pop,		//56
+	TK_JMPE,	//57
+	TK_JMPN,	//58
+	TK_JMP,		//59
+	TK_SETSP,	//60
+	TK_CALL,	//61
+	TK_ADDBP,	//62
+	TK_SUBBP,	//63
+	TK_EXIT,	//64
+	TK_PRESET,	//65
+	TK_GBUF,	//66
+	TK_SECRET,	//67
+	TK_LOADALL,	//68
+	TK_QADD,	//69	
+	TK_QSUB,	//70
+	TK_QMUL,	//71
+	TK_QDIV,	//72
+	TK_QMOD,	//73
+	TK_QLSHIFT,	//74
+	TK_QRSHIFT,	//75
+	TK_QEQU,	//76
+	TK_QNEQ,	//77
+	TK_QGREAT,	//78
+	TK_QLESS,	//79
+	TK_QGE,		//80
+	TK_QLE,		//81
+	TK_IPTR,	//82
+	TK_LPTR,	//83
+	TK_IcF,		//84
+	TK_FcI,		//85
+	TK_ADDff,	//86
+	TK_ADDf,	//87
+	TK_ADD0f,	//88
+	TK_SUBff,	//89
+	TK_SUBf,	//90
+	TK_SUB0f,	//91
+	TK_MULff,	//92
+	TK_MULf,	//93
+	TK_MUL0f,	//94
+	TK_DIVff,	//95
+	TK_DIVf,	//96
+	TK_DIV0f,	//97
+	TK_subf,	//98
+	TK_LSf,		//99
+	TK_GTf,		//100
+	TK_EQLf,	//101
+	TK_NEQf,	//102
+	TK_LEQf,	//103
+	TK_GEQf,	//104
+	TK_f0,		//105
+	TK_CIPTR,	//106
+	TK_CLPTR,	//107
+	TK_LcC,		//108
+	TK_LcI,		//109
+	TK_LETX,	//110
+	TK_AX,		//111
+	TK_IDX,		//112
+	TK_PASS,	//113
+	TK_VOID,	//114
+	TK_DEBUG,	//115
+	TK_FUNCID,	//116
 	TK_FCALL,		// 间接函数调用（从栈上获取函数地址）
 	//
 	// VFLOAT,LVFLOAT,
