@@ -1534,6 +1534,26 @@ static void decode_operand(FILE *out, const LavFile *lav, const DebugInfo *dbg, 
         return;
     case ARG_I32:
         svalue = read_i32(lav->data + pos + 1);
+        /* 检查是否是编码的变量地址 (用于 push_long 指令) */
+        if (opcode == 0x03) {
+            uint32_t addr;
+            int size, is_local;
+            if (decode_typed_pointer(svalue, lav->ram_bits, &addr, &size, &is_local)) {
+                const char *type_name;
+                switch (size) {
+                    case 1: type_name = "char"; break;
+                    case 2: type_name = "int"; break;
+                    case 4: type_name = "long"; break;
+                    default: type_name = "?"; break;
+                }
+                fprintf(out, " 0x%08X  ; %s %s @ 0x%04X",
+                        (uint32_t)svalue,
+                        is_local ? "local" : "global",
+                        type_name,
+                        addr);
+                return;
+            }
+        }
         fprintf(out, " %d", (int)svalue);
         return;
     case ARG_ADDR:
