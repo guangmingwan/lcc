@@ -513,7 +513,7 @@ NEXT_PARAM:
 		// printf("警告:(%d) 0x%x>=0x%x, 0x%x=0x%x", tok.line, last_addr, curr_op, last_goto, curr_op - 4);
 		if (var[cur_func].type)
 		{
-			swarning(41, tok.line);
+			swarning(41, tok.line); /* 函数必须有返回值 */
 			//
 			*(opcode + curr_op++) = CONCHAR;
 			*(opcode + curr_op++) = 0;
@@ -1681,7 +1681,7 @@ void declare()
 		serror(14, tok.line);
 	if (sys_func((char *)tok.name))
 	{
-		swarning(48, tok.line);
+		swarning(48, tok.line); /*重定义内部函数*/
 	}
 	if ((t = find_var((char *)tok.name)) != -1)
 	{

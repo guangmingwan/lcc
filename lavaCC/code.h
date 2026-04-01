@@ -180,6 +180,7 @@ extern int cur_var, cur_xvar, cur_xlabel, cur_struct, cur_funcid, cur_bblank;
 extern char *opcode;
 extern int curr_op;
 extern int total_sym;
+extern int is_addr_of_local;  // 标记是否在表达式中取了局部变量的地址
 extern VAR var[16384];
 extern VAR xvar[256 * 8];
 extern VAR xlabel[256 * 8];

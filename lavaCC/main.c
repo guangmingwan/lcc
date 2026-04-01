@@ -816,11 +816,31 @@ void code()
 					serror(25, tok.line);
 				if (var[cur_func].type)
 				{
+					int ret_type0 = var[cur_func].type0;
+					extern int is_addr_of_local;
 					get_token();
 					if (tok.name[0] == ';')
 						serror(41, tok.line);
 					put_token();
 					eval0();
+					// 检查返回值类型是否匹配
+					// 如果函数返回指针类型(type0 >= P_CHAR && type0 <= P_VOID 或 type0 & 0x200)
+					// 但返回表达式是结构体值(TK_SVAR 或 TK_LGSVAR)，则报错
+					if (total_sym > 0)
+					{
+						int expr_type = TEMP[total_sym - 1].type;
+						int is_ptr_return = (ret_type0 >= P_CHAR && ret_type0 <= P_VOID) || (ret_type0 & 0x200);
+						int is_struct_value = (expr_type == TK_SVAR || expr_type == TK_LGSVAR || expr_type >= 0x100);
+						if (is_ptr_return && is_struct_value)
+						{
+							serror(87, tok.line);
+						}
+						// 检查是否返回了局部变量的地址
+						if (is_ptr_return && is_addr_of_local)
+						{
+							swarning(88, tok.line);
+						}
+					}
 					if (var[cur_func].type >= 0x100)
 					{
 						if (compile_struct_return_copy(cur_func) == 0)
