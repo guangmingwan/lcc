@@ -23,7 +23,7 @@ void main()
     /* 测试 GetTime */
     printf("\n=== GetTime 测试 ===\n");
     GetTime(timebuf);
-    printf("当前时间: %02d:%02d:%02d\n", timebuf[0], timebuf[1], timebuf[2]);
+    printf("当前时间: %02d:%02d:%02d\n", timebuf[4], timebuf[5], timebuf[6]);
     
     /* 测试 Inkey */
     printf("\n=== Inkey 测试 ===\n");

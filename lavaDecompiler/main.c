@@ -733,6 +733,21 @@ static void pointer_target_text(char *buf, size_t buf_size, const LavFile *lav, 
     }
 }
 
+/* 外部函数声明：GBK 转 UTF-8 编码（用于 Linux 平台） */
+extern int gb_to_utf8(char* gb, char* utf8);
+
+/* 检测是否是 GBK 中文字符的第一个字节 */
+static int is_gbk_first_byte(unsigned char ch)
+{
+    return (ch >= 0x81 && ch <= 0xFE);
+}
+
+/* 检测是否是 GBK 中文字符的第二个字节 */
+static int is_gbk_second_byte(unsigned char ch)
+{
+    return ((ch >= 0x40 && ch <= 0x7E) || (ch >= 0x80 && ch <= 0xFE));
+}
+
 static char *decode_string_literal(const LavFile *lav, size_t pos, unsigned char secret)
 {
     int slen = string_len_in_code(lav, pos, secret);
@@ -750,6 +765,9 @@ static char *decode_string_literal(const LavFile *lav, size_t pos, unsigned char
     for (i = 0; i < slen; ++i) {
         tmp[i] = lav->data[pos + (size_t)i] ^ secret;
     }
+    
+#if defined(_WIN32) || defined(__MINGW32__) || defined(__CYGWIN__) || defined(_MSC_VER)
+    /* Windows 平台：直接输出 GBK 编码的中文，不转义 */
     out = (char *)malloc((size_t)slen * 4 + 4);
     if (!out) {
         free(tmp);
@@ -770,7 +788,12 @@ static char *decode_string_literal(const LavFile *lav, size_t pos, unsigned char
         } else if (ch == '\t') {
             out[out_pos++] = '\\';
             out[out_pos++] = 't';
-        } else if (isprint(ch)) {
+        } else if (is_gbk_first_byte(ch) && i + 1 < slen - 1 && is_gbk_second_byte(tmp[i + 1])) {
+            /* GBK 中文字符：直接输出两个字节，不转义 */
+            out[out_pos++] = (char)ch;
+            out[out_pos++] = (char)tmp[++i];
+        } else if (ch >= 0x20 && ch < 0x7F) {
+            /* 可打印 ASCII 字符 */
             out[out_pos++] = (char)ch;
         } else {
             snprintf(out + out_pos, 5, "\\x%02X", ch);
@@ -779,6 +802,69 @@ static char *decode_string_literal(const LavFile *lav, size_t pos, unsigned char
     }
     out[out_pos++] = '"';
     out[out_pos] = '\0';
+#else
+    /* Linux/其他平台：将 GBK 转换为 UTF-8 后输出，中文不转义 */
+    /* 先创建一个临时缓冲区存储转换后的 UTF-8 字符串 */
+    char *utf8_buf = (char *)malloc((size_t)slen * 3 + 1);
+    if (!utf8_buf) {
+        free(tmp);
+        return xstrdup("\"<oom>\"");
+    }
+    
+    /* 逐字符处理，将 GBK 转换为 UTF-8 */
+    size_t utf8_pos = 0;
+    for (i = 0; i < slen - 1; ++i) {
+        unsigned char ch = tmp[i];
+        if (is_gbk_first_byte(ch) && i + 1 < slen - 1 && is_gbk_second_byte(tmp[i + 1])) {
+            /* GBK 中文字符：转换为 UTF-8 */
+            char gbk_char[3] = { (char)ch, (char)tmp[i + 1], '\0' };
+            char utf8_char[4] = {0};
+            gb_to_utf8(gbk_char, utf8_char);
+            size_t utf8_len = strlen(utf8_char);
+            memcpy(utf8_buf + utf8_pos, utf8_char, utf8_len);
+            utf8_pos += utf8_len;
+            ++i; /* 跳过第二个字节 */
+        } else {
+            utf8_buf[utf8_pos++] = (char)ch;
+        }
+    }
+    utf8_buf[utf8_pos] = '\0';
+    
+    /* 分配输出缓冲区并处理转义字符 */
+    out = (char *)malloc(utf8_pos * 4 + 4);
+    if (!out) {
+        free(tmp);
+        free(utf8_buf);
+        return xstrdup("\"<oom>\"");
+    }
+    out[out_pos++] = '"';
+    for (i = 0; i < (int)utf8_pos; ++i) {
+        unsigned char ch = (unsigned char)utf8_buf[i];
+        if (ch == '\\' || ch == '"') {
+            out[out_pos++] = '\\';
+            out[out_pos++] = (char)ch;
+        } else if (ch == '\n') {
+            out[out_pos++] = '\\';
+            out[out_pos++] = 'n';
+        } else if (ch == '\r') {
+            out[out_pos++] = '\\';
+            out[out_pos++] = 'r';
+        } else if (ch == '\t') {
+            out[out_pos++] = '\\';
+            out[out_pos++] = 't';
+        } else if (ch >= 0x80 || (ch >= 0x20 && ch < 0x7F)) {
+            /* UTF-8 多字节字符或可打印 ASCII 字符：直接输出 */
+            out[out_pos++] = (char)ch;
+        } else {
+            snprintf(out + out_pos, 5, "\\x%02X", ch);
+            out_pos += 4;
+        }
+    }
+    out[out_pos++] = '"';
+    out[out_pos] = '\0';
+    free(utf8_buf);
+#endif
+    
     free(tmp);
     return out;
 }
@@ -1364,6 +1450,8 @@ static void print_escaped_string(FILE *out, const unsigned char *s, int len)
 {
     int i;
     fputc('"', out);
+#if defined(_WIN32) || defined(__MINGW32__) || defined(__CYGWIN__) || defined(_MSC_VER)
+    /* Windows 平台：直接输出 GBK 编码的中文，不转义 */
     for (i = 0; i < len; ++i) {
         unsigned char ch = s[i];
         if (ch == '\\' || ch == '"') {
@@ -1374,12 +1462,42 @@ static void print_escaped_string(FILE *out, const unsigned char *s, int len)
             fputs("\\r", out);
         } else if (ch == '\t') {
             fputs("\\t", out);
-        } else if (isprint(ch)) {
+        } else if (is_gbk_first_byte(ch) && i + 1 < len && is_gbk_second_byte(s[i + 1])) {
+            /* GBK 中文字符：直接输出两个字节，不转义 */
+            fputc((int)ch, out);
+            fputc((int)s[++i], out);
+        } else if (ch >= 0x20 && ch < 0x7F) {
             fputc((int)ch, out);
         } else {
             fprintf(out, "\\x%02X", ch);
         }
     }
+#else
+    /* Linux/其他平台：将 GBK 转换为 UTF-8 后输出，中文不转义 */
+    for (i = 0; i < len; ++i) {
+        unsigned char ch = s[i];
+        if (ch == '\\' || ch == '"') {
+            fprintf(out, "\\%c", ch);
+        } else if (ch == '\n') {
+            fputs("\\n", out);
+        } else if (ch == '\r') {
+            fputs("\\r", out);
+        } else if (ch == '\t') {
+            fputs("\\t", out);
+        } else if (is_gbk_first_byte(ch) && i + 1 < len && is_gbk_second_byte(s[i + 1])) {
+            /* GBK 中文字符：转换为 UTF-8 */
+            char gbk_char[3] = { (char)ch, (char)s[i + 1], '\0' };
+            char utf8_char[4] = {0};
+            gb_to_utf8(gbk_char, utf8_char);
+            fputs(utf8_char, out);
+            ++i; /* 跳过第二个字节 */
+        } else if (ch >= 0x20 && ch < 0x7F) {
+            fputc((int)ch, out);
+        } else {
+            fprintf(out, "\\x%02X", ch);
+        }
+    }
+#endif
     fputc('"', out);
 }
 

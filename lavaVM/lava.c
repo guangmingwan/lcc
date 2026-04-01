@@ -29,7 +29,7 @@
  * @author LavaX Team
  * @date 2024
  */
-
+#include "../common/platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
@@ -761,6 +761,38 @@ void sn_err()
 
 byte lRamRead(a32 addr)
 {
+	/* 边界检查：确保地址在有效范围内 */
+	if (addr >= MY_DATA_SIZE) {
+		/* 打印详细的错误日志 */
+		eprintf( "\n========== LavaX 虚拟机内存访问越界 ==========\n");
+		eprintf( "[错误] lRamRead 越界访问\n");
+		eprintf( "  访问地址: 0x%08X (%u)\n", addr, addr);
+		eprintf( "  有效范围: 0x00000000 - 0x%08X (%d 字节)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
+		eprintf( "  越界偏移: %d 字节\n", addr - MY_DATA_SIZE);
+		eprintf( "\n[上下文信息]\n");
+		eprintf( "  程序计数器(PC): %p (偏移: %ld)\n", (void*)lPC, (long)(lPC - pLAVA));
+		eprintf( "  当前函数ID: %d\n", cur_funcid);
+		eprintf( "  局部变量基址: 0x%08X\n", local_bp);
+		eprintf( "  局部栈指针: 0x%08X\n", local_sp);
+		eprintf( "  求值栈顶: 0x%02X\n", eval_top);
+		eprintf( "  地址位宽: %d\n", RamBits);
+		eprintf( "  任务层级: %d\n", task_lev);
+		if (d_line >= 0) {
+			eprintf( "  源码行号: %ld\n", d_line);
+		}
+		/* 打印函数调用栈（最近 5 层） */
+		if (func_top > 0) {
+			eprintf( "\n[函数调用栈] (最近 %d 层)\n", func_top > 5 ? 5 : func_top);
+			for (int i = func_top - 1; i >= 0 && i >= func_top - 5; i--) {
+				eprintf( "  #%d: 函数ID %d\n", func_top - 1 - i, func_stack[i]);
+			}
+		}
+		eprintf( "==============================================\n\n");
+		
+		/* 优雅退出虚拟机 */
+		force_exit_lav = 1;
+		return 0;
+	}
 	return lRam[addr];
 }
 
@@ -775,6 +807,34 @@ byte lRamRead(a32 addr)
  */
 short lRamRead2(a32 addr)
 {
+	/* 边界检查：确保地址在有效范围内 */
+	if (addr + 1 >= MY_DATA_SIZE) {
+		fprintf(stderr, "\n========== LavaX VM Memory Access Out of Bounds ==========\n");
+		fprintf(stderr, "[ERROR] lRamRead2 out-of-bounds access\n");
+		fprintf(stderr, "  Access address: 0x%08X - 0x%08X\n", addr, addr + 1);
+		fprintf(stderr, "  Valid range: 0x00000000 - 0x%08X (%d bytes)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
+		fprintf(stderr, "  Out-of-bounds offset: %d bytes\n", addr + 1 >= MY_DATA_SIZE ? (int)(addr + 1 - MY_DATA_SIZE) : 0);
+		fprintf(stderr, "\n[Context Info]\n");
+		fprintf(stderr, "  Program Counter (PC): %p (offset: %ld)\n", (void*)lPC, (long)(lPC - pLAVA));
+		fprintf(stderr, "  Current Function ID: %d\n", cur_funcid);
+		fprintf(stderr, "  Local Base Pointer: 0x%08X\n", local_bp);
+		fprintf(stderr, "  Local Stack Pointer: 0x%08X\n", local_sp);
+		fprintf(stderr, "  Eval Stack Top: 0x%02X\n", eval_top);
+		fprintf(stderr, "  Address Width: %d\n", RamBits);
+		fprintf(stderr, "  Task Level: %d\n", task_lev);
+		if (d_line >= 0) {
+			fprintf(stderr, "  Source Line: %ld\n", d_line);
+		}
+		if (func_top > 0) {
+			fprintf(stderr, "\n[Function Call Stack] (last %d frames)\n", func_top > 5 ? 5 : func_top);
+			for (int i = func_top - 1; i >= 0 && i >= func_top - 5; i--) {
+				fprintf(stderr, "  #%d: Function ID %d\n", func_top - 1 - i, func_stack[i]);
+			}
+		}
+		fprintf(stderr, "============================================================\n\n");
+		force_exit_lav = 1;
+		return 0;
+	}
 #if NO_RAM_ALIGN
 	return lRam[addr]|(lRam[addr+1]<<8);
 #else
@@ -793,6 +853,34 @@ short lRamRead2(a32 addr)
  */
 int32_t lRamRead4(a32 addr)
 {
+	/* 边界检查：确保地址在有效范围内 */
+	if (addr + 3 >= MY_DATA_SIZE) {
+		fprintf(stderr, "\n========== LavaX VM Memory Access Out of Bounds ==========\n");
+		fprintf(stderr, "[ERROR] lRamRead4 out-of-bounds access\n");
+		fprintf(stderr, "  Access address: 0x%08X - 0x%08X\n", addr, addr + 3);
+		fprintf(stderr, "  Valid range: 0x00000000 - 0x%08X (%d bytes)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
+		fprintf(stderr, "  Out-of-bounds offset: %d bytes\n", addr + 3 >= MY_DATA_SIZE ? (int)(addr + 3 - MY_DATA_SIZE) : 0);
+		fprintf(stderr, "\n[Context Info]\n");
+		fprintf(stderr, "  Program Counter (PC): %p (offset: %ld)\n", (void*)lPC, (long)(lPC - pLAVA));
+		fprintf(stderr, "  Current Function ID: %d\n", cur_funcid);
+		fprintf(stderr, "  Local Base Pointer: 0x%08X\n", local_bp);
+		fprintf(stderr, "  Local Stack Pointer: 0x%08X\n", local_sp);
+		fprintf(stderr, "  Eval Stack Top: 0x%02X\n", eval_top);
+		fprintf(stderr, "  Address Width: %d\n", RamBits);
+		fprintf(stderr, "  Task Level: %d\n", task_lev);
+		if (d_line >= 0) {
+			fprintf(stderr, "  Source Line: %ld\n", d_line);
+		}
+		if (func_top > 0) {
+			fprintf(stderr, "\n[Function Call Stack] (last %d frames)\n", func_top > 5 ? 5 : func_top);
+			for (int i = func_top - 1; i >= 0 && i >= func_top - 5; i--) {
+				fprintf(stderr, "  #%d: Function ID %d\n", func_top - 1 - i, func_stack[i]);
+			}
+		}
+		fprintf(stderr, "============================================================\n\n");
+		force_exit_lav = 1;
+		return 0;
+	}
 #if NO_RAM_ALIGN
 	return lRam[addr]|(lRam[addr+1]<<8)|(lRam[addr+2]<<16)|(lRam[addr+3]<<24);
 #else
