@@ -1,12 +1,21 @@
 #encoding utf8
-
+struct TIME
+{
+    int year;
+    char month;
+    char day;
+    char hour;
+    char minute;
+    char second;
+    char week;
+};
 /* 系统函数测试 */
 void main()
 {
     char c;
     int tick;
-    char timebuf[8];
     
+    struct TIME timebuf;
     SetScreen(0);
     
     /* 测试 Delay */
@@ -23,7 +32,7 @@ void main()
     /* 测试 GetTime */
     printf("\n=== GetTime 测试 ===\n");
     GetTime(timebuf);
-    printf("当前时间: %02d:%02d:%02d\n", timebuf[4], timebuf[5], timebuf[6]);
+    printf("当前时间: %02d:%02d:%02d\n", timebuf.hour, timebuf.minute, timebuf.second);
     
     /* 测试 Inkey */
     printf("\n=== Inkey 测试 ===\n");
