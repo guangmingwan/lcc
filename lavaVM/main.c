@@ -40,7 +40,7 @@
 #include <SDL2/SDL.h>
 #include "../common/platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
 
-#ifdef USE_SDL
+#ifdef USE_SDL2
 
 /**
  * @brief 禁用 SDL 的 stdout/stderr 重定向（仅 Windows）

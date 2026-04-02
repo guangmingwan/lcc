@@ -35,7 +35,7 @@ SKIP_CONFIG_CHECK := clean distclean
 ifeq ($(filter $(SKIP_CONFIG_CHECK),$(MAKECMDGOALS)),)
   # config.mk 不存在时自动运行 configure
   ifeq ($(wildcard $(CONFIG_MK)),)
-    $(info 正在运行 ./configure 生成配置文件...)
+    $(info running ./configure to Generate configuration file...)
     DUMMY := $(shell chmod +x ./configure 2>/dev/null; ./configure 2>&1)
   endif
   include $(CONFIG_MK)

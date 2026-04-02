@@ -39,6 +39,7 @@ echo ""
 echo "Checking for SDL2..."
 if pkg-config --exists sdl2 2>/dev/null; then
     SDL2_CFLAGS=$(pkg-config --cflags sdl2)
+    SDL2_CFLAGS+=" -DUSE_SDL2"
     SDL2_LIBS=$(pkg-config --libs sdl2)
     # On Windows/MinGW, SDL2 returns -mwindows which hides the console.
     # Replace it with -mconsole to keep console output visible.
