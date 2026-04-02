@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include <errno.h>
+#include "config.h"
 #include "code.h"
 
 int debug;
@@ -23,7 +23,7 @@ char have_set_graph;
 byte ScreenWidth, ScreenHeight, ColorBit, PenType, RamBits, AutoScreen;
 
 int endcode, have_func, in_func;
-int allow_local_anywhere = 1; // 默认允许在任意位置定义局部变量
+int allow_local_anywhere = 0; // 允许在任意位置定义局部变量
 extern int last_addr, last_goto;
 extern int cur_tok;
 extern int is_eval_alone;
@@ -84,34 +84,6 @@ extern void expr();
 extern void exp_make_code();
 extern void edit_addr(int *addr, int bytes);
 extern int tvar_addr;
-
-static void skip_extern_decl()
-{
-	int paren_depth = 0;
-	int bracket_depth = 0;
-
-	/* Minimal extern support: accept declarations/prototypes and ignore them. */
-	do
-	{
-		get_token();
-		if (tok.type == FEND)
-			serror(12, tok.line);
-		if (tok.name[0] == '(')
-			paren_depth++;
-		else if (tok.name[0] == ')')
-		{
-			if (paren_depth > 0)
-				paren_depth--;
-		}
-		else if (tok.name[0] == '[')
-			bracket_depth++;
-		else if (tok.name[0] == ']')
-		{
-			if (bracket_depth > 0)
-				bracket_depth--;
-		}
-	} while (tok.name[0] != ';' || paren_depth > 0 || bracket_depth > 0);
-}
 
 #define MAX_CASE_ID 1024
 int case_id[10][MAX_CASE_ID];
@@ -724,13 +696,12 @@ void code()
 				t = find_var((char *)tok.name);
 				if (t == -1)
 				{
-					t = sys_func((char *)tok.name);
-					if (t)
+					if (t = sys_func((char *)tok.name))
 					{
 						if (sysvoid[t - TK_PUTCHAR])
 						{
 							debugline();
-							sys_void_call(t); // 内部void函数
+							void_in_func(t); // 内部void函数
 							get_token();
 							if (tok.name[0] != ';')
 								serror(12, tok.line);
@@ -745,7 +716,7 @@ void code()
 					if (var[t].param[0] >= 0x100 && var[t].type == 0)
 					{
 						debugline();
-						user_void_call(t); // 外部void函数
+						void_out_func(t); // 外部void函数
 						get_token();
 						if (tok.name[0] != ';')
 							serror(12, tok.line);
@@ -816,38 +787,11 @@ void code()
 					serror(25, tok.line);
 				if (var[cur_func].type)
 				{
-					int ret_type0 = var[cur_func].type0;
-					extern int is_addr_of_local;
 					get_token();
 					if (tok.name[0] == ';')
 						serror(41, tok.line);
 					put_token();
 					eval0();
-					// 检查返回值类型是否匹配
-					// 如果函数返回指针类型(type0 >= P_CHAR && type0 <= P_VOID 或 type0 & 0x200)
-					// 但返回表达式是结构体值(TK_SVAR 或 TK_LGSVAR)，则报错
-					if (total_sym > 0)
-					{
-						int expr_type = TEMP[total_sym - 1].type;
-						int is_ptr_return = (ret_type0 >= P_CHAR && ret_type0 <= P_VOID) || (ret_type0 & 0x200);
-						int is_struct_value = (expr_type == TK_SVAR || expr_type == TK_LGSVAR || expr_type >= 0x100);
-						if (is_ptr_return && is_struct_value)
-						{
-							serror(87, tok.line);
-						}
-						// 检查是否返回了局部变量的地址
-						if (is_ptr_return && is_addr_of_local)
-						{
-							swarning(88, tok.line);
-						}
-					}
-					if (var[cur_func].type >= 0x100)
-					{
-						if (compile_struct_return_copy(cur_func) == 0)
-						{
-							serror(8, tok.line);
-						}
-					}
 					get_token();
 					if (tok.name[0] != ';')
 						serror(12, tok.line);
@@ -948,13 +892,6 @@ void code()
 				}
 				break;
 			case EXTERN:
-				skip_extern_decl();
-				break;
-			case TYPEDEF:
-				keytypedef();
-				break;
-			case ENUM:
-				keyenum();
 				break;
 			default:
 				serror(7, tok.line);
@@ -965,7 +902,6 @@ void code()
 		}
 	}
 }
-
 char *get_filename(const char *path)
 {
 	const char *p = path + strlen(path);
@@ -1105,7 +1041,6 @@ static int restore_lava_directives(const char *infile, const char *outfile, cons
 	fclose(fout);
 	return 0;
 }
-
 byte *cmd_line(int argc, char *argv[])
 {
 	FILE *fp;
@@ -1134,7 +1069,7 @@ byte *cmd_line(int argc, char *argv[])
 	// 检测 -h 或 --help 参数
 	for (i = 1; i < argc; i++) {
 		if (argv[i] && (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0)) {
-			printf("LavaX编译器 3.5版 - 使用说明\n");
+			printf("LavaX编译器 %s 版 - 使用说明\n", LC_VERSION);
 			printf("用法: lc <源文件> [选项]\n\n");
 			printf("选项:\n");
 			printf("  -o <输出文件>   指定输出文件名 (默认: 输入文件名.lav)\n");
@@ -1384,33 +1319,48 @@ byte *cmd_line(int argc, char *argv[])
 		}
 	}
 	// ===== END DEBUG =====
-
 	fp = fopen(CppName[0] ? CppName : SrcName, "rb");
 	if (fp == NULL)
 	{
 		printf("错误：无法打开输入文件 %s\n", SrcName);
 		return NULL;
 	}
-
-	// 如果用户没有指定输出文件名，使用默认值
-	if (ObjName[0] == 0) {
-		name_len = strlen(SrcName);
-		strcpy(ObjName, SrcName);
-		for (i = name_len - 1; i >= 0; i--)
+	name_len = strlen(SrcName);
+	strcpy(ObjName, SrcName);
+	for (i = name_len - 1; i >= 0; i--)
+	{
+		if (ObjName[i] == '.')
 		{
-			if (ObjName[i] == '.')
+			strcpy(ObjName + i, ".lav");
+			break;
+		}
+		else if (ObjName[i] == '\\' || ObjName[i] == '/' || ObjName[i] == ':' || i == 0)
+		{
+			strcat(ObjName, ".lav");
+			break;
+		}
+	}
+
+	debug = 0;
+	for (i = 2; i < argc; i++)
+	{
+		if (argv[i][0] == '-')
+		{ // 非-开始的参数忽略
+			switch (argv[i][1])
 			{
-				strcpy(ObjName + i, ".lav");
+			case 'o':
+				if (i + 1 < argc)
+					strcpy(ObjName, argv[i + 1]);
 				break;
-			}
-			else if (ObjName[i] == '\\' || ObjName[i] == '/' || ObjName[i] == ':' || i == 0)
-			{
-				strcat(ObjName, ".lav");
+			case 'd':
+				debug = argv[i][1] & 0xf;
+				break;
+			case 'a':
+				allow_local_anywhere = 1;
 				break;
 			}
 		}
 	}
-
 	fseek(fp, 0, SEEK_END);
 	file_len = ftell(fp);
 	rewind(fp);
@@ -1422,7 +1372,7 @@ byte *cmd_line(int argc, char *argv[])
 		return NULL;
 	}
 	*p = 0xa;
-	if (fread(p + 1, 1, file_len, fp) != (size_t)file_len) {}
+	fread(p + 1, 1, file_len, fp);
 	fclose(fp);
 	*(p + 1 + file_len) = 0;
 
@@ -1436,7 +1386,7 @@ int main(int argc, char *argv[])
 	long load_addr;
 	char *ta;
 
-	printf("LavaX编译器 3.5版\n");
+	printf("LavaX编译器 %s 版\n", LC_VERSION);
 	printf("版权所有 (C) 2003-2006 LeeSoft\n");
 	prog = cmd_line(argc, argv);
 	if (prog == NULL)
@@ -1578,10 +1528,10 @@ int main(int argc, char *argv[])
 		{
 			for (i = 0; i < cur_watch; i++)
 			{
-				char buf[4096];
+				char buf[256];
 				if (watch[i].addr)
 				{
-					snprintf(buf, sizeof(buf), "0x%0x\t%s\t%s\t%d\r\n", watch[i].addr, watch[i].name, watch[i].format, watch[i].bytes);
+					sprintf(buf, "0x%0x\t%s\t%s\t%d\r\n", watch[i].addr, watch[i].name, watch[i].format, watch[i].bytes);
 					fwrite(buf, 1, strlen(buf), fp);
 				}
 			}

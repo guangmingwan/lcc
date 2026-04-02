@@ -91,22 +91,18 @@ int con_token()
 
 float i2f(int i)
 {
-	float result;
-	memcpy(&result, &i, sizeof(result));
-	return result;
+	return *(float *)(&i);
 }
 
 int f2i(float f)
 {
-	int result;
-	memcpy(&result, &f, sizeof(result));
-	return result;
+	return *(int *)(&f);
 }
 
 int con_cal(int a, int b, int fa, int fb, int c, int *fr)
 {
 	float x, y;
-	long xx = 0, yy = 0, ret = 0;
+	long xx, yy, ret;
 	int f;
 
 	f = 1;
@@ -358,19 +354,7 @@ lv0x:
 	}
 	else if (tok.type == ID)
 	{
-		// 检查是否是枚举常量
-		int enum_idx = find_enum_const((char *)tok.name);
-		if (enum_idx != -1)
-		{
-			TEMP[total_sym].type = CONLONG;
-			TEMP[total_sym].val = enum_const[enum_idx].value;
-			TEMP[total_sym].name[1] = 0; // 不是浮点数
-			total_sym++;
-		}
-		else
-		{
-			serror(42, tok.line);
-		}
+		serror(42, tok.line);
 	}
 	else if (tok.name[0] == '+')
 	{
@@ -585,11 +569,11 @@ extern int _ff;
 int coneval(char *ff)
 {
 	int id[64], f[64];
-	int i, stack_top;
+	int i, s_top;
 
 	total_sym = 0;
 	conexpr();
-	stack_top = 0;
+	s_top = 0;
 	for (i = 0; i < 64; i++)
 	{
 		id[i] = 0;
@@ -600,30 +584,30 @@ int coneval(char *ff)
 		switch (TEMP[i].type)
 		{
 		case CONLONG:
-			f[stack_top] = TEMP[i].name[1];
-			id[stack_top++] = TEMP[i].val;
-			if (stack_top >= 64)
+			f[s_top] = TEMP[i].name[1];
+			id[s_top++] = TEMP[i].val;
+			if (s_top >= 64)
 				serror(10, tok.line);
 			break;
 		case TK_sub:
-			if (f[stack_top - 1])
+			if (f[s_top - 1])
 			{
-				id[stack_top - 1] = f2i(0 - i2f(id[stack_top - 1]));
+				id[s_top - 1] = f2i(0 - i2f(id[s_top - 1]));
 			}
 			else
-				id[stack_top - 1] = 0 - id[stack_top - 1];
+				id[s_top - 1] = 0 - id[s_top - 1];
 			break;
 		case TK_not:
-			if (f[stack_top - 1])
+			if (f[s_top - 1])
 				serror(62, tok.line);
-			id[stack_top - 1] ^= 0xffffffff;
+			id[s_top - 1] ^= 0xffffffff;
 			break;
 		case TK_NOT:
-			if (id[stack_top - 1])
-				id[stack_top - 1] = LFALSE;
+			if (id[s_top - 1])
+				id[s_top - 1] = LFALSE;
 			else
-				id[stack_top - 1] = LTRUE;
-			f[stack_top - 1] = 0;
+				id[s_top - 1] = LTRUE;
+			f[s_top - 1] = 0;
 			break;
 		case TK_ADD:
 		case TK_SUB:
@@ -637,8 +621,8 @@ int coneval(char *ff)
 		case TK_LS:
 		case TK_AND:
 		case TK_OR:
-			stack_top--;
-			id[stack_top - 1] = con_cal(id[stack_top - 1], id[stack_top], f[stack_top - 1], f[stack_top], TEMP[i].type, &f[stack_top - 1]);
+			s_top--;
+			id[s_top - 1] = con_cal(id[s_top - 1], id[s_top], f[s_top - 1], f[s_top], TEMP[i].type, &f[s_top - 1]);
 			break;
 		case TK_MOD:
 		case TK_LSHIFT:
@@ -646,16 +630,16 @@ int coneval(char *ff)
 		case TK_and:
 		case TK_or:
 		case TK_xor:
-			stack_top--;
-			if (f[stack_top] || f[stack_top - 1])
+			s_top--;
+			if (f[s_top] || f[s_top - 1])
 				serror(62, tok.line);
-			id[stack_top - 1] = con_cal(id[stack_top - 1], id[stack_top], f[stack_top - 1], f[stack_top], TEMP[i].type, &f[stack_top - 1]);
+			id[s_top - 1] = con_cal(id[s_top - 1], id[s_top], f[s_top - 1], f[s_top], TEMP[i].type, &f[s_top - 1]);
 			break;
 		default:
 			serror(7, tok.line);
 		}
 	}
-	if (stack_top != 1)
+	if (s_top != 1)
 		serror(7, tok.line);
 	_ff = *ff = f[0];
 	if (f[0])
@@ -1024,10 +1008,10 @@ void pre_ctrl()
 	else if (strcmp((char *)tok.name, "line") == 0)
 	{
 		extern void set_line(long new_line);
+		extern int preset_length;
 		extern char SrcName[MAX_PATH];
 		long new_line;
 		char temp_fname[MAX_PATH];
-		int is_intermediate_file = 0;
 		is_include = 1;
 		del_token();
 		//
@@ -1037,39 +1021,30 @@ void pre_ctrl()
 		if (tok.type == STRING)
 		{
 			// 保存文件名到临时变量
-			strcpy(temp_fname, (const char *)&tok.name[1]);
-			
-			// 检查是否是中间文件（预处理生成的临时文件）
-			// 中间文件特征：_nospec.c 后缀，或 .lava_tmp/.tmp 后缀
-			{
-				int fname_len = strlen(temp_fname);
-				// 检查 _nospec.c 后缀
-				if (fname_len > 10 && strcmp(temp_fname + fname_len - 10, "_nospec.c") == 0)
-					is_intermediate_file = 1;
-				// 检查 .lava_tmp 后缀
-				else if (fname_len > 10 && strcmp(temp_fname + fname_len - 10, ".lava_tmp") == 0)
-					is_intermediate_file = 1;
-				// 检查 .tmp 后缀
-				else if (fname_len > 4 && strcmp(temp_fname + fname_len - 4, ".tmp") == 0)
-					is_intermediate_file = 1;
-			}
-			
+			strcpy(temp_fname, &tok.name[1]);
 			// 如果文件名与原始源文件不同，说明是 include 文件，需要更新 IncName
-			// 但对于主文件的中间文件名，恢复为原始源文件名
+			// 但对于主文件的中间文件名 (.lava_tmp 或 .tmp)，恢复为原始源文件名
 			if (tok.cur_inc > 0)
 			{
 				// LavaX 自己的 #include，正常更新
 				strcpy(getIncName(), temp_fname);
 			}
-			else if (is_intermediate_file)
-			{
-				// 是主文件的中间文件，恢复为原始源文件名
-				strcpy(getIncName(), SrcName);
-			}
 			else if (strcmp(temp_fname, SrcName) != 0)
 			{
-				// 不是主文件的中间文件，是真正的 include 文件，更新
-				strcpy(getIncName(), temp_fname);
+				// cpp 的 #line 指令指定的文件名
+				// 检查是否是主文件的中间文件名（以 SrcName 开头，后面跟.lava_tmp 或.tmp）
+				// 如果是主文件的中间文件，恢复为原始源文件名
+				if (strstr(temp_fname, SrcName) == temp_fname &&
+					(strstr(temp_fname, ".lava_tmp") != NULL || strstr(temp_fname, ".tmp") != NULL))
+				{
+					// 是主文件的中间文件，恢复为原始源文件名
+					strcpy(getIncName(), SrcName);
+				}
+				else
+				{
+					// 不是主文件的中间文件，是真正的 include 文件，更新
+					strcpy(getIncName(), temp_fname);
+				}
 			}
 		}
 		else

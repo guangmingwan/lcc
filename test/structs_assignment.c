@@ -29,7 +29,7 @@ Point* get_point() {
     Point p;
     p.x = 1;
     p.y = 2;
-    return p;
+    return &p;
 }
 
 int main() {

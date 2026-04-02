@@ -134,17 +134,12 @@ static char *e[] = {
 	// 80
 	"#watch 最多 16 个变量!",
 	"#watch 格式符只支持%c,%d,%x,%X,%f,%s!",
-	"函数参数遮蔽全局变量",
-	"局部变量遮蔽全局变量",
+	"",
+	"",
 	// 84
 	"?:表达式缺少':'!",
 	"?:表达式最多嵌套 10 层!",
 	"?:表达式的':'过多",
-	"返回值与函数定义的返回类型不匹配",
-	// 88
-	"函数返回了局部变量的地址",
-	"无效的虚拟码",
-	"栈深度超过了5层！",
 	"",
 };
 
@@ -170,7 +165,7 @@ void cexit()
 	if (initvar)
 		free(initvar);
 	IncFree();
-	exit(have_err ? 1 : 0);
+	exit(0);
 }
 
 #if _USE_ERROR_EX == 1
@@ -183,23 +178,10 @@ void serror(int error, int line)
 {
 #endif
 	init_color();
-	// VSCode 终端可点击格式: 文件名:行号:列号: error: 消息
-	// 同时保留颜色输出便于阅读
-	char error_msg[256];
-	//char* gbk_error = utf8_to_gb_static("出错1"); // Windows 平台将错误消息转换为 GBK 编码，确保在终端正确显示中文
-	if (line > 0) {
-		#ifdef _WIN32
-		sprintf(error_msg,"%s:%d:1: %serror%s: %s\n", getIncName(), line, COLOR_RED, COLOR_RESET,  utf8_to_gb_static(e[error]));
-		#else
-		sprintf(error_msg,"%s:%d:1: %serror%s: %s\n", getIncName(), line, COLOR_RED, COLOR_RESET,  e[error]);
-		#endif
-    	//printf("%s:%d:1: %serror%s: %s\n", getIncName(), line, COLOR_RED, COLOR_RESET, gbk_error);
-		
-	} else {
-		sprintf(error_msg,"[%serror%s: %s\n", COLOR_RED, COLOR_RESET, e[error]);
-	}
-	printf("%s", error_msg);
-
+	if (line > 0)
+		printf("%s:%d: " COLOR_RED "错误" COLOR_RESET ":%s\n", getIncName(), line, e[error]);
+	else
+		printf(COLOR_RED "错误" COLOR_RESET ":%s\n", e[error]);
 	have_err++;
 	cexit();
 }
@@ -207,14 +189,10 @@ void serror(int error, int line)
 void serrors(int error, int line, char *name)
 {
 	init_color();
-	// VSCode 终端可点击格式
-	char error_msg[256];
 	if (line > 0)
-		sprintf(error_msg,"%s:%d:1: %serror%s: %s \"%s\"\n", getIncName(), line, COLOR_RED, COLOR_RESET, e[error], name);
+		printf("%s:%d: " COLOR_RED "错误" COLOR_RESET ":%s\"%s\"\n", getIncName(), line, e[error], name);
 	else
-		sprintf(error_msg,"%serror%s: %s \"%s\"\n", COLOR_RED, COLOR_RESET, e[error], name);
-	printf("%s", error_msg);
-	
+		printf(COLOR_RED "错误" COLOR_RESET ":%s\"%s\"\n", e[error], name);
 	have_err++;
 	cexit();
 }
@@ -222,16 +200,8 @@ void serrors(int error, int line, char *name)
 void swarning(int error, int line)
 {
 	init_color();
-	// VSCode 终端可点击格式
-	char error_msg[256];
 	if (line > 0)
-		
-		#ifdef _WIN32
-		sprintf(error_msg,"%s:%d:1: " COLOR_YELLOW "warning" COLOR_RESET ": %s\n", getIncName(), line, utf8_to_gb_static(e[error]));
-		#else
-		sprintf(error_msg,"%s:%d:1: " COLOR_YELLOW "warning" COLOR_RESET ": %s\n", getIncName(), line, e[error]);
-		#endif
+		printf("%s:%d: " COLOR_YELLOW "警告" COLOR_RESET ":%s\n", getIncName(), line, e[error]);
 	else
-		sprintf(error_msg,"%swarning%s: %s\n", COLOR_YELLOW, COLOR_RESET, e[error]);
-	printf("%s", error_msg);
+		printf(COLOR_YELLOW "警告" COLOR_RESET ":%s\n", e[error]);
 }

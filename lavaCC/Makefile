@@ -1,8 +1,28 @@
-# Makefile for LavaX C Compiler (lavaCC)
-# 产物输出到父目录
+# --------------------------------------------------------------------------
+#
+# Tiny C Compiler Makefile
+#
 
-# 包含父目录的配置文件
--include ../Makefile.config
+ifndef TOP
+ TOP = .
+ INCLUDED = no
+endif
+
+# 检查 config.mak 是否存在，不存在则自动运行 configure
+CONFIG_MAK := $(TOP)/config.mak
+
+# 定义需要跳过 config.mak 检查的目标
+SKIP_CONFIG_CHECK := clean distclean
+
+# 如果目标不是 clean/distclean，则检查并生成 config.mak
+ifeq ($(filter $(SKIP_CONFIG_CHECK),$(MAKECMDGOALS)),)
+  # config.mak 不存在时自动运行 configure
+  ifeq ($(wildcard $(CONFIG_MAK)),)
+    $(info running ./configure to Generate configuration file...)
+    DUMMY := $(shell ./configure 2>&1)
+  endif
+  include $(CONFIG_MAK)
+endif
 
 # 检测操作系统
 ifeq ($(OS),Windows_NT)
