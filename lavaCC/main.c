@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <errno.h>
 #include "config.h"
 #include "code.h"
 

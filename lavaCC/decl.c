@@ -17,6 +17,14 @@ int declvar(int flag);
 
 extern float i2f(int i);
 extern int f2i(float f);
+extern int utf8_to_gb(char *utf8, char *gb);
+extern int source_encoding;
+extern int preset_length;
+extern char preset_string[0x10000];
+extern int cur_tok;
+extern int first_ptr;
+extern void expr();
+extern void exp_make_code();
 
 void edit_addr(int *addr, int bytes)
 {
@@ -47,6 +55,271 @@ void debugfunc()
 		*(opcode + curr_op++) = cur_funcid >> 8;
 		*(opcode + curr_op++) = cur_funcid >> 16;
 	}
+}
+
+static int emit_preset_data(char *pcode, int op, int addr, const unsigned char *data, int len)
+{
+	int i;
+
+	*(pcode + op++) = TK_PRESET;
+	*(pcode + op++) = addr;
+	*(pcode + op++) = addr >> 8;
+	if (RamBits > 16)
+		*(pcode + op++) = addr >> 16;
+	*(pcode + op++) = len;
+	*(pcode + op++) = len >> 8;
+	for (i = 0; i < len; i++)
+		*(pcode + op++) = data[i];
+	return op;
+}
+
+static int copy_literal_bytes(unsigned char *buf, int buf_size)
+{
+	int len;
+
+	if (source_encoding == 1)
+	{
+		char temp[512];
+
+		memset(temp, 0, sizeof(temp));
+		if (preset_length > 0)
+			utf8_to_gb(preset_string, temp);
+		else
+			utf8_to_gb((char *)tok.name + 1, temp);
+		len = strlen(temp) + 1;
+		if (len > buf_size)
+			serror(37, tok.line);
+		memcpy(buf, temp, len);
+	}
+	else if (preset_length > 0)
+	{
+		len = preset_length;
+		if (len > buf_size)
+			serror(37, tok.line);
+		memcpy(buf, preset_string, len);
+	}
+	else
+	{
+		len = tok.val;
+		if (len > buf_size)
+			serror(37, tok.line);
+		memcpy(buf, tok.name + 1, len);
+	}
+	return len;
+}
+
+static int emit_char_array_literal_bytes(char *pcode, int op, int limit, int grow_array)
+{
+	unsigned char buf[512];
+	int len;
+	int copy_len;
+	int i;
+
+	len = copy_literal_bytes(buf, sizeof(buf));
+	if (grow_array)
+	{
+		copy_len = len;
+		for (i = 0; i < copy_len; i++)
+			*(pcode + op++) = buf[i];
+		return copy_len;
+	}
+	if (len > limit + 1)
+		serror(43, tok.line);
+	copy_len = len;
+	if (copy_len > limit)
+		copy_len = limit;
+	for (i = 0; i < copy_len; i++)
+		*(pcode + op++) = buf[i];
+	for (; i < limit; i++)
+		*(pcode + op++) = 0;
+	return copy_len;
+}
+
+static int emit_global_string_literal(char *pcode, int op, int *str_addr)
+{
+	unsigned char buf[512];
+	int len;
+
+	len = copy_literal_bytes(buf, sizeof(buf));
+	*str_addr = var_addr;
+	op = emit_preset_data(pcode, op, *str_addr, buf, len);
+	var_addr += len;
+	if (RamBits == 16 && var_addr > VAR_END_ADDR)
+		serror(15, tok.line);
+	return op;
+}
+
+static int emit_global_ptr_value(char *pcode, int op, int addr, int val)
+{
+	unsigned char data[4];
+
+	data[0] = val;
+	data[1] = val >> 8;
+	data[2] = val >> 16;
+	data[3] = val >> 24;
+	return emit_preset_data(pcode, op, addr, data, 4);
+}
+
+static void emit_local_ptr_array_assign(int var_id, int index)
+{
+	TEMP[total_sym].type = CONLONG;
+	TEMP[total_sym].val = index;
+	total_sym++;
+	TEMP[total_sym].type = CONLONG;
+	TEMP[total_sym].val = 2;
+	total_sym++;
+	TEMP[total_sym].type = TK_LSHIFT;
+	total_sym++;
+	TEMP[total_sym].type = LOFFSET;
+	TEMP[total_sym].val = var[var_id].addr;
+	total_sym++;
+	if (var[var_id].attrib[0])
+	{
+		if (RamBits > 16 || (var[var_id].type0 >= P_CHAR && var[var_id].type0 <= P_LONG))
+			TEMP[total_sym].type = LVLONG;
+		else
+			TEMP[total_sym].type = LVINT;
+		total_sym++;
+		TEMP[total_sym].type = TK_ADD;
+		total_sym++;
+	}
+	TEMP[total_sym].type = TK_LPTR;
+	total_sym++;
+}
+
+static void emit_string_temp_from_token()
+{
+	TEMP[total_sym].type = CONSTRING;
+	TEMP[total_sym].val = tok.val;
+	if (source_encoding == 1)
+	{
+		char temp[256];
+		int gb_len = 0;
+
+		memset(temp, 0, sizeof(temp));
+		utf8_to_gb((char *)tok.name, temp);
+		gb_len = strlen(temp);
+		TEMP[total_sym].val = gb_len;
+		strcpy(TEMP[total_sym].name, temp);
+	}
+	else
+	{
+		strcpy(TEMP[total_sym].name, (char *)tok.name);
+	}
+	total_sym++;
+	get_token();
+}
+
+static void emit_const_long_temp_from_token()
+{
+	int val = tok.val;
+
+	if (tok.name[0] == '-')
+	{
+		get_token();
+		if (tok.type != ICON)
+			serror(7, tok.line);
+		val = -tok.val;
+	}
+	TEMP[total_sym].type = CONLONG;
+	TEMP[total_sym].val = val;
+	total_sym++;
+	get_token();
+}
+
+static int count_brace_init_items()
+{
+	int count = 0;
+	int depth = 1;
+	int save_cur_tok = cur_tok;
+
+	for (;;)
+	{
+		get_token();
+		if (tok.name[0] == '{')
+		{
+			depth++;
+		}
+		else if (tok.name[0] == '}')
+		{
+			depth--;
+			if (depth == 0)
+				break;
+		}
+		else if (depth == 1)
+		{
+			count++;
+			for (;;)
+			{
+				get_token();
+				if (tok.name[0] == '{')
+				{
+					depth++;
+					break;
+				}
+				if (tok.name[0] == '}')
+				{
+					depth--;
+					goto count_done;
+				}
+				if (tok.name[0] == ',')
+					break;
+			}
+		}
+	}
+count_done:
+	cur_tok = save_cur_tok;
+	return count;
+}
+
+static void init_local_ptr_array(int var_id, int unsized_array)
+{
+	int count = 0;
+	int total_count = var[var_id].param[1];
+
+	get_token();
+	if (tok.name[0] != '{')
+		serror(7, tok.line);
+	if (unsized_array)
+	{
+		total_count = count_brace_init_items();
+		var[var_id].param[1] = total_count;
+		tvar_addr += (total_count - 1) * 4;
+		if (RamBits == 16 && tvar_addr + var_addr > VAR_END_ADDR)
+			serror(15, tok.line);
+	}
+	get_token();
+	while (tok.name[0] != '}')
+	{
+		total_sym = 0;
+		emit_local_ptr_array_assign(var_id, count);
+		if (tok.type == STRING)
+		{
+			emit_string_temp_from_token();
+		}
+		else if (tok.type == ICON || tok.name[0] == '-')
+		{
+			emit_const_long_temp_from_token();
+		}
+		else
+		{
+			expr();
+		}
+		TEMP[total_sym].type = TK_LET;
+		total_sym++;
+		exp_make_code();
+		first_ptr = 0;
+		*(opcode + curr_op++) = TK_pop;
+		count++;
+		if (total_count > 1 && count > total_count)
+			serror(43, tok.line);
+		if (tok.name[0] == '}')
+			break;
+		if (tok.name[0] != ',')
+			serror(7, tok.line);
+		get_token();
+	}
+	get_token();
 }
 
 int find_struct(char *name)
@@ -470,6 +743,7 @@ void decvar()
 	int type0, bytes0;
 	char *pcode, *rec_opcode;
 	int op, rec_op;
+	int var_base_addr;
 	preset_length = -1;
 	if (golbal_var_op == 0)
 	{
@@ -633,8 +907,9 @@ void decvar()
 		}
 		else
 		{
-			var[cur_var].param[0] = t;
+		var[cur_var].param[0] = t;
 		}
+		var_base_addr = var[cur_var].addr;
 		var_addr += bytes * num;
 		if (RamBits == 16 && var_addr > VAR_END_ADDR)
 			serror(15, tok.line);
@@ -649,6 +924,18 @@ void decvar()
 						goto xxx;
 					if (tok.name[0] != '"')
 						goto xxx; // serror(7,tok.line);
+					if (tt0 == P_CHAR && bytes == 4)
+					{
+						int str_addr;
+
+						if (t != 1)
+							serror(7, tok.line);
+						op = emit_global_string_literal(pcode, op, &str_addr);
+						op = emit_global_ptr_value(pcode, op, var_base_addr, str_addr);
+						preset_length = -1;
+						get_token();
+						goto decvar_init_done;
+					}
 					if (t != 1)
 						serror(7, tok.line);
 					if (bytes != 1)
@@ -660,58 +947,26 @@ void decvar()
 						*(pcode + op++) = (var_addr - bytes * num) >> 16;
 					group_blank = op;
 					op += 2;
-					if (num == 1 && num0 == 0)
-					{
-						if (preset_length <= 0)
+						if (num == 1 && num0 == 0)
 						{
-							for (i = 1;; i++)
-							{
-								*(pcode + op++) = tok.name[i];
-								if (tok.name[i] == 0)
-									break;
-							}
+							i = emit_char_array_literal_bytes(pcode, op, 0, 1);
+							op += i;
+							preset_length = -1;
+							t2 = i;
+							*(pcode + group_blank) = t2;
+							*(pcode + group_blank + 1) = t2 >> 8;
+							var_addr += t2 - 1;
+							var[cur_var].param[1] = t2;
 						}
 						else
 						{
-							for (i = 1; i <= preset_length; i++)
-							{
-								*(pcode + op++) = preset_string[i - 1];
-							}
+							i = emit_char_array_literal_bytes(pcode, op, num, 0);
+							op += num;
+							preset_length = -1;
+							t2 = num;
+							*(pcode + group_blank) = t2;
+							*(pcode + group_blank + 1) = t2 >> 8;
 						}
-						preset_length = -1;
-						t2 = op - group_blank - 2;
-						*(pcode + group_blank) = t2;
-						*(pcode + group_blank + 1) = t2 >> 8;
-						var_addr += t2 - 1;
-						var[cur_var].param[1] = t2;
-					}
-					else
-					{
-						if (preset_length <= 0)
-						{
-							for (i = 1; i <= num; i++)
-							{
-								*(pcode + op++) = tok.name[i];
-								if (tok.name[i] == 0)
-									break;
-							}
-							if (i == num + 1 && tok.name[num])
-								serror(43, tok.line);
-						}
-						else
-						{
-							for (i = 1; i <= num; i++)
-							{
-								*(pcode + op++) = preset_string[i - 1];
-							}
-							if (preset_length > num + 1)
-								serror(43, tok.line);
-						}
-						preset_length = -1;
-						t2 = op - group_blank - 2;
-						*(pcode + group_blank) = t2;
-						*(pcode + group_blank + 1) = t2 >> 8;
-					}
 				}
 				else
 				{
@@ -768,118 +1023,179 @@ void decvar()
 			{
 				if (t == 0)
 					serror(7, tok.line);
-				*(pcode + op++) = TK_PRESET;
-				*(pcode + op++) = var_addr - bytes * num;
-				*(pcode + op++) = (var_addr - bytes * num) >> 8;
-				if (RamBits > 16)
-					*(pcode + op++) = (var_addr - bytes * num) >> 16;
-				group_blank = op;
-				op += 2;
-				for (;;)
+				if (tt0 == P_CHAR && bytes == 4)
 				{
-					get_token();
-					if (tok.name[0] == '}')
-						break;
-					if (tok.type != ICON)
+					int save_cur_tok;
+					int count = 0;
+
+					if (t != 1)
+						serror(7, tok.line);
+					if (var[cur_var].param[1] == 1)
 					{
-						if (tok.name[0] == '-')
-							goto xxx2;
-						if (tok.name[0] != '"')
-							goto xxx2; // serror(7,tok.line);
-						if (bytes != 1)
-							serror(7, tok.line);
-						t2 = var[cur_var].param[t];
-						if (preset_length <= 0)
+						save_cur_tok = cur_tok;
+						for (;;)
 						{
-							for (i = 1; i <= t2; i++)
+							get_token();
+							if (tok.name[0] == '}')
+								break;
+							count++;
+							for (;;)
 							{
-								*(pcode + op++) = tok.name[i];
-								if (tok.name[i] == 0)
+								get_token();
+								if (tok.name[0] == '}')
+									goto ptr_array_count_done;
+								if (tok.name[0] == ',')
 									break;
 							}
-							if (i == t2 + 1 && tok.name[t2])
-								serror(43, tok.line);
 						}
-						else
-						{
-							for (i = 1; i <= t2; i++)
-							{
-								*(pcode + op++) = preset_string[i - 1];
-							}
-							if (preset_length > t2 + 1)
-								serror(43, tok.line);
-						}
-						preset_length = -1;
-						for (; i < t2; i++)
-							*(pcode + op++) = 0;
-					}
-					else
-					{
-					xxx2:
-						put_token();
-						// val/*=tok.val*/=coneval(&ff);
-						rec_opcode = opcode;
-						rec_op = curr_op;
-						opcode = pcode;
-						curr_op = op;
-						if (get_const_eval(&val, 0) != 0)
-						{
-							serror(7, tok.line);
-						}
-						curr_op = rec_op;
-						opcode = rec_opcode;
-						ff = _ff;
-						//
-						if (bytes == 1)
-							*(pcode + op++) = val;
-						else if (bytes == 2)
-						{
-							*(pcode + op++) = val;
-							*(pcode + op++) = val >> 8;
-						}
-						else
-						{
-							if (type == VFLOAT)
-							{
-								if (!ff)
-									val = f2i((float)val);
-							}
-							else if (type == VLONG)
-							{
-								if (ff)
-									val = (int)i2f(val);
-							}
-							*(pcode + op++) = val;
-							*(pcode + op++) = val >> 8;
-							*(pcode + op++) = val >> 16;
-							*(pcode + op++) = val >> 24;
-						}
-					}
-					if (op - 2 - group_blank > bytes * num && var[cur_var].param[1] > 1)
-						serror(43, tok.line);
-					get_token();
-					if (tok.name[0] == '}')
-						break;
-					if (tok.name[0] != ',')
-						serror(7, tok.line);
-				} // end for
-				t2 = op - 2 - group_blank;
-				*(pcode + group_blank) = t2;
-				*(pcode + group_blank + 1) = t2 >> 8;
-				if (var[cur_var].param[1] == 1)
-				{
-					if (t2 > bytes * num)
-					{
-						t2 = (t2 + bytes * num - 1) / (bytes * num);
-						var[cur_var].param[1] = t2;
-						var_addr += (t2 - 1) * bytes * num;
+					ptr_array_count_done:
+						cur_tok = save_cur_tok;
+						var[cur_var].param[1] = count;
+						var_addr = var_base_addr + count * 4;
 						if (RamBits == 16 && var_addr > VAR_END_ADDR)
 							serror(15, tok.line);
 					}
+					count = 0;
+					for (;;)
+					{
+						get_token();
+						if (tok.name[0] == '}')
+							break;
+						if (tok.type != ICON)
+						{
+							int str_addr;
+
+							if (tok.name[0] == '-')
+								goto xxx2_ptr;
+							if (tok.name[0] != '"')
+								goto xxx2_ptr;
+							op = emit_global_string_literal(pcode, op, &str_addr);
+							op = emit_global_ptr_value(pcode, op, var_base_addr + count * 4, str_addr);
+							preset_length = -1;
+						}
+						else
+						{
+						xxx2_ptr:
+							put_token();
+							rec_opcode = opcode;
+							rec_op = curr_op;
+							opcode = pcode;
+							curr_op = op;
+							if (get_const_eval(&val, 0) != 0)
+							{
+								serror(7, tok.line);
+							}
+							curr_op = rec_op;
+							opcode = rec_opcode;
+							op = emit_global_ptr_value(pcode, op, var_base_addr + count * 4, val);
+						}
+						count++;
+						if (var[cur_var].param[1] > 1 && count > var[cur_var].param[1])
+							serror(43, tok.line);
+						get_token();
+						if (tok.name[0] == '}')
+							break;
+						if (tok.name[0] != ',')
+							serror(7, tok.line);
+					}
+					get_token();
 				}
-				get_token();
+				else
+				{
+					*(pcode + op++) = TK_PRESET;
+					*(pcode + op++) = var_addr - bytes * num;
+					*(pcode + op++) = (var_addr - bytes * num) >> 8;
+					if (RamBits > 16)
+						*(pcode + op++) = (var_addr - bytes * num) >> 16;
+					group_blank = op;
+					op += 2;
+					for (;;)
+					{
+						get_token();
+						if (tok.name[0] == '}')
+							break;
+						if (tok.type != ICON)
+						{
+							if (tok.name[0] == '-')
+								goto xxx2;
+							if (tok.name[0] != '"')
+								goto xxx2; // serror(7,tok.line);
+							if (bytes != 1)
+								serror(7, tok.line);
+							t2 = var[cur_var].param[t];
+							emit_char_array_literal_bytes(pcode, op, t2, 0);
+							op += t2;
+							preset_length = -1;
+						}
+						else
+						{
+						xxx2:
+							put_token();
+							// val/*=tok.val*/=coneval(&ff);
+							rec_opcode = opcode;
+							rec_op = curr_op;
+							opcode = pcode;
+							curr_op = op;
+							if (get_const_eval(&val, 0) != 0)
+							{
+								serror(7, tok.line);
+							}
+							curr_op = rec_op;
+							opcode = rec_opcode;
+							ff = _ff;
+							//
+							if (bytes == 1)
+								*(pcode + op++) = val;
+							else if (bytes == 2)
+							{
+								*(pcode + op++) = val;
+								*(pcode + op++) = val >> 8;
+							}
+							else
+							{
+								if (type == VFLOAT)
+								{
+									if (!ff)
+										val = f2i((float)val);
+								}
+								else if (type == VLONG)
+								{
+									if (ff)
+										val = (int)i2f(val);
+								}
+								*(pcode + op++) = val;
+								*(pcode + op++) = val >> 8;
+								*(pcode + op++) = val >> 16;
+								*(pcode + op++) = val >> 24;
+							}
+						}
+						if (op - 2 - group_blank > bytes * num && var[cur_var].param[1] > 1)
+							serror(43, tok.line);
+						get_token();
+						if (tok.name[0] == '}')
+							break;
+						if (tok.name[0] != ',')
+							serror(7, tok.line);
+					} // end for
+					t2 = op - 2 - group_blank;
+					*(pcode + group_blank) = t2;
+					*(pcode + group_blank + 1) = t2 >> 8;
+					if (var[cur_var].param[1] == 1)
+					{
+						if (t2 > bytes * num)
+						{
+							t2 = (t2 + bytes * num - 1) / (bytes * num);
+							var[cur_var].param[1] = t2;
+							var_addr += (t2 - 1) * bytes * num;
+							if (RamBits == 16 && var_addr > VAR_END_ADDR)
+								serror(15, tok.line);
+						}
+					}
+					get_token();
+				}
 			}
 		}
+	decvar_init_done:
 		// 添加#watch对象
 		{
 			char chk_name[32 + 1 + 32 + 1];
@@ -955,6 +1271,7 @@ int declvar(int flag)
 	int tt3;
 	int type0, bytes0;
 	int is_array;
+	int unsized_array;
 
 	if (flag == 0 && tok.name[0] == STATIC)
 	{
@@ -1010,6 +1327,7 @@ int declvar(int flag)
 	do
 	{
 		is_array = 0;
+		unsized_array = 0;
 		num = 1;
 		yinyong_flag = 0;
 		get_token();
@@ -1095,6 +1413,12 @@ int declvar(int flag)
 					tok.val = 2;
 					put_token();
 				}
+				else if (tok.name[0] == ']' && flag == 0 && tt0 == P_CHAR)
+				{
+					tok.val = 1;
+					put_token();
+					unsized_array = 1;
+				}
 				else
 				{
 					put_token();
@@ -1155,6 +1479,14 @@ int declvar(int flag)
 			put_token();
 			put_token();
 			eval();
+		}
+		else if (tok.name[0] == '=' && is_array && tt0 == P_CHAR && bytes == 4)
+		{
+			init_local_ptr_array(cur_var - 1, unsized_array);
+		}
+		else if (unsized_array)
+		{
+			serror(7, tok.line);
 		}
 	} while (tok.name[0] == ',');
 	return type | (yinyong_flag ? 0x100 : 0);

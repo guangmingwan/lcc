@@ -51,20 +51,20 @@ CC ?= gcc
 WINDOWS_LIBS = -lws2_32
 
 ifeq ($(IS_WINDOWS),1)
-    CFLAGS ?= -Wall -O2 -D_WIN32
+    CFLAGS ?= -Wall -O2 -std=gnu99 -Wno-declaration-after-statement -D_WIN32
     LDFLAGS ?= $(WINDOWS_LIBS)
     EXESUF = .exe
 else
-    CFLAGS ?= -Wall -O2 -D_LINUX
+    CFLAGS ?= -Wall -O2 -std=gnu99 -Wno-declaration-after-statement -D_LINUX
     LDFLAGS ?=
     EXESUF =
 endif
 
 # 调试版本
 ifeq ($(IS_WINDOWS),1)
-    DEBUG_CFLAGS ?= -Wall -g -D_WIN32 -DDEBUG
+    DEBUG_CFLAGS ?= -Wall -g -std=gnu99 -Wno-declaration-after-statement -D_WIN32 -DDEBUG
 else
-    DEBUG_CFLAGS ?= -Wall -g -D_LINUX -DDEBUG
+    DEBUG_CFLAGS ?= -Wall -g -std=gnu99 -Wno-declaration-after-statement -D_LINUX -DDEBUG
 endif
 
 # 目标文件 (输出到父目录)
