@@ -40,22 +40,22 @@ int sysvoid[] = {1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 
 
 int sys_func(char *name)
 {
-	static char sysf[89][32] = {"putchar", "getchar", "printf", "strcpy",
-								"strlen", "SetScreen", " " /*UpdateLCD*/, "Delay", "WriteBlock",
-								"Refresh", "TextOut", "Block", "Rectangle", "exit",
-								"ClearScreen", "abs", "rand", "srand", "Locate", "Inkey",
-								"Point", "GetPoint", "Line", "Box", "Circle", "Ellipse", "Beep",
-								"isalnum", "isalpha", "iscntrl", "isdigit", "isgraph", "islower",
-								"isprint", "ispunct", "isspace", "isupper", "isxdigit",
-								"strcat", "strchr", "strcmp", "strstr", "tolower", "toupper",
-								"memset", "memcpy", "fopen", "fclose", "fread", "fwrite", "fseek",
-								"ftell", "feof", "rewind", "getc", "putc", "sprintf", "MakeDir",
-								"DeleteFile", "Getms", "CheckKey", "memmove", "Crc16", "Secret",
-								"ChDir", "FileList", "GetTime", "SetTime", "GetWord" /*GetWord*/, "XDraw",
-								"ReleaseKey", "GetBlock", "Sin", "Cos", " ", /*FillArea*/
-								"SetGraphMode", "SetBgColor", "SetFgColor", "SetList", "Fade",
-								"Exec", "FindFile", "GetFileNum", "System", "Math",
-								"SetPalette", "GetCommandLine", "User",
+	static char sysf[89][32] = {"putchar", "getchar", "printf", "strcpy",//3
+								"strlen", "SetScreen", " " /*UpdateLCD*/, "Delay", "WriteBlock",//8
+								"Refresh", "TextOut", "Block", "Rectangle", "exit",//13
+								"ClearScreen", "abs", "rand", "srand", "Locate", "Inkey",//19
+								"Point", "GetPoint", "Line", "Box", "Circle", "Ellipse", "Beep",//26
+								"isalnum", "isalpha", "iscntrl", "isdigit", "isgraph", "islower",//32
+								"isprint", "ispunct", "isspace", "isupper", "isxdigit",//37
+								"strcat", "strchr", "strcmp", "strstr", "tolower", "toupper",//43
+								"memset", "memcpy", "fopen", "fclose", "fread", "fwrite", "fseek",//50
+								"ftell", "feof", "rewind", "getc", "putc", "sprintf", "MakeDir",//57
+								"DeleteFile", "Getms", "CheckKey", "memmove", "Crc16", "Secret",//63
+								"ChDir", "FileList", "GetTime", "SetTime", "GetWord" /*GetWord*/, "XDraw",//69
+								"ReleaseKey", "GetBlock", "Sin", "Cos", " ", /*FillArea*/    //74
+								"SetGraphMode", "SetBgColor", "SetFgColor", "SetList", "Fade",//79
+								"Exec", "FindFile", "GetFileNum", "System", "Math",//84
+								"SetPalette", "GetCommandLine", "User",//87
 								"0"};
 	int i;
 	for (i = 0;; i++)

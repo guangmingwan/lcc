@@ -3317,8 +3317,34 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id) {
                 }
             }
             break;
+        case TK_EXEC:
+            /* Exec(filename, cmdline, attrib) - 执行另一个 LAV 程序
+             * 参数：args[0] = filename 地址, args[1] = cmdline 地址, args[2] = attrib
+             * 返回：成功返回 0，失败返回 -1
+             * 注意：lvm1 是单程序模式，不支持嵌套执行，直接返回 -1
+             */
+            {
+                if (verbose_mode) {
+                    int32_t filename_addr = args[0];
+                    int32_t cmdline_addr = args[1];
+                    int attrib = args[2];
+                    uint8_t *filename = resolve_addr(interp, filename_addr);
+                    uint8_t *cmdline = resolve_addr(interp, cmdline_addr);
+                    eprintf( "[TK_EXEC] 尝试执行: %s, 参数: %s, attrib=%d\n", 
+                            filename ? (char*)filename : "(null)",
+                            cmdline ? (char*)cmdline : "(null)",
+                            attrib);
+                }
+                /* lvm1 单程序模式不支持嵌套执行 */
+                result = -1;
+            }
+            break;
         default:
-            eprintf( "未实现的系统调用：%d\n", func_id);
+            /* 未定义的系统调用（如 251, 255 等保留/扩展调用），静默返回 0 */
+            if (verbose_mode) {
+                eprintf( "[SYSCALL] 未定义的系统调用: %d (0x%02X), 返回 0\n", func_id, func_id);
+            }
+            result = 0;
     }
     
     return result;
@@ -4093,14 +4119,16 @@ int execute_instruction(Interpreter *interp) {
                 /* 设置新的 local_sp = local_bp + local_var_size */
                 interp->local_sp = interp->local_bp + local_var_size;
                 
-                /* 读取参数数量并从 eval_stack 复制 */
+                /* 读取参数数量 */
                 many = code[ip++];
-                int num_bytes = many * 4;  /* 每个参数 4 字节 */
                 
-                if (num_bytes > 0) {
+                /* 从 eval_stack 复制参数 */
+                if (many > 0) {
+                    int num_bytes = many * 4;
+                    int dest_offset = (RamBits == 32) ? 8 : (RamBits > 16 ? 6 : 5);
+                    
                     interp->eval_top = eval_pos(interp->eval_top - num_bytes);
                     uint8_t src_pos = interp->eval_top;
-                    int dest_offset = (RamBits > 16) ? (RamBits == 32 ? 8 : 6) : 5;
                     
                     if (debug_mode) {
                         eprintf( "  [TK_ADDBP] local_bp=0x%04X, local_sp=0x%04X, lvs=%d, many=%d\n",
@@ -4641,10 +4669,10 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     /* lRam 内存布局:
      * - 0x000000 - 0x001FFF: 保留/代码区
      * - 0x002000 - 0x00FFFF: 全局变量区 (data)
-     * - 0x010000 - 0x01FFFF: 局部变量栈 (local_bp/local_sp)
-     * - 0x020000 - 0x03FFFF: 表达式栈 (eval_stack)
+     * - 0x010000 - 0x0BFFFF: 局部变量栈 (local_bp/local_sp)
+     * - 0x0C0000 - 0x0FFFFF: 表达式栈 (eval_stack)
      */
-    interp->lRam_size = 0x40000;  /* 256KB */
+    interp->lRam_size = 0x100000;  /* 1MB，与 lvm2 的 MY_DATA_SIZE 一致 */
     interp->lRam = (uint8_t*)calloc(1, interp->lRam_size);
     if (!interp->lRam) {
         eprintf( "错误：lRam 内存分配失败\n");
@@ -4668,13 +4696,19 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     interp->data = interp->lRam + 0x2000;  /* 指向 lRam 中的全局变量区 */
     interp->data_start = 0x2000;
     
-    /* 分配表达式栈 (映射到 lRam 的高端) */
-    interp->eval_stack = interp->lRam + 0x20000;  /* 表达式栈在 lRam 的高端 */
+    /* 分配表达式栈 (映射到 lRam 的高端，确保不与 local_sp 冲突)
+     * lvm2 中 eval_stack 是虚拟地址 0x1b00，但 lvm1 使用单独指针
+     * 放在 lRam 高端（如 0xC0000），给 local_sp 留出足够空间
+     */
+    interp->eval_stack = interp->lRam + 0xC0000;  /* 表达式栈在 lRam 的 768KB 处 */
     interp->eval_top = 0;
     
-    /* 初始化局部变量栈指针 */
+    /* 初始化局部变量栈指针
+     * local_sp 由字节码中的 TK_SETSP 指令设置
+     * 初始值设为 0，等待 TK_SETSP 设置实际值
+     */
     interp->local_bp = 0;  /* 初始为 0，在函数调用时设置 */
-    interp->local_sp = 0x10000;  /* 局部变量栈起始位置 */
+    interp->local_sp = 0;  /* 初始为 0，由 TK_SETSP 设置 */
     
     /* 执行所有 TK_PRESET 指令来初始化全局变量
      * TK_PRESET 格式: [TK_PRESET][addr(2/3字节)][length(2字节)][data...]
