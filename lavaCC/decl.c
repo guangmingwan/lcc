@@ -1,5 +1,6 @@
 ﻿#include <stdio.h>
 #include "code.h"
+#include "debug.h"
 
 int main_addr;
 int main_blank, cur_func, load_blank;
@@ -12,6 +13,11 @@ VAR xvar[256 * 8];		// 局部标号
 VAR xlabel[256 * 8];	// 尚未确定的标号
 BACKBLANK bblank[1024]; // 尚未确定的函数地址
 struct sstruct dstruct[50];
+
+/* 调试符号相关外部变量 */
+extern int generate_ldb;
+extern char SrcName[];
+extern int curr_op;
 
 int declvar(int flag);
 
@@ -54,6 +60,11 @@ void debugfunc()
 		*(opcode + curr_op++) = cur_funcid;
 		*(opcode + curr_op++) = cur_funcid >> 8;
 		*(opcode + curr_op++) = cur_funcid >> 16;
+	}
+	/* 记录函数信息到调试符号表 */
+	if (generate_ldb && cur_func >= 0)
+	{
+		dbg_add_func(cur_funcid, var[cur_func].name, var[cur_func].addr, SrcName, tok.line);
 	}
 }
 
@@ -724,6 +735,11 @@ void keyfunc()
 			*(opcode + curr_op++) = 0;
 		}
 		*(opcode + curr_op++) = TK_SUBBP;
+	}
+	/* 更新函数结束地址 */
+	if (generate_ldb && cur_func >= 0)
+	{
+		dbg_update_func_end(cur_funcid, curr_op);
 	}
 }
 

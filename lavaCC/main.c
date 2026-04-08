@@ -2,9 +2,11 @@
 #include <errno.h>
 #include "config.h"
 #include "code.h"
+#include "debug.h"
 
 int debug;
 int debug_verbose = 0;  // -v 参数控制 DEBUG 输出
+int generate_ldb = 0;   // -g 参数，生成 .ldb 调试符号文件
 char SrcName[MAX_PATH];
 char ObjName[MAX_PATH];
 char CppName[MAX_PATH];
@@ -1075,6 +1077,7 @@ byte *cmd_line(int argc, char *argv[])
 			printf("选项:\n");
 			printf("  -o <输出文件>   指定输出文件名 (默认: 输入文件名.lav)\n");
 			printf("  -d              启用调试模式\n");
+			printf("  -g              生成调试符号文件 (.ldb)，用于 backtrace\n");
 			printf("  -a              兼容选项：允许在任意位置定义局部变量（默认已开启）\n");
 			printf("  -v              显示详细调试信息\n");
 			printf("  -h, --help      显示此帮助信息\n");
@@ -1102,6 +1105,10 @@ byte *cmd_line(int argc, char *argv[])
 			}
 			else if (strcmp(argv[i], "-d") == 0) {
 				debug = 1;
+			}
+			else if (strcmp(argv[i], "-g") == 0) {
+				generate_ldb = 1;
+				debug = 1;  // -g 同时启用调试模式
 			}
 			else if (strcmp(argv[i], "-a") == 0) {
 				allow_local_anywhere = 1;
@@ -1342,7 +1349,8 @@ byte *cmd_line(int argc, char *argv[])
 		}
 	}
 
-	debug = 0;
+	// 不要重置 debug，保留 -g 设置的值
+	// debug = 0;
 	for (i = 2; i < argc; i++)
 	{
 		if (argv[i][0] == '-')
@@ -1389,11 +1397,19 @@ int main(int argc, char *argv[])
 
 	printf("LavaX编译器 %s 版\n", LC_VERSION);
 	printf("版权所有 (C) 2003-2006 LeeSoft\n");
+	
 	prog = cmd_line(argc, argv);
 	if (prog == NULL)
 		return 1;
 	opcode = 0;
 	printf("编译 %s ...\n", SrcName);
+	
+	// 初始化调试符号模块
+	if (generate_ldb) {
+		dbg_init();
+		dbg_set_current_file(SrcName);
+	}
+	
 	token_init();
 	all_in_ram = 0; // 全部程序载入内存 0:否 非0:是
 	ScreenWidth = 0;
@@ -1520,6 +1536,13 @@ int main(int argc, char *argv[])
 		fwrite(opcode, 1, curr_op, fp);
 		fclose(fp);
 	}
+	//
+	// 写入 .ldb 调试符号文件
+	if (generate_ldb)
+	{
+		dbg_write_ldb(ObjName);
+	}
+	//
 	have_err = 0;
 	//
 	strcat(ObjName, ".var");

@@ -72,7 +72,7 @@ TARGET = ../lc$(EXESUF)
 TARGET_DEBUG = ../lc_debug$(EXESUF)
 
 # 源文件 (本地源文件)
-LOCAL_SRCS = main.c pre.c lex.c exp.c decl.c error.c
+LOCAL_SRCS = main.c pre.c lex.c exp.c decl.c error.c debug.c
 EXT_SRCS = ../lavaVM/utf8gb.c
 PLATFORM_SRC = ../common/platform_posix.c
 
@@ -91,7 +91,7 @@ ifeq ($(IS_WINDOWS),1)
 endif
 
 # 头文件依赖
-HEADERS = comm.h code.h
+HEADERS = comm.h code.h debug.h
 COMMON_HEADERS = ../common/platform.h
 
 # 默认目标

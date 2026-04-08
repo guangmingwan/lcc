@@ -23,8 +23,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "../common/platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
+#include "ldb.h"                  /* 调试符号加载模块 */
 
 extern int gb_to_utf8(char* gb, char* utf8);
+
+/* 当前加载的 .lav 文件路径 (用于加载 .ldb) */
+static char current_lav_path[1024] = "";
 
 /* 文件句柄管理 */
 #define MAX_FILES 16
@@ -1289,6 +1293,12 @@ typedef struct {
     size_t local_vars_size;
     int exit_code;          /* 程序退出码 */
     int running;            /* 运行状态 */
+    
+    /* === 调试支持字段 === */
+    int func_stack[1024];   /* 函数调用栈 */
+    int func_top;           /* 函数调用栈顶 */
+    int cur_funcid;         /* 当前函数 ID */
+    long d_line;            /* 当前行号 */
 } Interpreter;
 
 /* 地址解析辅助函数
@@ -3372,7 +3382,7 @@ int execute_instruction(Interpreter *interp) {
     }
 
     if (ip >= (int32_t)interp->code_size) {
-        eprintf( "错误：指令指针超出范围! ip=0x%04X (%d), code_size=0x%zX (%zu)\n", 
+        eprintf( "错误：指令指针超出范围! ip=0x%04X (%d), code_size=0x%zX (%zu)\n",
                  ip, ip, interp->code_size, interp->code_size);
         eprintf( "  最近指令历史:\n");
         for (int i = 0; i < 16; i++) {
@@ -3383,6 +3393,7 @@ int execute_instruction(Interpreter *interp) {
         }
         eprintf( "  local_bp=0x%04X, local_sp=0x%04X, eval_top=%d\n",
                  interp->local_bp, interp->local_sp, interp->eval_top);
+        ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
         interp->running = 0;
         return -1;
     }
@@ -3796,6 +3807,7 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             if (b == 0) {
                 eprintf( "错误：除零!\n");
+                ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
                 interp->running = 0;
                 return -1;
             }
@@ -3806,6 +3818,7 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             if (b == 0) {
                 eprintf( "错误：模零!\n");
+                ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
                 interp->running = 0;
                 return -1;
             }
@@ -4096,6 +4109,7 @@ int execute_instruction(Interpreter *interp) {
                 if (interp->local_bp >= interp->lRam_size) {
                     eprintf( "错误：TK_ADDBP local_bp 超出范围! local_bp=0x%04X, lRam_size=0x%zX\n",
                              interp->local_bp, interp->lRam_size);
+                    ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
                     interp->running = 0;
                     return -1;
                 }
@@ -4199,8 +4213,17 @@ int execute_instruction(Interpreter *interp) {
                              lRamRead(interp, interp->local_bp),
                              lRamRead(interp, interp->local_bp + 1),
                              lRamRead(interp, interp->local_bp + 2));
+                    
+                    /* 打印 GDB 风格 backtrace */
+                    ldb_print_backtrace(interp->func_stack, interp->func_top, return_addr, interp->d_line);
+                    
                     interp->running = 0;
                     return -1;
+                }
+                
+                /* 恢复函数 ID */
+                if (interp->func_top > 0) {
+                    interp->cur_funcid = interp->func_stack[--interp->func_top];
                 }
 
                 if (interp->call_depth > 0) {
@@ -4272,12 +4295,17 @@ int execute_instruction(Interpreter *interp) {
             /* 无操作 */
             break;
         case TK_DEBUG:
-            /* 调试断点 - 可以在这里添加调试输出 */
-            eprintf( "DEBUG: ip=0x%X, sp=%d, bp=%d\n", ip, interp->sp, interp->bp);
+            /* 调试 - 读取并存储行号 */
+            READ_OPERAND();
+            interp->d_line = operand;
             break;
         case TK_FUNCID:
-            /* 函数 ID - 读取操作数并忽略或存储 */
+            /* 函数 ID - 保存旧函数 ID 并设置新 ID */
             READ_OPERAND();
+            if (interp->func_top < 1024) {
+                interp->func_stack[interp->func_top++] = interp->cur_funcid;
+            }
+            interp->cur_funcid = operand;
             break;
         case TK_PRESET: {
             /* TK_PRESET: 内存初始化指令
@@ -4443,6 +4471,7 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             if (b == 0) {
                 eprintf( "错误：浮点除零!\n");
+                ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
                 stack_push(interp, 0);
             } else {
                 stack_push(interp, a / b);
@@ -4876,6 +4905,14 @@ int interpreter_init(Interpreter *interp, const char *filename) {
     if (gui_mode) {
         printf("  图形模式: %d, 屏幕: %dx%d\n",
                gui_default_graph_mode, gui_default_width, gui_default_height);
+    }
+    
+    /* 保存 .lav 文件路径并尝试加载调试符号 */
+    strncpy(current_lav_path, filename, sizeof(current_lav_path) - 1);
+    current_lav_path[sizeof(current_lav_path) - 1] = '\0';
+    
+    if (ldb_load(filename) == 0) {
+        printf("  调试符号: 已加载 .ldb 文件\n");
     }
     
     return 0;

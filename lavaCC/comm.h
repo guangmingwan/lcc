@@ -120,7 +120,7 @@ enum
 	TK_PASS,
 	TK_VOID,
 	TK_DEBUG,
-	TK_FUNCID,
+	TK_FUNCID=116,  /* 必须与虚拟机的字节码值一致 */
 	//
 	// VFLOAT,LVFLOAT,
 	VFLOAT = TK_GRAPH,

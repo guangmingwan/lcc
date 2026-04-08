@@ -73,7 +73,7 @@ CFLAGS += -DUSE_SDL -I../common
 BIN = ../lvm1$(EXESUF)
 
 # 源文件
-SRCS = lav_interpreter.c graph_vw.c lcd.c font.c ../lavaVM/font.c ../lavaVM/utf8gb.c
+SRCS = lav_interpreter.c graph_vw.c lcd.c font.c ldb.c ../lavaVM/font.c ../lavaVM/utf8gb.c
 OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ)
 
 # 默认目标 - 依赖配置文件

@@ -1,5 +1,6 @@
 void test_arr(int arr[]) {
-    printf("arr[0] = %d\n", arr[0]);
+    int i = 32768;
+    printf("arr[0] = %d\n", arr[32768 * i]);
 }
 
 int main() {
