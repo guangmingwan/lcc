@@ -202,10 +202,14 @@ void serror(int error, int line)
 void serrors(int error, int line, char *name)
 {
 	init_color();
+	// VSCode 终端可点击格式
+	char error_msg[256];
 	if (line > 0)
-		printf("%s:%d: " COLOR_RED "错误" COLOR_RESET ":%s\"%s\"\n", getIncName(), line, e[error], name);
+		sprintf(error_msg,"%s:%d:1: %serror%s: %s \"%s\"\n", getIncName(), line, COLOR_RED, COLOR_RESET, e[error], name);
 	else
-		printf(COLOR_RED "错误" COLOR_RESET ":%s\"%s\"\n", e[error], name);
+		sprintf(error_msg,"%serror%s: %s \"%s\"\n", COLOR_RED, COLOR_RESET, e[error], name);
+	printf("%s", error_msg);
+	
 	have_err++;
 	cexit();
 }
@@ -213,8 +217,16 @@ void serrors(int error, int line, char *name)
 void swarning(int error, int line)
 {
 	init_color();
+	// VSCode 终端可点击格式
+	char error_msg[256];
 	if (line > 0)
-		printf("%s:%d: " COLOR_YELLOW "警告" COLOR_RESET ":%s\n", getIncName(), line, e[error]);
+		
+		#ifdef _WIN32
+		sprintf(error_msg,"%s:%d:1: " COLOR_YELLOW "warning" COLOR_RESET ": %s\n", getIncName(), line, utf8_to_gb_static(e[error]));
+		#else
+		sprintf(error_msg,"%s:%d:1: " COLOR_YELLOW "warning" COLOR_RESET ": %s\n", getIncName(), line, e[error]);
+		#endif
 	else
-		printf(COLOR_YELLOW "警告" COLOR_RESET ":%s\n", e[error]);
+		sprintf(error_msg,"%swarning%s: %s\n", COLOR_YELLOW, COLOR_RESET, e[error]);
+	printf("%s", error_msg);
 }

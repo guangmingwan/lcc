@@ -78,6 +78,10 @@ void debugline()
 		*(opcode + curr_op++) = curr_line;
 		*(opcode + curr_op++) = curr_line >> 8;
 		*(opcode + curr_op++) = curr_line >> 16;
+		/* 更新当前源文件 ID */
+		dbg_set_current_file(getIncName());
+		/* 记录行号信息到调试符号表 */
+		dbg_add_line(curr_op - 3, curr_line);
 	}
 }
 
@@ -753,6 +757,7 @@ void code()
 				declare();
 			break;
 		case KEYWORD:
+			debugline();  /* 为关键字语句生成调试信息 */
 			switch (tok.name[0])
 			{
 			case SWITCH:

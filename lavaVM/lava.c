@@ -263,6 +263,18 @@ int cur_funcid=0;
 /** @brief 函数调用栈（记录函数调用历史） */
 int func_stack[1024];
 
+/** @brief 行号调用栈 */
+long line_stack[1024];
+
+/** @brief 调用位置行号栈 */
+long call_line_stack[1024];
+
+/** @brief 调用位置 PC 地址栈 */
+uint32_t call_addr_stack[1024];
+
+/** @brief 调用位置行号栈顶 */
+int call_line_top;
+
 /** @brief 函数调用栈顶指针 */
 int func_top;
 
@@ -741,7 +753,7 @@ void bad_exit()
 void div0_err()
 {
 	eprintf("错误：除零!\n");
-	ldb_print_backtrace(func_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
+	ldb_print_backtrace_ex(func_stack, line_stack, call_addr_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
 	ramuses=0; /* 确保无法通过认证 */
 	bad_exit();
 }
@@ -785,7 +797,7 @@ byte lRamRead(a32 addr)
 		eprintf( "  任务层级: %d\n", task_lev);
 		
 		/* 打印 GDB 风格 backtrace */
-		ldb_print_backtrace(func_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
+		ldb_print_backtrace_ex(func_stack, line_stack, call_addr_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
 		
 		eprintf( "==============================================\n\n");
 		
@@ -824,7 +836,7 @@ short lRamRead2(a32 addr)
 		eprintf("  任务层级: %d\n", task_lev);
 		
 		/* 打印 GDB 风格 backtrace */
-		ldb_print_backtrace(func_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
+		ldb_print_backtrace_ex(func_stack, line_stack, call_addr_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
 		
 		eprintf("==============================================\n\n");
 		force_exit_lav = 1;
@@ -865,7 +877,7 @@ int32_t lRamRead4(a32 addr)
 		eprintf("  任务层级: %d\n", task_lev);
 		
 		/* 打印 GDB 风格 backtrace */
-		ldb_print_backtrace(func_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
+		ldb_print_backtrace_ex(func_stack, line_stack, call_addr_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
 		
 		eprintf("==============================================\n\n");
 		force_exit_lav = 1;
@@ -2180,6 +2192,13 @@ void set_sp()
 void c_call()
 {
 	long t;
+	uint32_t call_addr;
+	/* 保存调用位置的行号和 PC 地址 */
+	if (call_line_top < 1024) {
+		call_line_stack[call_line_top] = d_line;
+		call_addr_stack[call_line_top] = (lPC - 3 - pLAVA);  /* TK_CALL 指令的地址 */
+		call_line_top++;
+	}
 	/* 保存返回地址（当前 lPC + 3，跳过跳转地址字节） */
 	lRamWrite(local_sp,(byte)((lPC+3-pLAVA)&0xff));
 	lRamWrite(local_sp+1,(byte)(((lPC+3-pLAVA)>>8)&0xff));
@@ -2274,8 +2293,15 @@ void sub_bp()
 	if (RamBits>16) t+=lRamRead(local_bp+5)<<16;
 	local_bp=t&0xffffff;
 	
-	/* 恢复函数 ID */
-	if (func_top) cur_funcid=func_stack[--func_top];
+	/* 恢复函数 ID 和行号 */
+	if (func_top) {
+		func_top--;
+		cur_funcid = func_stack[func_top];
+		d_line = line_stack[func_top];
+	}
+	if (call_line_top > 0) {
+		call_line_top--;
+	}
 }
 
 /* ========== 其他字节码指令处理函数 ========== */
@@ -2779,8 +2805,16 @@ void c_funcid()
 	line=getcode();
 	line+=getcode()<<8;
 	line+=getcode()<<16;
-	func_stack[func_top++]=cur_funcid;
-	cur_funcid=line;
+	/* 先更新 cur_funcid，再保存到 func_stack */
+	cur_funcid = line;
+	func_stack[func_top] = cur_funcid;
+	/* 使用 call_line_stack 中保存的调用位置行号 */
+	if (call_line_top > 0) {
+		line_stack[func_top] = call_line_stack[call_line_top - 1];
+	} else {
+		line_stack[func_top] = d_line;
+	}
+	func_top++;
 }
 
 /* ========== 字节码指令分发表 ========== */

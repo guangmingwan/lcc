@@ -4032,100 +4032,140 @@ void arm_youhua()
 		t=TEMP[i].type;
 		if (t<TK_PUTCHAR) {
 			switch (t) {
-			case CONCHAR:
-			case CONINT:
-			case CONLONG:
-			case LLONG:
-			case VCHAR:
-			case VINT:
-			case VLONG:
-			case LVCHAR:
-			case LVINT:
-			case LVLONG: 
-			case CONSTRING:
-				cur_lev++;
-				break;
-			case GCHAR:
-			case GINT:
-			case GLONG:
-			case LGCHAR:
-			case LGINT:
-			case LGLONG:
-			case OFFSET:
-			case LOFFSET:
-			case TK_sub:
-			case TK_not:
-			case TK_NOT:
-			case TK_PTR:
-			case TK_QADD:
-			case TK_QSUB:
-			case TK_QMUL:
-			case TK_QDIV:
-			case TK_QMOD:
-			case TK_QLSHIFT:
-			case TK_QRSHIFT:
-			case TK_QEQU:
-			case TK_QNEQ:
-			case TK_QGREAT:
-			case TK_QLESS:
-			case TK_QGE:
-			case TK_QLE:
-			case TK_IPTR:
-			case TK_LPTR:
-			case TK_IcF:
-			case TK_FcI:
-			case TK_subf:
-			case TK_f0:
-			case TK_LcC:
-			case TK_LcI:
-			case TK_AX:
-			case TK_IDX:
-				break;
-			case TK_ADD:
-			case TK_SUB:
-			case TK_and:
-			case TK_or:
-			case TK_xor:
-			case TK_AND:
-			case TK_OR:
-			case TK_MUL:
-			case TK_DIV:
-			case TK_MOD:
-			case TK_LSHIFT:
-			case TK_RSHIFT:
-			case TK_EQL:
-			case TK_NEQ:
-			case TK_LEQ:
-			case TK_GEQ:
-			case TK_GT:
-			case TK_LS:
-			case TK_ADDff:
-			case TK_ADDf:
-			case TK_ADD0f:
-			case TK_SUBff:
-			case TK_SUBf:
-			case TK_SUB0f:
-			case TK_MULff:
-			case TK_MULf:
-			case TK_MUL0f:
-			case TK_DIVff:
-			case TK_DIVf:
-			case TK_DIV0f:
-			case TK_LSf:
-			case TK_GTf:
-			case TK_EQLf:
-			case TK_NEQf:
-			case TK_LEQf:
-			case TK_GEQf:
-			case TK_LETX:
-			case TK_PASS:
-				cur_lev--;
-				break;
-			case TK_CALL:
-				cur_lev++;
-				break;
-			default:
-				printf("\n(%d行) 错误:无效的虚拟码",tok.line);
+				/* ===== 压栈操作：操作数使栈深度增加 ===== */
+				case CONCHAR:    // char 常量
+				case CONINT:     // int 常量
+				case CONLONG:    // long 常量
+				case LLONG:      // long long 常量
+				case VCHAR:      // char 变量
+				case VINT:       // int 变量
+				case VLONG:      // long 变量
+				case LVCHAR:     // 局部 char 变量
+				case LVINT:      // 局部 int 变量
+				case LVLONG:     // 局部 long 变量
+				case CONSTRING:  // 字符串常量
+				case ACHAR:      // 数组 char 元素
+				case AINT:       // 数组 int 元素
+				case ALONG:      // 数组 long 元素
+				case LACHAR:     // 局部数组 char 元素
+				case LAINT:      // 局部数组 int 元素
+				case LALONG:     // 局部数组 long 元素
+					cur_lev++;
+					break;
+				/* ===== 不改变栈深度：单目运算和类型转换 ===== */
+				case GCHAR:      // 全局 char 变量
+				case GINT:       // 全局 int 变量
+				case GLONG:      // 全局 long 变量
+				case LGCHAR:     // 局部全局 char 变量
+				case LGINT:      // 局部全局 int 变量
+				case LGLONG:     // 局部全局 long 变量
+				case OFFSET:     // 偏移量
+				case LOFFSET:    // 局部偏移量
+				case TK_sub:     // 取负（单目减）
+				case TK_not:     // 按位取反
+				case TK_NOT:     // 逻辑非
+				case TK_PTR:     // 指针解引用
+				case TK_QADD:    // 快速加法
+				case TK_QSUB:    // 快速减法
+				case TK_QMUL:    // 快速乘法
+				case TK_QDIV:    // 快速除法
+				case TK_QMOD:    // 快速取模
+				case TK_QLSHIFT: // 快速左移
+				case TK_QRSHIFT: // 快速右移
+				case TK_QEQU:    // 快速相等比较
+				case TK_QNEQ:    // 快速不等比较
+				case TK_QGREAT:  // 快速大于比较
+				case TK_QLESS:   // 快速小于比较
+				case TK_QGE:     // 快速大于等于
+				case TK_QLE:     // 快速小于等于
+				case TK_IPTR:    // 整数指针
+				case TK_LPTR:    // 长整数指针
+				case TK_IcF:     // int 转 float
+				case TK_FcI:     // float 转 int
+				case TK_subf:    // 浮点取负
+				case TK_f0:      // 浮点零
+				case TK_LcC:     // long 转 char
+				case TK_LcI:     // long 转 int
+				case TK_AX:      // AX 寄存器
+				case TK_IDX:     // 索引
+				case TK_inc:     // 前缀自增
+				case TK_dec:     // 前缀自减
+				case TK_INC:     // 后缀自增
+				case TK_DEC:     // 后缀自减
+				case TK_CPTR:    // 常量指针解引用
+				case TK_CIPTR:   // char 整数指针
+				case TK_CLPTR:   // char 长整数指针
+				case TK_ADDBP:   // 增加基址指针
+				case TK_SUBBP:   // 减少基址指针
+				case TK_VOID:    // void 类型标记
+				case TK_DEBUG:   // 调试标记
+				case TK_FUNCID:  // 函数 ID 标记
+				case TK_NOP:     // 空操作
+					break;
+				/* ===== 出栈操作：双目运算符，弹出两个，压入一个，净减 1 ===== */
+				case TK_ADD:     // 加法
+				case TK_SUB:     // 减法
+				case TK_and:     // 按位与
+				case TK_or:      // 按位或
+				case TK_xor:     // 按位异或
+				case TK_AND:     // 逻辑与
+				case TK_OR:      // 逻辑或
+				case TK_MUL:     // 乘法
+				case TK_DIV:     // 除法
+				case TK_MOD:     // 取模
+				case TK_LSHIFT:   // 左移
+				case TK_RSHIFT:   // 右移
+				case TK_EQL:      // 相等比较
+				case TK_NEQ:      // 不等比较
+				case TK_LEQ:      // 小于等于
+				case TK_GEQ:      // 大于等于
+				case TK_GT:       // 大于
+				case TK_LS:       // 小于
+				case TK_ADDff:    // float+float
+				case TK_ADDf:     // float+int
+				case TK_ADD0f:    // 0+float
+				case TK_SUBff:    // float-float
+				case TK_SUBf:     // float-int
+				case TK_SUB0f:    // 0-float
+				case TK_MULff:    // float*float
+				case TK_MULf:     // float*int
+				case TK_MUL0f:    // 0*float
+				case TK_DIVff:    // float/float
+				case TK_DIVf:     // float/int
+				case TK_DIV0f:    // 0/float
+				case TK_LSf:      // float 小于
+				case TK_GTf:      // float 大于
+				case TK_EQLf:     // float 相等
+				case TK_NEQf:     // float 不等
+				case TK_LEQf:     // float 小于等于
+				case TK_GEQf:     // float 大于等于
+				case TK_LETX:     // 赋值传递
+				case TK_PASS:     // 参数传递
+				case TK_LET:      // 赋值操作
+				case TK_pop:      // 弹栈操作
+					cur_lev--;
+					break;
+				/* ===== 控制流指令 ===== */
+				case TK_JMP:      // 无条件跳转，不影响栈深度
+				case TK_EXIT:     // 退出函数，不影响栈深度
+				case TK_PRESET:   // 预设置，不影响栈深度
+				case TK_SECRET:   // 保密设置，不影响栈深度
+				case TK_LOADALL:  // 加载全部，不影响栈深度
+					break;
+				case TK_JMPE:     // 相等跳转，弹出条件值
+				case TK_JMPN:     // 条件跳转（非零跳转），弹出条件值
+					cur_lev--;
+					break;
+				case TK_SETSP:    // 设置栈指针，不影响表达式栈深度
+					break;
+				/* ===== 函数调用：特殊处理，栈深度 +1 ===== */
+				case TK_CALL:
+				
+					cur_lev++;
+					break;
+				
+				default:
+				printf("(%d行) 错误:无效的虚拟码%d\n",tok.line, t);
 			}
 		} else {
 			if (t==TK_SYSTEM) ;
@@ -4135,7 +4175,7 @@ void arm_youhua()
 		if (cur_lev>max) max=cur_lev;
 	}
 	if (max>5)
-		printf("\n(%d行) LEV:%d",tok.line,max);
+		printf("(%d行) TOO MANY LEVELS: %d\n",tok.line,max);
 }
 
 void exp_make_code()

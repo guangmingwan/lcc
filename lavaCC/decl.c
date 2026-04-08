@@ -19,6 +19,10 @@ extern int generate_ldb;
 extern char SrcName[];
 extern int curr_op;
 
+/* 函数定义信息（用于调试符号） */
+int func_def_line = 0;  /* 函数定义起始行号 */
+char func_def_file[260] = {0};  /* 函数定义所在文件 */
+
 int declvar(int flag);
 
 extern float i2f(int i);
@@ -64,7 +68,13 @@ void debugfunc()
 	/* 记录函数信息到调试符号表 */
 	if (generate_ldb && cur_func >= 0)
 	{
-		dbg_add_func(cur_funcid, var[cur_func].name, var[cur_func].addr, SrcName, tok.line);
+		/* 调试输出 */
+		if (debug) {
+			printf("[DEBUG] debugfunc: func_id=%d, name=%s, file=%s, line=%d\n",
+			       cur_funcid, var[cur_func].name, func_def_file, func_def_line);
+		}
+		/* 使用保存的函数定义行号和文件名 */
+		dbg_add_func(cur_funcid, var[cur_func].name, var[cur_func].addr, func_def_file, func_def_line);
 	}
 }
 
@@ -444,6 +454,7 @@ void local_var_update()
 }
 
 char func_name[32] = {0};
+
 void keyfunc()
 {
 	int many, ismain, i, t, addr;
@@ -464,6 +475,10 @@ void keyfunc()
 		serror(7, tok.line);
 	memcpy(func_name, tok.name, 31);
 	func_name[31] = 0;
+	/* 保存函数定义的起始行号和文件名 */
+	func_def_line = tok.line;
+	strncpy(func_def_file, getIncName(), sizeof(func_def_file) - 1);
+	func_def_file[sizeof(func_def_file) - 1] = '\0';
 	if ((cur_tvar = find_var((char *)tok.name)) != -1)
 	{
 		if (var[cur_tvar].addr)

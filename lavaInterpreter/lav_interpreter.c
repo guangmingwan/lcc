@@ -1242,6 +1242,137 @@ enum { CONCHAR=1,CONINT,CONLONG,VCHAR,VINT,VLONG,GCHAR,GINT,GLONG,
 #define TYPE_LONG   4
 #define TYPE_FLOAT  8
 
+/* 操作码名称查找表 */
+static const char *opcode_names[] = {
+    /* 0x00 */ "nop",
+    /* 0x01 */ "push_char",
+    /* 0x02 */ "push_int",
+    /* 0x03 */ "push_long",
+    /* 0x04 */ "push_vchar",
+    /* 0x05 */ "push_vint",
+    /* 0x06 */ "push_vlong",
+    /* 0x07 */ "push_gchar",
+    /* 0x08 */ "push_gint",
+    /* 0x09 */ "push_glong",
+    /* 0x0A */ "push_achar",
+    /* 0x0B */ "push_aint",
+    /* 0x0C */ "push_along",
+    /* 0x0D */ "push_string",
+    /* 0x0E */ "push_lvchar",
+    /* 0x0F */ "push_lvint",
+    /* 0x10 */ "push_lvlong",
+    /* 0x11 */ "push_lgchar",
+    /* 0x12 */ "push_lgint",
+    /* 0x13 */ "push_lglong",
+    /* 0x14 */ "push_lachar",
+    /* 0x15 */ "push_laint",
+    /* 0x16 */ "push_lalong",
+    /* 0x17 */ "push_along_alias",
+    /* 0x18 */ "push_lalong_alias",
+    /* 0x19 */ "push_llong",
+    /* 0x1A */ "push_text",
+    /* 0x1B */ "push_graph",
+    /* 0x1C */ "TK_sub",
+    /* 0x1D */ "TK_inc",
+    /* 0x1E */ "TK_dec",
+    /* 0x1F */ "TK_INC",
+    /* 0x20 */ "TK_DEC",
+    /* 0x21 */ "TK_ADD",
+    /* 0x22 */ "TK_SUB",
+    /* 0x23 */ "TK_and",
+    /* 0x24 */ "TK_or",
+    /* 0x25 */ "TK_not",
+    /* 0x26 */ "TK_xor",
+    /* 0x27 */ "TK_AND",
+    /* 0x28 */ "TK_OR",
+    /* 0x29 */ "TK_NOT",
+    /* 0x2A */ "TK_MUL",
+    /* 0x2B */ "TK_DIV",
+    /* 0x2C */ "TK_MOD",
+    /* 0x2D */ "TK_LSHIFT",
+    /* 0x2E */ "TK_RSHIFT",
+    /* 0x2F */ "TK_EQL",
+    /* 0x30 */ "TK_NEQ",
+    /* 0x31 */ "TK_LEQ",
+    /* 0x32 */ "TK_GEQ",
+    /* 0x33 */ "TK_GT",
+    /* 0x34 */ "TK_LS",
+    /* 0x35 */ "TK_LET",
+    /* 0x36 */ "TK_PTR",
+    /* 0x37 */ "TK_CPTR",
+    /* 0x38 */ "TK_pop",
+    /* 0x39 */ "TK_JMPE",
+    /* 0x3A */ "TK_JMPN",
+    /* 0x3B */ "TK_JMP",
+    /* 0x3C */ "TK_SETSP",
+    /* 0x3D */ "TK_CALL",
+    /* 0x3E */ "TK_ADDBP",
+    /* 0x3F */ "TK_SUBBP",
+    /* 0x40 */ "TK_EXIT",
+    /* 0x41 */ "TK_PRESET",
+    /* 0x42 */ "TK_GBUF",
+    /* 0x43 */ "TK_SECRET",
+    /* 0x44 */ "TK_LOADALL",
+    /* 0x45 */ "TK_QADD",
+    /* 0x46 */ "TK_QSUB",
+    /* 0x47 */ "TK_QMUL",
+    /* 0x48 */ "TK_QDIV",
+    /* 0x49 */ "TK_QMOD",
+    /* 0x4A */ "TK_QLSHIFT",
+    /* 0x4B */ "TK_QRSHIFT",
+    /* 0x4C */ "TK_QEQU",
+    /* 0x4D */ "TK_QNEQ",
+    /* 0x4E */ "TK_QGREAT",
+    /* 0x4F */ "TK_QLESS",
+    /* 0x50 */ "TK_QGE",
+    /* 0x51 */ "TK_QLE",
+    /* 0x52 */ "TK_IPTR",
+    /* 0x53 */ "TK_LPTR",
+    /* 0x54 */ "TK_IcF",
+    /* 0x55 */ "TK_FcI",
+    /* 0x56 */ "TK_ADDff",
+    /* 0x57 */ "TK_ADDf",
+    /* 0x58 */ "TK_ADD0f",
+    /* 0x59 */ "TK_SUBff",
+    /* 0x5A */ "TK_SUBf",
+    /* 0x5B */ "TK_SUB0f",
+    /* 0x5C */ "TK_MULff",
+    /* 0x5D */ "TK_MULf",
+    /* 0x5E */ "TK_MUL0f",
+    /* 0x5F */ "TK_DIVff",
+    /* 0x60 */ "TK_DIVf",
+    /* 0x61 */ "TK_DIV0f",
+    /* 0x62 */ "TK_subf",
+    /* 0x63 */ "TK_LSf",
+    /* 0x64 */ "TK_GTf",
+    /* 0x65 */ "TK_EQLf",
+    /* 0x66 */ "TK_NEQf",
+    /* 0x67 */ "TK_LEQf",
+    /* 0x68 */ "TK_GEQf",
+    /* 0x69 */ "TK_f0",
+    /* 0x6A */ "TK_CIPTR",
+    /* 0x6B */ "TK_CLPTR",
+    /* 0x6C */ "TK_LcC",
+    /* 0x6D */ "TK_LcI",
+    /* 0x6E */ "TK_LETX",
+    /* 0x6F */ "push_ax",
+    /* 0x70 */ "cal_idx",
+    /* 0x71 */ "TK_PASS",
+    /* 0x72 */ "TK_VOID",
+    /* 0x73 */ "TK_DEBUG",
+    /* 0x74 */ "TK_FUNCID"
+};
+
+static inline const char *get_opcode_name(uint8_t opcode) {
+    if (opcode < sizeof(opcode_names) / sizeof(opcode_names[0])) {
+        return opcode_names[opcode];
+    }
+    if (opcode >= 128) {
+        return "syscall";
+    }
+    return "???";
+}
+
 /* RamBits 全局变量 */
 int RamBits = 16;  /* 默认 16 位 */
 
@@ -1296,9 +1427,12 @@ typedef struct {
     
     /* === 调试支持字段 === */
     int func_stack[1024];   /* 函数调用栈 */
+    long line_stack[1024];  /* 行号调用栈 */
     int func_top;           /* 函数调用栈顶 */
     int cur_funcid;         /* 当前函数 ID */
     long d_line;            /* 当前行号 */
+    long call_line_stack[1024]; /* 调用位置行号栈 */
+    int call_line_top;      /* 调用位置行号栈顶 */
 } Interpreter;
 
 /* 地址解析辅助函数
@@ -1349,17 +1483,24 @@ int32_t execute_syscall(Interpreter *interp, int32_t func_id);
 
 /* 从 lRam 读取一个字节 */
 static inline uint8_t lRamRead(Interpreter *interp, uint32_t addr) {
-    if (addr < interp->lRam_size) {
-        return interp->lRam[addr];
+    if (addr >= interp->lRam_size) {
+        eprintf("错误：lRamRead 越界访问 addr=0x%X (size=0x%zX)\n", addr, interp->lRam_size);
+        ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, interp->ip, interp->d_line);
+        interp->running = 0;
+        return 0;
     }
-    return 0;
+    return interp->lRam[addr];
 }
 
 /* 向 lRam 写入一个字节 */
 static inline void lRamWrite(Interpreter *interp, uint32_t addr, uint8_t val) {
-    if (addr < interp->lRam_size) {
-        interp->lRam[addr] = val;
+    if (addr >= interp->lRam_size) {
+        eprintf("错误：lRamWrite 越界访问 addr=0x%X (size=0x%zX)\n", addr, interp->lRam_size);
+        ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, interp->ip, interp->d_line);
+        interp->running = 0;
+        return;
     }
+    interp->lRam[addr] = val;
 }
 
 static inline uint8_t eval_pos(uint32_t pos) {
@@ -1681,10 +1822,11 @@ static inline uint32_t decode_lvalue_addr(Interpreter *interp, int32_t encoded) 
 }
 
 static inline uint32_t decode_index_addr(Interpreter *interp, int32_t raw_index) {
+    /* 与 lvm2 一致：只取低位，不进行符号扩展 */
     if (interp->RamBits > 16) {
-        return (uint32_t)raw_index & 0xFFFFFF;
+        return (uint32_t)(raw_index & 0xFFFFFF);
     }
-    return (uint32_t)raw_index & 0xFFFF;
+    return (uint32_t)(raw_index & 0xFFFF);
 }
 
 static inline int32_t stack_word_at(Interpreter *interp, uint32_t pos) {
@@ -1752,7 +1894,10 @@ int32_t data_read(Interpreter *interp, int32_t addr, int32_t type) {
     int32_t data_offset = (addr >= 0x2000) ? (addr - 0x2000) : addr;
     
     if (data_offset < 0 || data_offset >= (int32_t)interp->data_size) {
-                    eprintf("警告：data_read 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);        return 0;
+        eprintf("错误：data_read 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);
+        ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, interp->ip, interp->d_line);
+        interp->running = 0;
+        return 0;
     }
     switch (type & 0xFF) {
         case TYPE_CHAR:
@@ -1792,7 +1937,10 @@ void data_write(Interpreter *interp, int32_t addr, int32_t value, int32_t type) 
     int32_t data_offset = (addr >= 0x2000) ? (addr - 0x2000) : addr;
     
     if (data_offset < 0 || data_offset >= (int32_t)interp->data_size) {
-                    eprintf("警告：data_write 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);        return;
+        eprintf("错误：data_write 越界访问 addr=%d (offset=%d, size=%zu)\n", addr, data_offset, interp->data_size);
+        ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, interp->ip, interp->d_line);
+        interp->running = 0;
+        return;
     }
     switch (type & 0xFF) {
         case TYPE_CHAR:
@@ -3393,7 +3541,7 @@ int execute_instruction(Interpreter *interp) {
         }
         eprintf( "  local_bp=0x%04X, local_sp=0x%04X, eval_top=%d\n",
                  interp->local_bp, interp->local_sp, interp->eval_top);
-        ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
+        ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, ip, interp->d_line);
         interp->running = 0;
         return -1;
     }
@@ -3495,6 +3643,9 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t index = stack_pop(interp);
                 uint32_t addr = operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 uint8_t val = (uint8_t)data_read(interp, addr, TYPE_CHAR);
                 if (debug_mode) {
                     eprintf("  [GCHAR] operand=0x%04X, index=%d, addr=0x%04X, val=%d\n",
@@ -3508,6 +3659,9 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t index = stack_pop(interp);
                 uint32_t addr = operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 int16_t val = data_read(interp, addr, TYPE_INT);
                 if (debug_mode) {
                     eprintf("  [GINT] operand=0x%04X, index=%d, addr=0x%04X, val=%d\n",
@@ -3521,6 +3675,9 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t index = stack_pop(interp);
                 uint32_t addr = operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 int32_t val = data_read(interp, addr, TYPE_LONG);
                 if (debug_mode) {
                     eprintf("  [GLONG] operand=0x%04X, index=%d, addr=0x%04X, val=%d\n",
@@ -3536,6 +3693,9 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t index = stack_pop(interp);
                 uint32_t addr = operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 stack_push(interp, addr | (1 << 16));
                 if (debug_mode) {
                     eprintf("  [ACHAR] operand=0x%04X, index=%d, addr=0x%04X\n",
@@ -3548,6 +3708,9 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t index = stack_pop(interp);
                 uint32_t addr = operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 stack_push(interp, addr | (2 << 16));
                 if (debug_mode) {
                     eprintf("  [AINT] operand=0x%04X, index=%d, addr=0x%04X\n",
@@ -3560,6 +3723,9 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t index = stack_pop(interp);
                 uint32_t addr = operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 stack_push(interp, addr);
                 if (debug_mode) {
                     eprintf("  [ALONG] operand=0x%04X, index=%d, addr=0x%04X\n",
@@ -3622,6 +3788,9 @@ int execute_instruction(Interpreter *interp) {
                 READ_OPERAND();
                 int32_t index = stack_pop(interp);  /* 弹出索引 */
                 uint32_t addr = interp->local_bp + operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 uint8_t val = lRamRead(interp, addr);
                 stack_push(interp, val);
                 if (debug_mode) {
@@ -3635,6 +3804,9 @@ int execute_instruction(Interpreter *interp) {
                 READ_OPERAND();
                 int32_t index = stack_pop(interp);  /* 弹出索引 */
                 uint32_t addr = interp->local_bp + operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 int16_t val = (int16_t)(lRamRead(interp, addr) | (lRamRead(interp, addr + 1) << 8));
                 stack_push(interp, val);
                 if (debug_mode) {
@@ -3648,6 +3820,9 @@ int execute_instruction(Interpreter *interp) {
                 READ_OPERAND();
                 int32_t index = stack_pop(interp);  /* 弹出索引 */
                 uint32_t addr = interp->local_bp + operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 int32_t val = lRamRead(interp, addr) | 
                               (lRamRead(interp, addr + 1) << 8) |
                               (lRamRead(interp, addr + 2) << 16) |
@@ -3675,6 +3850,9 @@ int execute_instruction(Interpreter *interp) {
                 /* 从栈上弹出索引值 */
                 int32_t index = stack_pop(interp);
                 uint32_t addr = interp->local_bp + operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 int32_t tagged_addr = (int32_t)addr;
 
                 if (opcode == LACHAR) {
@@ -3696,10 +3874,14 @@ int execute_instruction(Interpreter *interp) {
             READ_OPERAND();
             {
                 int32_t index = stack_pop(interp);
-                stack_push(interp, operand + decode_index_addr(interp, index));
+                uint32_t addr = operand + decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
+                stack_push(interp, addr);
                 if (debug_mode) {
                     eprintf("  [ALONG_ALIAS] operand=0x%04X, index=%d, addr=0x%04X\n",
-                            operand, index, operand + decode_index_addr(interp, index));
+                            operand, index, addr);
                 }
             }
             break;
@@ -3708,6 +3890,9 @@ int execute_instruction(Interpreter *interp) {
             {
                 int32_t index = stack_pop(interp);
                 uint32_t addr = interp->local_bp + operand + decode_index_addr(interp, index);
+                /* 地址掩码，与 lvm2 一致 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
                 stack_push(interp, addr);
                 if (debug_mode) {
                     eprintf("  [LALONG_ALIAS] operand=%d, index=%d, local_bp=0x%04X, addr=0x%04X\n",
@@ -3718,7 +3903,13 @@ int execute_instruction(Interpreter *interp) {
         case LLONG:
             /* LLONG 压入局部变量的绝对地址 */
             READ_OPERAND();
-            stack_push(interp, interp->local_bp + operand);
+            {
+                uint32_t addr = interp->local_bp + operand;
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
+                stack_push(interp, addr);
+            }
             break;
 
         /* 自增自减指令 */
@@ -3807,7 +3998,7 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             if (b == 0) {
                 eprintf( "错误：除零!\n");
-                ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
+                ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, ip, interp->d_line);
                 interp->running = 0;
                 return -1;
             }
@@ -3818,7 +4009,7 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             if (b == 0) {
                 eprintf( "错误：模零!\n");
-                ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
+                ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, ip, interp->d_line);
                 interp->running = 0;
                 return -1;
             }
@@ -3979,6 +4170,9 @@ int execute_instruction(Interpreter *interp) {
             if (operand & 0x80) {
                 a += interp->local_bp;
             }
+            /* 地址掩码，确保在有效范围内 */
+            if (RamBits > 16) a &= 0xFFFFFF;
+            else a &= 0xFFFF;
             switch (operand & 0x7F) {
                 case 1:  /* CHAR */
                     lRamWrite(interp, (uint32_t)a, (uint8_t)b);
@@ -4039,6 +4233,11 @@ int execute_instruction(Interpreter *interp) {
                 if (verbose_mode) {
                     eprintf( "  [TK_CALL] 调用函数 0x%04X, 返回地址=0x%04X, local_sp=0x%04X\n",
                             operand, return_addr, interp->local_sp);
+                }
+                
+                /* 保存调用位置的行号到 call_line_stack */
+                if (interp->call_line_top < 1024) {
+                    interp->call_line_stack[interp->call_line_top++] = interp->d_line;
                 }
                 
                 /* 写入返回地址到 lRam[local_sp...] */
@@ -4109,7 +4308,7 @@ int execute_instruction(Interpreter *interp) {
                 if (interp->local_bp >= interp->lRam_size) {
                     eprintf( "错误：TK_ADDBP local_bp 超出范围! local_bp=0x%04X, lRam_size=0x%zX\n",
                              interp->local_bp, interp->lRam_size);
-                    ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
+                    ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, ip, interp->d_line);
                     interp->running = 0;
                     return -1;
                 }
@@ -4215,15 +4414,22 @@ int execute_instruction(Interpreter *interp) {
                              lRamRead(interp, interp->local_bp + 2));
                     
                     /* 打印 GDB 风格 backtrace */
-                    ldb_print_backtrace(interp->func_stack, interp->func_top, return_addr, interp->d_line);
+                    ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, return_addr, interp->d_line);
                     
                     interp->running = 0;
                     return -1;
                 }
                 
-                /* 恢复函数 ID */
+                /* 恢复函数 ID 和行号 */
                 if (interp->func_top > 0) {
-                    interp->cur_funcid = interp->func_stack[--interp->func_top];
+                    interp->func_top--;
+                    interp->cur_funcid = interp->func_stack[interp->func_top];
+                    interp->d_line = interp->line_stack[interp->func_top];
+                }
+                
+                /* 弹出调用位置行号栈 */
+                if (interp->call_line_top > 0) {
+                    interp->call_line_top--;
                 }
 
                 if (interp->call_depth > 0) {
@@ -4300,12 +4506,19 @@ int execute_instruction(Interpreter *interp) {
             interp->d_line = operand;
             break;
         case TK_FUNCID:
-            /* 函数 ID - 保存旧函数 ID 并设置新 ID */
+            /* 函数 ID - 设置新 ID 并保存到 func_stack */
             READ_OPERAND();
-            if (interp->func_top < 1024) {
-                interp->func_stack[interp->func_top++] = interp->cur_funcid;
-            }
             interp->cur_funcid = operand;
+            if (interp->func_top < 1024) {
+                interp->func_stack[interp->func_top] = interp->cur_funcid;
+                /* 使用 call_line_stack 中保存的调用位置行号 */
+                if (interp->call_line_top > 0) {
+                    interp->line_stack[interp->func_top] = interp->call_line_stack[interp->call_line_top - 1];
+                } else {
+                    interp->line_stack[interp->func_top] = interp->d_line;
+                }
+                interp->func_top++;
+            }
             break;
         case TK_PRESET: {
             /* TK_PRESET: 内存初始化指令
@@ -4339,6 +4552,8 @@ int execute_instruction(Interpreter *interp) {
         case TK_PTR:
             /* 指针解引用 - 从栈顶地址读取 char */
             a = stack_pop(interp);
+            if (RamBits > 16) a &= 0xFFFFFF;
+            else a &= 0xFFFF;
             stack_push(interp, lRamRead(interp, (uint32_t)a));
             break;
         case TK_CPTR:
@@ -4346,17 +4561,23 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             READ_OPERAND();
             a += operand;
+            if (RamBits > 16) a &= 0xFFFFFF;
+            else a &= 0xFFFF;
             stack_push(interp, lRamRead(interp, (uint32_t)a));
             break;
         case TK_IPTR:
             /* int 指针 - 从栈顶地址读取 int */
             a = stack_pop(interp);
+            if (RamBits > 16) a &= 0xFFFFFF;
+            else a &= 0xFFFF;
             stack_push(interp, (int16_t)(lRamRead(interp, (uint32_t)a) |
                                          (lRamRead(interp, (uint32_t)a + 1) << 8)));
             break;
         case TK_LPTR:
             /* long 指针 - 从栈顶地址读取 long */
             a = stack_pop(interp);
+            if (RamBits > 16) a &= 0xFFFFFF;
+            else a &= 0xFFFF;
             stack_push(interp, lRamRead(interp, (uint32_t)a) |
                                  (lRamRead(interp, (uint32_t)a + 1) << 8) |
                                  (lRamRead(interp, (uint32_t)a + 2) << 16) |
@@ -4367,6 +4588,8 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             READ_OPERAND();
             a += operand;
+            if (RamBits > 16) a &= 0xFFFFFF;
+            else a &= 0xFFFF;
             stack_push(interp, (int16_t)(lRamRead(interp, (uint32_t)a) |
                                          (lRamRead(interp, (uint32_t)a + 1) << 8)));
             break;
@@ -4375,6 +4598,8 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             READ_OPERAND();
             a += operand;
+            if (RamBits > 16) a &= 0xFFFFFF;
+            else a &= 0xFFFF;
             stack_push(interp, lRamRead(interp, (uint32_t)a) |
                                  (lRamRead(interp, (uint32_t)a + 1) << 8) |
                                  (lRamRead(interp, (uint32_t)a + 2) << 16) |
@@ -4383,11 +4608,31 @@ int execute_instruction(Interpreter *interp) {
             
         /* 数组操作 */
         case TK_AX:
-            /* 数组索引 - 栈顶是索引，弹出后乘以元素大小加到基址 */
-            READ_OPERAND();
-            b = stack_pop(interp);  /* 索引 */
-            a = stack_pop(interp);  /* 基址 */
-            stack_push(interp, a + b * operand);
+            /* push_ax - 压入全局数组元素地址
+             * 与 lvm2 的 push_ax 一致：
+             * 1. 从字节码读取基地址
+             * 2. 从栈弹出索引
+             * 3. 压入计算出的地址
+             */
+            {
+                uint32_t base_addr;
+                int32_t index;
+                /* 读取基地址 (2 或 3 字节) */
+                base_addr = code[ip] | (code[ip+1] << 8);
+                ip += 2;
+                if (RamBits > 16) {
+                    base_addr |= (code[ip] << 16);
+                    ip++;
+                }
+                /* 从栈弹出索引 */
+                index = stack_pop(interp);
+                /* 计算地址：基地址 + 索引 */
+                base_addr += decode_index_addr(interp, index);
+                /* 地址掩码 */
+                if (RamBits > 16) base_addr &= 0xFFFFFF;
+                else base_addr &= 0xFFFF;
+                stack_push(interp, base_addr);
+            }
             break;
         case TK_IDX:
             /* 带自增/自减的数组索引访问，编码与 lvm2 cal_idx 一致 */
@@ -4400,6 +4645,9 @@ int execute_instruction(Interpreter *interp) {
                 if (mode & 0x80) {
                     addr += interp->local_bp;
                 }
+                /* 地址掩码 */
+                if (RamBits > 16) addr &= 0xFFFFFF;
+                else addr &= 0xFFFF;
 
                 switch (size) {
                     case 1:
@@ -4471,7 +4719,7 @@ int execute_instruction(Interpreter *interp) {
             a = stack_pop(interp);
             if (b == 0) {
                 eprintf( "错误：浮点除零!\n");
-                ldb_print_backtrace(interp->func_stack, interp->func_top, ip, interp->d_line);
+                ldb_print_backtrace(interp->func_stack, interp->line_stack, interp->func_top, ip, interp->d_line);
                 stack_push(interp, 0);
             } else {
                 stack_push(interp, a / b);
@@ -4630,8 +4878,8 @@ int execute_instruction(Interpreter *interp) {
     
     /* 指令追踪调试 - 显示栈变化 */
     if (verbose_mode && interp->eval_top != old_eval_top) {
-        eprintf( "[TRACE] IP=0x%04X, opcode=0x%02X, eval_top: %d -> %d (delta=%+d)\n", 
-                instruction_start_ip, opcode, old_eval_top, interp->eval_top, (int)(interp->eval_top - old_eval_top));
+        eprintf( "[TRACE] IP=0x%04X, opcode=0x%02X [%s], eval_top: %d -> %d (delta=%+d)\n", 
+                instruction_start_ip, opcode, get_opcode_name(opcode), old_eval_top, interp->eval_top, (int)(interp->eval_top - old_eval_top));
     }
     
     if (debug_mode && opcode == TK_JMP) {

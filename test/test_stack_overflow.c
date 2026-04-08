@@ -1,6 +1,6 @@
 // Test infinite recursion - stack overflow
 // This tests TK_ADDBP local_bp bounds error
-
+#bigram
 void recurse(int depth) {
     int arr[100];
     arr[0] = depth;
