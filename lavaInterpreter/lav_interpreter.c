@@ -23,7 +23,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "../common/platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
-#include "ldb.h"                  /* 调试符号加载模块 */
+#include "../common/ldb.h"             /* 调试符号加载模块 */
 
 extern int gb_to_utf8(char* gb, char* utf8);
 

@@ -37,7 +37,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "define.h"
-#include "ldb.h"                  /* 调试符号加载模块 */
+#include "../common/ldb.h"             /* 调试符号加载模块 */
 
 /**
  * @brief 禁用 RAM 对齐访问优化

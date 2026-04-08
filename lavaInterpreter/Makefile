@@ -73,7 +73,7 @@ CFLAGS += -DUSE_SDL -I../common
 BIN = ../lvm1$(EXESUF)
 
 # 源文件
-SRCS = lav_interpreter.c graph_vw.c lcd.c font.c ldb.c ../lavaVM/font.c ../lavaVM/utf8gb.c
+SRCS = lav_interpreter.c graph_vw.c lcd.c font.c ../common/ldb.c ../lavaVM/font.c ../lavaVM/utf8gb.c
 OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ)
 
 # 默认目标 - 依赖配置文件
@@ -102,6 +102,10 @@ platform_win.o: ../common/platform_win.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 platform_posix.o: ../common/platform_posix.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# 编译 ldb from common directory
+ldb.o: ../common/ldb.c ../common/ldb.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # 清理

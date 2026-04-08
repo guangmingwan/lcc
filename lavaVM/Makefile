@@ -57,7 +57,8 @@ else
 endif
 # Source files (排除 platform 文件，使用 common 目录)
 SRCS = $(filter-out platform_%.c, $(wildcard *.c)) 
-OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ)
+COMMON_OBJ = ldb.o
+OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ) $(COMMON_OBJ)
 
 # Default target
 all: $(BIN)
@@ -75,6 +76,10 @@ platform_win.o: ../common/platform_win.c
 	$(CC) $(CFLAGS) -I../common -c $< -o $@
 
 platform_posix.o: ../common/platform_posix.c
+	$(CC) $(CFLAGS) -I../common -c $< -o $@
+
+# Compile ldb from common directory
+ldb.o: ../common/ldb.c ../common/ldb.h
 	$(CC) $(CFLAGS) -I../common -c $< -o $@
 
 # Clean
