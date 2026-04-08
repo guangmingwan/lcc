@@ -232,13 +232,19 @@ void ldb_print_backtrace_ex(
      *   - func_stack[1] 被 call_addr_stack[0] 处的 TK_CALL 调用
      *   - func_stack[i] 被 call_addr_stack[i-1] 处的 TK_CALL 调用
      * 即 call_addr_stack[i-1] 对应 func_stack[i]
+     *
+     * 对于 func_stack[i] (i < func_top-1)，它在自己的代码中调用了
+     * func_stack[i+1]，调用点就是 call_addr_stack[i]。
+     * 所以对于 backtrace 帧，应该用 call_addr_stack[i] 查找行号，
+     * 这样就能定位到该函数内部发出调用的具体行。
      */
     frame = 1;
     for (i = func_top - 2; i >= 0; i--) {
         int fid = func_stack[i];
-        /* call_addr_stack[i] 是调用 func_stack[i+1] 时的 TK_CALL 地址
-         * 对于 func_stack[i] 本身，其被调用的地址是 call_addr_stack[i-1] */
-        uint32_t call_addr = (call_addr_stack && i > 0) ? call_addr_stack[i - 1] : 0;
+        /* call_addr_stack[i] 是 func_stack[i] 调用 func_stack[i+1] 时的
+         * TK_CALL 指令地址，用此地址查找行号可定位到该函数内部
+         * 发出调用的具体源码行 */
+        uint32_t call_addr = (call_addr_stack && i < func_top - 1) ? call_addr_stack[i] : 0;
 
         func = ldb_find_func(fid);
         if (func) {
@@ -252,7 +258,7 @@ void ldb_print_backtrace_ex(
                 line = lentry->line;
             } else {
                 srcfile = func->file;
-                line = (int)line_stack[i];
+                line = func->line;
             }
             eprintf("#%d  0x%08X in %s at %s:%d\n",
                     frame, call_addr, func->name, srcfile, line);
