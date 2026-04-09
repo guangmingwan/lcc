@@ -160,6 +160,8 @@ install: $(TARGET) lvm1 lpp
 	install -m 755 $(LPP) /usr/local/bin/
 	$(MAKE) -C lavaVM install
 	@echo "Installed to /usr/local/bin/$(TARGET), ldc, lvm1, lvm2, $(LPP)"
+	cd npm && npm run build && npm i -g .
+	@echo "NPM package installed globally"
 
 # 卸载
 uninstall:

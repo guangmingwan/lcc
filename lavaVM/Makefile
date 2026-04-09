@@ -55,8 +55,8 @@ else
     PLATFORM_OBJ = platform_posix.o
     EXESUF =
 endif
-# Source files (排除 platform 文件，使用 common 目录)
-SRCS = $(filter-out platform_%.c, $(wildcard *.c)) 
+# Source files (排除 platform 文件和 ldb 文件，使用 common 目录)
+SRCS = $(filter-out platform_%.c ldb.c, $(wildcard *.c)) 
 COMMON_OBJ = ldb.o
 OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ) $(COMMON_OBJ)
 
