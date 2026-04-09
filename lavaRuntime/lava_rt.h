@@ -1,0 +1,159 @@
+/**
+ * @file lava_rt.h
+ * @brief Lava Runtime 统一头文件
+ * 
+ * Lava Runtime 是 LavaX 的共用运行时库，提供：
+ * - 图形绘制 API（基于 VDC）
+ * - 点阵字库支持
+ * - 双模式兼容（字节码模式 + 原生模式）
+ * 
+ * 设计原则：
+ * - 无虚拟机依赖，可独立编译
+ * - 接口与原 LAVA API 兼容
+ * - 支持跨平台（Linux/Windows）
+ */
+
+#ifndef LAVA_RT_H
+#define LAVA_RT_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ==================== 类型定义 ==================== */
+
+typedef uint8_t  byte;
+typedef uint16_t word;
+typedef uint32_t u32;
+
+/* ==================== 运行时上下文 ==================== */
+
+/**
+ * @brief Lava Runtime 上下文结构
+ * 
+ * 封装运行时所需的所有状态，替代原有的全局变量依赖
+ */
+typedef struct {
+    /* 图形状态 */
+    void *screen_vdc;       /* 屏幕 VDC 指针 */
+    u32 palette[256];       /* 256色调色板（32位颜色） */
+    
+    /* 屏幕配置 */
+    int screen_width;
+    int screen_height;
+    int color_depth;
+    
+    /* 图形状态 */
+    word fgcolor;           /* 前景色 */
+    word bgcolor;           /* 背景色 */
+    word graph_mode;        /* 图形模式 */
+    
+    /* 字体 */
+    const byte *font_data;  /* 字体数据指针 */
+    
+    /* 用户数据（预留扩展） */
+    void *user_data;
+} LavaRuntime;
+
+/* ==================== 初始化/销毁 ==================== */
+
+/**
+ * @brief 创建运行时上下文
+ * @param width 屏幕宽度
+ * @param height 屏幕高度
+ * @param font_data 字体数据（NULL 使用内置字体）
+ * @return 运行时上下文指针，失败返回 NULL
+ */
+LavaRuntime* lrt_create(int width, int height, const byte *font_data);
+
+/**
+ * @brief 销毁运行时上下文
+ * @param rt 运行时上下文
+ */
+void lrt_destroy(LavaRuntime *rt);
+
+/* ==================== 图形 API（VDC 封装）==================== */
+
+#include "graph/vdc.h"
+
+/**
+ * @brief 获取屏幕 VDC
+ * @param rt 运行时上下文
+ * @return 屏幕 VDC 指针
+ */
+VDC* lrt_get_screen(LavaRuntime *rt);
+
+/**
+ * @brief 设置调色板
+ * @param rt 运行时上下文
+ * @param index 调色板索引
+ * @param r 红色分量
+ * @param g 绿色分量
+ * @param b 蓝色分量
+ */
+void lrt_set_palette(LavaRuntime *rt, int index, int r, int g, int b);
+
+/**
+ * @brief 设置前景色
+ * @param rt 运行时上下文
+ * @param color 颜色索引
+ */
+void lrt_set_fgcolor(LavaRuntime *rt, int color);
+
+/**
+ * @brief 设置背景色
+ * @param rt 运行时上下文
+ * @param color 颜色索引
+ */
+void lrt_set_bgcolor(LavaRuntime *rt, int color);
+
+/* ==================== LAVA 兼容 API ==================== */
+
+/**
+ * 以下函数保持与原 LAVA 虚拟机 API 兼容的签名
+ * 便于字节码模式和原生模式共用
+ */
+
+/* 画点 */
+void lrt_point(int x, int y, int type);
+
+/* 画线 */
+void lrt_line(int x0, int y0, int x1, int y1, int type);
+
+/* 画矩形 */
+void lrt_box(int x0, int y0, int x1, int y1, int fill, int type);
+
+/* 画圆 */
+void lrt_circle(int x, int y, int r, int fill, int type);
+
+/* 画椭圆 */
+void lrt_ellipse(int x, int y, int a, int b, int fill, int type);
+
+/* 文本输出 */
+void lrt_textout(int x, int y, const char *str, int mode);
+
+/* 清屏 */
+void lrt_clear_screen(void);
+
+/* 刷新屏幕 */
+void lrt_refresh(void);
+
+/* ==================== 字体 API ==================== */
+
+/**
+ * @brief 获取字符点阵数据
+ * @param rt 运行时上下文
+ * @param ch 字符编码（ASCII 或 GB2312）
+ * @param buf 输出缓冲区
+ * @param buf_size 缓冲区大小
+ * @return 点阵宽度（8 或 16），失败返回 0
+ */
+int lrt_get_font_bitmap(LavaRuntime *rt, int ch, byte *buf, int buf_size);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* LAVA_RT_H */

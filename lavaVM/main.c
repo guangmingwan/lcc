@@ -2102,13 +2102,20 @@ int main(int argc, char* args[])
 		// 保存原始参数（用于单元测试函数名，不转绝对路径）
 		const char* original_arg = args[arg_i];
 		
+		// 用于存储绝对路径（需要保持生命周期）
+		char absPathBuffer[PATH_MAX + 256];
+		
 		// 将相对路径转换为绝对路径（在 initWorkDir 改变工作目录之前）
-		if (arg[0] != '/') {
+		// Unix: 以 / 开头；Windows: 以盘符开头如 D: 或 D:\ 或 D:/
+		int is_absolute = (arg[0] == '/') || 
+		                  (arg[0] != '\0' && arg[1] == ':' && 
+		                   (arg[2] == '\\' || arg[2] == '/' || arg[2] == '\0'));
+		
+		if (!is_absolute) {
 			char cwd[PATH_MAX];
 			if (getcwd(cwd, sizeof(cwd)) != NULL) {
-				char absPath[PATH_MAX + 256];
-				snprintf(absPath, sizeof(absPath), "%s/%s", cwd, arg);
-				arg = absPath;
+				snprintf(absPathBuffer, sizeof(absPathBuffer), "%s/%s", cwd, arg);
+				arg = absPathBuffer;
 			}
 		}
 		

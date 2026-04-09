@@ -71,8 +71,13 @@ LPP = lpp$(EXESUF)
 LPP_DEBUG = lpp_debug$(EXESUF)
 
 # 默认目标
-all: lc lvm1 lvm2 lpp ldc
-	@echo "Build complete: $(TARGET), lvm1, lvm2, $(LPP), ldc"
+all: lava-rt lc lvm1 lvm2 lpp ldc
+	@echo "Build complete: $(TARGET), lvm1, lvm2, $(LPP), ldc, liblava-rt.a"
+
+# ============== lavaRuntime 静态库 ==============
+lava-rt:
+	$(MAKE) -C lavaRuntime
+	@echo "Build complete: liblava-rt.a"
 
 # ============== Windows 打包 ==============
 # 打包文件名 (带日期)
@@ -106,7 +111,7 @@ package-clean:
 	@rm -rf $(PACKAGE_DIR)
 	@echo "清理完成"
 # 编译 lavaVM 目录中的 lvm2
-lvm2:
+lvm2: lava-rt
 	$(MAKE) -C lavaVM
 
 # 编译 lavaInterpreter 目录中的 lvm1
@@ -142,14 +147,17 @@ ifeq ($(IS_WINDOWS),1)
 	del /Q *.o 2>nul || rm -f *.o *_debug.o 2>nul
 	del /Q $(TARGET) $(TARGET_DEBUG) 2>nul || rm -f $(TARGET) $(TARGET_DEBUG) 2>nul
 	del /Q $(LPP) $(LPP_DEBUG) 2>nul || rm -f $(LPP) $(LPP_DEBUG) 2>nul
+	del /Q liblava-rt.a 2>nul || rm -f liblava-rt.a 2>nul
 else
 	rm -f *.o *_debug.o $(TARGET) $(TARGET_DEBUG) $(INTERPRETER)
 	rm -f $(LPP) $(LPP_DEBUG)
+	rm -f liblava-rt.a
 endif
 	$(MAKE) -C lavaCC clean
 	$(MAKE) -C lavaDecompiler clean
 	$(MAKE) -C lavaVM clean
 	$(MAKE) -C lavaInterpreter clean
+	$(MAKE) -C lavaRuntime clean
 	@echo "Clean complete"
 
 # 安装（可选）
@@ -177,8 +185,9 @@ help:
 	@echo "LavaX C Compiler Makefile"
 	@echo ""
 	@echo "Targets:"
-	@echo "  all      - Build release version (default: lc, lvm1, lvm2, lpp, ldc)"
+	@echo "  all      - Build release version (default: lc, lvm1, lvm2, lpp, ldc, lava-rt)"
 	@echo "  debug    - Build debug version"
+	@echo "  lava-rt  - Build Lava Runtime static library (liblava-rt.a)"
 	@echo "  ldc      - Build LavaX bytecode decompiler"
 	@echo "  lvm1     - Build LAV interpreter v1 (SDL1 graphics)"
 	@echo "  lvm2     - Build LAV interpreter v2 (SDL2 graphics)"
@@ -298,4 +307,4 @@ test/test_font: test/test_font.c src/font.c
 # $(TEST_LPP_BIN): test_lpp.c
 # 	$(CC) $(CFLAGS) -o $@ test_lpp.c
 
-.PHONY: all debug clean clean_tests install uninstall help test interpreter lc lvm1 lvm2 run_tests build_tests unit_tests lpp lpp_debug package package-clean
+.PHONY: all debug clean clean_tests install uninstall help test interpreter lc lvm1 lvm2 run_tests build_tests unit_tests lpp lpp_debug package package-clean lava-rt

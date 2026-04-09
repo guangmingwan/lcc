@@ -42,14 +42,14 @@ ifeq ($(filter $(SKIP_CONFIG_CHECK),$(MAKECMDGOALS)),)
 endif
 ifeq ($(IS_WINDOWS),1)
     # Windows 平台 (MinGW/MSYS2)
-    CFLAGS ?= -Wall -O2 -D_WIN32
+    CFLAGS ?= -Wall -O2 -D_WIN32 -I../lavaRuntime
     LDFLAGS ?= $(WINDOWS_LIBS)
     PLATFORM_SRC = ../common/platform_win.c
     PLATFORM_OBJ = platform_win.o
     EXESUF = .exe
 else
     # Linux / macOS 平台
-    CFLAGS ?= -Wall -O2 -D_LINUX
+    CFLAGS ?= -Wall -O2 -D_LINUX -I../lavaRuntime
     LDFLAGS ?=
     PLATFORM_SRC = ../common/platform_posix.c
     PLATFORM_OBJ = platform_posix.o
@@ -63,9 +63,9 @@ OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ) $(COMMON_OBJ)
 # Default target
 all: $(BIN)
 
-# Link
-$(BIN): $(OBJS)
-	$(CC) $(OBJS) -o $(BIN) $(LDFLAGS)
+# Link - 依赖 liblava-rt.a
+$(BIN): $(OBJS) ../liblava-rt.a
+	$(CC) $(OBJS) -o $(BIN) -L.. -llava-rt $(LDFLAGS)
 
 # Compile
 %.o: %.c
