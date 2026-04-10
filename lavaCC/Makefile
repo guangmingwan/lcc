@@ -72,7 +72,7 @@ TARGET = ../lc$(EXESUF)
 TARGET_DEBUG = ../lc_debug$(EXESUF)
 
 # 源文件 (本地源文件)
-LOCAL_SRCS = main.c pre.c lex.c exp.c decl.c error.c debug.c native.c
+LOCAL_SRCS = main.c pre.c lex.c exp.c decl.c error.c debug.c native.c stmt.c
 EXT_SRCS = ../lavaVM/utf8gb.c
 PLATFORM_SRC = ../common/platform_posix.c
 
