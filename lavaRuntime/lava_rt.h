@@ -140,6 +140,24 @@ void lrt_clear_screen(void);
 /* 刷新屏幕 */
 void lrt_refresh(void);
 
+/* 设置屏幕模式 */
+void lrt_set_screen(int mode);
+
+/* 写入图形块 */
+void lrt_write_block(int x, int y, int w, int h, int mode, const byte *data);
+
+/* 获取图形块 */
+void lrt_get_block(int x, int y, int w, int h, int mode, byte *data);
+
+/* 获取像素点 */
+u32 lrt_get_pixel(int x, int y);
+
+/* 设置图形模式 */
+void lrt_set_graph_mode(int mode);
+
+/* 淡入淡出 */
+void lrt_fade(int bright);
+
 /* ==================== 字体 API ==================== */
 
 /**

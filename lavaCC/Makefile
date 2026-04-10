@@ -14,12 +14,21 @@ CONFIG_MAK := $(TOP)/config.mk
 # 定义需要跳过 config.mk 检查的目标
 SKIP_CONFIG_CHECK := clean distclean
 
+# 当 configure 文件变更时，自动重新生成 config.mk
+$(CONFIG_MAK): $(TOP)/configure
+	$(info running ./configure to Generate configuration file...)
+	@chmod +x ./configure 2>/dev/null
+	@./configure 2>&1
+
 # 如果目标不是 clean/distclean，则检查并生成 config.mk
 ifeq ($(filter $(SKIP_CONFIG_CHECK),$(MAKECMDGOALS)),)
-  # config.mk 不存在时自动运行 configure
+  # 确保 config.mk 存在且是最新的
   ifeq ($(wildcard $(CONFIG_MAK)),)
     $(info running ./configure to Generate configuration file...)
     DUMMY := $(shell ./configure 2>&1)
+  else
+    # 检查 config.mk 是否需要更新（依赖于 configure）
+	$(MAKE) $(CONFIG_MAK)
   endif
   include $(CONFIG_MAK)
 endif

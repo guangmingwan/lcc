@@ -884,43 +884,116 @@ int main(int argc, char *argv[])
 		if (cur_struct)
 		{
 			memcpy(opcode + curr_op, dstruct, sizeof(struct sstruct) * cur_struct);
-			curr_op += sizeof(struct sstruct) * cur_struct;
-		}
-	}
-	if ((fp = fopen(ObjName, "wb")) != NULL)
-	{
-		fwrite(opcode, 1, curr_op, fp);
-		fclose(fp);
-	}
-	
-	// Native 模式：将字节码翻译为汇编
-	if (native_mode) {
-		char asm_name[MAX_PATH];
-		int name_len = strlen(ObjName);
-		strcpy(asm_name, ObjName);
-		// 替换扩展名为 .s
-		for (i = name_len - 1; i >= 0; i--) {
-			if (asm_name[i] == '.') {
-				strcpy(asm_name + i, ".s");
-				break;
+					curr_op += sizeof(struct sstruct) * cur_struct;
+				}
 			}
-		}
-		
-		printf("Native mode: target=%s\n", target_arch);
-		printf("Translating bytecode to assembly: %s\n", asm_name);
-		
-		FILE *asm_fp = fopen(asm_name, "w");
-		if (asm_fp) {
-			fprintf(asm_fp, "# LavaX Native Compilation Output\n");
-			fprintf(asm_fp, "# Source: %s\n", SrcName);
-			fprintf(asm_fp, "# Target: %s\n", target_arch);
-			fprintf(asm_fp, "# Bytecode size: %d bytes\n\n", curr_op);
 			
-			bc_to_asm((byte*)opcode, curr_op, asm_fp, target_arch);
-			fclose(asm_fp);
-			printf("Assembly output: %s\n", asm_name);
-		} else {
-			printf("Error: Cannot create assembly file %s\n", asm_name);
+				// 输出逻辑：根据模式决定输出什么
+				// 1. native + emit_asm: 只输出汇编
+				// 2. native: 输出字节码 + 汇编
+				// 3. 非native: 只输出字节码
+				
+				if (native_mode && emit_asm) {
+					// 只输出汇编，不输出字节码
+					printf("Native mode: target=%s\n", target_arch);
+					printf("Translating bytecode to assembly: %s\n", ObjName);
+					
+					FILE *asm_fp = fopen(ObjName, "w");
+					if (asm_fp) {
+						fprintf(asm_fp, "# LavaX Native Compilation Output\n");
+						fprintf(asm_fp, "# Source: %s\n", SrcName);
+						fprintf(asm_fp, "# Target: %s\n", target_arch);
+						fprintf(asm_fp, "# Bytecode size: %d bytes\n\n", curr_op);
+						
+						bc_to_asm((byte*)opcode, curr_op, asm_fp, target_arch);
+						fclose(asm_fp);
+						printf("Assembly output: %s\n", ObjName);
+					} else {
+						printf("Error: Cannot create assembly file %s\n", ObjName);
+					}
+				} else {
+					// 输出字节码
+					if ((fp = fopen(ObjName, "wb")) != NULL)
+					{
+						fwrite(opcode, 1, curr_op, fp);
+						fclose(fp);
+					}
+					
+					// Native 模式：额外输出汇编
+					if (native_mode) {
+						char asm_name[MAX_PATH];
+						char obj_name[MAX_PATH];
+						char exe_name[MAX_PATH];
+						int name_len = strlen(ObjName);
+						int has_ext = 0;
+						
+						// 检查是否有扩展名
+						strcpy(asm_name, ObjName);
+						for (i = name_len - 1; i >= 0; i--) {
+							if (asm_name[i] == '/') break;  // 路径分隔符后停止
+							if (asm_name[i] == '.') {
+								has_ext = 1;
+								strcpy(asm_name + i, ".s");
+								strcpy(obj_name, ObjName);
+								strcpy(obj_name + i, ".o");
+								strcpy(exe_name, ObjName);
+								exe_name[i] = '\0';
+								break;
+							}
+						}
+						
+						// 如果没有扩展名，添加
+						if (!has_ext) {
+							strcpy(asm_name, ObjName);
+							strcat(asm_name, ".s");
+							strcpy(obj_name, ObjName);
+							strcat(obj_name, ".o");
+							strcpy(exe_name, ObjName);
+						}
+						
+						printf("Native mode: target=%s\n", target_arch);
+						printf("Translating bytecode to assembly: %s\n", asm_name);
+						
+						FILE *asm_fp = fopen(asm_name, "w");
+						if (asm_fp) {
+							fprintf(asm_fp, "# LavaX Native Compilation Output\n");
+							fprintf(asm_fp, "# Source: %s\n", SrcName);
+							fprintf(asm_fp, "# Target: %s\n", target_arch);
+							fprintf(asm_fp, "# Bytecode size: %d bytes\n\n", curr_op);
+							
+							bc_to_asm((byte*)opcode, curr_op, asm_fp, target_arch);
+							fclose(asm_fp);
+							printf("Assembly output: %s\n", asm_name);
+							
+							// 汇编：调用系统 as 生成目标文件
+							char cmd[512];
+							
+							// 调用 as
+							snprintf(cmd, sizeof(cmd), "as -o %s %s", obj_name, asm_name);
+							printf("Assembling: %s\n", cmd);
+							int as_ret = system(cmd);
+							if (as_ret != 0) {
+								printf("Error: Assembly failed (code %d)\n", as_ret);
+							} else {
+								printf("Object file: %s\n", obj_name);
+								
+														// 链接：调用 gcc（会自动处理动态链接器）
+														// 运行时库在项目根目录
+														const char *runtime_lib = "liblava-rt.a";
+														
+														snprintf(cmd, sizeof(cmd), 
+															"gcc -o %s %s %s -lSDL2 -lm -lpthread -ldl -nostartfiles",
+															exe_name, obj_name, runtime_lib);								printf("Linking: %s\n", cmd);
+								int ld_ret = system(cmd);
+								if (ld_ret != 0) {
+									printf("Error: Linking failed (code %d)\n", ld_ret);
+								} else {
+									printf("Executable: %s\n", exe_name);
+								}
+							}
+						} else {
+							printf("Error: Cannot create assembly file %s\n", asm_name);
+						}
 		}
 	}
 	//

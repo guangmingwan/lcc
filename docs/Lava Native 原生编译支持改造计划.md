@@ -324,11 +324,11 @@ TK_JMP / TK_JMPE / TK_JMPN / TK_CALL / TK_EXIT
 |------|------|------|
 | Native 后端 | `native.c` / `native.h` | 字节码到汇编翻译器 |
 | 语句处理 | `stmt.c` / `stmt.h` | 控制流语句处理函数 |
-| 主程序 | `main.c` | 精简至 959 行（原 1499 行） |
+| 主程序 | `main.c` | 精简至 987 行（原 1499 行） |
 
 **代码规模变化：**
-- `main.c`: 1499 → 959 行（减少 540 行）
-- 新增 `native.c`: ~200 行
+- `main.c`: 1499 → 987 行（减少 512 行）
+- `native.c`: ~660 行（大幅扩展）
 - 新增 `stmt.c`: 611 行
 
 #### 2. `-native` 参数骨架
@@ -340,57 +340,88 @@ TK_JMP / TK_JMPE / TK_JMPN / TK_CALL / TK_EXIT
 
 **使用示例：**
 ```bash
-lc test.c -native                    # 输出 test.exe + test.s
+lc test.c -native                    # 输出 test.lav + test.s
 lc test.c -native --emit-asm         # 只输出 test.s
 lc test.c -native --target arm64     # 指定 ARM64 架构
 ```
 
-#### 3. 字节码翻译器 `bc_to_asm()`
+#### 3. 字节码翻译器 `bc_to_asm()`（2026-04-10 大幅扩展）
 
 **已支持的指令：**
-| 指令 | x86_64 | arm64 |
-|------|--------|-------|
-| CONLONG, CONINT, CONCHAR | ✅ | ✅ |
-| TK_ADD, TK_SUB, TK_MUL, TK_DIV | ✅ | ✅ |
-| TK_JMP, TK_JMPE, TK_JMPN | ✅ | ✅ |
-| TK_CALL, TK_EXIT | ✅ | ✅ |
+| 类别 | 指令 | x86_64 | arm64 |
+|------|------|--------|-------|
+| 常量 | CONLONG, CONINT, CONCHAR, CONSTRING | ✅ | ✅ |
+| 变量读取 | VCHAR, VINT, VLONG, GCHAR, GINT, GLONG | ✅ | ✅ |
+| 变量赋值 | LVCHAR, LVINT, LVLONG, LGCHAR, LGINT, LGLONG | ✅ | ✅ |
+| 数组访问 | ACHAR, AINT, ALONG | ✅ | ✅ |
+| 算术 | TK_ADD, TK_SUB, TK_MUL, TK_DIV, TK_MOD | ✅ | ✅ |
+| 移位 | TK_LSHIFT, TK_RSHIFT | ✅ | ✅ |
+| 比较 | TK_EQL, TK_NEQ, TK_LEQ, TK_GEQ, TK_GT, TK_LS | ✅ | ✅ |
+| 逻辑 | TK_AND, TK_OR, TK_NOT, TK_and, TK_or, TK_not, TK_xor | ✅ | ✅ |
+| 跳转 | TK_JMP, TK_JMPE, TK_JMPN | ✅ | ✅ |
+| 函数 | TK_CALL, TK_EXIT, TK_EXIT0, TK_SETSP, TK_ADDBP, TK_SUBBP | ✅ | ✅ |
+| 其他 | TK_LET, TK_pop, TK_FUNCID | ✅ | ✅ |
 
 **生成的汇编示例：**
 ```asm
+# LavaX Native Compilation Output
+# Source: test.c
+# Target: x86_64
+
 .section .text
-    pushq $1           # CONLONG
-    call L_671037      # TK_CALL
-    movq $60, %rax     # TK_EXIT (syscall)
-    syscall
+    pushq $10          # CONLONG
+    pushq $3           # CONLONG
+    popq %rcx          # TK_DIV
+    popq %rax
+    cqto
+    idivq %rcx
+    pushq %rax
 ```
 
-#### 4. lavaVM 改造
+#### 4. lavaRuntime 图形 API（2026-04-10 完善）
 
-- `Makefile` - 排除 `graph_vw.c`，改用 `liblava-rt.a`
-- `gui.c` - 改用 `graph/vdc.h`
-- `configure` - 添加 `-I../lavaRuntime` 路径
+**已实现的函数：**
+| 函数 | 说明 |
+|------|------|
+| `lrt_point` | 画点 |
+| `lrt_line` | 画线 |
+| `lrt_box` | 画矩形 |
+| `lrt_circle` | 画圆 |
+| `lrt_ellipse` | 画椭圆 |
+| `lrt_textout` | 文本输出 |
+| `lrt_clear_screen` | 清屏 |
+| `lrt_refresh` | 刷新屏幕（占位） |
+| `lrt_set_screen` | 设置屏幕模式 |
+| `lrt_write_block` | 写入图形块 |
+| `lrt_get_block` | 获取图形块 |
+| `lrt_get_pixel` | 获取像素点 |
+| `lrt_set_graph_mode` | 设置图形模式 |
+| `lrt_fade` | 淡入淡出 |
+| `lrt_set_palette` | 设置调色板 |
+| `lrt_set_fgcolor` | 设置前景色 |
+| `lrt_set_bgcolor` | 设置背景色 |
 
-#### 5. 文档更新
+#### 5. 其他改进
 
-- 添加 TK_xxx -> lrt_xxx 映射表
-- 添加务实的实施路线
+- `code.h` 添加了 include guard
+- 修复了 native 模式输出逻辑（`--emit-asm` 现在只输出汇编）
+- 编写了兼容性测试程序 `test/test_native_compat.c`
 
 ### 下一步计划
 
 #### 短期任务（优先级高）
 
-1. **扩展字节码翻译**
-   - 支持变量访问（TK_LET, LVLONG 等）
-   - 支持比较运算（TK_EQL, TK_NEQ, TK_LEQ, TK_GEQ 等）
-   - 支持函数定义和返回
+1. **处理未翻译的字节码**
+   - 0x00 (填充/标记) 和 0x20 (TK_TEXT 调试信息)
+   - 完善错误提示
 
-2. **完善 lavaRuntime 图形 API**
-   - 实现 `lrt_point`, `lrt_line`, `lrt_box` 等函数
-   - 测试双模式图形功能一致性
+2. **汇编与链接流程对接**
+   - 调用系统 `as` 生成目标文件
+   - 调用 `ld` 链接运行时库
 
-3. **继续重构 main.c**
-   - `code()` 函数（400+ 行）可拆分
-   - `sys_func()` 等函数可独立模块
+3. **功能测试**
+   - 编译并运行测试程序
+   - 验证双模式输出一致性
 
 #### 中期任务
 

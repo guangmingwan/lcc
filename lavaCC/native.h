@@ -6,7 +6,7 @@
 #ifndef NATIVE_H
 #define NATIVE_H
 
-#include "comm.h"
+#include "code.h"  /* 包含 byte 类型定义 */
 
 /**
  * @brief 字节码到汇编翻译器

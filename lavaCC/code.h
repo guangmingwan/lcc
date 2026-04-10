@@ -1,3 +1,6 @@
+#ifndef CODE_H
+#define CODE_H
+
 #include "comm.h"
 
 #define MAX_CODE 0x200000
@@ -195,3 +198,5 @@ extern int find_member(char *name, int snum);
 extern int find_struct(char *name);
 extern int sys_func(char *name);
 extern void keyfunc();
+
+#endif /* CODE_H */
