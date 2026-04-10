@@ -313,3 +313,106 @@ TK_JMP / TK_JMPE / TK_JMPN / TK_CALL / TK_EXIT
 ```
 
 **这是最小、最稳、最能推进计划的一步。**
+
+## 十三、实施进度（2026-04-10 更新）
+
+### 已完成工作
+
+#### 1. lavaCC 编译器重构
+
+| 模块 | 文件 | 说明 |
+|------|------|------|
+| Native 后端 | `native.c` / `native.h` | 字节码到汇编翻译器 |
+| 语句处理 | `stmt.c` / `stmt.h` | 控制流语句处理函数 |
+| 主程序 | `main.c` | 精简至 959 行（原 1499 行） |
+
+**代码规模变化：**
+- `main.c`: 1499 → 959 行（减少 540 行）
+- 新增 `native.c`: ~200 行
+- 新增 `stmt.c`: 611 行
+
+#### 2. `-native` 参数骨架
+
+**新增参数：**
+- `-native` - 原生编译模式
+- `--emit-asm` - 只输出汇编文件
+- `--target <arch>` - 目标架构（默认 x86_64）
+
+**使用示例：**
+```bash
+lc test.c -native                    # 输出 test.exe + test.s
+lc test.c -native --emit-asm         # 只输出 test.s
+lc test.c -native --target arm64     # 指定 ARM64 架构
+```
+
+#### 3. 字节码翻译器 `bc_to_asm()`
+
+**已支持的指令：**
+| 指令 | x86_64 | arm64 |
+|------|--------|-------|
+| CONLONG, CONINT, CONCHAR | ✅ | ✅ |
+| TK_ADD, TK_SUB, TK_MUL, TK_DIV | ✅ | ✅ |
+| TK_JMP, TK_JMPE, TK_JMPN | ✅ | ✅ |
+| TK_CALL, TK_EXIT | ✅ | ✅ |
+
+**生成的汇编示例：**
+```asm
+.section .text
+    pushq $1           # CONLONG
+    call L_671037      # TK_CALL
+    movq $60, %rax     # TK_EXIT (syscall)
+    syscall
+```
+
+#### 4. lavaVM 改造
+
+- `Makefile` - 排除 `graph_vw.c`，改用 `liblava-rt.a`
+- `gui.c` - 改用 `graph/vdc.h`
+- `configure` - 添加 `-I../lavaRuntime` 路径
+
+#### 5. 文档更新
+
+- 添加 TK_xxx -> lrt_xxx 映射表
+- 添加务实的实施路线
+
+### 下一步计划
+
+#### 短期任务（优先级高）
+
+1. **扩展字节码翻译**
+   - 支持变量访问（TK_LET, LVLONG 等）
+   - 支持比较运算（TK_EQL, TK_NEQ, TK_LEQ, TK_GEQ 等）
+   - 支持函数定义和返回
+
+2. **完善 lavaRuntime 图形 API**
+   - 实现 `lrt_point`, `lrt_line`, `lrt_box` 等函数
+   - 测试双模式图形功能一致性
+
+3. **继续重构 main.c**
+   - `code()` 函数（400+ 行）可拆分
+   - `sys_func()` 等函数可独立模块
+
+#### 中期任务
+
+1. 汇编与链接流程对接（调用系统 as/ld）
+2. 调试信息适配（DWARF 生成）
+3. 功能测试与性能对比
+
+### 当前 lavaCC 模块结构
+
+```
+lavaCC/
+├── main.c      # 主程序入口（959 行）
+├── pre.c       # 预处理器
+├── lex.c       # 词法分析
+├── exp.c       # 表达式解析
+├── decl.c      # 声明解析
+├── stmt.c      # 语句处理（新增）
+├── native.c    # Native 后端（新增）
+├── debug.c     # 调试支持
+├── error.c     # 错误处理
+├── code.h      # 核心头文件
+├── comm.h      # 公共定义
+├── native.h    # Native 后端头文件（新增）
+└── stmt.h      # 语句处理头文件（新增）
+```
