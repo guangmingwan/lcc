@@ -1078,3 +1078,159 @@ void pre_ctrl()
 		serror(7, tok.line);
 	in_pre = 0;
 }
+
+/*============================================================================
+ * LavaX 指令处理函数
+ *============================================================================*/
+
+/**
+ * @brief 从路径中提取文件名
+ */
+char *get_filename(const char *path)
+{
+	const char *p = path + strlen(path);
+	while (p > path && *p != '\\' && *p != '/')
+		p--;
+	return (*p == '\\' || *p == '/') ? (char *)(p + 1) : (char *)path;
+}
+
+/**
+ * @brief 转换 LavaX 特有指令为注释形式
+ * 
+ * 将 #width, #height 等 LavaX 特有指令转换为 #pragma LAVA_DIRECTIVE:xxx
+ * 让标准预处理器可以忽略它们
+ */
+int convert_lava_directives(const char *infile, const char *outfile, int debug_verbose)
+{
+	FILE *fin = fopen(infile, "r");
+	FILE *fout = fopen(outfile, "w");
+	if (!fin || !fout) {
+		printf("Error: Failed to open files\n");
+		if (fin) fclose(fin);
+		if (fout) fclose(fout);
+		return -1;
+	}
+	if(debug_verbose) printf("Converting %s to %s ,debug_verbose[%d]\n", get_filename(infile), get_filename(outfile), debug_verbose);
+	char line[1024];
+	const char *directives[] = {"width", "height", "color", "pen", "autoscreen", 
+	                             "watch", "secret", "loadall", "bigram", "encoding", NULL};
+	
+	while (fgets(line, sizeof(line), fin)) {
+		// 检查是否是 LavaX 指令行: #directive ...
+		if (line[0] == '#') {
+			char *p = line + 1;
+			// 跳过空白
+			while (*p == ' ' || *p == '\t') p++;
+			
+			// 检查是否匹配某个指令
+			int matched = 0;
+			for (int i = 0; directives[i]; i++) {
+				int len = strlen(directives[i]);
+				if (strncmp(p, directives[i], len) == 0 && 
+				    (p[len] == ' ' || p[len] == '\t' || p[len] == '\n' || p[len] == '\r' || p[len] == '\0')) {
+					// 转换为注释: #pragma LAVA_DIRECTIVE:directive ...
+					fprintf(fout, "#pragma LAVA_DIRECTIVE:%s%s", directives[i], p + len);
+					matched = 1;
+					break;
+				}
+			}
+			if (!matched) {
+				fputs(line, fout);
+			}
+		} else {
+			fputs(line, fout);
+		}
+	}
+	
+	fclose(fin);
+	fclose(fout);
+	if(debug_verbose) printf("Conversion completed\n");
+	return 0;
+}
+
+/**
+ * @brief 恢复 LavaX 指令并转换行号格式
+ * 
+ * 将 #pragma LAVA_DIRECTIVE:xxx 恢复为 #xxx
+ * 同时转换预处理器输出的行号格式
+ */
+int restore_lava_directives(const char *infile, const char *outfile, const char *src_name, int debug_verbose)
+{
+	FILE *fin = fopen(infile, "r");
+	FILE *fout = fopen(outfile, "w");
+	if (!fin || !fout) {
+		if (fin) fclose(fin);
+		if (fout) fclose(fout);
+		return -1;
+	}
+	if(debug_verbose) printf("Reverting %s to %s (src_name=%s), debug_verbose[%d]\n", 
+	                         get_filename(infile), get_filename(outfile), 
+	                         src_name ? src_name : "(null)", debug_verbose);
+
+	char line[2048];
+	
+	while (fgets(line, sizeof(line), fin)) {
+		// 恢复 LavaX 指令: #pragma LAVA_DIRECTIVE:xxx -> #xxx
+		#define LAVA_DIRECTIVE "#pragma LAVA_DIRECTIVE:"
+		if (strncmp(line, LAVA_DIRECTIVE, strlen(LAVA_DIRECTIVE)) == 0) {
+			fprintf(fout, "#%s", line + strlen(LAVA_DIRECTIVE));
+		}
+		// 跳过 <built-in> 和 <command line> 行
+		else if (strncmp(line, "# ", 2) == 0 && 
+		         (strstr(line, "<built-in>") || strstr(line, "<command line>"))) {
+			continue;
+		}
+		// 转换行号格式: # 123 "file" -> #line 123 "file"
+		else if (strncmp(line, "# ", 2) == 0) {
+			char *num_start = line + 2;
+			// 检查是否是数字
+			if (*num_start >= '0' && *num_start <= '9') {
+				// 找到文件名开始位置
+				char *quote = strchr(line, '"');
+				if (quote) {
+					// 提取文件名
+					char *last_quote = strrchr(quote, '"');
+					if (last_quote) {
+						// 检查文件名是否是中间文件（_nospec.c 后缀）
+						char fname[512];
+						int fname_len = last_quote - quote - 1;
+						if (fname_len > 0 && fname_len < (int)sizeof(fname)) {
+							strncpy(fname, quote + 1, fname_len);
+							fname[fname_len] = '\0';
+							
+							// 检查是否是 _nospec.c 后缀的中间文件
+							int is_intermediate = 0;
+							if (fname_len > 9 && strcmp(fname + fname_len - 9, "_nospec.c") == 0)
+								is_intermediate = 1;
+							
+							if (debug_verbose) {
+								printf("[DEBUG] #line: fname='%s', is_intermediate=%d, src_name='%s'\n",
+								       fname, is_intermediate, src_name ? src_name : "(null)");
+							}
+							
+							if (is_intermediate && src_name && src_name[0]) {
+								// 使用原始源文件名替换中间文件名
+								fprintf(fout, "#line %.*s \"%s\"\n", 
+								        (int)(quote - num_start), num_start, src_name);
+							} else {
+								// 保留原始文件名
+								*(last_quote + 1) = '\n';
+								*(last_quote + 2) = '\0';
+								fprintf(fout, "#line %s", num_start);
+							}
+							continue;
+						}
+					}
+				}
+			}
+			fputs(line, fout);
+		}
+		else {
+			fputs(line, fout);
+		}
+	}
+	
+	fclose(fin);
+	fclose(fout);
+	return 0;
+}
