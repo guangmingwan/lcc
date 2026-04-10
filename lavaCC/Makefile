@@ -8,6 +8,9 @@ ifndef TOP
  INCLUDED = no
 endif
 
+# 默认目标（必须在条件判断之前定义）
+all: $(TARGET)
+
 # 检查 config.mk 是否存在，不存在则自动运行 configure
 CONFIG_MAK := $(TOP)/config.mk
 
@@ -99,12 +102,12 @@ ifeq ($(IS_WINDOWS),1)
     OBJS_DEBUG = $(LOCAL_SRCS:.c=_debug.o) utf8gb_debug.o platform_win_debug.o
 endif
 
+# 默认目标
+all: $(TARGET)
+
 # 头文件依赖
 HEADERS = comm.h code.h debug.h
 COMMON_HEADERS = ../common/platform.h
-
-# 默认目标
-all: $(TARGET)
 
 # 链接目标文件
 $(TARGET): $(OBJS)

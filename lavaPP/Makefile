@@ -8,6 +8,9 @@ ifndef TOP
  INCLUDED = no
 endif
 
+# 默认目标（必须在条件判断之前定义）
+.DEFAULT_GOAL := all
+
 # 检查 config.mk 是否存在，不存在则自动运行 configure
 CONFIG_MAK := $(TOP)/config.mk
 

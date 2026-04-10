@@ -69,8 +69,11 @@ SRCS = $(filter-out platform_%.c ldb.c graph_vw.c, $(wildcard *.c))
 COMMON_OBJ = ldb.o
 OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ) $(COMMON_OBJ)
 
-# Default target
-all: $(BIN)
+# Default target - force target generation even if BIN is not yet defined
+.DEFAULT_GOAL := all
+
+all:
+	@$(MAKE) --no-print-directory $(BIN)
 
 # Link - 依赖 liblava-rt.a
 $(BIN): $(OBJS) ../liblava-rt.a
