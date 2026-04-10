@@ -14,6 +14,7 @@
  *============================================================================*/
 
 extern const unsigned char lav_font[];
+extern int utf8_to_gb(char* utf8, char* gb);
 
 /*============================================================================
  * 内部全局状态
@@ -24,6 +25,62 @@ static LavaRuntime *g_runtime = NULL;
 
 /** 屏幕 VDC */
 static VDC g_screen_vdc = {0};
+
+static int has_high_bit_bytes(const char *str)
+{
+    const unsigned char *p = (const unsigned char*)str;
+    while (*p) {
+        if (*p & 0x80) {
+            return 1;
+        }
+        p++;
+    }
+    return 0;
+}
+
+static int is_valid_utf8_string(const char *str)
+{
+    const unsigned char *p = (const unsigned char*)str;
+
+    while (*p) {
+        if (*p < 0x80) {
+            p++;
+            continue;
+        }
+
+        if ((*p & 0xE0) == 0xC0) {
+            if (p[1] == 0 || (p[1] & 0xC0) != 0x80) {
+                return 0;
+            }
+            if (*p < 0xC2) {
+                return 0;
+            }
+            p += 2;
+            continue;
+        }
+
+        if ((*p & 0xF0) == 0xE0) {
+            if (p[1] == 0 || p[2] == 0) {
+                return 0;
+            }
+            if ((p[1] & 0xC0) != 0x80 || (p[2] & 0xC0) != 0x80) {
+                return 0;
+            }
+            if (*p == 0xE0 && p[1] < 0xA0) {
+                return 0;
+            }
+            if (*p == 0xED && p[1] >= 0xA0) {
+                return 0;
+            }
+            p += 3;
+            continue;
+        }
+
+        return 0;
+    }
+
+    return 1;
+}
 
 /*============================================================================
  * 初始化/销毁
@@ -249,11 +306,29 @@ void lrt_ellipse(int x, int y, int a, int b, int fill, int type)
 
 void lrt_textout(int x, int y, const char *str, int mode)
 {
+    char *gb_buf = NULL;
+    const char *draw_str = str;
+
     if (!g_runtime || !str) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
-    
-    vw_TextOut(dc, x, y, str, -1, mode);
+
+    /* The renderer consumes ASCII + GB2312/GBK bytes.
+     * Accept UTF-8 literals from modern source files by converting first. */
+    if (has_high_bit_bytes(str) && is_valid_utf8_string(str)) {
+        size_t len = strlen(str);
+        gb_buf = (char*)malloc(len + 1);
+        if (gb_buf && utf8_to_gb((char*)str, gb_buf)) {
+            draw_str = gb_buf;
+        } else {
+            free(gb_buf);
+            gb_buf = NULL;
+        }
+    }
+
+    vw_TextOut(dc, x, y, draw_str, -1, mode);
+
+    free(gb_buf);
 }
 
 void lrt_clear_screen(void)

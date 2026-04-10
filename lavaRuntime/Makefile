@@ -31,7 +31,8 @@ LIB = ../liblava-rt.a
 # 源文件
 SRCS = lava_rt.c \
        font.c \
-       graph/vdc.c
+       graph/vdc.c \
+       ../lavaVM/utf8gb.c
 
 # 对象文件
 OBJS = $(SRCS:.c=.o)
