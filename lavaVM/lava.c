@@ -1,35 +1,35 @@
-/**
+﻿/**
  * @file lava.c
- * @brief LavaX 虚拟机字节码解释器核心
+ * @brief LavaX 铏氭嫙鏈哄瓧鑺傜爜瑙ｉ噴鍣ㄦ牳蹇?
  * 
- * 本文件是 LavaX 虚拟机的核心组件，负责解释执行编译器生成的字节码。
- * 主要功能包括：
- * - 字节码获取与分发执行
- * - 运算栈管理（入栈、出栈、算术运算）
- * - 程序流程控制（跳转、函数调用、返回）
- * - 内存访问（全局变量、局部变量、数组、指针）
- * - 系统调用处理（图形、文件、输入输出等）
- * - 任务切换与多程序支持
+ * 鏈枃浠舵槸 LavaX 铏氭嫙鏈虹殑鏍稿績缁勪欢锛岃礋璐ｈВ閲婃墽琛岀紪璇戝櫒鐢熸垚鐨勫瓧鑺傜爜銆?
+ * 涓昏鍔熻兘鍖呮嫭锛?
+ * - 瀛楄妭鐮佽幏鍙栦笌鍒嗗彂鎵ц
+ * - 杩愮畻鏍堢鐞嗭紙鍏ユ爤銆佸嚭鏍堛€佺畻鏈繍绠楋級
+ * - 绋嬪簭娴佺▼鎺у埗锛堣烦杞€佸嚱鏁拌皟鐢ㄣ€佽繑鍥烇級
+ * - 鍐呭瓨璁块棶锛堝叏灞€鍙橀噺銆佸眬閮ㄥ彉閲忋€佹暟缁勩€佹寚閽堬級
+ * - 绯荤粺璋冪敤澶勭悊锛堝浘褰€佹枃浠躲€佽緭鍏ヨ緭鍑虹瓑锛?
+ * - 浠诲姟鍒囨崲涓庡绋嬪簭鏀寔
  * 
- * 字节码指令集：
- * - 指令码 0x00-0x7F: 基础指令（入栈、运算、跳转等），通过 codes[] 数组分发
- * - 指令码 0x80-0xFF: 系统调用指令，通过 codes2[] 数组分发
+ * 瀛楄妭鐮佹寚浠ら泦锛?
+ * - 鎸囦护鐮?0x00-0x7F: 鍩虹鎸囦护锛堝叆鏍堛€佽繍绠椼€佽烦杞瓑锛夛紝閫氳繃 codes[] 鏁扮粍鍒嗗彂
+ * - 鎸囦护鐮?0x80-0xFF: 绯荤粺璋冪敤鎸囦护锛岄€氳繃 codes2[] 鏁扮粍鍒嗗彂
  * 
- * 数据类型支持：
- * - char: 8位无符号整数
- * - int: 16位有符号整数
- * - long: 32位有符号整数
- * - float: 32位 IEEE 浮点数
- * - addr: 32位内存地址
+ * 鏁版嵁绫诲瀷鏀寔锛?
+ * - char: 8浣嶆棤绗﹀彿鏁存暟
+ * - int: 16浣嶆湁绗﹀彿鏁存暟
+ * - long: 32浣嶆湁绗﹀彿鏁存暟
+ * - float: 32浣?IEEE 娴偣鏁?
+ * - addr: 32浣嶅唴瀛樺湴鍧€
  * 
- * 内存模型：
- * - 支持两种地址宽度：16位和24位（由编译时的 RamBits 决定）
- * - 虚拟 RAM 通过 lRam 指针访问，支持非对齐访问
+ * 鍐呭瓨妯″瀷锛?
+ * - 鏀寔涓ょ鍦板潃瀹藉害锛?6浣嶅拰24浣嶏紙鐢辩紪璇戞椂鐨?RamBits 鍐冲畾锛?
+ * - 铏氭嫙 RAM 閫氳繃 lRam 鎸囬拡璁块棶锛屾敮鎸侀潪瀵归綈璁块棶
  * 
  * @author LavaX Team
  * @date 2024
  */
-#include "../common/platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
+#include "../common/platform.h"   /* 璺ㄥ钩鍙版敮鎸侊紝Windows涓婾TF-8杞珿BK */
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
@@ -37,71 +37,72 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "define.h"
-#include "../common/ldb.h"             /* 调试符号加载模块 */
+#include "lava_rt.h"
+#include "../common/ldb.h"             /* 璋冭瘯绗﹀彿鍔犺浇妯″潡 */
 
 /**
- * @brief 禁用 RAM 对齐访问优化
+ * @brief 绂佺敤 RAM 瀵归綈璁块棶浼樺寲
  * 
- * 设为 1 时使用逐字节读取/写入，确保在非对齐地址上也能正确工作
+ * 璁句负 1 鏃朵娇鐢ㄩ€愬瓧鑺傝鍙?鍐欏叆锛岀‘淇濆湪闈炲榻愬湴鍧€涓婁篃鑳芥纭伐浣?
  */
 #define NO_RAM_ALIGN 1
 
 /**
- * @brief 字节码处理函数指针类型
+ * @brief 瀛楄妭鐮佸鐞嗗嚱鏁版寚閽堢被鍨?
  * 
- * 每个字节码指令对应一个无参数无返回值的处理函数
+ * 姣忎釜瀛楄妭鐮佹寚浠ゅ搴斾竴涓棤鍙傛暟鏃犺繑鍥炲€肩殑澶勭悊鍑芥暟
  */
 typedef void (*CODES)();
 
-/** @brief 逻辑真值 (32位全1) */
+/** @brief 閫昏緫鐪熷€?(32浣嶅叏1) */
 #define LTRUE 0xffffffff
 
-/** @brief 逻辑假值 (32位全0) */
+/** @brief 閫昏緫鍋囧€?(32浣嶅叏0) */
 #define LFALSE 0
 
-/** @brief 命令行参数存储地址偏移 */
+/** @brief 鍛戒护琛屽弬鏁板瓨鍌ㄥ湴鍧€鍋忕Щ */
 #define CMDLINE	0x700
 
-/* ========== 外部变量声明 ========== */
+/* ========== 澶栭儴鍙橀噺澹版槑 ========== */
 
-/** @brief 强制退出标志，设为1时虚拟机退出主循环 */
+/** @brief 寮哄埗閫€鍑烘爣蹇楋紝璁句负1鏃惰櫄鎷熸満閫€鍑轰富寰幆 */
 extern int force_exit_lav;
 
-/** @brief 单程序模式标志，设为1时程序退出后直接结束虚拟机 */
+/** @brief 鍗曠▼搴忔ā寮忔爣蹇楋紝璁句负1鏃剁▼搴忛€€鍑哄悗鐩存帴缁撴潫铏氭嫙鏈?*/
 extern int single_program_mode;
 
-/** @brief 详细模式标志，设为1时所有调试信息输出到控制台 */
+/** @brief 璇︾粏妯″紡鏍囧織锛岃涓?鏃舵墍鏈夎皟璇曚俊鎭緭鍑哄埌鎺у埗鍙?*/
 extern int verbose_mode;
 
-/** @brief GBK 转 UTF-8 函数声明（用于控制台输出中文） */
+/** @brief GBK 杞?UTF-8 鍑芥暟澹版槑锛堢敤浜庢帶鍒跺彴杈撳嚭涓枃锛?*/
 extern int gb_to_utf8(char* gb, char* utf8);
 
-/* ========== 全局变量定义 ========== */
+/* ========== 鍏ㄥ眬鍙橀噺瀹氫箟 ========== */
 
-/** @brief 文本缓冲区地址（用于控制台文本显示） */
+/** @brief 鏂囨湰缂撳啿鍖哄湴鍧€锛堢敤浜庢帶鍒跺彴鏂囨湰鏄剧ず锛?*/
 a32 TextBuffer;
 
-/** @brief 字符串栈起始地址 */
+/** @brief 瀛楃涓叉爤璧峰鍦板潃 */
 a32 string_stack;
 
-/** @brief 求值栈起始地址（存放临时计算结果） */
+/** @brief 姹傚€兼爤璧峰鍦板潃锛堝瓨鏀句复鏃惰绠楃粨鏋滐級 */
 a32 eval_stack;
 
-/** @brief 通用模式缓冲区（用于字体渲染、图形块操作等） */
+/** @brief 閫氱敤妯″紡缂撳啿鍖猴紙鐢ㄤ簬瀛椾綋娓叉煋銆佸浘褰㈠潡鎿嶄綔绛夛級 */
 byte patbuf[0x400];
 
-/** @brief RAM 基地址指针（用于某些需要绝对地址的操作） */
+/** @brief RAM 鍩哄湴鍧€鎸囬拡锛堢敤浜庢煇浜涢渶瑕佺粷瀵瑰湴鍧€鐨勬搷浣滐級 */
 byte *ram_base;
 
-/** @brief LavaX 字节码程序起始地址指针 */
+/** @brief LavaX 瀛楄妭鐮佺▼搴忚捣濮嬪湴鍧€鎸囬拡 */
 byte *pLAVA;
 
 /**
- * @brief 正弦函数查表 (sin90[angle] = sin(angle) * 1024)
+ * @brief 姝ｅ鸡鍑芥暟鏌ヨ〃 (sin90[angle] = sin(angle) * 1024)
  * 
- * 存储角度 0-90 度的正弦值乘以 1024 后的整数结果。
- * 用于快速计算整数角度的正弦值，避免浮点运算。
- * 使用方法：sin(θ) ≈ sin90[θ % 360] / 1024
+ * 瀛樺偍瑙掑害 0-90 搴︾殑姝ｅ鸡鍊间箻浠?1024 鍚庣殑鏁存暟缁撴灉銆?
+ * 鐢ㄤ簬蹇€熻绠楁暣鏁拌搴︾殑姝ｅ鸡鍊硷紝閬垮厤娴偣杩愮畻銆?
+ * 浣跨敤鏂规硶锛歴in(胃) 鈮?sin90[胃 % 360] / 1024
  */
 const word sin90[]={
 	0,18,36,54,71,89,107,125,
@@ -119,9 +120,9 @@ const word sin90[]={
 };
 
 /**
- * @brief CRC16 查表 1 (低字节处理)
+ * @brief CRC16 鏌ヨ〃 1 (浣庡瓧鑺傚鐞?
  * 
- * 用于计算数据的 CRC16 校验码，配合 crc2 表使用。
+ * 鐢ㄤ簬璁＄畻鏁版嵁鐨?CRC16 鏍￠獙鐮侊紝閰嶅悎 crc2 琛ㄤ娇鐢ㄣ€?
  */
 const byte crc1[256]={
 	0x0,0x21,0x42,0x63,0x84,0xa5,0xc6,0xe7,
@@ -159,9 +160,9 @@ const byte crc1[256]={
 };
 
 /**
- * @brief CRC16 查表 2 (高字节处理)
+ * @brief CRC16 鏌ヨ〃 2 (楂樺瓧鑺傚鐞?
  * 
- * 用于计算数据的 CRC16 校验码，配合 crc1 表使用。
+ * 鐢ㄤ簬璁＄畻鏁版嵁鐨?CRC16 鏍￠獙鐮侊紝閰嶅悎 crc1 琛ㄤ娇鐢ㄣ€?
  */
 const byte crc2[256]={
 	0x0,0x10,0x20,0x30,0x40,0x50,0x60,0x70,
@@ -198,236 +199,236 @@ const byte crc2[256]={
 	0x6e,0x7e,0x4e,0x5e,0x2e,0x3e,0xe,0x1e
 };
 
-/* ========== 虚拟机状态变量 ========== */
+/* ========== 铏氭嫙鏈虹姸鎬佸彉閲?========== */
 
-/** @brief 当前执行的 LavaX 字节码指令指针 */
+/** @brief 褰撳墠鎵ц鐨?LavaX 瀛楄妭鐮佹寚浠ゆ寚閽?*/
 byte *lPC;
 
-/** @brief 视频内存指针（显示缓冲区） */
+/** @brief 瑙嗛鍐呭瓨鎸囬拡锛堟樉绀虹紦鍐插尯锛?*/
 byte *VRam;
 
-/** @brief 任务栈（保存被挂起任务的上下文） */
+/** @brief 浠诲姟鏍堬紙淇濆瓨琚寕璧蜂换鍔＄殑涓婁笅鏂囷級 */
 struct TASK task[/*16*/8];
 
-/** @brief 当前任务级别（0=Shell，1+=被 exec 调用的子程序） */
+/** @brief 褰撳墠浠诲姟绾у埆锛?=Shell锛?+=琚?exec 璋冪敤鐨勫瓙绋嬪簭锛?*/
 int task_lev;
 
-/** @brief LavaX 虚拟 RAM 指针 */
+/** @brief LavaX 铏氭嫙 RAM 鎸囬拡 */
 byte *lRam;
 
-/** @brief 求值栈栈顶指针（相对于 eval_stack 的偏移） */
+/** @brief 姹傚€兼爤鏍堥《鎸囬拡锛堢浉瀵逛簬 eval_stack 鐨勫亸绉伙級 */
 byte eval_top;
 
-/** @brief 字节码加密密钥（用于解密加密的字符串常量） */
+/** @brief 瀛楄妭鐮佸姞瀵嗗瘑閽ワ紙鐢ㄤ簬瑙ｅ瘑鍔犲瘑鐨勫瓧绗︿覆甯搁噺锛?*/
 byte secret;
 
-/** @brief 通用寄存器/临时变量：用于存放从求值栈取出的第一个值 */
+/** @brief 閫氱敤瀵勫瓨鍣?涓存椂鍙橀噺锛氱敤浜庡瓨鏀句粠姹傚€兼爤鍙栧嚭鐨勭涓€涓€?*/
 int32_t a1;
 
-/** @brief 通用寄存器/临时变量：用于存放从求值栈取出的第二个值 */
+/** @brief 閫氱敤瀵勫瓨鍣?涓存椂鍙橀噺锛氱敤浜庡瓨鏀句粠姹傚€兼爤鍙栧嚭鐨勭浜屼釜鍊?*/
 int32_t a3;
 
-/** @brief 条件跳转结果缓存（非0=真，0=假） */
+/** @brief 鏉′欢璺宠浆缁撴灉缂撳瓨锛堥潪0=鐪燂紝0=鍋囷級 */
 int32_t result;
 
-/** @brief 随机数种子 */
+/** @brief 闅忔満鏁扮瀛?*/
 long seed;
 
-/** @brief 字符串指针当前位置（用于字符串常量存储） */
+/** @brief 瀛楃涓叉寚閽堝綋鍓嶄綅缃紙鐢ㄤ簬瀛楃涓插父閲忓瓨鍌級 */
 a32 string_ptr;
 
-/** @brief 局部变量基址指针（函数帧基址） */
+/** @brief 灞€閮ㄥ彉閲忓熀鍧€鎸囬拡锛堝嚱鏁板抚鍩哄潃锛?*/
 a32 local_bp;
 
-/** @brief 局部栈指针（函数调用栈顶） */
+/** @brief 灞€閮ㄦ爤鎸囬拡锛堝嚱鏁拌皟鐢ㄦ爤椤讹級 */
 a32 local_sp;
 
-/** @brief 地址位宽（16=64KB地址空间，24=16MB地址空间，32=4GB地址空间） */
+/** @brief 鍦板潃浣嶅锛?6=64KB鍦板潃绌洪棿锛?4=16MB鍦板潃绌洪棿锛?2=4GB鍦板潃绌洪棿锛?*/
 int RamBits;
 
-/** @brief RAM 使用跟踪：起始地址 */
+/** @brief RAM 浣跨敤璺熻釜锛氳捣濮嬪湴鍧€ */
 a32 ramuses;
 
-/** @brief RAM 使用跟踪：结束地址 */
+/** @brief RAM 浣跨敤璺熻釜锛氱粨鏉熷湴鍧€ */
 a32 ramusee;
 
-/** @brief RAM 使用跟踪：ARM 标志 */
+/** @brief RAM 浣跨敤璺熻釜锛欰RM 鏍囧織 */
 a32 ramarm;
 
-/** @brief 定时器值（毫秒） */
+/** @brief 瀹氭椂鍣ㄥ€硷紙姣锛?*/
 unsigned long timed;
 
-/** @brief 当前函数 ID（用于调试） */
+/** @brief 褰撳墠鍑芥暟 ID锛堢敤浜庤皟璇曪級 */
 int cur_funcid=0;
 
-/** @brief 函数调用栈（记录函数调用历史） */
+/** @brief 鍑芥暟璋冪敤鏍堬紙璁板綍鍑芥暟璋冪敤鍘嗗彶锛?*/
 int func_stack[1024];
 
-/** @brief 行号调用栈 */
+/** @brief 琛屽彿璋冪敤鏍?*/
 long line_stack[1024];
 
-/** @brief 调用位置行号栈 */
+/** @brief 璋冪敤浣嶇疆琛屽彿鏍?*/
 long call_line_stack[1024];
 
-/** @brief 调用位置 PC 地址栈 */
+/** @brief 璋冪敤浣嶇疆 PC 鍦板潃鏍?*/
 uint32_t call_addr_stack[1024];
 
-/** @brief 调用位置行号栈顶 */
+/** @brief 璋冪敤浣嶇疆琛屽彿鏍堥《 */
 int call_line_top;
 
-/** @brief 函数调用栈顶指针 */
+/** @brief 鍑芥暟璋冪敤鏍堥《鎸囬拡 */
 int func_top;
 
-/** @brief 当前源码行号（用于调试） */
+/** @brief 褰撳墠婧愮爜琛屽彿锛堢敤浜庤皟璇曪級 */
 long d_line;
 
-/** @brief 等待按键标志 */
+/** @brief 绛夊緟鎸夐敭鏍囧織 */
 byte wait_key;
 
-/** @brief 延迟时间（毫秒） */
+/** @brief 寤惰繜鏃堕棿锛堟绉掞級 */
 long delay;
 
-/** @brief 是否支持触摸笔输入 */
+/** @brief 鏄惁鏀寔瑙︽懜绗旇緭鍏?*/
 int have_pen;
 
-/** @brief 是否支持键盘输入 */
+/** @brief 鏄惁鏀寔閿洏杈撳叆 */
 int have_keypad;
 
-/** @brief 触摸笔 X 坐标 */
+/** @brief 瑙︽懜绗?X 鍧愭爣 */
 int pen_x;
 
-/** @brief 触摸笔 Y 坐标 */
+/** @brief 瑙︽懜绗?Y 鍧愭爣 */
 int pen_y;
 
-/* ========== 图形状态变量 ========== */
+/* ========== 鍥惧舰鐘舵€佸彉閲?========== */
 
-/** @brief 无缓冲刷新标志（1=立即刷新到屏幕） */
+/** @brief 鏃犵紦鍐插埛鏂版爣蹇楋紙1=绔嬪嵆鍒锋柊鍒板睆骞曪級 */
 byte no_buf;
 
-/** @brief 绘图命令模式（0=背景色，1=前景色，2=XOR） */
+/** @brief 缁樺浘鍛戒护妯″紡锛?=鑳屾櫙鑹诧紝1=鍓嶆櫙鑹诧紝2=XOR锛?*/
 byte lcmd;
 
-/** @brief 反显标志（用于字体镜像翻转） */
+/** @brief 鍙嶆樉鏍囧織锛堢敤浜庡瓧浣撻暅鍍忕炕杞級 */
 byte negative;
 
-/** @brief 当前绘图 X 坐标 */
+/** @brief 褰撳墠缁樺浘 X 鍧愭爣 */
 word xx;
 
-/** @brief 当前绘图 Y 坐标 */
+/** @brief 褰撳墠缁樺浘 Y 鍧愭爣 */
 word yy;
 
-/** @brief 绘图矩形左上角 X 坐标 */
+/** @brief 缁樺浘鐭╁舰宸︿笂瑙?X 鍧愭爣 */
 word x0;
 
-/** @brief 绘图矩形左上角 Y 坐标 */
+/** @brief 缁樺浘鐭╁舰宸︿笂瑙?Y 鍧愭爣 */
 word Y0;
 
-/** @brief 绘图矩形右下角 X 坐标 */
+/** @brief 缁樺浘鐭╁舰鍙充笅瑙?X 鍧愭爣 */
 word x1;
 
-/** @brief 绘图矩形右下角 Y 坐标 */
+/** @brief 缁樺浘鐭╁舰鍙充笅瑙?Y 鍧愭爣 */
 word Y1;
 
-/** @brief 当前像素在显存中的线性地址 */
+/** @brief 褰撳墠鍍忕礌鍦ㄦ樉瀛樹腑鐨勭嚎鎬у湴鍧€ */
 a32 m1l;
 
-/** @brief 当前图形模式（1=单色，4=16色，8=256色） */
+/** @brief 褰撳墠鍥惧舰妯″紡锛?=鍗曡壊锛?=16鑹诧紝8=256鑹诧級 */
 word graph_mode;
 
-/** @brief 当前背景色 */
+/** @brief 褰撳墠鑳屾櫙鑹?*/
 word bgcolor;
 
-/** @brief 当前前景色 */
+/** @brief 褰撳墠鍓嶆櫙鑹?*/
 word fgcolor;
 
-/** @brief 文本模式光标 X 坐标 */
+/** @brief 鏂囨湰妯″紡鍏夋爣 X 鍧愭爣 */
 byte scr_x;
 
-/** @brief 文本模式光标 Y 坐标 */
+/** @brief 鏂囨湰妯″紡鍏夋爣 Y 鍧愭爣 */
 byte scr_y;
 
-/** @brief 文本屏幕模式（0=大字体，1=小字体） */
+/** @brief 鏂囨湰灞忓箷妯″紡锛?=澶у瓧浣擄紝1=灏忓瓧浣擄級 */
 byte scr_mode;
 
-/** @brief 当前文本屏幕行数 */
+/** @brief 褰撳墠鏂囨湰灞忓箷琛屾暟 */
 byte curr_RPS;
 
-/** @brief 当前文本屏幕列数 */
+/** @brief 褰撳墠鏂囨湰灞忓箷鍒楁暟 */
 byte curr_CPR;
 
-/** @brief 文本缓冲区偏移量 */
+/** @brief 鏂囨湰缂撳啿鍖哄亸绉婚噺 */
 word scr_off;
 
-/** @brief 小字体模式上边距 */
+/** @brief 灏忓瓧浣撴ā寮忎笂杈硅窛 */
 byte small_up;
 
-/** @brief 小字体模式下边距 */
+/** @brief 灏忓瓧浣撴ā寮忎笅杈硅窛 */
 byte small_down;
 
-/** @brief 小字体模式左边距 */
+/** @brief 灏忓瓧浣撴ā寮忓乏杈硅窛 */
 byte small_left;
 
-/** @brief 文本行显示控制位掩码（某位为1则不显示该行） */
+/** @brief 鏂囨湰琛屾樉绀烘帶鍒朵綅鎺╃爜锛堟煇浣嶄负1鍒欎笉鏄剧ず璇ヨ锛?*/
 unsigned long line_mode;
 
-/** @brief printf/sprintf 函数参数索引 */
+/** @brief printf/sprintf 鍑芥暟鍙傛暟绱㈠紩 */
 byte func_x;
 
-/** @brief 字节位反转查表（用于镜像翻转字体） */
+/** @brief 瀛楄妭浣嶅弽杞煡琛紙鐢ㄤ簬闀滃儚缈昏浆瀛椾綋锛?*/
 byte negative_tbl[256];
 
-/* ========== 文件操作状态变量 ========== */
+/* ========== 鏂囦欢鎿嶄綔鐘舵€佸彉閲?========== */
 
-/** @brief 文件打开状态（每位表示一个文件是否打开） */
+/** @brief 鏂囦欢鎵撳紑鐘舵€侊紙姣忎綅琛ㄧず涓€涓枃浠舵槸鍚︽墦寮€锛?*/
 byte fhave[3];
 
-/** @brief 文件打开模式（读/写/追加等） */
+/** @brief 鏂囦欢鎵撳紑妯″紡锛堣/鍐?杩藉姞绛夛級 */
 byte fmode[3];
 
-/** @brief 文件大小 */
+/** @brief 鏂囦欢澶у皬 */
 a32 fsize[3];
 
-/** @brief 文件当前位置偏移 */
+/** @brief 鏂囦欢褰撳墠浣嶇疆鍋忕Щ */
 a32 foffset[3];
 
-/** @brief 当前文件编号 */
+/** @brief 褰撳墠鏂囦欢缂栧彿 */
 int curr_fnum;
 
-/** @brief 虚拟文件完整路径名 */
+/** @brief 铏氭嫙鏂囦欢瀹屾暣璺緞鍚?*/
 char VirtualFullName[I_MAX_PATH];
 
-/** @brief 外部变量：.lav 文件路径（来自 main.c） */
+/** @brief 澶栭儴鍙橀噺锛?lav 鏂囦欢璺緞锛堟潵鑷?main.c锛?*/
 extern char lavFilePath[];
 
-/** @brief 外部变量：程序参数（来自 main.c） */
+/** @brief 澶栭儴鍙橀噺锛氱▼搴忓弬鏁帮紙鏉ヨ嚜 main.c锛?*/
 extern char lavProgArgs[];
 
-/* ========== 外部函数声明 ========== */
+/* ========== 澶栭儴鍑芥暟澹版槑 ========== */
 
-/** @brief 请求屏幕刷新（设置刷新标志） */
+/** @brief 璇锋眰灞忓箷鍒锋柊锛堣缃埛鏂版爣蹇楋級 */
 extern void LavaNeedRefresh();
 
-/** @brief 根据拼音获取汉字 GB 码 */
+/** @brief 鏍规嵁鎷奸煶鑾峰彇姹夊瓧 GB 鐮?*/
 extern unsigned long GetGBCodeByPY( unsigned int pos, byte *InputBuffer, byte *OutBuffer );
 
-/** @brief 清除所有按键状态 */
+/** @brief 娓呴櫎鎵€鏈夋寜閿姸鎬?*/
 extern void clearAllKey();
 
-/* ========== 前向函数声明 ========== */
+/* ========== 鍓嶅悜鍑芥暟澹版槑 ========== */
 
 void setscreen(int mode);
 void get_val();
 void put_val();
 
-/* ========== 类型转换函数 ========== */
+/* ========== 绫诲瀷杞崲鍑芥暟 ========== */
 
 /**
- * @brief 将整数的位模式解释为浮点数
+ * @brief 灏嗘暣鏁扮殑浣嶆ā寮忚В閲婁负娴偣鏁?
  * 
- * 使用联合体实现类型双关，避免严格别名规则问题。
+ * 浣跨敤鑱斿悎浣撳疄鐜扮被鍨嬪弻鍏筹紝閬垮厤涓ユ牸鍒悕瑙勫垯闂銆?
  * 
- * @param i 要转换的整数（32位）
- * @return float 具有相同位模式的浮点数
+ * @param i 瑕佽浆鎹㈢殑鏁存暟锛?2浣嶏級
+ * @return float 鍏锋湁鐩稿悓浣嶆ā寮忕殑娴偣鏁?
  */
 float i2f(int i)
 {
@@ -440,12 +441,12 @@ float i2f(int i)
 }
 
 /**
- * @brief 将浮点数的位模式解释为整数
+ * @brief 灏嗘诞鐐规暟鐨勪綅妯″紡瑙ｉ噴涓烘暣鏁?
  * 
- * 使用联合体实现类型双关，避免严格别名规则问题。
+ * 浣跨敤鑱斿悎浣撳疄鐜扮被鍨嬪弻鍏筹紝閬垮厤涓ユ牸鍒悕瑙勫垯闂銆?
  * 
- * @param f 要转换的浮点数
- * @return int 具有相同位模式的整数（32位）
+ * @param f 瑕佽浆鎹㈢殑娴偣鏁?
+ * @return int 鍏锋湁鐩稿悓浣嶆ā寮忕殑鏁存暟锛?2浣嶏級
  */
 int f2i(float f)
 {
@@ -458,12 +459,12 @@ int f2i(float f)
 }
 
 /**
- * @brief 生成字节位反转查表
+ * @brief 鐢熸垚瀛楄妭浣嶅弽杞煡琛?
  * 
- * 初始化 negative_tbl[] 数组，使 negative_tbl[i] 的值为 i 的位序反转。
- * 例如：negative_tbl[0x80] = 0x01
+ * 鍒濆鍖?negative_tbl[] 鏁扮粍锛屼娇 negative_tbl[i] 鐨勫€间负 i 鐨勪綅搴忓弽杞€?
+ * 渚嬪锛歯egative_tbl[0x80] = 0x01
  * 
- * 用于实现字体/图形的水平镜像翻转效果。
+ * 鐢ㄤ簬瀹炵幇瀛椾綋/鍥惧舰鐨勬按骞抽暅鍍忕炕杞晥鏋溿€?
  */
 void make_negative()
 {
@@ -484,26 +485,26 @@ void make_negative()
 }
 
 /**
- * @brief 设置系统 RAM 区域地址
+ * @brief 璁剧疆绯荤粺 RAM 鍖哄煙鍦板潃
  * 
- * 初始化文本缓冲区、字符串栈、求值栈的起始地址。
- * 这些地址在程序执行期间保持不变。
+ * 鍒濆鍖栨枃鏈紦鍐插尯銆佸瓧绗︿覆鏍堛€佹眰鍊兼爤鐨勮捣濮嬪湴鍧€銆?
+ * 杩欎簺鍦板潃鍦ㄧ▼搴忔墽琛屾湡闂翠繚鎸佷笉鍙樸€?
  */
 void set_sys_ram()
 {
-	TextBuffer=		0x1400; // 文本缓冲区，用于控制台文本显示
-	string_stack=	0x1c00; // 字符串常量存储区
-	eval_stack=		0x1b00; // 求值栈，存放临时计算结果
+	TextBuffer=		0x1400; // 鏂囨湰缂撳啿鍖猴紝鐢ㄤ簬鎺у埗鍙版枃鏈樉绀?
+	string_stack=	0x1c00; // 瀛楃涓插父閲忓瓨鍌ㄥ尯
+	eval_stack=		0x1b00; // 姹傚€兼爤锛屽瓨鏀句复鏃惰绠楃粨鏋?
 }
 
 /**
- * @brief 调整虚拟屏幕窗口大小
+ * @brief 璋冩暣铏氭嫙灞忓箷绐楀彛澶у皬
  * 
- * 当屏幕尺寸变化时，更新全局变量并通知窗口系统调整。
+ * 褰撳睆骞曞昂瀵稿彉鍖栨椂锛屾洿鏂板叏灞€鍙橀噺骞堕€氱煡绐楀彛绯荤粺璋冩暣銆?
  * 
- * @param width 新的屏幕宽度（像素）
- * @param height 新的屏幕高度（像素）
- * @param force 是否强制更新（即使尺寸相同也更新）
+ * @param width 鏂扮殑灞忓箷瀹藉害锛堝儚绱狅級
+ * @param height 鏂扮殑灞忓箷楂樺害锛堝儚绱狅級
+ * @param force 鏄惁寮哄埗鏇存柊锛堝嵆浣垮昂瀵哥浉鍚屼篃鏇存柊锛?
  */
 void Adjust_Window(int width,int height,int force)
 {
@@ -515,87 +516,87 @@ void Adjust_Window(int width,int height,int force)
 }
 
 /**
- * @brief 重置 LavaX 虚拟机状态
+ * @brief 閲嶇疆 LavaX 铏氭嫙鏈虹姸鎬?
  * 
- * 初始化虚拟机的各种状态，包括：
- * - 程序计数器指向入口点
- * - RAM 地址位宽
- * - 图形模式和调色板
- * - 屏幕尺寸
- * - 输入设备配置
- * - 随机数种子
+ * 鍒濆鍖栬櫄鎷熸満鐨勫悇绉嶇姸鎬侊紝鍖呮嫭锛?
+ * - 绋嬪簭璁℃暟鍣ㄦ寚鍚戝叆鍙ｇ偣
+ * - RAM 鍦板潃浣嶅
+ * - 鍥惧舰妯″紡鍜岃皟鑹叉澘
+ * - 灞忓箷灏哄
+ * - 杈撳叆璁惧閰嶇疆
+ * - 闅忔満鏁扮瀛?
  * 
- * 每次加载新程序时都会调用此函数。
+ * 姣忔鍔犺浇鏂扮▼搴忔椂閮戒細璋冪敤姝ゅ嚱鏁般€?
  */
 void lavReset()
 {
 	word t1,t2,bak_gmode;
 
-	/* 设置程序计数器：跳过 .lav 文件头（16字节） */
+	/* 璁剧疆绋嬪簭璁℃暟鍣細璺宠繃 .lav 鏂囦欢澶达紙16瀛楄妭锛?*/
 	lPC=pLAVA+16;
 	
-	/* 从 .lav 文件头读取地址位宽配置 */
-	if (*(pLAVA+8)&0x10) RamBits=32;      /* 32位地址空间 */
-	else if (*(pLAVA+8)&0x80) RamBits=24; /* 24位地址空间 */
-	else RamBits=16;                       /* 16位地址空间（默认） */
+	/* 浠?.lav 鏂囦欢澶磋鍙栧湴鍧€浣嶅閰嶇疆 */
+	if (*(pLAVA+8)&0x10) RamBits=32;      /* 32浣嶅湴鍧€绌洪棿 */
+	else if (*(pLAVA+8)&0x80) RamBits=24; /* 24浣嶅湴鍧€绌洪棿 */
+	else RamBits=16;                       /* 16浣嶅湴鍧€绌洪棿锛堥粯璁わ級 */
 	
-	/* 初始化求值栈和调试状态 */
+	/* 鍒濆鍖栨眰鍊兼爤鍜岃皟璇曠姸鎬?*/
 	eval_top=0;
 	d_line=-1;
 	
-	/* 初始化 RAM 使用跟踪 */
+	/* 鍒濆鍖?RAM 浣跨敤璺熻釜 */
 	ramuses=0xf00000;
 	ramusee=0x0;
 	ramarm=1;
 	
-	/* 清空变量区并设置系统 RAM 地址 */
+	/* 娓呯┖鍙橀噺鍖哄苟璁剧疆绯荤粺 RAM 鍦板潃 */
 	if (RamBits>16) {
 		memset(lRam+0x2000,0,(VRam+MY_DATA_SIZE)-(lRam+0x2000));
 		set_sys_ram();
 		string_ptr=string_stack;
 	} else {
-		memset(&lRam[0x2000],0,0xe000); /* 清变量区 */
+		memset(&lRam[0x2000],0,0xe000); /* 娓呭彉閲忓尯 */
 		set_sys_ram();
 		string_ptr=string_stack;
 	}
 	
-	/* 初始化图形状态 */
+	/* 鍒濆鍖栧浘褰㈢姸鎬?*/
 	bgcolor=0;
 	bak_gmode=graph_mode;
 	
-	/* 从 .lav 文件头读取图形模式配置 */
+	/* 浠?.lav 鏂囦欢澶磋鍙栧浘褰㈡ā寮忛厤缃?*/
 	switch (*(pLAVA+8)&0x60) {
 	case 0x40:
-		graph_mode=4;  /* 16色模式 */
+		graph_mode=4;  /* 16鑹叉ā寮?*/
 		fgcolor=15;
 		break;
 	case 0x60:
-		graph_mode=8;  /* 256色模式 */
+		graph_mode=8;  /* 256鑹叉ā寮?*/
 		fgcolor=255;
 		break;
 	default:
-		graph_mode=1;  /* 单色模式（默认） */
+		graph_mode=1;  /* 鍗曡壊妯″紡锛堥粯璁わ級 */
 		fgcolor=15;
 	}
 	
-	/* 从 .lav 文件头读取输入设备配置 */
+	/* 浠?.lav 鏂囦欢澶磋鍙栬緭鍏ヨ澶囬厤缃?*/
 	switch (*(pLAVA+8)&1) {
 	case 1:
-		have_pen=1;     /* 支持触摸笔 */
+		have_pen=1;     /* 鏀寔瑙︽懜绗?*/
 		have_keypad=0;
 		break;
 	default:
 		have_pen=0;
-		have_keypad=1;  /* 支持键盘（默认） */
+		have_keypad=1;  /* 鏀寔閿洏锛堥粯璁わ級 */
 	}
 	
-	/* 设置调色板 */
+	/* 璁剧疆璋冭壊鏉?*/
 	SetPalette();
 	if (bak_gmode != graph_mode || pLAVA[10] < 240 / 16) {
 		ClearNdsScreen();
 	}
 	
-	/* 初始化输入状态 */
+	/* 鍒濆鍖栬緭鍏ョ姸鎬?*/
 	secret=0;
 	memset((void*)cur_keyb,0,sizeof(cur_keyb));
 	clearAllKey();
@@ -603,37 +604,37 @@ void lavReset()
 	delay=0;
 	wait_key=0;
 	
-	/* 从 .lav 文件头读取屏幕尺寸（单位：16像素） */
-	t1=*(pLAVA+9)<<4;   /* 宽度 */
+	/* 浠?.lav 鏂囦欢澶磋鍙栧睆骞曞昂瀵革紙鍗曚綅锛?6鍍忕礌锛?*/
+	t1=*(pLAVA+9)<<4;   /* 瀹藉害 */
 	if (t1==0) t1=160;
 	if (t1<32) t1=32;
 	if (t1>LCD_WIDTH) t1=LCD_WIDTH;
-	t2=*(pLAVA+10)<<4;  /* 高度 */
+	t2=*(pLAVA+10)<<4;  /* 楂樺害 */
 	if (t2==0) t2=80;
 	if (t2<32) t2=32;
 	if (t2>LCD_HEIGHT) t2=LCD_HEIGHT;
 	Adjust_Window(t1,t2,bak_gmode!=graph_mode);
 	
-	/* 初始化文本屏幕 */
+	/* 鍒濆鍖栨枃鏈睆骞?*/
 	line_mode=0;
 	setscreen(0);
 	
-	/* 使用当前时间初始化随机数种子 */
+	/* 浣跨敤褰撳墠鏃堕棿鍒濆鍖栭殢鏈烘暟绉嶅瓙 */
 	seed+=GetMillisecond_os();
-	seed|=1;  /* 确保种子为奇数 */
+	seed|=1;  /* 纭繚绉嶅瓙涓哄鏁?*/
 	
-	/* 生成位反转查表 */
+	/* 鐢熸垚浣嶅弽杞煡琛?*/
 	make_negative();
 	
-	/* 加载调试符号文件 (.ldb) */
+	/* 鍔犺浇璋冭瘯绗﹀彿鏂囦欢 (.ldb) */
 	ldb_load(lavFilePath);
 }
 
 /**
- * @brief 等待所有按键释放
+ * @brief 绛夊緟鎵€鏈夋寜閿噴鏀?
  * 
- * 循环检测键盘状态，直到所有按键都释放为止。
- * 用于在程序切换或退出时确保没有按键被误触发。
+ * 寰幆妫€娴嬮敭鐩樼姸鎬侊紝鐩村埌鎵€鏈夋寜閿兘閲婃斁涓烘銆?
+ * 鐢ㄤ簬鍦ㄧ▼搴忓垏鎹㈡垨閫€鍑烘椂纭繚娌℃湁鎸夐敭琚瑙﹀彂銆?
  */
 static void wait_no_key()
 {
@@ -650,37 +651,37 @@ static void wait_no_key()
 }
 
 /**
- * @brief 系统调用：退出当前程序
+ * @brief 绯荤粺璋冪敤锛氶€€鍑哄綋鍓嶇▼搴?
  * 
- * 处理字节码指令 TK_EXIT，实现程序退出功能。
- * 如果是子任务（被 exec 调用），则返回父任务继续执行。
- * 如果是主任务，则重置虚拟机或直接退出（单程序模式）。
+ * 澶勭悊瀛楄妭鐮佹寚浠?TK_EXIT锛屽疄鐜扮▼搴忛€€鍑哄姛鑳姐€?
+ * 濡傛灉鏄瓙浠诲姟锛堣 exec 璋冪敤锛夛紝鍒欒繑鍥炵埗浠诲姟缁х画鎵ц銆?
+ * 濡傛灉鏄富浠诲姟锛屽垯閲嶇疆铏氭嫙鏈烘垨鐩存帴閫€鍑猴紙鍗曠▼搴忔ā寮忥級銆?
  * 
- * 退出码从求值栈获取，返回给父任务。
+ * 閫€鍑虹爜浠庢眰鍊兼爤鑾峰彇锛岃繑鍥炵粰鐖朵换鍔°€?
  */
 void c_exit()
 {
 	int ret_val;
 	int force;
 
-	/* 如果需要刷新且有任务切换，先刷新屏幕 */
+	/* 濡傛灉闇€瑕佸埛鏂颁笖鏈変换鍔″垏鎹紝鍏堝埛鏂板睆骞?*/
 	if (NEED_REFRESH_ANY && task_lev) {
-		/* 任务切换可能会改变调色板，所以应该把旧的图像数据刷屏 */
+		/* 浠诲姟鍒囨崲鍙兘浼氭敼鍙樿皟鑹叉澘锛屾墍浠ュ簲璇ユ妸鏃х殑鍥惧儚鏁版嵁鍒峰睆 */
 		HardwareRefresh();
 	}
 	
-	/* 获取退出码 */
+	/* 鑾峰彇閫€鍑虹爜 */
 	get_val();
 	ret_val=a1;
 	wait_no_key();
 	
-	/* 如果是子任务，恢复父任务上下文 */
+	/* 濡傛灉鏄瓙浠诲姟锛屾仮澶嶇埗浠诲姟涓婁笅鏂?*/
 	if (task_lev) {
-		c_closeall(); /* 关闭当前任务所有打开的文件 */
+		c_closeall(); /* 鍏抽棴褰撳墠浠诲姟鎵€鏈夋墦寮€鐨勬枃浠?*/
 		free(pLAVA);
 		task_lev--;
 		
-		/* 恢复父任务的执行状态 */
+		/* 鎭㈠鐖朵换鍔＄殑鎵ц鐘舵€?*/
 		lPC=task[task_lev].lPC;
 		lRam=task[task_lev].lRam;
 		eval_top=task[task_lev].eval_top;
@@ -689,7 +690,7 @@ void c_exit()
 		string_ptr=task[task_lev].string_ptr;
 		RamBits=task[task_lev].RamBits;
 		
-		/* 恢复图形状态 */
+		/* 鎭㈠鍥惧舰鐘舵€?*/
 		force=graph_mode!=task[task_lev].graph_mode;
 		graph_mode=task[task_lev].graph_mode;
 		if (ScreenWidth!=task[task_lev].ScreenWidth || ScreenHeight!=task[task_lev].ScreenHeight || force)
@@ -704,26 +705,26 @@ void c_exit()
 		set_sys_ram();
 		pLAVA=task[task_lev].pLAVA;
 		
-		/* 将退出码压入求值栈返回给父任务 */
+		/* 灏嗛€€鍑虹爜鍘嬪叆姹傚€兼爤杩斿洖缁欑埗浠诲姟 */
 		a1=ret_val;
 		put_val();
 		return;
 	}
 	
-	/* 单程序模式：直接退出 */
+	/* 鍗曠▼搴忔ā寮忥細鐩存帴閫€鍑?*/
 	if (single_program_mode) {
 		force_exit_lav = 1;
 		return;
 	}
 	
-	/* Shell 模式：重置虚拟机，等待下一个程序 */
+	/* Shell 妯″紡锛氶噸缃櫄鎷熸満锛岀瓑寰呬笅涓€涓▼搴?*/
 	lavReset();
 }
 
 /**
- * @brief 正常退出（返回码 0）
+ * @brief 姝ｅ父閫€鍑猴紙杩斿洖鐮?0锛?
  * 
- * 以退出码 0 调用 c_exit()，表示程序正常结束。
+ * 浠ラ€€鍑虹爜 0 璋冪敤 c_exit()锛岃〃绀虹▼搴忔甯哥粨鏉熴€?
  */
 void good_exit()
 {
@@ -733,9 +734,9 @@ void good_exit()
 }
 
 /**
- * @brief 异常退出（返回码 -1）
+ * @brief 寮傚父閫€鍑猴紙杩斿洖鐮?-1锛?
  * 
- * 以退出码 -1 调用 c_exit()，表示程序异常终止。
+ * 浠ラ€€鍑虹爜 -1 璋冪敤 c_exit()锛岃〃绀虹▼搴忓紓甯哥粓姝€?
  */
 void bad_exit()
 {
@@ -745,63 +746,63 @@ void bad_exit()
 }
 
 /**
- * @brief 除零错误处理
+ * @brief 闄ら浂閿欒澶勭悊
  * 
- * 当执行除法或取模运算时遇到除数为零的情况，
- * 清除 RAM 使用标志（确保无法通过认证）并异常退出。
+ * 褰撴墽琛岄櫎娉曟垨鍙栨ā杩愮畻鏃堕亣鍒伴櫎鏁颁负闆剁殑鎯呭喌锛?
+ * 娓呴櫎 RAM 浣跨敤鏍囧織锛堢‘淇濇棤娉曢€氳繃璁よ瘉锛夊苟寮傚父閫€鍑恒€?
  */
 void div0_err()
 {
-	eprintf("错误：除零!\n");
+	eprintf("閿欒锛氶櫎闆?\n");
 	ldb_print_backtrace_ex(func_stack, line_stack, call_addr_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
-	ramuses=0; /* 确保无法通过认证 */
+	ramuses=0; /* 纭繚鏃犳硶閫氳繃璁よ瘉 */
 	bad_exit();
 }
 
 /**
- * @brief 空操作错误处理
+ * @brief 绌烘搷浣滈敊璇鐞?
  * 
- * 用于处理无效的字节码指令，当前为空实现。
+ * 鐢ㄤ簬澶勭悊鏃犳晥鐨勫瓧鑺傜爜鎸囦护锛屽綋鍓嶄负绌哄疄鐜般€?
  */
 void sn_err()
 {
 	;
 }
 
-/* ========== RAM 访问函数 ========== */
+/* ========== RAM 璁块棶鍑芥暟 ========== */
 
 /**
- * @brief 从虚拟 RAM 读取单字节
+ * @brief 浠庤櫄鎷?RAM 璇诲彇鍗曞瓧鑺?
  * 
- * @param addr 虚拟内存地址
- * @return byte 读取的字节值
+ * @param addr 铏氭嫙鍐呭瓨鍦板潃
+ * @return byte 璇诲彇鐨勫瓧鑺傚€?
  */
 
 byte lRamRead(a32 addr)
 {
-	/* 边界检查：确保地址在有效范围内 */
+	/* 杈圭晫妫€鏌ワ細纭繚鍦板潃鍦ㄦ湁鏁堣寖鍥村唴 */
 	if (addr >= MY_DATA_SIZE) {
-		/* 打印详细的错误日志 */
-		eprintf( "\n========== LavaX 虚拟机内存访问越界 ==========\n");
-		eprintf( "[错误] lRamRead 越界访问\n");
-		eprintf( "  访问地址: 0x%08X (%u)\n", addr, addr);
-		eprintf( "  有效范围: 0x00000000 - 0x%08X (%d 字节)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
-		eprintf( "  越界偏移: %d 字节\n", addr - MY_DATA_SIZE);
-		eprintf( "\n[上下文信息]\n");
-		eprintf( "  程序计数器(PC): 0x%08lX\n", (long)(lPC - pLAVA));
-		eprintf( "  当前函数ID: %d\n", cur_funcid);
-		eprintf( "  局部变量基址: 0x%08X\n", local_bp);
-		eprintf( "  局部栈指针: 0x%08X\n", local_sp);
-		eprintf( "  求值栈顶: 0x%02X\n", eval_top);
-		eprintf( "  地址位宽: %d\n", RamBits);
-		eprintf( "  任务层级: %d\n", task_lev);
+		/* 鎵撳嵃璇︾粏鐨勯敊璇棩蹇?*/
+		eprintf( "\n========== LavaX 铏氭嫙鏈哄唴瀛樿闂秺鐣?==========\n");
+		eprintf( "[閿欒] lRamRead 瓒婄晫璁块棶\n");
+		eprintf( "  璁块棶鍦板潃: 0x%08X (%u)\n", addr, addr);
+		eprintf( "  鏈夋晥鑼冨洿: 0x00000000 - 0x%08X (%d 瀛楄妭)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
+		eprintf( "  瓒婄晫鍋忕Щ: %d 瀛楄妭\n", addr - MY_DATA_SIZE);
+		eprintf( "\n[涓婁笅鏂囦俊鎭痌\n");
+		eprintf( "  绋嬪簭璁℃暟鍣?PC): 0x%08lX\n", (long)(lPC - pLAVA));
+		eprintf( "  褰撳墠鍑芥暟ID: %d\n", cur_funcid);
+		eprintf( "  灞€閮ㄥ彉閲忓熀鍧€: 0x%08X\n", local_bp);
+		eprintf( "  灞€閮ㄦ爤鎸囬拡: 0x%08X\n", local_sp);
+		eprintf( "  姹傚€兼爤椤? 0x%02X\n", eval_top);
+		eprintf( "  鍦板潃浣嶅: %d\n", RamBits);
+		eprintf( "  浠诲姟灞傜骇: %d\n", task_lev);
 		
-		/* 打印 GDB 风格 backtrace */
+		/* 鎵撳嵃 GDB 椋庢牸 backtrace */
 		ldb_print_backtrace_ex(func_stack, line_stack, call_addr_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
 		
 		eprintf( "==============================================\n\n");
 		
-		/* 优雅退出虚拟机 */
+		/* 浼橀泤閫€鍑鸿櫄鎷熸満 */
 		force_exit_lav = 1;
 		return 0;
 	}
@@ -809,33 +810,33 @@ byte lRamRead(a32 addr)
 }
 
 /**
- * @brief 从虚拟 RAM 读取 16 位字（小端序）
+ * @brief 浠庤櫄鎷?RAM 璇诲彇 16 浣嶅瓧锛堝皬绔簭锛?
  * 
- * 根据 NO_RAM_ALIGN 宏决定是否使用对齐访问。
- * 非对齐访问通过逐字节读取实现，确保在任意地址都能正确工作。
+ * 鏍规嵁 NO_RAM_ALIGN 瀹忓喅瀹氭槸鍚︿娇鐢ㄥ榻愯闂€?
+ * 闈炲榻愯闂€氳繃閫愬瓧鑺傝鍙栧疄鐜帮紝纭繚鍦ㄤ换鎰忓湴鍧€閮借兘姝ｇ‘宸ヤ綔銆?
  * 
- * @param addr 虚拟内存地址
- * @return short 读取的 16 位有符号整数
+ * @param addr 铏氭嫙鍐呭瓨鍦板潃
+ * @return short 璇诲彇鐨?16 浣嶆湁绗﹀彿鏁存暟
  */
 short lRamRead2(a32 addr)
 {
-	/* 边界检查：确保地址在有效范围内 */
+	/* 杈圭晫妫€鏌ワ細纭繚鍦板潃鍦ㄦ湁鏁堣寖鍥村唴 */
 	if (addr + 1 >= MY_DATA_SIZE) {
-		eprintf("\n========== LavaX 虚拟机内存访问越界 ==========\n");
-		eprintf("[错误] lRamRead2 越界访问\n");
-		eprintf("  访问地址: 0x%08X - 0x%08X\n", addr, addr + 1);
-		eprintf("  有效范围: 0x00000000 - 0x%08X (%d 字节)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
-		eprintf("  越界偏移: %d 字节\n", addr + 1 >= MY_DATA_SIZE ? (int)(addr + 1 - MY_DATA_SIZE) : 0);
-		eprintf("\n[上下文信息]\n");
-		eprintf("  程序计数器(PC): 0x%08lX\n", (long)(lPC - pLAVA));
-		eprintf("  当前函数ID: %d\n", cur_funcid);
-		eprintf("  局部变量基址: 0x%08X\n", local_bp);
-		eprintf("  局部栈指针: 0x%08X\n", local_sp);
-		eprintf("  求值栈顶: 0x%02X\n", eval_top);
-		eprintf("  地址位宽: %d\n", RamBits);
-		eprintf("  任务层级: %d\n", task_lev);
+		eprintf("\n========== LavaX 铏氭嫙鏈哄唴瀛樿闂秺鐣?==========\n");
+		eprintf("[閿欒] lRamRead2 瓒婄晫璁块棶\n");
+		eprintf("  璁块棶鍦板潃: 0x%08X - 0x%08X\n", addr, addr + 1);
+		eprintf("  鏈夋晥鑼冨洿: 0x00000000 - 0x%08X (%d 瀛楄妭)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
+		eprintf("  瓒婄晫鍋忕Щ: %d 瀛楄妭\n", addr + 1 >= MY_DATA_SIZE ? (int)(addr + 1 - MY_DATA_SIZE) : 0);
+		eprintf("\n[涓婁笅鏂囦俊鎭痌\n");
+		eprintf("  绋嬪簭璁℃暟鍣?PC): 0x%08lX\n", (long)(lPC - pLAVA));
+		eprintf("  褰撳墠鍑芥暟ID: %d\n", cur_funcid);
+		eprintf("  灞€閮ㄥ彉閲忓熀鍧€: 0x%08X\n", local_bp);
+		eprintf("  灞€閮ㄦ爤鎸囬拡: 0x%08X\n", local_sp);
+		eprintf("  姹傚€兼爤椤? 0x%02X\n", eval_top);
+		eprintf("  鍦板潃浣嶅: %d\n", RamBits);
+		eprintf("  浠诲姟灞傜骇: %d\n", task_lev);
 		
-		/* 打印 GDB 风格 backtrace */
+		/* 鎵撳嵃 GDB 椋庢牸 backtrace */
 		ldb_print_backtrace_ex(func_stack, line_stack, call_addr_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
 		
 		eprintf("==============================================\n\n");
@@ -850,33 +851,33 @@ short lRamRead2(a32 addr)
 }
 
 /**
- * @brief 从虚拟 RAM 读取 32 位双字（小端序）
+ * @brief 浠庤櫄鎷?RAM 璇诲彇 32 浣嶅弻瀛楋紙灏忕搴忥級
  * 
- * 根据 NO_RAM_ALIGN 宏决定是否使用对齐访问。
- * 非对齐访问通过逐字节读取实现，确保在任意地址都能正确工作。
+ * 鏍规嵁 NO_RAM_ALIGN 瀹忓喅瀹氭槸鍚︿娇鐢ㄥ榻愯闂€?
+ * 闈炲榻愯闂€氳繃閫愬瓧鑺傝鍙栧疄鐜帮紝纭繚鍦ㄤ换鎰忓湴鍧€閮借兘姝ｇ‘宸ヤ綔銆?
  * 
- * @param addr 虚拟内存地址
- * @return int32_t 读取的 32 位有符号整数
+ * @param addr 铏氭嫙鍐呭瓨鍦板潃
+ * @return int32_t 璇诲彇鐨?32 浣嶆湁绗﹀彿鏁存暟
  */
 int32_t lRamRead4(a32 addr)
 {
-	/* 边界检查：确保地址在有效范围内 */
+	/* 杈圭晫妫€鏌ワ細纭繚鍦板潃鍦ㄦ湁鏁堣寖鍥村唴 */
 	if (addr + 3 >= MY_DATA_SIZE) {
-		eprintf("\n========== LavaX 虚拟机内存访问越界 ==========\n");
-		eprintf("[错误] lRamRead4 越界访问\n");
-		eprintf("  访问地址: 0x%08X - 0x%08X\n", addr, addr + 3);
-		eprintf("  有效范围: 0x00000000 - 0x%08X (%d 字节)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
-		eprintf("  越界偏移: %d 字节\n", addr + 3 >= MY_DATA_SIZE ? (int)(addr + 3 - MY_DATA_SIZE) : 0);
-		eprintf("\n[上下文信息]\n");
-		eprintf("  程序计数器(PC): 0x%08lX\n", (long)(lPC - pLAVA));
-		eprintf("  当前函数ID: %d\n", cur_funcid);
-		eprintf("  局部变量基址: 0x%08X\n", local_bp);
-		eprintf("  局部栈指针: 0x%08X\n", local_sp);
-		eprintf("  求值栈顶: 0x%02X\n", eval_top);
-		eprintf("  地址位宽: %d\n", RamBits);
-		eprintf("  任务层级: %d\n", task_lev);
+		eprintf("\n========== LavaX 铏氭嫙鏈哄唴瀛樿闂秺鐣?==========\n");
+		eprintf("[閿欒] lRamRead4 瓒婄晫璁块棶\n");
+		eprintf("  璁块棶鍦板潃: 0x%08X - 0x%08X\n", addr, addr + 3);
+		eprintf("  鏈夋晥鑼冨洿: 0x00000000 - 0x%08X (%d 瀛楄妭)\n", MY_DATA_SIZE - 1, MY_DATA_SIZE);
+		eprintf("  瓒婄晫鍋忕Щ: %d 瀛楄妭\n", addr + 3 >= MY_DATA_SIZE ? (int)(addr + 3 - MY_DATA_SIZE) : 0);
+		eprintf("\n[涓婁笅鏂囦俊鎭痌\n");
+		eprintf("  绋嬪簭璁℃暟鍣?PC): 0x%08lX\n", (long)(lPC - pLAVA));
+		eprintf("  褰撳墠鍑芥暟ID: %d\n", cur_funcid);
+		eprintf("  灞€閮ㄥ彉閲忓熀鍧€: 0x%08X\n", local_bp);
+		eprintf("  灞€閮ㄦ爤鎸囬拡: 0x%08X\n", local_sp);
+		eprintf("  姹傚€兼爤椤? 0x%02X\n", eval_top);
+		eprintf("  鍦板潃浣嶅: %d\n", RamBits);
+		eprintf("  浠诲姟灞傜骇: %d\n", task_lev);
 		
-		/* 打印 GDB 风格 backtrace */
+		/* 鎵撳嵃 GDB 椋庢牸 backtrace */
 		ldb_print_backtrace_ex(func_stack, line_stack, call_addr_stack, func_top, (uint32_t)(lPC - pLAVA), d_line);
 		
 		eprintf("==============================================\n\n");
@@ -891,10 +892,10 @@ int32_t lRamRead4(a32 addr)
 }
 
 /**
- * @brief 向虚拟 RAM 写入单字节
+ * @brief 鍚戣櫄鎷?RAM 鍐欏叆鍗曞瓧鑺?
  * 
- * @param addr 虚拟内存地址
- * @param t 要写入的字节值
+ * @param addr 铏氭嫙鍐呭瓨鍦板潃
+ * @param t 瑕佸啓鍏ョ殑瀛楄妭鍊?
  */
 void lRamWrite(a32 addr,byte t)
 {
@@ -902,12 +903,12 @@ void lRamWrite(a32 addr,byte t)
 }
 
 /**
- * @brief 向虚拟 RAM 写入 16 位字（小端序）
+ * @brief 鍚戣櫄鎷?RAM 鍐欏叆 16 浣嶅瓧锛堝皬绔簭锛?
  * 
- * 根据 NO_RAM_ALIGN 宏决定是否使用对齐访问。
+ * 鏍规嵁 NO_RAM_ALIGN 瀹忓喅瀹氭槸鍚︿娇鐢ㄥ榻愯闂€?
  * 
- * @param addr 虚拟内存地址
- * @param t 要写入的 16 位值
+ * @param addr 铏氭嫙鍐呭瓨鍦板潃
+ * @param t 瑕佸啓鍏ョ殑 16 浣嶅€?
  */
 void lRamWrite2(a32 addr,short t)
 {
@@ -920,12 +921,12 @@ void lRamWrite2(a32 addr,short t)
 }
 
 /**
- * @brief 向虚拟 RAM 写入 32 位双字（小端序）
+ * @brief 鍚戣櫄鎷?RAM 鍐欏叆 32 浣嶅弻瀛楋紙灏忕搴忥級
  * 
- * 根据 NO_RAM_ALIGN 宏决定是否使用对齐访问。
+ * 鏍规嵁 NO_RAM_ALIGN 瀹忓喅瀹氭槸鍚︿娇鐢ㄥ榻愯闂€?
  * 
- * @param addr 虚拟内存地址
- * @param t 要写入的 32 位值
+ * @param addr 铏氭嫙鍐呭瓨鍦板潃
+ * @param t 瑕佸啓鍏ョ殑 32 浣嶅€?
  */
 void lRamWrite4(a32 addr,int32_t t)
 {
@@ -940,15 +941,15 @@ void lRamWrite4(a32 addr,int32_t t)
 }
 
 /**
- * @brief 虚拟内存块复制
+ * @brief 铏氭嫙鍐呭瓨鍧楀鍒?
  * 
- * 在虚拟 RAM 空间内复制内存块。
+ * 鍦ㄨ櫄鎷?RAM 绌洪棿鍐呭鍒跺唴瀛樺潡銆?
  * 
- * @param src 源地址
- * @param obj 目标地址
- * @param size 复制字节数
- * @param src_du 源地址类型（未使用）
- * @param obj_du 目标地址类型（未使用）
+ * @param src 婧愬湴鍧€
+ * @param obj 鐩爣鍦板潃
+ * @param size 澶嶅埗瀛楄妭鏁?
+ * @param src_du 婧愬湴鍧€绫诲瀷锛堟湭浣跨敤锛?
+ * @param obj_du 鐩爣鍦板潃绫诲瀷锛堟湭浣跨敤锛?
  */
 void lmemcpy(a32 src,a32 obj,int size,int src_du,int obj_du)
 {
@@ -957,14 +958,14 @@ void lmemcpy(a32 src,a32 obj,int size,int src_du,int obj_du)
 	}
 }
 
-/* ========== 字节码获取函数 ========== */
+/* ========== 瀛楄妭鐮佽幏鍙栧嚱鏁?========== */
 
 /**
- * @brief 获取下一个字节码指令
+ * @brief 鑾峰彇涓嬩竴涓瓧鑺傜爜鎸囦护
  * 
- * 从程序计数器 lPC 指向的位置读取一个字节，并推进程序计数器。
+ * 浠庣▼搴忚鏁板櫒 lPC 鎸囧悜鐨勪綅缃鍙栦竴涓瓧鑺傦紝骞舵帹杩涚▼搴忚鏁板櫒銆?
  * 
- * @return byte 读取的字节码
+ * @return byte 璇诲彇鐨勫瓧鑺傜爜
  */
 byte getcode()
 {
@@ -972,11 +973,11 @@ byte getcode()
 }
 
 /**
- * @brief 从字节码获取虚拟地址（全局变量地址）
+ * @brief 浠庡瓧鑺傜爜鑾峰彇铏氭嫙鍦板潃锛堝叏灞€鍙橀噺鍦板潃锛?
  * 
- * 读取 2-3 字节的地址偏移量（取决于地址位宽）。
+ * 璇诲彇 2-3 瀛楄妭鐨勫湴鍧€鍋忕Щ閲忥紙鍙栧喅浜庡湴鍧€浣嶅锛夈€?
  * 
- * @return a32 读取的虚拟地址
+ * @return a32 璇诲彇鐨勮櫄鎷熷湴鍧€
  */
 a32 get_vaddr()
 {
@@ -988,11 +989,11 @@ a32 get_vaddr()
 }
 
 /**
- * @brief 从字节码获取局部变量地址
+ * @brief 浠庡瓧鑺傜爜鑾峰彇灞€閮ㄥ彉閲忓湴鍧€
  * 
- * 读取地址偏移量并加上局部变量基址（local_bp）。
+ * 璇诲彇鍦板潃鍋忕Щ閲忓苟鍔犱笂灞€閮ㄥ彉閲忓熀鍧€锛坙ocal_bp锛夈€?
  * 
- * @return a32 计算后的局部变量地址
+ * @return a32 璁＄畻鍚庣殑灞€閮ㄥ彉閲忓湴鍧€
  */
 a32 get_lvaddr()
 {
@@ -1004,12 +1005,12 @@ a32 get_lvaddr()
 }
 
 /**
- * @brief 从字节码获取全局数组元素地址
+ * @brief 浠庡瓧鑺傜爜鑾峰彇鍏ㄥ眬鏁扮粍鍏冪礌鍦板潃
  * 
- * 读取基地址，并从求值栈获取索引值，计算最终地址。
- * 用于处理全局数组元素的访问。
+ * 璇诲彇鍩哄湴鍧€锛屽苟浠庢眰鍊兼爤鑾峰彇绱㈠紩鍊硷紝璁＄畻鏈€缁堝湴鍧€銆?
+ * 鐢ㄤ簬澶勭悊鍏ㄥ眬鏁扮粍鍏冪礌鐨勮闂€?
  * 
- * @return a32 数组元素的虚拟地址
+ * @return a32 鏁扮粍鍏冪礌鐨勮櫄鎷熷湴鍧€
  */
 a32 get_gaddr()
 {
@@ -1024,12 +1025,12 @@ a32 get_gaddr()
 }
 
 /**
- * @brief 从字节码获取局部数组元素地址
+ * @brief 浠庡瓧鑺傜爜鑾峰彇灞€閮ㄦ暟缁勫厓绱犲湴鍧€
  * 
- * 读取基地址，加上局部变量基址，并从求值栈获取索引值。
- * 用于处理局部数组元素的访问。
+ * 璇诲彇鍩哄湴鍧€锛屽姞涓婂眬閮ㄥ彉閲忓熀鍧€锛屽苟浠庢眰鍊兼爤鑾峰彇绱㈠紩鍊笺€?
+ * 鐢ㄤ簬澶勭悊灞€閮ㄦ暟缁勫厓绱犵殑璁块棶銆?
  * 
- * @return a32 数组元素的虚拟地址
+ * @return a32 鏁扮粍鍏冪礌鐨勮櫄鎷熷湴鍧€
  */
 a32 get_lgaddr()
 {
@@ -1044,12 +1045,12 @@ a32 get_lgaddr()
 	return t;
 }
 
-/* ========== 求值栈操作函数 ========== */
+/* ========== 姹傚€兼爤鎿嶄綔鍑芥暟 ========== */
 
 /**
- * @brief 从求值栈弹出一个 32 位值到 a1
+ * @brief 浠庢眰鍊兼爤寮瑰嚭涓€涓?32 浣嶅€煎埌 a1
  * 
- * 将求值栈顶的 32 位值弹出并存入全局变量 a1。
+ * 灏嗘眰鍊兼爤椤剁殑 32 浣嶅€煎脊鍑哄苟瀛樺叆鍏ㄥ眬鍙橀噺 a1銆?
  */
 void get_val()
 {
@@ -1058,9 +1059,9 @@ void get_val()
 }
 
 /**
- * @brief 从求值栈弹出一个 32 位值到 a3
+ * @brief 浠庢眰鍊兼爤寮瑰嚭涓€涓?32 浣嶅€煎埌 a3
  * 
- * 将求值栈顶的 32 位值弹出并存入全局变量 a3。
+ * 灏嗘眰鍊兼爤椤剁殑 32 浣嶅€煎脊鍑哄苟瀛樺叆鍏ㄥ眬鍙橀噺 a3銆?
  */
 void get_val2()
 {
@@ -1069,9 +1070,9 @@ void get_val2()
 }
 
 /**
- * @brief 从求值栈弹出两个值（先 a3 后 a1）
+ * @brief 浠庢眰鍊兼爤寮瑰嚭涓や釜鍊硷紙鍏?a3 鍚?a1锛?
  * 
- * 按顺序弹出两个 32 位值，用于二元运算。
+ * 鎸夐『搴忓脊鍑轰袱涓?32 浣嶅€硷紝鐢ㄤ簬浜屽厓杩愮畻銆?
  */
 void get_vals()
 {
@@ -1080,9 +1081,9 @@ void get_vals()
 }
 
 /**
- * @brief 将 a1 的值压入求值栈
+ * @brief 灏?a1 鐨勫€煎帇鍏ユ眰鍊兼爤
  * 
- * 将全局变量 a1 的 32 位值压入求值栈顶。
+ * 灏嗗叏灞€鍙橀噺 a1 鐨?32 浣嶅€煎帇鍏ユ眰鍊兼爤椤躲€?
  */
 void put_val()
 {
@@ -1091,10 +1092,10 @@ void put_val()
 }
 
 /**
- * @brief 将字符串地址压入求值栈
+ * @brief 灏嗗瓧绗︿覆鍦板潃鍘嬪叆姹傚€兼爤
  * 
- * 将当前字符串指针 string_ptr 的值压入求值栈，
- * 然后该位置可用于存储新的字符串常量。
+ * 灏嗗綋鍓嶅瓧绗︿覆鎸囬拡 string_ptr 鐨勫€煎帇鍏ユ眰鍊兼爤锛?
+ * 鐒跺悗璇ヤ綅缃彲鐢ㄤ簬瀛樺偍鏂扮殑瀛楃涓插父閲忋€?
  */
 void put_string()
 {
@@ -1107,12 +1108,12 @@ void put_string()
 	lRam[eval_stack+eval_top++]=0;
 }
 
-/* ========== 常量入栈函数 ========== */
+/* ========== 甯搁噺鍏ユ爤鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：压入字符常量
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆瀛楃甯搁噺
  * 
- * 从字节码读取一个字节，作为 32 位值压入求值栈。
+ * 浠庡瓧鑺傜爜璇诲彇涓€涓瓧鑺傦紝浣滀负 32 浣嶅€煎帇鍏ユ眰鍊兼爤銆?
  */
 void push_char()
 {
@@ -1129,7 +1130,7 @@ void push_int()
 	lRam[eval_stack+eval_top++]=getcode();
 	t=getcode();
 	lRam[eval_stack+eval_top++]=t;
-	/* 符号扩展：如果高位为负，则高 16 位填充 0xff */
+	/* 绗﹀彿鎵╁睍锛氬鏋滈珮浣嶄负璐燂紝鍒欓珮 16 浣嶅～鍏?0xff */
 	if (t&0x80) {
 		lRam[eval_stack+eval_top++]=0xff;
 		lRam[eval_stack+eval_top++]=0xff;
@@ -1140,9 +1141,9 @@ void push_int()
 }
 
 /**
- * @brief 字节码处理：压入长整数常量
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆闀挎暣鏁板父閲?
  * 
- * 从字节码读取四个字节，作为 32 位值压入求值栈。
+ * 浠庡瓧鑺傜爜璇诲彇鍥涗釜瀛楄妭锛屼綔涓?32 浣嶅€煎帇鍏ユ眰鍊兼爤銆?
  */
 void push_long()
 {
@@ -1153,9 +1154,9 @@ void push_long()
 }
 
 /**
- * @brief 字节码处理：压入全局字符变量值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬瀛楃鍙橀噺鍊?
  * 
- * 从字节码获取全局变量地址，读取字符值并压入求值栈。
+ * 浠庡瓧鑺傜爜鑾峰彇鍏ㄥ眬鍙橀噺鍦板潃锛岃鍙栧瓧绗﹀€煎苟鍘嬪叆姹傚€兼爤銆?
  */
 void push_vchar()
 {
@@ -1168,9 +1169,9 @@ void push_vchar()
 }
 
 /**
- * @brief 字节码处理：压入局部字符变量值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄥ瓧绗﹀彉閲忓€?
  * 
- * 从字节码获取局部变量地址，读取字符值并压入求值栈。
+ * 浠庡瓧鑺傜爜鑾峰彇灞€閮ㄥ彉閲忓湴鍧€锛岃鍙栧瓧绗﹀€煎苟鍘嬪叆姹傚€兼爤銆?
  */
 void push_lvchar()
 {
@@ -1183,9 +1184,9 @@ void push_lvchar()
 }
 
 /**
- * @brief 字节码处理：压入全局整数变量值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬鏁存暟鍙橀噺鍊?
  * 
- * 从字节码获取全局变量地址，读取整数值并压入求值栈（带符号扩展）。
+ * 浠庡瓧鑺傜爜鑾峰彇鍏ㄥ眬鍙橀噺鍦板潃锛岃鍙栨暣鏁板€煎苟鍘嬪叆姹傚€兼爤锛堝甫绗﹀彿鎵╁睍锛夈€?
  */
 void push_vint()
 {
@@ -1195,7 +1196,7 @@ void push_vint()
 	lRam[eval_stack+eval_top++]=lRamRead(t);
 	t2=lRamRead(t+1);
 	lRam[eval_stack+eval_top++]=t2;
-	/* 符号扩展 */
+	/* 绗﹀彿鎵╁睍 */
 	if (t2&0x80) {
 		lRam[eval_stack+eval_top++]=0xff;
 		lRam[eval_stack+eval_top++]=0xff;
@@ -1206,9 +1207,9 @@ void push_vint()
 }
 
 /**
- * @brief 字节码处理：压入局部整数变量值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄦ暣鏁板彉閲忓€?
  * 
- * 从字节码获取局部变量地址，读取整数值并压入求值栈（带符号扩展）。
+ * 浠庡瓧鑺傜爜鑾峰彇灞€閮ㄥ彉閲忓湴鍧€锛岃鍙栨暣鏁板€煎苟鍘嬪叆姹傚€兼爤锛堝甫绗﹀彿鎵╁睍锛夈€?
  */
 void push_lvint()
 {
@@ -1218,7 +1219,7 @@ void push_lvint()
 	lRam[eval_stack+eval_top++]=lRamRead(t);
 	t2=lRamRead(t+1);
 	lRam[eval_stack+eval_top++]=t2;
-	/* 符号扩展 */
+	/* 绗﹀彿鎵╁睍 */
 	if (t2&0x80) {
 		lRam[eval_stack+eval_top++]=0xff;
 		lRam[eval_stack+eval_top++]=0xff;
@@ -1229,9 +1230,9 @@ void push_lvint()
 }
 
 /**
- * @brief 字节码处理：压入全局长整数变量值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬闀挎暣鏁板彉閲忓€?
  * 
- * 从字节码获取全局变量地址，读取 32 位值并压入求值栈。
+ * 浠庡瓧鑺傜爜鑾峰彇鍏ㄥ眬鍙橀噺鍦板潃锛岃鍙?32 浣嶅€煎苟鍘嬪叆姹傚€兼爤銆?
  */
 void push_vlong()
 {
@@ -1244,9 +1245,9 @@ void push_vlong()
 }
 
 /**
- * @brief 字节码处理：压入局部长整数变量值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄩ暱鏁存暟鍙橀噺鍊?
  * 
- * 从字节码获取局部变量地址，读取 32 位值并压入求值栈。
+ * 浠庡瓧鑺傜爜鑾峰彇灞€閮ㄥ彉閲忓湴鍧€锛岃鍙?32 浣嶅€煎苟鍘嬪叆姹傚€兼爤銆?
  */
 void push_lvlong()
 {
@@ -1259,19 +1260,19 @@ void push_lvlong()
 }
 
 /**
- * @brief 字节码处理：压入全局数组字符元素值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬鏁扮粍瀛楃鍏冪礌鍊?
  * 
- * 从字节码获取全局数组基地址和索引，读取元素值并压入求值栈。
- * 注意：不能将代码合并为一行，因为 get_gaddr() 会改变 eval_top。
+ * 浠庡瓧鑺傜爜鑾峰彇鍏ㄥ眬鏁扮粍鍩哄湴鍧€鍜岀储寮曪紝璇诲彇鍏冪礌鍊煎苟鍘嬪叆姹傚€兼爤銆?
+ * 娉ㄦ剰锛氫笉鑳藉皢浠ｇ爜鍚堝苟涓轰竴琛岋紝鍥犱负 get_gaddr() 浼氭敼鍙?eval_top銆?
  */
 void push_gchar()
 {
 	a32 t;
 	/*
-	 * 注意：下两句代码不可合并为lRam[eval_stack+eval_top++]=lRamRead(get_gaddr())
-	 * 因为get_gaddr()会改变eval_top，而等式左边用到了eval_top
-	 * 由于nds编译器的不恰当优化，会使得eval_top最终比预想值多4，从而造成运算栈不平衡
-	 * 但是，在gba上编译却是正确的，vc上也正确
+	 * 娉ㄦ剰锛氫笅涓ゅ彞浠ｇ爜涓嶅彲鍚堝苟涓簂Ram[eval_stack+eval_top++]=lRamRead(get_gaddr())
+	 * 鍥犱负get_gaddr()浼氭敼鍙榚val_top锛岃€岀瓑寮忓乏杈圭敤鍒颁簡eval_top
+	 * 鐢变簬nds缂栬瘧鍣ㄧ殑涓嶆伆褰撲紭鍖栵紝浼氫娇寰梕val_top鏈€缁堟瘮棰勬兂鍊煎4锛屼粠鑰岄€犳垚杩愮畻鏍堜笉骞宠　
+	 * 浣嗘槸锛屽湪gba涓婄紪璇戝嵈鏄纭殑锛寁c涓婁篃姝ｇ‘
 	 */
 	t=get_gaddr();
 	lRam[eval_stack+eval_top++]=lRamRead(t);
@@ -1281,7 +1282,7 @@ void push_gchar()
 }
 
 /**
- * @brief 字节码处理：压入局部数组字符元素值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄦ暟缁勫瓧绗﹀厓绱犲€?
  */
 void push_lgchar()
 {
@@ -1294,7 +1295,7 @@ void push_lgchar()
 }
 
 /**
- * @brief 字节码处理：压入全局数组整数元素值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬鏁扮粍鏁存暟鍏冪礌鍊?
  */
 void push_gint()
 {
@@ -1314,7 +1315,7 @@ void push_gint()
 }
 
 /**
- * @brief 字节码处理：压入局部数组整数元素值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄦ暟缁勬暣鏁板厓绱犲€?
  */
 void push_lgint()
 {
@@ -1334,7 +1335,7 @@ void push_lgint()
 }
 
 /**
- * @brief 字节码处理：压入全局数组长整数元素值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬鏁扮粍闀挎暣鏁板厓绱犲€?
  */
 void push_glong()
 {
@@ -1347,7 +1348,7 @@ void push_glong()
 }
 
 /**
- * @brief 字节码处理：压入局部数组长整数元素值
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄦ暟缁勯暱鏁存暟鍏冪礌鍊?
  */
 void push_lglong()
 {
@@ -1359,12 +1360,12 @@ void push_lglong()
 	lRam[eval_stack+eval_top++]=lRamRead(t+3);
 }
 
-/* ========== 数组地址入栈函数 ========== */
+/* ========== 鏁扮粍鍦板潃鍏ユ爤鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：压入全局数组元素地址
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬鏁扮粍鍏冪礌鍦板潃
  * 
- * 计算数组元素地址并压入求值栈，返回一个指针类型值。
+ * 璁＄畻鏁扮粍鍏冪礌鍦板潃骞跺帇鍏ユ眰鍊兼爤锛岃繑鍥炰竴涓寚閽堢被鍨嬪€笺€?
  */
 void push_ax()
 {
@@ -1377,9 +1378,9 @@ void push_ax()
 }
 
 /**
- * @brief 字节码处理：压入全局字符数组元素地址（带类型标记）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬瀛楃鏁扮粍鍏冪礌鍦板潃锛堝甫绫诲瀷鏍囪锛?
  * 
- * 压入地址并标记类型为 char 指针（高字节类型标记为 1）。
+ * 鍘嬪叆鍦板潃骞舵爣璁扮被鍨嬩负 char 鎸囬拡锛堥珮瀛楄妭绫诲瀷鏍囪涓?1锛夈€?
  */
 void push_achar()
 {
@@ -1389,7 +1390,7 @@ void push_achar()
 	lRam[eval_stack+eval_top++]=(byte)((t>>8)&0xff);
 	if (RamBits>16) {
 		lRam[eval_stack+eval_top++]=(byte)((t>>16)&0xff);
-		lRam[eval_stack+eval_top++]=1;  /* 类型标记：char 指针 */
+		lRam[eval_stack+eval_top++]=1;  /* 绫诲瀷鏍囪锛歝har 鎸囬拡 */
 	} else {
 		lRam[eval_stack+eval_top++]=1;
 		lRam[eval_stack+eval_top++]=0;
@@ -1397,7 +1398,7 @@ void push_achar()
 }
 
 /**
- * @brief 字节码处理：压入局部字符数组元素地址（带类型标记）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄥ瓧绗︽暟缁勫厓绱犲湴鍧€锛堝甫绫诲瀷鏍囪锛?
  */
 void push_lachar()
 {
@@ -1407,7 +1408,7 @@ void push_lachar()
 	lRam[eval_stack+eval_top++]=(byte)((t>>8)&0xff);
 	if (RamBits>16) {
 		lRam[eval_stack+eval_top++]=(byte)((t>>16)&0xff);
-		lRam[eval_stack+eval_top++]=1;  /* 类型标记：char 指针 */
+		lRam[eval_stack+eval_top++]=1;  /* 绫诲瀷鏍囪锛歝har 鎸囬拡 */
 	} else {
 		lRam[eval_stack+eval_top++]=1;
 		lRam[eval_stack+eval_top++]=0;
@@ -1415,9 +1416,9 @@ void push_lachar()
 }
 
 /**
- * @brief 字节码处理：压入全局整数数组元素地址（带类型标记）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬鏁存暟鏁扮粍鍏冪礌鍦板潃锛堝甫绫诲瀷鏍囪锛?
  * 
- * 压入地址并标记类型为 int 指针（高字节类型标记为 2）。
+ * 鍘嬪叆鍦板潃骞舵爣璁扮被鍨嬩负 int 鎸囬拡锛堥珮瀛楄妭绫诲瀷鏍囪涓?2锛夈€?
  */
 void push_aint()
 {
@@ -1427,7 +1428,7 @@ void push_aint()
 	lRam[eval_stack+eval_top++]=(byte)((t>>8)&0xff);
 	if (RamBits>16) {
 		lRam[eval_stack+eval_top++]=(byte)((t>>16)&0xff);
-		lRam[eval_stack+eval_top++]=2;  /* 类型标记：int 指针 */
+		lRam[eval_stack+eval_top++]=2;  /* 绫诲瀷鏍囪锛歩nt 鎸囬拡 */
 	} else {
 		lRam[eval_stack+eval_top++]=2;
 		lRam[eval_stack+eval_top++]=0;
@@ -1435,7 +1436,7 @@ void push_aint()
 }
 
 /**
- * @brief 字节码处理：压入局部整数数组元素地址（带类型标记）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄦ暣鏁版暟缁勫厓绱犲湴鍧€锛堝甫绫诲瀷鏍囪锛?
  */
 void push_laint()
 {
@@ -1445,7 +1446,7 @@ void push_laint()
 	lRam[eval_stack+eval_top++]=(byte)((t>>8)&0xff);
 	if (RamBits>16) {
 		lRam[eval_stack+eval_top++]=(byte)((t>>16)&0xff);
-		lRam[eval_stack+eval_top++]=2;  /* 类型标记：int 指针 */
+		lRam[eval_stack+eval_top++]=2;  /* 绫诲瀷鏍囪锛歩nt 鎸囬拡 */
 	} else {
 		lRam[eval_stack+eval_top++]=2;
 		lRam[eval_stack+eval_top++]=0;
@@ -1453,7 +1454,7 @@ void push_laint()
 }
 
 /**
- * @brief 字节码处理：压入全局长整数数组元素地址（带类型标记）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆鍏ㄥ眬闀挎暣鏁版暟缁勫厓绱犲湴鍧€锛堝甫绫诲瀷鏍囪锛?
  */
 void push_along()
 {
@@ -1465,11 +1466,11 @@ void push_along()
 		lRam[eval_stack+eval_top++]=(byte)((t>>16)&0xff);
 	else
 		lRam[eval_stack+eval_top++]=0;
-	lRam[eval_stack+eval_top++]=0;  /* 类型标记：long 指针（值为0） */
+	lRam[eval_stack+eval_top++]=0;  /* 绫诲瀷鏍囪锛歭ong 鎸囬拡锛堝€间负0锛?*/
 }
 
 /**
- * @brief 字节码处理：压入局部长整数数组元素地址（带类型标记）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄩ暱鏁存暟鏁扮粍鍏冪礌鍦板潃锛堝甫绫诲瀷鏍囪锛?
  */
 void push_lalong()
 {
@@ -1485,29 +1486,29 @@ void push_lalong()
 }
 
 /**
- * @brief 字节码处理：压入字符串常量
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆瀛楃涓插父閲?
  * 
- * 从字节码读取字符串（可能加密），解密后存储到字符串区，
- * 并将其地址压入求值栈。
+ * 浠庡瓧鑺傜爜璇诲彇瀛楃涓诧紙鍙兘鍔犲瘑锛夛紝瑙ｅ瘑鍚庡瓨鍌ㄥ埌瀛楃涓插尯锛?
+ * 骞跺皢鍏跺湴鍧€鍘嬪叆姹傚€兼爤銆?
  */
 void push_string()
 {
 	byte t;
 	put_string();
 	for (;;) {
-		t=getcode()^secret;  /* 与密钥异或解密 */
+		t=getcode()^secret;  /* 涓庡瘑閽ュ紓鎴栬В瀵?*/
 		lRam[string_ptr++]=t;
 		if (t==0) break;
 	}
-	/* 字符串区循环使用 */
+	/* 瀛楃涓插尯寰幆浣跨敤 */
 	if (string_ptr>=string_stack+768)
 		string_ptr=string_stack;
 }
 
 /**
- * @brief 字节码处理：压入局部变量地址（用于引用参数）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍘嬪叆灞€閮ㄥ彉閲忓湴鍧€锛堢敤浜庡紩鐢ㄥ弬鏁帮級
  * 
- * 将局部变量地址压入求值栈，用于引用参数传递。
+ * 灏嗗眬閮ㄥ彉閲忓湴鍧€鍘嬪叆姹傚€兼爤锛岀敤浜庡紩鐢ㄥ弬鏁颁紶閫掋€?
  */
 void push_llong()
 {
@@ -1522,12 +1523,12 @@ void push_llong()
 	lRam[eval_stack+eval_top++]=0;
 }
 
-/* ========== 未支持的特性处理函数 ========== */
+/* ========== 鏈敮鎸佺殑鐗规€у鐞嗗嚱鏁?========== */
 
 /**
- * @brief 字节码处理：_TEXT 宏（不支持）
+ * @brief 瀛楄妭鐮佸鐞嗭細_TEXT 瀹忥紙涓嶆敮鎸侊級
  * 
- * 返回 0 并异常退出，表示不支持文本模式相关功能。
+ * 杩斿洖 0 骞跺紓甯搁€€鍑猴紝琛ㄧず涓嶆敮鎸佹枃鏈ā寮忕浉鍏冲姛鑳姐€?
  */
 void push_text()
 {
@@ -1535,14 +1536,14 @@ void push_text()
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
 	lRam[eval_stack+eval_top++]=0;
-	ramuses=0; /* 确保无法通过认证 */
+	ramuses=0; /* 纭繚鏃犳硶閫氳繃璁よ瘉 */
 	bad_exit();
 }
 
 /**
- * @brief 字节码处理：_GRAPH 宏（不支持）
+ * @brief 瀛楄妭鐮佸鐞嗭細_GRAPH 瀹忥紙涓嶆敮鎸侊級
  * 
- * 返回 0 并异常退出，表示不支持图形查询功能。
+ * 杩斿洖 0 骞跺紓甯搁€€鍑猴紝琛ㄧず涓嶆敮鎸佸浘褰㈡煡璇㈠姛鑳姐€?
  */
 void push_graph()
 {
@@ -1555,9 +1556,9 @@ void push_graph()
 }
 
 /**
- * @brief 字节码处理：_GBUF 宏（不支持）
+ * @brief 瀛楄妭鐮佸鐞嗭細_GBUF 瀹忥紙涓嶆敮鎸侊級
  * 
- * 返回 0 并异常退出，表示不支持图形缓冲区查询功能。
+ * 杩斿洖 0 骞跺紓甯搁€€鍑猴紝琛ㄧず涓嶆敮鎸佸浘褰㈢紦鍐插尯鏌ヨ鍔熻兘銆?
  */
 void push_gbuf()
 {
@@ -1569,19 +1570,19 @@ void push_gbuf()
 	bad_exit();
 }
 
-/* ========== 算术运算函数 ========== */
+/* ========== 绠楁湳杩愮畻鍑芥暟 ========== */
 
 
 /**
- * @brief 自增/自减运算的通用处理
+ * @brief 鑷/鑷噺杩愮畻鐨勯€氱敤澶勭悊
  * 
- * 从求值栈获取指针值，解析地址和类型标记，
- * 根据类型从内存读取值到 a1。
+ * 浠庢眰鍊兼爤鑾峰彇鎸囬拡鍊硷紝瑙ｆ瀽鍦板潃鍜岀被鍨嬫爣璁帮紝
+ * 鏍规嵁绫诲瀷浠庡唴瀛樿鍙栧€煎埌 a1銆?
  * 
- * 指针值格式：
- * - 低 16/24 位：内存地址
- * - 高 7 位：类型标记（1=char, 2=int, 4=long）
- * - 最高位：是否为局部变量标志
+ * 鎸囬拡鍊兼牸寮忥細
+ * - 浣?16/24 浣嶏細鍐呭瓨鍦板潃
+ * - 楂?7 浣嶏細绫诲瀷鏍囪锛?=char, 2=int, 4=long锛?
+ * - 鏈€楂樹綅锛氭槸鍚︿负灞€閮ㄥ彉閲忔爣蹇?
  */
 
 void push_sub0()
@@ -1596,14 +1597,14 @@ void inc_dec_com()
 	long t;
 	get_val2();
 	if (RamBits>16) {
-		t=(a3>>24)&0x7f;  /* 提取类型标记 */
-		if (a3&0x80000000) a3+=local_bp;  /* 局部变量地址调整 */
+		t=(a3>>24)&0x7f;  /* 鎻愬彇绫诲瀷鏍囪 */
+		if (a3&0x80000000) a3+=local_bp;  /* 灞€閮ㄥ彉閲忓湴鍧€璋冩暣 */
 		a3&=0xffffff;
-		/* 根据类型读取相应大小的值 */
-		if (t==1) a1=lRamRead(a3);      /* char: 1 字节 */
-		else if (t==2) a1=lRamRead2(a3); /* int: 2 字节 */
-		else a1=lRamRead4(a3);           /* long: 4 字节 */
-		a3|=t<<24;  /* 保存类型标记 */
+		/* 鏍规嵁绫诲瀷璇诲彇鐩稿簲澶у皬鐨勫€?*/
+		if (t==1) a1=lRamRead(a3);      /* char: 1 瀛楄妭 */
+		else if (t==2) a1=lRamRead2(a3); /* int: 2 瀛楄妭 */
+		else a1=lRamRead4(a3);           /* long: 4 瀛楄妭 */
+		a3|=t<<24;  /* 淇濆瓨绫诲瀷鏍囪 */
 	} else {
 		t=(a3>>16)&0x7f;
 		if (a3&0x800000) a3+=local_bp;
@@ -1616,9 +1617,9 @@ void inc_dec_com()
 }
 
 /**
- * @brief 保存自增/自减后的值到内存
+ * @brief 淇濆瓨鑷/鑷噺鍚庣殑鍊煎埌鍐呭瓨
  * 
- * 根据 a3 中的类型标记，将 a1 的值写回内存。
+ * 鏍规嵁 a3 涓殑绫诲瀷鏍囪锛屽皢 a1 鐨勫€煎啓鍥炲唴瀛樸€?
  */
 void inc_save()
 {
@@ -1630,16 +1631,16 @@ void inc_save()
 		t=(a3>>16)&0x7f;
 		a3&=0xffff;
 	}
-	/* 根据类型写入相应大小的值 */
+	/* 鏍规嵁绫诲瀷鍐欏叆鐩稿簲澶у皬鐨勫€?*/
 	if (t==1) lRamWrite(a3,(byte)(a1&0xff));
 	else if (t==2) lRamWrite2(a3,(short)(a1&0xffff));
 	else lRamWrite4(a3,a1);
 }
 
 /**
- * @brief 字节码处理：前置自增 (++x)
+ * @brief 瀛楄妭鐮佸鐞嗭細鍓嶇疆鑷 (++x)
  * 
- * 先自增再返回新值。
+ * 鍏堣嚜澧炲啀杩斿洖鏂板€笺€?
  */
 void cal_inc()
 {
@@ -1650,9 +1651,9 @@ void cal_inc()
 }
 
 /**
- * @brief 字节码处理：前置自减 (--x)
+ * @brief 瀛楄妭鐮佸鐞嗭細鍓嶇疆鑷噺 (--x)
  * 
- * 先自减再返回新值。
+ * 鍏堣嚜鍑忓啀杩斿洖鏂板€笺€?
  */
 void cal_dec()
 {
@@ -1663,36 +1664,36 @@ void cal_dec()
 }
 
 /**
- * @brief 字节码处理：后置自增 (x++)
+ * @brief 瀛楄妭鐮佸鐞嗭細鍚庣疆鑷 (x++)
  * 
- * 返回原值后再自增。
+ * 杩斿洖鍘熷€煎悗鍐嶈嚜澧炪€?
  */
 void cal_INC()
 {
 	inc_dec_com();
-	put_val();  /* 先压入原值 */
+	put_val();  /* 鍏堝帇鍏ュ師鍊?*/
 	a1++;
 	inc_save();
 }
 
 /**
- * @brief 字节码处理：后置自减 (x--)
+ * @brief 瀛楄妭鐮佸鐞嗭細鍚庣疆鑷噺 (x--)
  * 
- * 返回原值后再自减。
+ * 杩斿洖鍘熷€煎悗鍐嶈嚜鍑忋€?
  */
 void cal_DEC()
 {
 	inc_dec_com();
-	put_val();  /* 先压入原值 */
+	put_val();  /* 鍏堝帇鍏ュ師鍊?*/
 	a1--;
 	inc_save();
 }
 
 /**
- * @brief 字节码处理：带自增/自减的数组索引访问
+ * @brief 瀛楄妭鐮佸鐞嗭細甯﹁嚜澧?鑷噺鐨勬暟缁勭储寮曡闂?
  * 
- * 处理类似 a[i++] 或 a[++i] 的复合操作。
- * 字节码参数编码了索引修改方式（前置/后置、增/减）。
+ * 澶勭悊绫讳技 a[i++] 鎴?a[++i] 鐨勫鍚堟搷浣溿€?
+ * 瀛楄妭鐮佸弬鏁扮紪鐮佷簡绱㈠紩淇敼鏂瑰紡锛堝墠缃?鍚庣疆銆佸/鍑忥級銆?
  */
 void cal_idx()
 {
@@ -1700,42 +1701,42 @@ void cal_idx()
 
 	get_val2();
 	t=getcode();
-	if (t&0x80) a3+=local_bp;  /* 局部变量调整 */
-	t2=t&0x1f;  /* 类型大小 */
-	/* 根据类型读取值 */
+	if (t&0x80) a3+=local_bp;  /* 灞€閮ㄥ彉閲忚皟鏁?*/
+	t2=t&0x1f;  /* 绫诲瀷澶у皬 */
+	/* 鏍规嵁绫诲瀷璇诲彇鍊?*/
 	if (t2==1) a1=lRamRead(a3);
 	else if (t2==2) a1=lRamRead2(a3);
 	else a1=lRamRead4(a3);
-	/* 根据修改方式处理 */
+	/* 鏍规嵁淇敼鏂瑰紡澶勭悊 */
 	t=(t>>5)&3;
 	switch (t) {
-	case 0:  /* 后置自增 */
+	case 0:  /* 鍚庣疆鑷 */
 		a1++;
 		put_val();
 		break;
-	case 1:  /* 后置自减 */
+	case 1:  /* 鍚庣疆鑷噺 */
 		a1--;
 		put_val();
 		break;
-	case 2:  /* 前置自增 */
+	case 2:  /* 鍓嶇疆鑷 */
 		put_val();
 		a1++;
 		break;
-	case 3:  /* 前置自减 */
+	case 3:  /* 鍓嶇疆鑷噺 */
 		put_val();
 		a1--;
 		break;
 	}
-	/* 写回修改后的值 */
+	/* 鍐欏洖淇敼鍚庣殑鍊?*/
 	if (t2==1) lRamWrite(a3,(byte)(a1&0xff));
 	else if (t2==2) lRamWrite2(a3,(short)(a1&0xffff));
 	else lRamWrite4(a3,a1);
 }
 
-/* ========== 二元算术运算函数 ========== */
+/* ========== 浜屽厓绠楁湳杩愮畻鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：加法运算 (+)
+ * @brief 瀛楄妭鐮佸鐞嗭細鍔犳硶杩愮畻 (+)
  */
 void cal_add()
 {
@@ -1745,7 +1746,7 @@ void cal_add()
 }
 
 /**
- * @brief 字节码处理：减法运算 (-)
+ * @brief 瀛楄妭鐮佸鐞嗭細鍑忔硶杩愮畻 (-)
  */
 void cal_sub()
 {
@@ -1755,7 +1756,7 @@ void cal_sub()
 }
 
 /**
- * @brief 字节码处理：位与运算 (&)
+ * @brief 瀛楄妭鐮佸鐞嗭細浣嶄笌杩愮畻 (&)
  */
 void cal_and()
 {
@@ -1765,7 +1766,7 @@ void cal_and()
 }
 
 /**
- * @brief 字节码处理：位或运算 (|)
+ * @brief 瀛楄妭鐮佸鐞嗭細浣嶆垨杩愮畻 (|)
  */
 void cal_or()
 {
@@ -1775,7 +1776,7 @@ void cal_or()
 }
 
 /**
- * @brief 字节码处理：位取反运算 (~)
+ * @brief 瀛楄妭鐮佸鐞嗭細浣嶅彇鍙嶈繍绠?(~)
  */
 void push_not()
 {
@@ -1785,7 +1786,7 @@ void push_not()
 }
 
 /**
- * @brief 字节码处理：位异或运算 (^)
+ * @brief 瀛楄妭鐮佸鐞嗭細浣嶅紓鎴栬繍绠?(^)
  */
 void cal_xor()
 {
@@ -1795,7 +1796,7 @@ void cal_xor()
 }
 
 /**
- * @brief 字节码处理：逻辑与运算 (&&)
+ * @brief 瀛楄妭鐮佸鐞嗭細閫昏緫涓庤繍绠?(&&)
  */
 void cal_land()
 {
@@ -1806,7 +1807,7 @@ void cal_land()
 }
 
 /**
- * @brief 字节码处理：逻辑或运算 (||)
+ * @brief 瀛楄妭鐮佸鐞嗭細閫昏緫鎴栬繍绠?(||)
  */
 void cal_lor()
 {
@@ -1817,7 +1818,7 @@ void cal_lor()
 }
 
 /**
- * @brief 字节码处理：逻辑非运算 (!)
+ * @brief 瀛楄妭鐮佸鐞嗭細閫昏緫闈炶繍绠?(!)
  */
 void cal_lnot()
 {
@@ -1828,7 +1829,7 @@ void cal_lnot()
 }
 
 /**
- * @brief 字节码处理：乘法运算 (*)
+ * @brief 瀛楄妭鐮佸鐞嗭細涔樻硶杩愮畻 (*)
  */
 void cal_mul()
 {
@@ -1838,7 +1839,7 @@ void cal_mul()
 }
 
 /**
- * @brief 字节码处理：除法运算 (/)
+ * @brief 瀛楄妭鐮佸鐞嗭細闄ゆ硶杩愮畻 (/)
  */
 void cal_div()
 {
@@ -1849,7 +1850,7 @@ void cal_div()
 }
 
 /**
- * @brief 字节码处理：取模运算 (%)
+ * @brief 瀛楄妭鐮佸鐞嗭細鍙栨ā杩愮畻 (%)
  */
 void cal_mod()
 {
@@ -1860,7 +1861,7 @@ void cal_mod()
 }
 
 /**
- * @brief 字节码处理：左移运算 (<<)
+ * @brief 瀛楄妭鐮佸鐞嗭細宸︾Щ杩愮畻 (<<)
  */
 void cal_lshift()
 {
@@ -1872,9 +1873,9 @@ void cal_lshift()
 }
 
 /**
- * @brief 字节码处理：右移运算 (>>)
+ * @brief 瀛楄妭鐮佸鐞嗭細鍙崇Щ杩愮畻 (>>)
  * 
- * 使用无符号右移，确保逻辑右移行为。
+ * 浣跨敤鏃犵鍙峰彸绉伙紝纭繚閫昏緫鍙崇Щ琛屼负銆?
  */
 void cal_rshift()
 {
@@ -1885,10 +1886,10 @@ void cal_rshift()
 	put_val();
 }
 
-/* ========== 比较运算函数 ========== */
+/* ========== 姣旇緝杩愮畻鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：相等比较 (==)
+ * @brief 瀛楄妭鐮佸鐞嗭細鐩哥瓑姣旇緝 (==)
  */
 void cal_equ()
 {
@@ -1899,7 +1900,7 @@ void cal_equ()
 }
 
 /**
- * @brief 字节码处理：不等比较 (!=)
+ * @brief 瀛楄妭鐮佸鐞嗭細涓嶇瓑姣旇緝 (!=)
  */
 void cal_neq()
 {
@@ -1910,7 +1911,7 @@ void cal_neq()
 }
 
 /**
- * @brief 字节码处理：小于等于比较 (<=)
+ * @brief 瀛楄妭鐮佸鐞嗭細灏忎簬绛変簬姣旇緝 (<=)
  */
 void cal_le()
 {
@@ -1921,7 +1922,7 @@ void cal_le()
 }
 
 /**
- * @brief 字节码处理：大于等于比较 (>=)
+ * @brief 瀛楄妭鐮佸鐞嗭細澶т簬绛変簬姣旇緝 (>=)
  */
 void cal_ge()
 {
@@ -1932,7 +1933,7 @@ void cal_ge()
 }
 
 /**
- * @brief 字节码处理：大于比较 (>)
+ * @brief 瀛楄妭鐮佸鐞嗭細澶т簬姣旇緝 (>)
  */
 void cal_great()
 {
@@ -1943,7 +1944,7 @@ void cal_great()
 }
 
 /**
- * @brief 字节码处理：小于比较 (<)
+ * @brief 瀛楄妭鐮佸鐞嗭細灏忎簬姣旇緝 (<)
  */
 void cal_less()
 {
@@ -1953,12 +1954,12 @@ void cal_less()
 	put_val();
 }
 
-/* ========== 赋值和指针运算函数 ========== */
+/* ========== 璧嬪€煎拰鎸囬拡杩愮畻鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：赋值运算 (=)
+ * @brief 瀛楄妭鐮佸鐞嗭細璧嬪€艰繍绠?(=)
  * 
- * 从求值栈获取目标地址（含类型标记）和源值，执行赋值操作。
+ * 浠庢眰鍊兼爤鑾峰彇鐩爣鍦板潃锛堝惈绫诲瀷鏍囪锛夊拰婧愬€硷紝鎵ц璧嬪€兼搷浣溿€?
  */
 
 void c_let()
@@ -1966,27 +1967,27 @@ void c_let()
 	long t,t1;
 	get_vals();
 	if (RamBits>16) {
-		if (a1&0x80000000) t1=(a1+local_bp)&0xffffff;  /* 局部变量地址调整 */
+		if (a1&0x80000000) t1=(a1+local_bp)&0xffffff;  /* 灞€閮ㄥ彉閲忓湴鍧€璋冩暣 */
 		else t1=a1&0xffffff;
-		t=(a1>>24)&0x7f;  /* 提取类型标记 */
+		t=(a1>>24)&0x7f;  /* 鎻愬彇绫诲瀷鏍囪 */
 	} else {
 		if (a1&0x800000) t1=(a1+local_bp)&0xffff;
 		else t1=a1&0xffff;
 		t=(a1>>16)&0x7f;
 	}
-	/* 根据类型写入相应大小的值 */
+	/* 鏍规嵁绫诲瀷鍐欏叆鐩稿簲澶у皬鐨勫€?*/
 	if (t==1) lRamWrite(t1,(byte)(a3&0xff));
 	else if (t==2) lRamWrite2(t1,(short)(a3&0xffff));
 	else lRamWrite4(t1,a3);
-	a1=a3;  /* 赋值表达式返回被赋的值 */
+	a1=a3;  /* 璧嬪€艰〃杈惧紡杩斿洖琚祴鐨勫€?*/
 	put_val();
 }
 
 /**
- * @brief 字节码处理：扩展赋值运算
+ * @brief 瀛楄妭鐮佸鐞嗭細鎵╁睍璧嬪€艰繍绠?
  * 
- * 从字节码获取类型信息，执行赋值操作。
- * 与 c_let 类似，但类型信息从字节码中获取而非从指针值中解析。
+ * 浠庡瓧鑺傜爜鑾峰彇绫诲瀷淇℃伅锛屾墽琛岃祴鍊兼搷浣溿€?
+ * 涓?c_let 绫讳技锛屼絾绫诲瀷淇℃伅浠庡瓧鑺傜爜涓幏鍙栬€岄潪浠庢寚閽堝€间腑瑙ｆ瀽銆?
  */
 void c_letx()
 {
@@ -1994,8 +1995,8 @@ void c_letx()
 
 	get_vals();
 	t=getcode();
-	if (t&0x80) a1+=local_bp;  /* 局部变量标志 */
-	t&=0x7f;  /* 类型大小 */
+	if (t&0x80) a1+=local_bp;  /* 灞€閮ㄥ彉閲忔爣蹇?*/
+	t&=0x7f;  /* 绫诲瀷澶у皬 */
 	if (t==1) lRamWrite(a1,(byte)(a3&0xff));
 	else if (t==2) lRamWrite2(a1,(short)(a3&0xffff));
 	else lRamWrite4(a1,a3);
@@ -2003,12 +2004,12 @@ void c_letx()
 	put_val();
 }
 
-/* ========== 指针解引用函数 ========== */
+/* ========== 鎸囬拡瑙ｅ紩鐢ㄥ嚱鏁?========== */
 
 /**
- * @brief 字节码处理：字符指针解引用 (*p)
+ * @brief 瀛楄妭鐮佸鐞嗭細瀛楃鎸囬拡瑙ｅ紩鐢?(*p)
  * 
- * 将指针值视为地址，读取一个字节的值。
+ * 灏嗘寚閽堝€艰涓哄湴鍧€锛岃鍙栦竴涓瓧鑺傜殑鍊笺€?
  */
 void c_ptr()
 {
@@ -2022,9 +2023,9 @@ void c_ptr()
 }
 
 /**
- * @brief 字节码处理：整数指针解引用
+ * @brief 瀛楄妭鐮佸鐞嗭細鏁存暟鎸囬拡瑙ｅ紩鐢?
  * 
- * 读取两个字节的值并带符号扩展。
+ * 璇诲彇涓や釜瀛楄妭鐨勫€煎苟甯︾鍙锋墿灞曘€?
  */
 void c_iptr()
 {
@@ -2035,14 +2036,14 @@ void c_iptr()
 		a1&=0xffff;
 	a1=lRamRead(a1)+(lRamRead(a1+1)<<8);
 	a1&=0xffff;
-	if (a1&0x8000) a1|=0xffff0000;  /* 符号扩展 */
+	if (a1&0x8000) a1|=0xffff0000;  /* 绗﹀彿鎵╁睍 */
 	put_val();
 }
 
 /**
- * @brief 字节码处理：长整数指针解引用
+ * @brief 瀛楄妭鐮佸鐞嗭細闀挎暣鏁版寚閽堣В寮曠敤
  * 
- * 读取四个字节的值。
+ * 璇诲彇鍥涗釜瀛楄妭鐨勫€笺€?
  */
 void c_lptr()
 {
@@ -2055,12 +2056,12 @@ void c_lptr()
 	put_val();
 }
 
-/* ========== 指针类型转换函数 ========== */
+/* ========== 鎸囬拡绫诲瀷杞崲鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：转换为字符指针
+ * @brief 瀛楄妭鐮佸鐞嗭細杞崲涓哄瓧绗︽寚閽?
  * 
- * 设置类型标记为 char 指针（值为 1）。
+ * 璁剧疆绫诲瀷鏍囪涓?char 鎸囬拡锛堝€间负 1锛夈€?
  */
 void c_cptr()
 {
@@ -2073,9 +2074,9 @@ void c_cptr()
 }
 
 /**
- * @brief 字节码处理：转换为整数指针
+ * @brief 瀛楄妭鐮佸鐞嗭細杞崲涓烘暣鏁版寚閽?
  * 
- * 设置类型标记为 int 指针（值为 2）。
+ * 璁剧疆绫诲瀷鏍囪涓?int 鎸囬拡锛堝€间负 2锛夈€?
  */
 void c_ciptr()
 {
@@ -2088,9 +2089,9 @@ void c_ciptr()
 }
 
 /**
- * @brief 字节码处理：转换为长整数指针
+ * @brief 瀛楄妭鐮佸鐞嗭細杞崲涓洪暱鏁存暟鎸囬拡
  * 
- * 设置类型标记为 long 指针（值为 4）。
+ * 璁剧疆绫诲瀷鏍囪涓?long 鎸囬拡锛堝€间负 4锛夈€?
  */
 void c_clptr()
 {
@@ -2103,9 +2104,9 @@ void c_clptr()
 }
 
 /**
- * @brief 从求值栈弹出值到结果变量
+ * @brief 浠庢眰鍊兼爤寮瑰嚭鍊煎埌缁撴灉鍙橀噺
  * 
- * 用于条件跳转指令，保存比较结果。
+ * 鐢ㄤ簬鏉′欢璺宠浆鎸囦护锛屼繚瀛樻瘮杈冪粨鏋溿€?
  */
 void pop_val()
 {
@@ -2113,13 +2114,13 @@ void pop_val()
 	result=a1;
 }
 
-/* ========== 跳转指令处理函数 ========== */
+/* ========== 璺宠浆鎸囦护澶勭悊鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：无条件跳转
+ * @brief 瀛楄妭鐮佸鐞嗭細鏃犳潯浠惰烦杞?
  * 
- * 从字节码读取 3 字节的目标地址并跳转。
- * 如果跳转到前面（循环回跳），则刷新屏幕。
+ * 浠庡瓧鑺傜爜璇诲彇 3 瀛楄妭鐨勭洰鏍囧湴鍧€骞惰烦杞€?
+ * 濡傛灉璺宠浆鍒板墠闈紙寰幆鍥炶烦锛夛紝鍒欏埛鏂板睆骞曘€?
  */
 void c_jmp()
 {
@@ -2128,7 +2129,7 @@ void c_jmp()
 	t+=getcode()<<8;
 	t+=getcode()<<16;
 	if (NEED_REFRESH_SYN_DELAY && pLAVA+t<lPC) {
-		/* 往前跳，一般是在一个循环中完成一次循环，这时候如果有图像未刷屏，则需要执行 */
+		/* 寰€鍓嶈烦锛屼竴鑸槸鍦ㄤ竴涓惊鐜腑瀹屾垚涓€娆″惊鐜紝杩欐椂鍊欏鏋滄湁鍥惧儚鏈埛灞忥紝鍒欓渶瑕佹墽琛?*/
 		HardwareRefresh();
 	}
 	lPC=pLAVA+t;
@@ -2138,16 +2139,16 @@ void c_jmp()
 }
 
 /**
- * @brief 字节码处理：条件跳转（结果为零时跳转）
+ * @brief 瀛楄妭鐮佸鐞嗭細鏉′欢璺宠浆锛堢粨鏋滀负闆舵椂璺宠浆锛?
  * 
- * 如果 result == 0，则执行跳转；否则跳过跳转地址字节。
+ * 濡傛灉 result == 0锛屽垯鎵ц璺宠浆锛涘惁鍒欒烦杩囪烦杞湴鍧€瀛楄妭銆?
  */
 void c_jmpe()
 {
 	if (result==0) {
 		c_jmp();
 	} else {
-		/* 跳过 3 字节的目标地址 */
+		/* 璺宠繃 3 瀛楄妭鐨勭洰鏍囧湴鍧€ */
 		getcode();
 		getcode();
 		getcode();
@@ -2155,9 +2156,9 @@ void c_jmpe()
 }
 
 /**
- * @brief 字节码处理：条件跳转（结果非零时跳转）
+ * @brief 瀛楄妭鐮佸鐞嗭細鏉′欢璺宠浆锛堢粨鏋滈潪闆舵椂璺宠浆锛?
  * 
- * 如果 result != 0，则执行跳转；否则跳过跳转地址字节。
+ * 濡傛灉 result != 0锛屽垯鎵ц璺宠浆锛涘惁鍒欒烦杩囪烦杞湴鍧€瀛楄妭銆?
  */
 void c_jmpn()
 {
@@ -2170,12 +2171,12 @@ void c_jmpn()
 	}
 }
 
-/* ========== 函数调用相关指令处理函数 ========== */
+/* ========== 鍑芥暟璋冪敤鐩稿叧鎸囦护澶勭悊鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：设置栈指针
+ * @brief 瀛楄妭鐮佸鐞嗭細璁剧疆鏍堟寚閽?
  * 
- * 从字节码读取栈指针值，用于初始化局部栈。
+ * 浠庡瓧鑺傜爜璇诲彇鏍堟寚閽堝€硷紝鐢ㄤ簬鍒濆鍖栧眬閮ㄦ爤銆?
  */
 void set_sp()
 {
@@ -2185,25 +2186,25 @@ void set_sp()
 }
 
 /**
- * @brief 字节码处理：函数调用
+ * @brief 瀛楄妭鐮佸鐞嗭細鍑芥暟璋冪敤
  * 
- * 保存返回地址到栈，然后跳转到目标函数。
+ * 淇濆瓨杩斿洖鍦板潃鍒版爤锛岀劧鍚庤烦杞埌鐩爣鍑芥暟銆?
  */
 void c_call()
 {
 	long t;
 	uint32_t call_addr;
-	/* 保存调用位置的行号和 PC 地址 */
+	/* 淇濆瓨璋冪敤浣嶇疆鐨勮鍙峰拰 PC 鍦板潃 */
 	if (call_line_top < 1024) {
 		call_line_stack[call_line_top] = d_line;
-		call_addr_stack[call_line_top] = (lPC - 3 - pLAVA);  /* TK_CALL 指令的地址 */
+		call_addr_stack[call_line_top] = (lPC - 3 - pLAVA);  /* TK_CALL 鎸囦护鐨勫湴鍧€ */
 		call_line_top++;
 	}
-	/* 保存返回地址（当前 lPC + 3，跳过跳转地址字节） */
+	/* 淇濆瓨杩斿洖鍦板潃锛堝綋鍓?lPC + 3锛岃烦杩囪烦杞湴鍧€瀛楄妭锛?*/
 	lRamWrite(local_sp,(byte)((lPC+3-pLAVA)&0xff));
 	lRamWrite(local_sp+1,(byte)(((lPC+3-pLAVA)>>8)&0xff));
 	lRamWrite(local_sp+2,(byte)(((lPC+3-pLAVA)>>16)&0xff));
-	/* 读取目标地址并跳转 */
+	/* 璇诲彇鐩爣鍦板潃骞惰烦杞?*/
 	t=getcode();
 	t+=getcode()<<8;
 	t+=getcode()<<16;
@@ -2214,13 +2215,13 @@ void c_call()
 }
 
 /**
- * @brief 字节码处理：函数入口（设置局部变量帧）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍑芥暟鍏ュ彛锛堣缃眬閮ㄥ彉閲忓抚锛?
  * 
- * 建立新的函数栈帧：
- * 1. 保存旧的基址指针
- * 2. 设置新的基址指针
- * 3. 分配局部变量空间
- * 4. 将参数从求值栈复制到局部变量区
+ * 寤虹珛鏂扮殑鍑芥暟鏍堝抚锛?
+ * 1. 淇濆瓨鏃х殑鍩哄潃鎸囬拡
+ * 2. 璁剧疆鏂扮殑鍩哄潃鎸囬拡
+ * 3. 鍒嗛厤灞€閮ㄥ彉閲忕┖闂?
+ * 4. 灏嗗弬鏁颁粠姹傚€兼爤澶嶅埗鍒板眬閮ㄥ彉閲忓尯
  */
 void add_bp()
 {
@@ -2228,26 +2229,26 @@ void add_bp()
 	byte t2;
 	int i;
 	
-	/* 保存并设置基址指针 */
+	/* 淇濆瓨骞惰缃熀鍧€鎸囬拡 */
 	t=local_bp;
 	local_bp=local_sp;
 	lRamWrite(local_bp+3,(byte)(t&0xff));
 	lRamWrite(local_bp+4,(byte)((t>>8)&0xff));
 	if (RamBits>16) lRamWrite(local_bp+5,(byte)((t>>16)&0xff));
 	
-	/* 分配局部变量空间 */
+	/* 鍒嗛厤灞€閮ㄥ彉閲忕┖闂?*/
 	t=getcode();
 	t+=getcode()<<8;
 	if (RamBits>16) t+=getcode()<<16;
 	local_sp=local_bp+(t&0xffffff);
 	
-	/* 复制参数到局部变量区 */
-	t=getcode()*4;  /* 参数个数 * 4 字节 */
+	/* 澶嶅埗鍙傛暟鍒板眬閮ㄥ彉閲忓尯 */
+	t=getcode()*4;  /* 鍙傛暟涓暟 * 4 瀛楄妭 */
 	if (t) {
 		eval_top-=(word)t;
 		t2=eval_top;
 		i=0;
-		/* 根据地址位宽决定参数存储位置 */
+		/* 鏍规嵁鍦板潃浣嶅鍐冲畾鍙傛暟瀛樺偍浣嶇疆 */
 		if (RamBits==32) {
 			while (t) {
 				lRamWrite(local_bp+8+i++,lRam[eval_stack+t2++]);
@@ -2268,32 +2269,32 @@ void add_bp()
 }
 
 /**
- * @brief 字节码处理：函数返回
+ * @brief 瀛楄妭鐮佸鐞嗭細鍑芥暟杩斿洖
  * 
- * 恢复调用者的栈帧：
- * 1. 恢复栈指针
- * 2. 从栈中读取返回地址并跳转
- * 3. 恢复基址指针
- * 4. 更新当前函数 ID
+ * 鎭㈠璋冪敤鑰呯殑鏍堝抚锛?
+ * 1. 鎭㈠鏍堟寚閽?
+ * 2. 浠庢爤涓鍙栬繑鍥炲湴鍧€骞惰烦杞?
+ * 3. 鎭㈠鍩哄潃鎸囬拡
+ * 4. 鏇存柊褰撳墠鍑芥暟 ID
  */
 void sub_bp()
 {
 	long t;
 	local_sp=local_bp;
 	
-	/* 读取返回地址 */
+	/* 璇诲彇杩斿洖鍦板潃 */
 	t=lRamRead(local_bp);
 	t+=lRamRead(local_bp+1)<<8;
 	t+=lRamRead(local_bp+2)<<16;
 	lPC=pLAVA+t;
 	
-	/* 恢复基址指针 */
+	/* 鎭㈠鍩哄潃鎸囬拡 */
 	t=lRamRead(local_bp+3);
 	t+=lRamRead(local_bp+4)<<8;
 	if (RamBits>16) t+=lRamRead(local_bp+5)<<16;
 	local_bp=t&0xffffff;
 	
-	/* 恢复函数 ID 和行号 */
+	/* 鎭㈠鍑芥暟 ID 鍜岃鍙?*/
 	if (func_top) {
 		func_top--;
 		cur_funcid = func_stack[func_top];
@@ -2304,13 +2305,13 @@ void sub_bp()
 	}
 }
 
-/* ========== 其他字节码指令处理函数 ========== */
+/* ========== 鍏朵粬瀛楄妭鐮佹寚浠ゅ鐞嗗嚱鏁?========== */
 
 /**
- * @brief 字节码处理：预设数据块
+ * @brief 瀛楄妭鐮佸鐞嗭細棰勮鏁版嵁鍧?
  * 
- * 从字节码读取数据并写入指定内存位置。
- * 用于初始化全局变量或常量数据。
+ * 浠庡瓧鑺傜爜璇诲彇鏁版嵁骞跺啓鍏ユ寚瀹氬唴瀛樹綅缃€?
+ * 鐢ㄤ簬鍒濆鍖栧叏灞€鍙橀噺鎴栧父閲忔暟鎹€?
  */
 void c_preset()
 {
@@ -2327,9 +2328,9 @@ void c_preset()
 }
 
 /**
- * @brief 字节码处理：设置加密密钥
+ * @brief 瀛楄妭鐮佸鐞嗭細璁剧疆鍔犲瘑瀵嗛挜
  * 
- * 从字节码读取密钥值，用于解密后续的字符串常量。
+ * 浠庡瓧鑺傜爜璇诲彇瀵嗛挜鍊硷紝鐢ㄤ簬瑙ｅ瘑鍚庣画鐨勫瓧绗︿覆甯搁噺銆?
  */
 void c_secret()
 {
@@ -2337,29 +2338,29 @@ void c_secret()
 }
 
 /**
- * @brief 字节码处理：加载全部（占位）
+ * @brief 瀛楄妭鐮佸鐞嗭細鍔犺浇鍏ㄩ儴锛堝崰浣嶏級
  * 
- * 预留指令，当前未实现具体功能。
+ * 棰勭暀鎸囦护锛屽綋鍓嶆湭瀹炵幇鍏蜂綋鍔熻兘銆?
  */
 void c_loadall()
 {
 	;
 }
 
-/* ========== 快速算术运算函数（立即数操作） ========== */
+/* ========== 蹇€熺畻鏈繍绠楀嚱鏁帮紙绔嬪嵆鏁版搷浣滐級 ========== */
 
 /**
- * @brief 从字节码读取 16 位有符号立即数
+ * @brief 浠庡瓧鑺傜爜璇诲彇 16 浣嶆湁绗﹀彿绔嬪嵆鏁?
  */
 void getint()
 {
 	a3=getcode();
 	a3+=getcode()<<8;
-	if (a3&0x8000) a3|=0xffff0000;  /* 符号扩展 */
+	if (a3&0x8000) a3|=0xffff0000;  /* 绗﹀彿鎵╁睍 */
 }
 
 /**
- * @brief 字节码处理：快速加法（与立即数相加）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷姞娉曪紙涓庣珛鍗虫暟鐩稿姞锛?
  */
 
 void cal_qadd()
@@ -2371,7 +2372,7 @@ void cal_qadd()
 }
 
 /**
- * @brief 字节码处理：快速减法（与立即数相减）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷噺娉曪紙涓庣珛鍗虫暟鐩稿噺锛?
  */
 void cal_qsub()
 {
@@ -2382,7 +2383,7 @@ void cal_qsub()
 }
 
 /**
- * @brief 字节码处理：快速乘法（与立即数相乘）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熶箻娉曪紙涓庣珛鍗虫暟鐩镐箻锛?
  */
 void cal_qmul()
 {
@@ -2393,7 +2394,7 @@ void cal_qmul()
 }
 
 /**
- * @brief 字节码处理：快速除法（除以立即数）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熼櫎娉曪紙闄や互绔嬪嵆鏁帮級
  */
 void cal_qdiv()
 {
@@ -2405,7 +2406,7 @@ void cal_qdiv()
 }
 
 /**
- * @brief 字节码处理：快速取模（对立即数取模）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷彇妯★紙瀵圭珛鍗虫暟鍙栨ā锛?
  */
 void cal_qmod()
 {
@@ -2417,7 +2418,7 @@ void cal_qmod()
 }
 
 /**
- * @brief 字节码处理：快速左移（移立即数位）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷乏绉伙紙绉荤珛鍗虫暟浣嶏級
  */
 void cal_qlshift()
 {
@@ -2428,7 +2429,7 @@ void cal_qlshift()
 }
 
 /**
- * @brief 字节码处理：快速右移（移立即数位）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷彸绉伙紙绉荤珛鍗虫暟浣嶏級
  */
 void cal_qrshift()
 {
@@ -2439,7 +2440,7 @@ void cal_qrshift()
 }
 
 /**
- * @brief 字节码处理：快速相等比较（与立即数比较）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熺浉绛夋瘮杈冿紙涓庣珛鍗虫暟姣旇緝锛?
  */
 void cal_qequ()
 {
@@ -2451,7 +2452,7 @@ void cal_qequ()
 }
 
 /**
- * @brief 字节码处理：快速不等比较（与立即数比较）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熶笉绛夋瘮杈冿紙涓庣珛鍗虫暟姣旇緝锛?
  */
 void cal_qneq()
 {
@@ -2463,7 +2464,7 @@ void cal_qneq()
 }
 
 /**
- * @brief 字节码处理：快速大于比较（与立即数比较）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷ぇ浜庢瘮杈冿紙涓庣珛鍗虫暟姣旇緝锛?
  */
 void cal_qgreat()
 {
@@ -2475,7 +2476,7 @@ void cal_qgreat()
 }
 
 /**
- * @brief 字节码处理：快速小于比较（与立即数比较）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷皬浜庢瘮杈冿紙涓庣珛鍗虫暟姣旇緝锛?
  */
 void cal_qless()
 {
@@ -2487,7 +2488,7 @@ void cal_qless()
 }
 
 /**
- * @brief 字节码处理：快速大于等于比较（与立即数比较）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷ぇ浜庣瓑浜庢瘮杈冿紙涓庣珛鍗虫暟姣旇緝锛?
  */
 void cal_qge()
 {
@@ -2499,7 +2500,7 @@ void cal_qge()
 }
 
 /**
- * @brief 字节码处理：快速小于等于比较（与立即数比较）
+ * @brief 瀛楄妭鐮佸鐞嗭細蹇€熷皬浜庣瓑浜庢瘮杈冿紙涓庣珛鍗虫暟姣旇緝锛?
  */
 void cal_qle()
 {
@@ -2510,10 +2511,10 @@ void cal_qle()
 	put_val();
 }
 
-/* ========== 类型转换函数 ========== */
+/* ========== 绫诲瀷杞崲鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：整数转浮点数
+ * @brief 瀛楄妭鐮佸鐞嗭細鏁存暟杞诞鐐规暟
  */
 void c_icf()
 {
@@ -2523,7 +2524,7 @@ void c_icf()
 }
 
 /**
- * @brief 字节码处理：浮点数转整数
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁拌浆鏁存暟
  */
 void c_fci()
 {
@@ -2533,7 +2534,7 @@ void c_fci()
 }
 
 /**
- * @brief 字节码处理：长整数转字符（截断）
+ * @brief 瀛楄妭鐮佸鐞嗭細闀挎暣鏁拌浆瀛楃锛堟埅鏂級
  */
 void c_lcc()
 {
@@ -2543,7 +2544,7 @@ void c_lcc()
 }
 
 /**
- * @brief 字节码处理：长整数转整数（带符号扩展）
+ * @brief 瀛楄妭鐮佸鐞嗭細闀挎暣鏁拌浆鏁存暟锛堝甫绗﹀彿鎵╁睍锛?
  */
 void c_lci()
 {
@@ -2553,10 +2554,10 @@ void c_lci()
 	put_val();
 }
 
-/* ========== 浮点运算函数 ========== */
+/* ========== 娴偣杩愮畻鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：浮点数加法 (float + float)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板姞娉?(float + float)
  */
 void cal_addff()
 {
@@ -2566,7 +2567,7 @@ void cal_addff()
 }
 
 /**
- * @brief 字节码处理：浮点数加整数 (float + int)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板姞鏁存暟 (float + int)
  */
 void cal_addf()
 {
@@ -2576,7 +2577,7 @@ void cal_addf()
 }
 
 /**
- * @brief 字节码处理：整数加浮点数 (int + float)
+ * @brief 瀛楄妭鐮佸鐞嗭細鏁存暟鍔犳诞鐐规暟 (int + float)
  */
 void cal_add0f()
 {
@@ -2586,7 +2587,7 @@ void cal_add0f()
 }
 
 /**
- * @brief 字节码处理：浮点数减法 (float - float)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板噺娉?(float - float)
  */
 void cal_subff()
 {
@@ -2596,7 +2597,7 @@ void cal_subff()
 }
 
 /**
- * @brief 字节码处理：浮点数减整数 (float - int)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板噺鏁存暟 (float - int)
  */
 void cal_subf()
 {
@@ -2606,7 +2607,7 @@ void cal_subf()
 }
 
 /**
- * @brief 字节码处理：整数减浮点数 (int - float)
+ * @brief 瀛楄妭鐮佸鐞嗭細鏁存暟鍑忔诞鐐规暟 (int - float)
  */
 void cal_sub0f()
 {
@@ -2616,7 +2617,7 @@ void cal_sub0f()
 }
 
 /**
- * @brief 字节码处理：浮点数乘法 (float * float)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁颁箻娉?(float * float)
  */
 void cal_mulff()
 {
@@ -2626,7 +2627,7 @@ void cal_mulff()
 }
 
 /**
- * @brief 字节码处理：浮点数乘整数 (float * int)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁颁箻鏁存暟 (float * int)
  */
 void cal_mulf()
 {
@@ -2636,7 +2637,7 @@ void cal_mulf()
 }
 
 /**
- * @brief 字节码处理：整数乘浮点数 (int * float)
+ * @brief 瀛楄妭鐮佸鐞嗭細鏁存暟涔樻诞鐐规暟 (int * float)
  */
 void cal_mul0f()
 {
@@ -2646,7 +2647,7 @@ void cal_mul0f()
 }
 
 /**
- * @brief 字节码处理：浮点数除法 (float / float)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁伴櫎娉?(float / float)
  */
 void cal_divff()
 {
@@ -2657,7 +2658,7 @@ void cal_divff()
 }
 
 /**
- * @brief 字节码处理：浮点数除整数 (float / int)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁伴櫎鏁存暟 (float / int)
  */
 void cal_divf()
 {
@@ -2668,7 +2669,7 @@ void cal_divf()
 }
 
 /**
- * @brief 字节码处理：整数除浮点数 (int / float)
+ * @brief 瀛楄妭鐮佸鐞嗭細鏁存暟闄ゆ诞鐐规暟 (int / float)
  */
 void cal_div0f()
 {
@@ -2679,7 +2680,7 @@ void cal_div0f()
 }
 
 /**
- * @brief 字节码处理：浮点数取负 (-float)
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板彇璐?(-float)
  */
 void push_sub0f()
 {
@@ -2688,10 +2689,10 @@ void push_sub0f()
 	put_val();
 }
 
-/* ========== 浮点比较函数 ========== */
+/* ========== 娴偣姣旇緝鍑芥暟 ========== */
 
 /**
- * @brief 字节码处理：浮点数小于比较
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板皬浜庢瘮杈?
  */
 void cal_lessf()
 {
@@ -2702,7 +2703,7 @@ void cal_lessf()
 }
 
 /**
- * @brief 字节码处理：浮点数大于比较
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板ぇ浜庢瘮杈?
  */
 void cal_greatf()
 {
@@ -2713,7 +2714,7 @@ void cal_greatf()
 }
 
 /**
- * @brief 字节码处理：浮点数相等比较
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁扮浉绛夋瘮杈?
  */
 void cal_equf()
 {
@@ -2724,7 +2725,7 @@ void cal_equf()
 }
 
 /**
- * @brief 字节码处理：浮点数不等比较
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁颁笉绛夋瘮杈?
  */
 void cal_neqf()
 {
@@ -2735,7 +2736,7 @@ void cal_neqf()
 }
 
 /**
- * @brief 字节码处理：浮点数小于等于比较
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板皬浜庣瓑浜庢瘮杈?
  */
 void cal_lef()
 {
@@ -2746,7 +2747,7 @@ void cal_lef()
 }
 
 /**
- * @brief 字节码处理：浮点数大于等于比较
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板ぇ浜庣瓑浜庢瘮杈?
  */
 void cal_gef()
 {
@@ -2757,19 +2758,19 @@ void cal_gef()
 }
 
 /**
- * @brief 字节码处理：浮点数取绝对值
+ * @brief 瀛楄妭鐮佸鐞嗭細娴偣鏁板彇缁濆鍊?
  */
 void c_f0()
 {
 	get_val();
-	a1&=0x7fffffff;  /* 清除符号位 */
+	a1&=0x7fffffff;  /* 娓呴櫎绗﹀彿浣?*/
 	put_val();
 }
 
-/* ========== 调试和控制函数 ========== */
+/* ========== 璋冭瘯鍜屾帶鍒跺嚱鏁?========== */
 
 /**
- * @brief 字节码处理：跳过指定字节数
+ * @brief 瀛楄妭鐮佸鐞嗭細璺宠繃鎸囧畾瀛楄妭鏁?
  */
 void c_pass()
 {
@@ -2777,7 +2778,7 @@ void c_pass()
 }
 
 /**
- * @brief 字节码处理：空操作
+ * @brief 瀛楄妭鐮佸鐞嗭細绌烘搷浣?
  */
 void c_void()
 {
@@ -2785,7 +2786,7 @@ void c_void()
 }
 
 /**
- * @brief 字节码处理：设置当前行号（调试用）
+ * @brief 瀛楄妭鐮佸鐞嗭細璁剧疆褰撳墠琛屽彿锛堣皟璇曠敤锛?
  */
 void c_debug()
 {
@@ -2797,7 +2798,7 @@ void c_debug()
 }
 
 /**
- * @brief 字节码处理：设置当前函数 ID（调试用）
+ * @brief 瀛楄妭鐮佸鐞嗭細璁剧疆褰撳墠鍑芥暟 ID锛堣皟璇曠敤锛?
  */
 void c_funcid()
 {
@@ -2805,10 +2806,10 @@ void c_funcid()
 	line=getcode();
 	line+=getcode()<<8;
 	line+=getcode()<<16;
-	/* 先更新 cur_funcid，再保存到 func_stack */
+	/* 鍏堟洿鏂?cur_funcid锛屽啀淇濆瓨鍒?func_stack */
 	cur_funcid = line;
 	func_stack[func_top] = cur_funcid;
-	/* 使用 call_line_stack 中保存的调用位置行号 */
+	/* 浣跨敤 call_line_stack 涓繚瀛樼殑璋冪敤浣嶇疆琛屽彿 */
 	if (call_line_top > 0) {
 		line_stack[func_top] = call_line_stack[call_line_top - 1];
 	} else {
@@ -2817,142 +2818,142 @@ void c_funcid()
 	func_top++;
 }
 
-/* ========== 字节码指令分发表 ========== */
+/* ========== 瀛楄妭鐮佹寚浠ゅ垎鍙戣〃 ========== */
 
 /**
- * @brief 基础字节码指令分发表（指令码 0x00-0x7F）
+ * @brief 鍩虹瀛楄妭鐮佹寚浠ゅ垎鍙戣〃锛堟寚浠ょ爜 0x00-0x7F锛?
  * 
- * 每个元素对应一个字节码处理函数指针。
- * 指令码作为索引，直接调用对应的处理函数。
+ * 姣忎釜鍏冪礌瀵瑰簲涓€涓瓧鑺傜爜澶勭悊鍑芥暟鎸囬拡銆?
+ * 鎸囦护鐮佷綔涓虹储寮曪紝鐩存帴璋冪敤瀵瑰簲鐨勫鐞嗗嚱鏁般€?
  */
 
 CODES codes[]={
-	sn_err,      /* 0x00: 空操作/错误 */
-	push_char,   /* 0x01: 压入字符常量 */
-	push_int,    /* 0x02: 压入整数常量 */
-	push_long,   /* 0x03: 压入长整数常量 */
-	push_vchar,  /* 0x04: 压入全局字符变量 */
-	push_vint,   /* 0x05: 压入全局整数变量 */
-	push_vlong,  /* 0x06: 压入全局长整数变量 */
-	push_gchar,  /* 0x07: 压入全局数组字符元素 */
-	push_gint,   /* 0x08: 压入全局数组整数元素 */
-	push_glong,  /* 0x09: 压入全局数组长整数元素 */
-	push_achar,  /* 0x0A: 压入全局字符数组地址 */
-	push_aint,   /* 0x0B: 压入全局整数数组地址 */
-	push_along,  /* 0x0C: 压入全局长整数数组地址 */
-	push_string, /* 0x0D: 压入字符串常量 */
-	push_lvchar, /* 0x0E: 压入局部字符变量 */
-	push_lvint,  /* 0x0F: 压入局部整数变量 */
-	push_lvlong, /* 0x10: 压入局部长整数变量 */
-	push_lgchar, /* 0x11: 压入局部数组字符元素 */
-	push_lgint,  /* 0x12: 压入局部数组整数元素 */
-	push_lglong, /* 0x13: 压入局部数组长整数元素 */
-	push_lachar, /* 0x14: 压入局部字符数组地址 */
-	push_laint,  /* 0x15: 压入局部整数数组地址 */
-	push_lalong, /* 0x16: 压入局部长整数数组地址 */
-	push_along,  /* 0x17: 压入全局数组地址（别名） */
-	push_lalong, /* 0x18: 压入局部数组地址（别名） */
-	push_llong,  /* 0x19: 压入局部变量地址 */
-	push_text,   /* 0x1A: _TEXT 宏（不支持） */
-	push_graph,  /* 0x1B: _GRAPH 宏（不支持） */
-	push_sub0,   /* 0x1C: 一元负号 */
-	cal_inc,     /* 0x1D: 前置自增 */
-	cal_dec,     /* 0x1E: 前置自减 */
-	cal_INC,     /* 0x1F: 后置自增 */
-	cal_DEC,     /* 0x20: 后置自减 */
-	cal_add,     /* 0x21: 加法 */
-	cal_sub,     /* 0x22: 减法 */
-	cal_and,     /* 0x23: 位与 */
-	cal_or,      /* 0x24: 位或 */
-	push_not,    /* 0x25: 位取反 */
-	cal_xor,     /* 0x26: 位异或 */
-	cal_land,    /* 0x27: 逻辑与 */
-	cal_lor,     /* 0x28: 逻辑或 */
-	cal_lnot,    /* 0x29: 逻辑非 */
-	cal_mul,     /* 0x2A: 乘法 */
-	cal_div,     /* 0x2B: 除法 */
-	cal_mod,     /* 0x2C: 取模 */
-	cal_lshift,  /* 0x2D: 左移 */
-	cal_rshift,  /* 0x2E: 右移 */
-	cal_equ,     /* 0x2F: 相等比较 */
-	cal_neq,     /* 0x30: 不等比较 */
-	cal_le,      /* 0x31: 小于等于比较 */
-	cal_ge,      /* 0x32: 大于等于比较 */
-	cal_great,   /* 0x33: 大于比较 */
-	cal_less,    /* 0x34: 小于比较 */
-	c_let,       /* 0x35: 赋值 */
-	c_ptr,       /* 0x36: 字符指针解引用 */
-	c_cptr,      /* 0x37: 转换为字符指针 */
-	pop_val,     /* 0x38: 弹出值到结果变量 */
-	c_jmpe,      /* 0x39: 条件跳转（相等时） */
-	c_jmpn,      /* 0x3A: 条件跳转（不等时） */
-	c_jmp,       /* 0x3B: 无条件跳转 */
-	set_sp,      /* 0x3C: 设置栈指针 */
-	c_call,      /* 0x3D: 函数调用 */
-	add_bp,      /* 0x3E: 函数入口 */
-	sub_bp,      /* 0x3F: 函数返回 */
-	good_exit,   /* 0x40: 正常退出 */
-	c_preset,    /* 0x41: 预设数据 */
-	push_gbuf,   /* 0x42: _GBUF 宏（不支持） */
-	c_secret,    /* 0x43: 设置加密密钥 */
-	c_loadall,   /* 0x44: 加载全部（占位） */
-	cal_qadd,    /* 0x45: 快速加法 */
-	cal_qsub,    /* 0x46: 快速减法 */
-	cal_qmul,    /* 0x47: 快速乘法 */
-	cal_qdiv,    /* 0x48: 快速除法 */
-	cal_qmod,    /* 0x49: 快速取模 */
-	cal_qlshift, /* 0x4A: 快速左移 */
-	cal_qrshift, /* 0x4B: 快速右移 */
-	cal_qequ,    /* 0x4C: 快速相等比较 */
-	cal_qneq,    /* 0x4D: 快速不等比较 */
-	cal_qgreat,  /* 0x4E: 快速大于比较 */
-	cal_qless,   /* 0x4F: 快速小于比较 */
-	cal_qge,     /* 0x50: 快速大于等于比较 */
-	cal_qle,     /* 0x51: 快速小于等于比较 */
-	c_iptr,      /* 0x52: 整数指针解引用 */
-	c_lptr,      /* 0x53: 长整数指针解引用 */
-	c_icf,       /* 0x54: 整数转浮点数 */
-	c_fci,       /* 0x55: 浮点数转整数 */
-	cal_addff,   /* 0x56: 浮点数加法 */
-	cal_addf,    /* 0x57: 浮点数加整数 */
-	cal_add0f,   /* 0x58: 整数加浮点数 */
-	cal_subff,   /* 0x59: 浮点数减法 */
-	cal_subf,    /* 0x5A: 浮点数减整数 */
-	cal_sub0f,   /* 0x5B: 整数减浮点数 */
-	cal_mulff,   /* 0x5C: 浮点数乘法 */
-	cal_mulf,    /* 0x5D: 浮点数乘整数 */
-	cal_mul0f,   /* 0x5E: 整数乘浮点数 */
-	cal_divff,   /* 0x5F: 浮点数除法 */
-	cal_divf,    /* 0x60: 浮点数除整数 */
-	cal_div0f,   /* 0x61: 整数除浮点数 */
-	push_sub0f,  /* 0x62: 浮点数取负 */
-	cal_lessf,   /* 0x63: 浮点数小于比较 */
-	cal_greatf,  /* 0x64: 浮点数大于比较 */
-	cal_equf,    /* 0x65: 浮点数相等比较 */
-	cal_neqf,    /* 0x66: 浮点数不等比较 */
-	cal_lef,     /* 0x67: 浮点数小于等于比较 */
-	cal_gef,     /* 0x68: 浮点数大于等于比较 */
-	c_f0,        /* 0x69: 浮点数取绝对值 */
-	c_ciptr,     /* 0x6A: 转换为整数指针 */
-	c_clptr,     /* 0x6B: 转换为长整数指针 */
-	c_lcc,       /* 0x6C: 长整数转字符 */
-	c_lci,       /* 0x6D: 长整数转整数 */
-	c_letx,      /* 0x6E: 扩展赋值 */
-	push_ax,     /* 0x6F: 压入数组元素地址 */
-	cal_idx,     /* 0x70: 带自增/自减的数组索引 */
-	c_pass,      /* 0x71: 跳过字节 */
-	c_void,      /* 0x72: 空操作 */
-	c_debug,     /* 0x73: 设置调试行号 */
-	c_funcid     /* 0x74: 设置函数 ID */
+	sn_err,      /* 0x00: 绌烘搷浣?閿欒 */
+	push_char,   /* 0x01: 鍘嬪叆瀛楃甯搁噺 */
+	push_int,    /* 0x02: 鍘嬪叆鏁存暟甯搁噺 */
+	push_long,   /* 0x03: 鍘嬪叆闀挎暣鏁板父閲?*/
+	push_vchar,  /* 0x04: 鍘嬪叆鍏ㄥ眬瀛楃鍙橀噺 */
+	push_vint,   /* 0x05: 鍘嬪叆鍏ㄥ眬鏁存暟鍙橀噺 */
+	push_vlong,  /* 0x06: 鍘嬪叆鍏ㄥ眬闀挎暣鏁板彉閲?*/
+	push_gchar,  /* 0x07: 鍘嬪叆鍏ㄥ眬鏁扮粍瀛楃鍏冪礌 */
+	push_gint,   /* 0x08: 鍘嬪叆鍏ㄥ眬鏁扮粍鏁存暟鍏冪礌 */
+	push_glong,  /* 0x09: 鍘嬪叆鍏ㄥ眬鏁扮粍闀挎暣鏁板厓绱?*/
+	push_achar,  /* 0x0A: 鍘嬪叆鍏ㄥ眬瀛楃鏁扮粍鍦板潃 */
+	push_aint,   /* 0x0B: 鍘嬪叆鍏ㄥ眬鏁存暟鏁扮粍鍦板潃 */
+	push_along,  /* 0x0C: 鍘嬪叆鍏ㄥ眬闀挎暣鏁版暟缁勫湴鍧€ */
+	push_string, /* 0x0D: 鍘嬪叆瀛楃涓插父閲?*/
+	push_lvchar, /* 0x0E: 鍘嬪叆灞€閮ㄥ瓧绗﹀彉閲?*/
+	push_lvint,  /* 0x0F: 鍘嬪叆灞€閮ㄦ暣鏁板彉閲?*/
+	push_lvlong, /* 0x10: 鍘嬪叆灞€閮ㄩ暱鏁存暟鍙橀噺 */
+	push_lgchar, /* 0x11: 鍘嬪叆灞€閮ㄦ暟缁勫瓧绗﹀厓绱?*/
+	push_lgint,  /* 0x12: 鍘嬪叆灞€閮ㄦ暟缁勬暣鏁板厓绱?*/
+	push_lglong, /* 0x13: 鍘嬪叆灞€閮ㄦ暟缁勯暱鏁存暟鍏冪礌 */
+	push_lachar, /* 0x14: 鍘嬪叆灞€閮ㄥ瓧绗︽暟缁勫湴鍧€ */
+	push_laint,  /* 0x15: 鍘嬪叆灞€閮ㄦ暣鏁版暟缁勫湴鍧€ */
+	push_lalong, /* 0x16: 鍘嬪叆灞€閮ㄩ暱鏁存暟鏁扮粍鍦板潃 */
+	push_along,  /* 0x17: 鍘嬪叆鍏ㄥ眬鏁扮粍鍦板潃锛堝埆鍚嶏級 */
+	push_lalong, /* 0x18: 鍘嬪叆灞€閮ㄦ暟缁勫湴鍧€锛堝埆鍚嶏級 */
+	push_llong,  /* 0x19: 鍘嬪叆灞€閮ㄥ彉閲忓湴鍧€ */
+	push_text,   /* 0x1A: _TEXT 瀹忥紙涓嶆敮鎸侊級 */
+	push_graph,  /* 0x1B: _GRAPH 瀹忥紙涓嶆敮鎸侊級 */
+	push_sub0,   /* 0x1C: 涓€鍏冭礋鍙?*/
+	cal_inc,     /* 0x1D: 鍓嶇疆鑷 */
+	cal_dec,     /* 0x1E: 鍓嶇疆鑷噺 */
+	cal_INC,     /* 0x1F: 鍚庣疆鑷 */
+	cal_DEC,     /* 0x20: 鍚庣疆鑷噺 */
+	cal_add,     /* 0x21: 鍔犳硶 */
+	cal_sub,     /* 0x22: 鍑忔硶 */
+	cal_and,     /* 0x23: 浣嶄笌 */
+	cal_or,      /* 0x24: 浣嶆垨 */
+	push_not,    /* 0x25: 浣嶅彇鍙?*/
+	cal_xor,     /* 0x26: 浣嶅紓鎴?*/
+	cal_land,    /* 0x27: 閫昏緫涓?*/
+	cal_lor,     /* 0x28: 閫昏緫鎴?*/
+	cal_lnot,    /* 0x29: 閫昏緫闈?*/
+	cal_mul,     /* 0x2A: 涔樻硶 */
+	cal_div,     /* 0x2B: 闄ゆ硶 */
+	cal_mod,     /* 0x2C: 鍙栨ā */
+	cal_lshift,  /* 0x2D: 宸︾Щ */
+	cal_rshift,  /* 0x2E: 鍙崇Щ */
+	cal_equ,     /* 0x2F: 鐩哥瓑姣旇緝 */
+	cal_neq,     /* 0x30: 涓嶇瓑姣旇緝 */
+	cal_le,      /* 0x31: 灏忎簬绛変簬姣旇緝 */
+	cal_ge,      /* 0x32: 澶т簬绛変簬姣旇緝 */
+	cal_great,   /* 0x33: 澶т簬姣旇緝 */
+	cal_less,    /* 0x34: 灏忎簬姣旇緝 */
+	c_let,       /* 0x35: 璧嬪€?*/
+	c_ptr,       /* 0x36: 瀛楃鎸囬拡瑙ｅ紩鐢?*/
+	c_cptr,      /* 0x37: 杞崲涓哄瓧绗︽寚閽?*/
+	pop_val,     /* 0x38: 寮瑰嚭鍊煎埌缁撴灉鍙橀噺 */
+	c_jmpe,      /* 0x39: 鏉′欢璺宠浆锛堢浉绛夋椂锛?*/
+	c_jmpn,      /* 0x3A: 鏉′欢璺宠浆锛堜笉绛夋椂锛?*/
+	c_jmp,       /* 0x3B: 鏃犳潯浠惰烦杞?*/
+	set_sp,      /* 0x3C: 璁剧疆鏍堟寚閽?*/
+	c_call,      /* 0x3D: 鍑芥暟璋冪敤 */
+	add_bp,      /* 0x3E: 鍑芥暟鍏ュ彛 */
+	sub_bp,      /* 0x3F: 鍑芥暟杩斿洖 */
+	good_exit,   /* 0x40: 姝ｅ父閫€鍑?*/
+	c_preset,    /* 0x41: 棰勮鏁版嵁 */
+	push_gbuf,   /* 0x42: _GBUF 瀹忥紙涓嶆敮鎸侊級 */
+	c_secret,    /* 0x43: 璁剧疆鍔犲瘑瀵嗛挜 */
+	c_loadall,   /* 0x44: 鍔犺浇鍏ㄩ儴锛堝崰浣嶏級 */
+	cal_qadd,    /* 0x45: 蹇€熷姞娉?*/
+	cal_qsub,    /* 0x46: 蹇€熷噺娉?*/
+	cal_qmul,    /* 0x47: 蹇€熶箻娉?*/
+	cal_qdiv,    /* 0x48: 蹇€熼櫎娉?*/
+	cal_qmod,    /* 0x49: 蹇€熷彇妯?*/
+	cal_qlshift, /* 0x4A: 蹇€熷乏绉?*/
+	cal_qrshift, /* 0x4B: 蹇€熷彸绉?*/
+	cal_qequ,    /* 0x4C: 蹇€熺浉绛夋瘮杈?*/
+	cal_qneq,    /* 0x4D: 蹇€熶笉绛夋瘮杈?*/
+	cal_qgreat,  /* 0x4E: 蹇€熷ぇ浜庢瘮杈?*/
+	cal_qless,   /* 0x4F: 蹇€熷皬浜庢瘮杈?*/
+	cal_qge,     /* 0x50: 蹇€熷ぇ浜庣瓑浜庢瘮杈?*/
+	cal_qle,     /* 0x51: 蹇€熷皬浜庣瓑浜庢瘮杈?*/
+	c_iptr,      /* 0x52: 鏁存暟鎸囬拡瑙ｅ紩鐢?*/
+	c_lptr,      /* 0x53: 闀挎暣鏁版寚閽堣В寮曠敤 */
+	c_icf,       /* 0x54: 鏁存暟杞诞鐐规暟 */
+	c_fci,       /* 0x55: 娴偣鏁拌浆鏁存暟 */
+	cal_addff,   /* 0x56: 娴偣鏁板姞娉?*/
+	cal_addf,    /* 0x57: 娴偣鏁板姞鏁存暟 */
+	cal_add0f,   /* 0x58: 鏁存暟鍔犳诞鐐规暟 */
+	cal_subff,   /* 0x59: 娴偣鏁板噺娉?*/
+	cal_subf,    /* 0x5A: 娴偣鏁板噺鏁存暟 */
+	cal_sub0f,   /* 0x5B: 鏁存暟鍑忔诞鐐规暟 */
+	cal_mulff,   /* 0x5C: 娴偣鏁颁箻娉?*/
+	cal_mulf,    /* 0x5D: 娴偣鏁颁箻鏁存暟 */
+	cal_mul0f,   /* 0x5E: 鏁存暟涔樻诞鐐规暟 */
+	cal_divff,   /* 0x5F: 娴偣鏁伴櫎娉?*/
+	cal_divf,    /* 0x60: 娴偣鏁伴櫎鏁存暟 */
+	cal_div0f,   /* 0x61: 鏁存暟闄ゆ诞鐐规暟 */
+	push_sub0f,  /* 0x62: 娴偣鏁板彇璐?*/
+	cal_lessf,   /* 0x63: 娴偣鏁板皬浜庢瘮杈?*/
+	cal_greatf,  /* 0x64: 娴偣鏁板ぇ浜庢瘮杈?*/
+	cal_equf,    /* 0x65: 娴偣鏁扮浉绛夋瘮杈?*/
+	cal_neqf,    /* 0x66: 娴偣鏁颁笉绛夋瘮杈?*/
+	cal_lef,     /* 0x67: 娴偣鏁板皬浜庣瓑浜庢瘮杈?*/
+	cal_gef,     /* 0x68: 娴偣鏁板ぇ浜庣瓑浜庢瘮杈?*/
+	c_f0,        /* 0x69: 娴偣鏁板彇缁濆鍊?*/
+	c_ciptr,     /* 0x6A: 杞崲涓烘暣鏁版寚閽?*/
+	c_clptr,     /* 0x6B: 杞崲涓洪暱鏁存暟鎸囬拡 */
+	c_lcc,       /* 0x6C: 闀挎暣鏁拌浆瀛楃 */
+	c_lci,       /* 0x6D: 闀挎暣鏁拌浆鏁存暟 */
+	c_letx,      /* 0x6E: 鎵╁睍璧嬪€?*/
+	push_ax,     /* 0x6F: 鍘嬪叆鏁扮粍鍏冪礌鍦板潃 */
+	cal_idx,     /* 0x70: 甯﹁嚜澧?鑷噺鐨勬暟缁勭储寮?*/
+	c_pass,      /* 0x71: 璺宠繃瀛楄妭 */
+	c_void,      /* 0x72: 绌烘搷浣?*/
+	c_debug,     /* 0x73: 璁剧疆璋冭瘯琛屽彿 */
+	c_funcid     /* 0x74: 璁剧疆鍑芥暟 ID */
 };
 
-/* ========== 图形绘制基础函数 ========== */
+/* ========== 鍥惧舰缁樺埗鍩虹鍑芥暟 ========== */
 
 /**
- * @brief 计算像素在显存中的线性地址
+ * @brief 璁＄畻鍍忕礌鍦ㄦ樉瀛樹腑鐨勭嚎鎬у湴鍧€
  * 
- * 根据当前坐标 (xx, yy) 和绘图模式计算显存地址。
- * 如果启用缓冲模式，地址会加上滚动缓冲区偏移。
+ * 鏍规嵁褰撳墠鍧愭爣 (xx, yy) 鍜岀粯鍥炬ā寮忚绠楁樉瀛樺湴鍧€銆?
+ * 濡傛灉鍚敤缂撳啿妯″紡锛屽湴鍧€浼氬姞涓婃粴鍔ㄧ紦鍐插尯鍋忕Щ銆?
  */
 void ByteAddr()
 {
@@ -2961,25 +2962,25 @@ void ByteAddr()
 }
 
 /**
- * @brief 在当前坐标绘制单个像素
+ * @brief 鍦ㄥ綋鍓嶅潗鏍囩粯鍒跺崟涓儚绱?
  * 
- * 根据 lcmd 指定的绘图模式设置像素：
- * - 0: 用背景色绘制
- * - 1: 用前景色绘制
- * - 2: XOR（异或）模式
+ * 鏍规嵁 lcmd 鎸囧畾鐨勭粯鍥炬ā寮忚缃儚绱狅細
+ * - 0: 鐢ㄨ儗鏅壊缁樺埗
+ * - 1: 鐢ㄥ墠鏅壊缁樺埗
+ * - 2: XOR锛堝紓鎴栵級妯″紡
  * 
- * 根据 graph_mode 支持不同的颜色深度：
- * - 1: 单色模式（0或1）
- * - 4: 16色模式（0-15）
- * - 8: 256色模式（0-255）
+ * 鏍规嵁 graph_mode 鏀寔涓嶅悓鐨勯鑹叉繁搴︼細
+ * - 1: 鍗曡壊妯″紡锛?鎴?锛?
+ * - 4: 16鑹叉ā寮忥紙0-15锛?
+ * - 8: 256鑹叉ā寮忥紙0-255锛?
  */
 void put_dot()
 {
-	if (xx>=ScreenWidth) return;  /* 在PC端允许操作最左列 */
+	if (xx>=ScreenWidth) return;  /* 鍦≒C绔厑璁告搷浣滄渶宸﹀垪 */
 	if (yy>=ScreenHeight) return;
 	ByteAddr();
 	if (graph_mode==1) {
-		/* 单色模式 */
+		/* 鍗曡壊妯″紡 */
 		switch (lcmd) {
 		case 0:
 			BmpData[m1l]=0;
@@ -2992,7 +2993,7 @@ void put_dot()
 			break;
 		}
 	} else if (graph_mode==4) {
-		/* 16色模式 */
+		/* 16鑹叉ā寮?*/
 		switch (lcmd) {
 		case 0:
 			BmpData[m1l]=(byte)bgcolor;
@@ -3005,7 +3006,7 @@ void put_dot()
 			break;
 		}
 	} else {
-		/* 256色模式 */
+		/* 256鑹叉ā寮?*/
 		switch (lcmd) {
 		case 0:
 			BmpData[m1l]=(byte)bgcolor;
@@ -3021,9 +3022,9 @@ void put_dot()
 }
 
 /**
- * @brief 获取当前坐标的像素值
+ * @brief 鑾峰彇褰撳墠鍧愭爣鐨勫儚绱犲€?
  * 
- * @return word 像素值
+ * @return word 鍍忕礌鍊?
  */
 word get_dot()
 {
@@ -3032,16 +3033,16 @@ word get_dot()
 }
 
 /**
- * @brief 写入图形块（256色模式，前景色绘制）
+ * @brief 鍐欏叆鍥惧舰鍧楋紙256鑹叉ā寮忥紝鍓嶆櫙鑹茬粯鍒讹級
  * 
- * 将数据块直接写入显存，支持镜像翻转。
- * 用于快速绘制不透明图形块。
+ * 灏嗘暟鎹潡鐩存帴鍐欏叆鏄惧瓨锛屾敮鎸侀暅鍍忕炕杞€?
+ * 鐢ㄤ簬蹇€熺粯鍒朵笉閫忔槑鍥惧舰鍧椼€?
  * 
- * @param x 目标 X 坐标
- * @param y 目标 Y 坐标
- * @param width 图像宽度
- * @param height 图像高度
- * @param data 图像数据指针
+ * @param x 鐩爣 X 鍧愭爣
+ * @param y 鐩爣 Y 鍧愭爣
+ * @param width 鍥惧儚瀹藉害
+ * @param height 鍥惧儚楂樺害
+ * @param data 鍥惧儚鏁版嵁鎸囬拡
  */
 static void write81(word x,word y,word width,word height,byte *data)
 {
@@ -3056,7 +3057,7 @@ static void write81(word x,word y,word width,word height,byte *data)
 
 	x_bak=x;
 	widths=width;	
-	/* 处理镜像翻转 */
+	/* 澶勭悊闀滃儚缈昏浆 */
 	if (negative) {
 		td=ram_base+MY_LOCAL_RAM;
 		memcpy(td,data,widths*height);
@@ -3070,10 +3071,10 @@ static void write81(word x,word y,word width,word height,byte *data)
 	} else
 		td=data;
 		
-	/* 边界裁剪 */
+	/* 杈圭晫瑁佸壀 */
 	if (y>=ScreenHeight) {
 		temp=0x10000-y;
-		if (height<=temp) return;  /* 全在画面外 */
+		if (height<=temp) return;  /* 鍏ㄥ湪鐢婚潰澶?*/
 		height-=temp;
 		td+=temp*widths;
 		y=0;
@@ -3088,7 +3089,7 @@ static void write81(word x,word y,word width,word height,byte *data)
 	}
 	if (x_bak+width>ScreenWidth) width=ScreenWidth-x_bak;
 
-	/* 写入显存 */
+	/* 鍐欏叆鏄惧瓨 */
 	xx=x_bak;yy=y;
 	ByteAddr();
 	disp=BmpData+m1l;
@@ -3101,15 +3102,15 @@ static void write81(word x,word y,word width,word height,byte *data)
 }
 
 /**
- * @brief 写入图形块（256色模式，透明色绘制）
+ * @brief 鍐欏叆鍥惧舰鍧楋紙256鑹叉ā寮忥紝閫忔槑鑹茬粯鍒讹級
  * 
- * 将数据块写入显存，跳过零值像素（透明效果）。
+ * 灏嗘暟鎹潡鍐欏叆鏄惧瓨锛岃烦杩囬浂鍊煎儚绱狅紙閫忔槑鏁堟灉锛夈€?
  * 
- * @param x 目标 X 坐标
- * @param y 目标 Y 坐标
- * @param width 图像宽度
- * @param height 图像高度
- * @param data 图像数据指针
+ * @param x 鐩爣 X 鍧愭爣
+ * @param y 鐩爣 Y 鍧愭爣
+ * @param width 鍥惧儚瀹藉害
+ * @param height 鍥惧儚楂樺害
+ * @param data 鍥惧儚鏁版嵁鎸囬拡
  */
 static void write86(word x,word y,word width,word height,byte *data)
 {
@@ -3124,7 +3125,7 @@ static void write86(word x,word y,word width,word height,byte *data)
 
 	x_bak=x;
 	widths=width;	
-	/* 处理镜像翻转 */
+	/* 澶勭悊闀滃儚缈昏浆 */
 	if (negative) {
 		td=ram_base+MY_LOCAL_RAM;
 		memcpy(td,data,widths*height);
@@ -3137,7 +3138,7 @@ static void write86(word x,word y,word width,word height,byte *data)
 	} else
 		td=data;
 		
-	/* 边界裁剪 */
+	/* 杈圭晫瑁佸壀 */
 	if (y>=ScreenHeight) {
 		temp=0x10000-y;
 		if (height<=temp) return;
@@ -3155,7 +3156,7 @@ static void write86(word x,word y,word width,word height,byte *data)
 	}
 	if (x_bak+width>ScreenWidth) width=ScreenWidth-x_bak;
 
-	/* 写入显存（跳过透明像素） */
+	/* 鍐欏叆鏄惧瓨锛堣烦杩囬€忔槑鍍忕礌锛?*/
 	xx=x_bak;yy=y;
 	ByteAddr();
 	disp=BmpData+m1l;
@@ -3165,7 +3166,7 @@ static void write86(word x,word y,word width,word height,byte *data)
 		tt=td;
 		while (i--) {
 			t=*tt++;
-			if (t) *disp++=t;  /* 非透明像素才写入 */
+			if (t) *disp++=t;  /* 闈為€忔槑鍍忕礌鎵嶅啓鍏?*/
 			else disp++;
 		}
 		td+=widths;
@@ -3174,21 +3175,21 @@ static void write86(word x,word y,word width,word height,byte *data)
 }
 
 /**
- * @brief 写入图形块（256色模式，通用绘制）
+ * @brief 鍐欏叆鍥惧舰鍧楋紙256鑹叉ā寮忥紝閫氱敤缁樺埗锛?
  * 
- * 支持多种绘图模式的图形块写入函数。
- * 绘图模式 (lcmd):
- * - 0-2: 基本绘制模式
- * - 3: OR 模式
- * - 4: AND 模式
- * - 5: XOR 模式
- * - 6: 透明色模式
+ * 鏀寔澶氱缁樺浘妯″紡鐨勫浘褰㈠潡鍐欏叆鍑芥暟銆?
+ * 缁樺浘妯″紡 (lcmd):
+ * - 0-2: 鍩烘湰缁樺埗妯″紡
+ * - 3: OR 妯″紡
+ * - 4: AND 妯″紡
+ * - 5: XOR 妯″紡
+ * - 6: 閫忔槑鑹叉ā寮?
  * 
- * @param x 目标 X 坐标
- * @param y 目标 Y 坐标
- * @param width 图像宽度
- * @param height 图像高度
- * @param data 图像数据指针
+ * @param x 鐩爣 X 鍧愭爣
+ * @param y 鐩爣 Y 鍧愭爣
+ * @param width 鍥惧儚瀹藉害
+ * @param height 鍥惧儚楂樺害
+ * @param data 鍥惧儚鏁版嵁鎸囬拡
  */
 static void write8(word x,word y,word width,word height,byte *data)
 {
@@ -3217,15 +3218,15 @@ static void write8(word x,word y,word width,word height,byte *data)
 		
 	if (y>=ScreenHeight) {
 		temp=0x10000-y;
-		if (height<=temp) return; //全在画面外，不需要画
+		if (height<=temp) return; //鍏ㄥ湪鐢婚潰澶栵紝涓嶉渶瑕佺敾
 		height-=temp;
 		td+=temp*widths;
 		y=0;
 	}
-	if (y+height>ScreenHeight) height=ScreenHeight-y; //剪去出底屏部分
+	if (y+height>ScreenHeight) height=ScreenHeight-y; //鍓幓鍑哄簳灞忛儴鍒?
 	if (x_bak>=ScreenWidth) {
 		temp=0x10000-x_bak;
-		if (width<=temp) return; //全在画面外，不需要画
+		if (width<=temp) return; //鍏ㄥ湪鐢婚潰澶栵紝涓嶉渶瑕佺敾
 		width-=temp;
 		td+=temp;
 		x_bak=0;
@@ -3303,16 +3304,16 @@ static void write8(word x,word y,word width,word height,byte *data)
 }
 
 /**
- * @brief 通用图形块写入函数
+ * @brief 閫氱敤鍥惧舰鍧楀啓鍏ュ嚱鏁?
  * 
- * 根据当前图形模式（单色、16色、256色）选择合适的写入方式，
- * 支持多种绘图模式和边界裁剪。
+ * 鏍规嵁褰撳墠鍥惧舰妯″紡锛堝崟鑹层€?6鑹层€?56鑹诧級閫夋嫨鍚堥€傜殑鍐欏叆鏂瑰紡锛?
+ * 鏀寔澶氱缁樺浘妯″紡鍜岃竟鐣岃鍓€?
  * 
- * @param x 目标 X 坐标
- * @param y 目标 Y 坐标
- * @param width 图像宽度
- * @param height 图像高度
- * @param data 图像数据指针
+ * @param x 鐩爣 X 鍧愭爣
+ * @param y 鐩爣 Y 鍧愭爣
+ * @param width 鍥惧儚瀹藉害
+ * @param height 鍥惧儚楂樺害
+ * @param data 鍥惧儚鏁版嵁鎸囬拡
  */
 void write_comm(word x,word y,word width,word height,byte *data)
 {
@@ -3355,15 +3356,15 @@ void write_comm(word x,word y,word width,word height,byte *data)
 
 		if (y>=ScreenHeight) {
 			temp=0x10000-y;
-			if (height<=temp) return; //全在画面外，不需要画
+			if (height<=temp) return; //鍏ㄥ湪鐢婚潰澶栵紝涓嶉渶瑕佺敾
 			height-=temp;
 			td+=temp*widths;
 			y=0;
 		}
-		if (y+height>ScreenHeight) height=ScreenHeight-y; //剪去出底屏部分
+		if (y+height>ScreenHeight) height=ScreenHeight-y; //鍓幓鍑哄簳灞忛儴鍒?
 		if (x_bak>=ScreenWidth) {
 			temp=0x10000-x_bak;
-			if (width<=temp) return; //全在画面外，不需要画
+			if (width<=temp) return; //鍏ㄥ湪鐢婚潰澶栵紝涓嶉渶瑕佺敾
 			width-=temp;
 			td+=temp>>3;
 			if (temp&7) {
@@ -3486,15 +3487,15 @@ void write_comm(word x,word y,word width,word height,byte *data)
 			
 		if (y>=ScreenHeight) {
 			temp=0x10000-y;
-			if (height<=temp) return; //全在画面外，不需要画
+			if (height<=temp) return; //鍏ㄥ湪鐢婚潰澶栵紝涓嶉渶瑕佺敾
 			height-=temp;
 			td+=temp*widths;
 			y=0;
 		}
-		if (y+height>ScreenHeight) height=ScreenHeight-y; //剪去出底屏部分
+		if (y+height>ScreenHeight) height=ScreenHeight-y; //鍓幓鍑哄簳灞忛儴鍒?
 		if (x_bak>=ScreenWidth) {
 			temp=0x10000-x_bak;
-			if (width<=temp) return; //全在画面外，不需要画
+			if (width<=temp) return; //鍏ㄥ湪鐢婚潰澶栵紝涓嶉渶瑕佺敾
 			width-=temp;
 			td+=temp>>1;
 			if (temp&1) {
@@ -3612,166 +3613,159 @@ void write_comm(word x,word y,word width,word height,byte *data)
 }
 
 /**
- * @brief 渲染 6x12 ASCII 字符
+ * @brief 娓叉煋 6x12 ASCII 瀛楃
  * 
- * 将 ASCII 字符渲染到指定位置，根据当前图形模式
- * 转换位图数据为相应颜色深度。
+ * 灏?ASCII 瀛楃娓叉煋鍒版寚瀹氫綅缃紝鏍规嵁褰撳墠鍥惧舰妯″紡
+ * 杞崲浣嶅浘鏁版嵁涓虹浉搴旈鑹叉繁搴︺€?
  * 
- * @param x 目标 X 坐标
- * @param y 目标 Y 坐标
- * @param c ASCII 字符码（0-127）
+ * @param x 鐩爣 X 鍧愭爣
+ * @param y 鐩爣 Y 鍧愭爣
+ * @param c ASCII 瀛楃鐮侊紙0-127锛?
  */
 void font_6x12(word x,word y,byte c)
 {
-	byte *addr;
+	byte glyph[12];
 	byte t,t2;
 	int i;
+
+	if (!lrt_get_font_bitmap_ex(NULL, c, FONT_SMALL, glyph, sizeof(glyph))) {
+		memset(glyph, 0, sizeof(glyph));
+	}
+
 	if (graph_mode==1) {
-		/* 单色模式：直接使用位图数据 */
-		if (c>=128) memset(patbuf,0,12);
-		else memcpy(patbuf,ascii+c*12,12);
+		memcpy(patbuf, glyph, 12);
 	} else if (graph_mode==4) {
-		/* 16色模式：将位图转换为 4 位颜色索引 */
-		if (c>=128) memset(patbuf,0,36);
-		else {
-			addr=ascii+c*12;
-			for (i=0;i<12;i++) {
-				t=*addr++;
-				if (t&0x80) t2=fgcolor<<4;
-				else t2=bgcolor<<4;
-				if (t&0x40) t2|=fgcolor;
-				else t2|=bgcolor;
-				patbuf[i*3]=t2;
-				if (t&0x20) t2=fgcolor<<4;
-				else t2=bgcolor<<4;
-				if (t&0x10) t2|=fgcolor;
-				else t2|=bgcolor;
-				patbuf[i*3+1]=t2;
-				if (t&8) t2=fgcolor<<4;
-				else t2=bgcolor<<4;
-				if (t&4) t2|=fgcolor;
-				else t2|=bgcolor;
-				patbuf[i*3+2]=t2;
-			}
+		for (i=0;i<12;i++) {
+			t=glyph[i];
+			if (t&0x80) t2=fgcolor<<4;
+			else t2=bgcolor<<4;
+			if (t&0x40) t2|=fgcolor;
+			else t2|=bgcolor;
+			patbuf[i*3]=t2;
+			if (t&0x20) t2=fgcolor<<4;
+			else t2=bgcolor<<4;
+			if (t&0x10) t2|=fgcolor;
+			else t2|=bgcolor;
+			patbuf[i*3+1]=t2;
+			if (t&8) t2=fgcolor<<4;
+			else t2=bgcolor<<4;
+			if (t&4) t2|=fgcolor;
+			else t2|=bgcolor;
+			patbuf[i*3+2]=t2;
 		}
 	} else {
-		/* 256色模式：将位图转换为 8 位颜色索引 */
-		if (c>=128) memset(patbuf,0,72);
-		else {
-			addr=ascii+c*12;
-			for (i=0;i<12;i++) {
-				t=*addr++;
-				if (t&0x80) patbuf[i*6]=(byte)fgcolor;
-				else patbuf[i*6]=(byte)bgcolor;
-				if (t&0x40) patbuf[i*6+1]=(byte)fgcolor;
-				else patbuf[i*6+1]=(byte)bgcolor;
-				if (t&0x20) patbuf[i*6+2]=(byte)fgcolor;
-				else patbuf[i*6+2]=(byte)bgcolor;
-				if (t&0x10) patbuf[i*6+3]=(byte)fgcolor;
-				else patbuf[i*6+3]=(byte)bgcolor;
-				if (t&0x8) patbuf[i*6+4]=(byte)fgcolor;
-				else patbuf[i*6+4]=(byte)bgcolor;
-				if (t&0x4) patbuf[i*6+5]=(byte)fgcolor;
-				else patbuf[i*6+5]=(byte)bgcolor;
-			}
+		for (i=0;i<12;i++) {
+			t=glyph[i];
+			if (t&0x80) patbuf[i*6]=(byte)fgcolor;
+			else patbuf[i*6]=(byte)bgcolor;
+			if (t&0x40) patbuf[i*6+1]=(byte)fgcolor;
+			else patbuf[i*6+1]=(byte)bgcolor;
+			if (t&0x20) patbuf[i*6+2]=(byte)fgcolor;
+			else patbuf[i*6+2]=(byte)bgcolor;
+			if (t&0x10) patbuf[i*6+3]=(byte)fgcolor;
+			else patbuf[i*6+3]=(byte)bgcolor;
+			if (t&0x8) patbuf[i*6+4]=(byte)fgcolor;
+			else patbuf[i*6+4]=(byte)bgcolor;
+			if (t&0x4) patbuf[i*6+5]=(byte)fgcolor;
+			else patbuf[i*6+5]=(byte)bgcolor;
 		}
 	}
 	write_comm(x,y,6,12,patbuf);
 }
 
 /**
- * @brief 渲染 8x16 ASCII 字符
+ * @brief 娓叉煋 8x16 ASCII 瀛楃
  * 
- * @param x 目标 X 坐标
- * @param y 目标 Y 坐标
- * @param c ASCII 字符码（0-127）
+ * @param x 鐩爣 X 鍧愭爣
+ * @param y 鐩爣 Y 鍧愭爣
+ * @param c ASCII 瀛楃鐮侊紙0-127锛?
  */
 void font_8x16(word x,word y,byte c)
 {
-	byte *addr;
+	byte glyph[16];
 	byte t,t2;
 	int i;
+
+	if (!lrt_get_font_bitmap(NULL, c, glyph, sizeof(glyph))) {
+		memset(glyph, 0, sizeof(glyph));
+	}
+
 	if (graph_mode==1) {
-		if (c>=128) memset(patbuf,0,16);
-		else memcpy(patbuf,ascii8+c*16,16);
+		memcpy(patbuf, glyph, 16);
 	} else if (graph_mode==4) {
-		if (c>=128) memset(patbuf,0,64);
-		else {
-			addr=ascii8+c*16;
-			for (i=0;i<16;i++) {
-				t=*addr++;
-				if (t&0x80) t2=fgcolor<<4;
-				else t2=bgcolor<<4;
-				if (t&0x40) t2|=fgcolor;
-				else t2|=bgcolor;
-				patbuf[i*4]=t2;
-				if (t&0x20) t2=fgcolor<<4;
-				else t2=bgcolor<<4;
-				if (t&0x10) t2|=fgcolor;
-				else t2|=bgcolor;
-				patbuf[i*4+1]=t2;
-				if (t&8) t2=fgcolor<<4;
-				else t2=bgcolor<<4;
-				if (t&4) t2|=fgcolor;
-				else t2|=bgcolor;
-				patbuf[i*4+2]=t2;
-				if (t&2) t2=fgcolor<<4;
-				else t2=bgcolor<<4;
-				if (t&1) t2|=fgcolor;
-				else t2|=bgcolor;
-				patbuf[i*4+3]=t2;
-			}
+		for (i=0;i<16;i++) {
+			t=glyph[i];
+			if (t&0x80) t2=fgcolor<<4;
+			else t2=bgcolor<<4;
+			if (t&0x40) t2|=fgcolor;
+			else t2|=bgcolor;
+			patbuf[i*4]=t2;
+			if (t&0x20) t2=fgcolor<<4;
+			else t2=bgcolor<<4;
+			if (t&0x10) t2|=fgcolor;
+			else t2|=bgcolor;
+			patbuf[i*4+1]=t2;
+			if (t&8) t2=fgcolor<<4;
+			else t2=bgcolor<<4;
+			if (t&4) t2|=fgcolor;
+			else t2|=bgcolor;
+			patbuf[i*4+2]=t2;
+			if (t&2) t2=fgcolor<<4;
+			else t2=bgcolor<<4;
+			if (t&1) t2|=fgcolor;
+			else t2|=bgcolor;
+			patbuf[i*4+3]=t2;
 		}
 	} else {
-		if (c>=128) memset(patbuf,0,128);
-		else {
-			addr=ascii8+c*16;
-			for (i=0;i<16;i++) {
-				t=*addr++;
-				if (t&0x80) patbuf[i*8]=(byte)fgcolor;
-				else patbuf[i*8]=(byte)bgcolor;
-				if (t&0x40) patbuf[i*8+1]=(byte)fgcolor;
-				else patbuf[i*8+1]=(byte)bgcolor;
-				if (t&0x20) patbuf[i*8+2]=(byte)fgcolor;
-				else patbuf[i*8+2]=(byte)bgcolor;
-				if (t&0x10) patbuf[i*8+3]=(byte)fgcolor;
-				else patbuf[i*8+3]=(byte)bgcolor;
-				if (t&0x8) patbuf[i*8+4]=(byte)fgcolor;
-				else patbuf[i*8+4]=(byte)bgcolor;
-				if (t&0x4) patbuf[i*8+5]=(byte)fgcolor;
-				else patbuf[i*8+5]=(byte)bgcolor;
-				if (t&0x2) patbuf[i*8+6]=(byte)fgcolor;
-				else patbuf[i*8+6]=(byte)bgcolor;
-				if (t&0x1) patbuf[i*8+7]=(byte)fgcolor;
-				else patbuf[i*8+7]=(byte)bgcolor;
-			}
+		for (i=0;i<16;i++) {
+			t=glyph[i];
+			if (t&0x80) patbuf[i*8]=(byte)fgcolor;
+			else patbuf[i*8]=(byte)bgcolor;
+			if (t&0x40) patbuf[i*8+1]=(byte)fgcolor;
+			else patbuf[i*8+1]=(byte)bgcolor;
+			if (t&0x20) patbuf[i*8+2]=(byte)fgcolor;
+			else patbuf[i*8+2]=(byte)bgcolor;
+			if (t&0x10) patbuf[i*8+3]=(byte)fgcolor;
+			else patbuf[i*8+3]=(byte)bgcolor;
+			if (t&0x8) patbuf[i*8+4]=(byte)fgcolor;
+			else patbuf[i*8+4]=(byte)bgcolor;
+			if (t&0x4) patbuf[i*8+5]=(byte)fgcolor;
+			else patbuf[i*8+5]=(byte)bgcolor;
+			if (t&0x2) patbuf[i*8+6]=(byte)fgcolor;
+			else patbuf[i*8+6]=(byte)bgcolor;
+			if (t&0x1) patbuf[i*8+7]=(byte)fgcolor;
+			else patbuf[i*8+7]=(byte)bgcolor;
 		}
 	}
 	write_comm(x,y,8,16,patbuf);
 }
 
 /**
- * @brief 渲染 12x12 GB2312 汉字
+ * @brief 娓叉煋 12x12 GB2312 姹夊瓧
  * 
- * 根据 GB2312 编码从字库中读取点阵数据并渲染。
+ * 鏍规嵁 GB2312 缂栫爜浠庡瓧搴撲腑璇诲彇鐐归樀鏁版嵁骞舵覆鏌撱€?
  * 
- * @param x 目标 X 坐标
- * @param y 目标 Y 坐标
- * @param c1 GB2312 第一字节（区号）
- * @param c2 GB2312 第二字节（位号）
+ * @param x 鐩爣 X 鍧愭爣
+ * @param y 鐩爣 Y 鍧愭爣
+ * @param c1 GB2312 绗竴瀛楄妭锛堝尯鍙凤級
+ * @param c2 GB2312 绗簩瀛楄妭锛堜綅鍙凤級
  */
 void font_12x12(word x,word y,byte c1,byte c2)
 {
-	byte *addr;
+	byte glyph[24];
+	int ch;
 	byte t,t2;
 	int i,j;
-	/* 计算 GB2312 字库偏移 */
-	if (c1<0xb0) addr=gbfont+(((c1-0xa1)*94+(c2-0xa1))*24);
-	else addr=gbfont+(((c1-0xa7)*94+(c2-0xa1))*24);
-	if (graph_mode==1) memcpy(patbuf,addr,24);
+
+	ch = (c1 << 8) | c2;
+	if (!lrt_get_font_bitmap_ex(NULL, ch, FONT_SMALL, glyph, sizeof(glyph))) {
+		memset(glyph, 0, sizeof(glyph));
+	}
+
+	if (graph_mode==1) memcpy(patbuf,glyph,24);
 	else if (graph_mode==4) {
 		for (i=0,j=0;i<24;i++) {
-			t=*addr++;
+			t=glyph[i];
 			if (t&0x80) t2=fgcolor<<4;
 			else t2=bgcolor<<4;
 			if (t&0x40) t2|=fgcolor;
@@ -3796,7 +3790,7 @@ void font_12x12(word x,word y,byte c1,byte c2)
 		}
 	} else {
 		for (i=0,j=0;i<24;i++) {
-			t=*addr++;
+			t=glyph[i];
 			if (t&0x80) patbuf[j++]=(byte)fgcolor;
 			else patbuf[j++]=(byte)bgcolor;
 			if (t&0x40) patbuf[j++]=(byte)fgcolor;
@@ -3820,25 +3814,29 @@ void font_12x12(word x,word y,byte c1,byte c2)
 }
 
 /**
- * @brief 渲染 16x16 GB2312 汉字
+ * @brief 娓叉煋 16x16 GB2312 姹夊瓧
  * 
- * @param x 目标 X 坐标
- * @param y 目标 Y 坐标
- * @param c1 GB2312 第一字节（区号）
- * @param c2 GB2312 第二字节（位号）
+ * @param x 鐩爣 X 鍧愭爣
+ * @param y 鐩爣 Y 鍧愭爣
+ * @param c1 GB2312 绗竴瀛楄妭锛堝尯鍙凤級
+ * @param c2 GB2312 绗簩瀛楄妭锛堜綅鍙凤級
  */
 void font_16x16(word x,word y,byte c1,byte c2)
 {
-	byte *addr;
+	byte glyph[32];
+	int ch;
 	byte t,t2;
 	int i;
-	/* 计算 GB2312 字库偏移 */
-	if (c1<0xb0) addr=gbfont16+(((c1-0xa1)*94+(c2-0xa1))*32);
-	else addr=gbfont16+(((c1-0xa7)*94+(c2-0xa1))*32);
-	if (graph_mode==1) memcpy(patbuf,addr,32);
+
+	ch = (c1 << 8) | c2;
+	if (!lrt_get_font_bitmap(NULL, ch, glyph, sizeof(glyph))) {
+		memset(glyph, 0, sizeof(glyph));
+	}
+
+	if (graph_mode==1) memcpy(patbuf, glyph, 32);
 	else  if (graph_mode==4) {
 		for (i=0;i<32;i++) {
-			t=*addr++;
+			t=glyph[i];
 			if (t&0x80) t2=fgcolor<<4;
 			else t2=bgcolor<<4;
 			if (t&0x40) t2|=fgcolor;
@@ -3862,7 +3860,7 @@ void font_16x16(word x,word y,byte c1,byte c2)
 		}
 	} else {
 		for (i=0;i<32;i++) {
-			t=*addr++;
+			t=glyph[i];
 			if (t&0x80) patbuf[i*8]=(byte)fgcolor;
 			else patbuf[i*8]=(byte)bgcolor;
 			if (t&0x40) patbuf[i*8+1]=(byte)fgcolor;
@@ -3884,32 +3882,32 @@ void font_16x16(word x,word y,byte c1,byte c2)
 	write_comm(x,y,16,16,patbuf);
 }
 
-/* ========== 图形绘制辅助函数 ========== */
+/* ========== 鍥惧舰缁樺埗杈呭姪鍑芥暟 ========== */
 
 /**
- * @brief 从求值栈获取图形块参数
+ * @brief 浠庢眰鍊兼爤鑾峰彇鍥惧舰鍧楀弬鏁?
  * 
- * 弹出绘图模式、坐标等参数，用于 Block/Rectangle 等图形操作。
+ * 寮瑰嚭缁樺浘妯″紡銆佸潗鏍囩瓑鍙傛暟锛岀敤浜?Block/Rectangle 绛夊浘褰㈡搷浣溿€?
  */
 void block_comm()
 {
 	get_val();
-	no_buf=a1&0x40;  /* 无缓冲刷新标志 */
-	lcmd=a1&3;       /* 绘图模式 */
+	no_buf=a1&0x40;  /* 鏃犵紦鍐插埛鏂版爣蹇?*/
+	lcmd=a1&3;       /* 缁樺浘妯″紡 */
 	get_val();
-	Y1=(word)a1;     /* 右下角 Y */
+	Y1=(word)a1;     /* 鍙充笅瑙?Y */
 	get_val();
-	x1=(word)a1;     /* 右下角 X */
+	x1=(word)a1;     /* 鍙充笅瑙?X */
 	get_val();
-	Y0=(word)a1;     /* 左上角 Y */
+	Y0=(word)a1;     /* 宸︿笂瑙?Y */
 	get_val();
-	x0=(word)a1;     /* 左上角 X */
+	x0=(word)a1;     /* 宸︿笂瑙?X */
 }
 
 /**
- * @brief 绘制垂直线
+ * @brief 缁樺埗鍨傜洿绾?
  * 
- * 使用当前绘图模式从 (x0, Y0) 到 (x0, Y1) 绘制垂直线。
+ * 浣跨敤褰撳墠缁樺浘妯″紡浠?(x0, Y0) 鍒?(x0, Y1) 缁樺埗鍨傜洿绾裤€?
  */
 void vline()
 {
@@ -3921,10 +3919,10 @@ void vline()
 }
 
 /**
- * @brief 绘制水平线
+ * @brief 缁樺埗姘村钩绾?
  * 
- * 使用当前绘图模式从 (x0, Y0) 到 (x1, Y0) 绘制水平线。
- * 调用前必须确保：Y0<ScreenHeight, x0<ScreenWidth, x1<ScreenWidth, x0<=x1
+ * 浣跨敤褰撳墠缁樺浘妯″紡浠?(x0, Y0) 鍒?(x1, Y0) 缁樺埗姘村钩绾裤€?
+ * 璋冪敤鍓嶅繀椤荤‘淇濓細Y0<ScreenHeight, x0<ScreenWidth, x1<ScreenWidth, x0<=x1
  */
 void hline() 
 {
@@ -3984,28 +3982,28 @@ void hline()
 }
 
 /**
- * @brief 检查并修正矩形边界
+ * @brief 妫€鏌ュ苟淇鐭╁舰杈圭晫
  * 
- * 确保矩形坐标在屏幕范围内，交换坐标使 x0<=x1, Y0<=Y1。
+ * 纭繚鐭╁舰鍧愭爣鍦ㄥ睆骞曡寖鍥村唴锛屼氦鎹㈠潗鏍囦娇 x0<=x1, Y0<=Y1銆?
  * 
- * @return int 如果矩形在屏幕内返回 1，否则返回 0
+ * @return int 濡傛灉鐭╁舰鍦ㄥ睆骞曞唴杩斿洖 1锛屽惁鍒欒繑鍥?0
  */
 int block_check()
 {
 	word t;
-	/* 确保 Y0 <= Y1 */
+	/* 纭繚 Y0 <= Y1 */
 	if (Y0>Y1) {
 		t=Y0;
 		Y0=Y1;
 		Y1=t;
 	}
-	/* 确保 x0 <= x1 */
+	/* 纭繚 x0 <= x1 */
 	if (x0>x1) {
 		t=x0;
 		x0=x1;
 		x1=t;
 	}
-	/* 边界检查 */
+	/* 杈圭晫妫€鏌?*/
 	if (x0>=ScreenWidth) return 0;
 	if (x1>=ScreenWidth) x1=ScreenWidth-1;
 	if (Y0>=ScreenHeight) return 0;
@@ -4014,15 +4012,15 @@ int block_check()
 }
 
 /**
- * @brief 检查水平线是否在屏幕内
+ * @brief 妫€鏌ユ按骞崇嚎鏄惁鍦ㄥ睆骞曞唴
  * 
- * @return int 如果水平线在屏幕内返回 1，否则返回 0
+ * @return int 濡傛灉姘村钩绾垮湪灞忓箷鍐呰繑鍥?1锛屽惁鍒欒繑鍥?0
  */
 int hline_check()
 {
 	word t;
-	if (Y0>=ScreenHeight) return 0;  /* 线在屏幕外 */
-	/* 确保 x0 <= x1 */
+	if (Y0>=ScreenHeight) return 0;  /* 绾垮湪灞忓箷澶?*/
+	/* 纭繚 x0 <= x1 */
 	if (x0>x1) {
 		t=x0;
 		x0=x1;
@@ -4034,7 +4032,7 @@ int hline_check()
 }
 
 /**
- * @brief 绘制填充矩形
+ * @brief 缁樺埗濉厖鐭╁舰
  */
 void block_draw()
 {
@@ -4049,24 +4047,24 @@ void block_draw()
 }
 
 /**
- * @brief 绘制矩形边框
+ * @brief 缁樺埗鐭╁舰杈规
  */
 void square_draw()
 {
 	word t;
 	if (!block_check()) return;
-	hline();      /* 上边 */
-	vline();      /* 左边 */
+	hline();      /* 涓婅竟 */
+	vline();      /* 宸﹁竟 */
 	t=x0;
 	x0=x1;
-	vline();      /* 右边 */
+	vline();      /* 鍙宠竟 */
 	x0=t;
 	Y0=Y1;
-	hline();      /* 下边 */
+	hline();      /* 涓嬭竟 */
 }
 
 /**
- * @brief 文本屏幕向上滚动一行
+ * @brief 鏂囨湰灞忓箷鍚戜笂婊氬姩涓€琛?
  */
 void scr_up()
 {
@@ -4077,12 +4075,12 @@ void scr_up()
 	scr_y=curr_RPS-1;
 }
 
-/* ========== 控制台输出相关变量和函数 ========== */
+/* ========== 鎺у埗鍙拌緭鍑虹浉鍏冲彉閲忓拰鍑芥暟 ========== */
 
-/** @brief verbose 模式输出缓冲区（用于 GBK 转 UTF-8） */
+/** @brief verbose 妯″紡杈撳嚭缂撳啿鍖猴紙鐢ㄤ簬 GBK 杞?UTF-8锛?*/
 static char verbose_buf[256];
 
-/** @brief verbose 缓冲区当前长度 */
+/** @brief verbose 缂撳啿鍖哄綋鍓嶉暱搴?*/
 static int verbose_buf_len = 0;
 
 static void flush_verbose_buf(void)
@@ -4107,39 +4105,39 @@ static void flush_verbose_buf(void)
 
 void cout(byte c)
 /**
- * @brief 输出单个字符到控制台
+ * @brief 杈撳嚭鍗曚釜瀛楃鍒版帶鍒跺彴
  * 
- * 在 verbose 模式下同时输出到标准输出（支持 GBK 转 UTF-8）。
- * 处理特殊字符：换行、回车、制表符等。
+ * 鍦?verbose 妯″紡涓嬪悓鏃惰緭鍑哄埌鏍囧噯杈撳嚭锛堟敮鎸?GBK 杞?UTF-8锛夈€?
+ * 澶勭悊鐗规畩瀛楃锛氭崲琛屻€佸洖杞︺€佸埗琛ㄧ绛夈€?
  * 
- * @param c 要输出的字符
+ * @param c 瑕佽緭鍑虹殑瀛楃
  */
 {
 	if (verbose_mode) {
 #ifndef _WIN32
-		/* Linux/macOS: GBK 编码处理
-		 * GBK 高字节: 0x81-0xFE
-		 * GBK 低字节: 0x40-0xFE (包括 0x40-0x7E 和 0x80-0xFE)
-		 * 当缓存中有高字节时，下一个字节必须被视为低字节
+		/* Linux/macOS: GBK 缂栫爜澶勭悊
+		 * GBK 楂樺瓧鑺? 0x81-0xFE
+		 * GBK 浣庡瓧鑺? 0x40-0xFE (鍖呮嫭 0x40-0x7E 鍜?0x80-0xFE)
+		 * 褰撶紦瀛樹腑鏈夐珮瀛楄妭鏃讹紝涓嬩竴涓瓧鑺傚繀椤昏瑙嗕负浣庡瓧鑺?
 		 */
 		if (verbose_buf_len > 0) {
-			/* 缓存中有 GBK 高字节，这个字节是低字节 */
+			/* 缂撳瓨涓湁 GBK 楂樺瓧鑺傦紝杩欎釜瀛楄妭鏄綆瀛楄妭 */
 			verbose_buf[verbose_buf_len++] = c;
 			flush_verbose_buf();
 			fflush(stdout);
 		} else if (c < 0x80 || c == 0x0a || c == 0x0d) {
-			/* ASCII 字符或控制字符 */
+			/* ASCII 瀛楃鎴栨帶鍒跺瓧绗?*/
 			putchar(c);
 			fflush(stdout);
 		} else {
-			/* GBK 高字节，缓存等待低字节 */
+			/* GBK 楂樺瓧鑺傦紝缂撳瓨绛夊緟浣庡瓧鑺?*/
 			verbose_buf[verbose_buf_len++] = c;
 			if (verbose_buf_len >= sizeof(verbose_buf) - 1) {
 				flush_verbose_buf();
 			}
 		}
 #else
-		/* Windows 控制台直接输出 GBK。 */
+		/* Windows 鎺у埗鍙扮洿鎺ヨ緭鍑?GBK銆?*/
 		flush_verbose_buf();
 		putchar(c);
 		fflush(stdout);
@@ -4164,7 +4162,7 @@ void cout(byte c)
 	}
 }
 
-void update_lcd_small() //Test 没有考虑反显
+void update_lcd_small() //Test 娌℃湁鑰冭檻鍙嶆樉
 {
 	byte c,c2;
 	unsigned long mask;
@@ -4202,7 +4200,7 @@ void update_lcd_small() //Test 没有考虑反显
 	}
 }
 
-void update_lcd_large() //Test 没有考虑反显
+void update_lcd_large() //Test 娌℃湁鑰冭檻鍙嶆樉
 {
 	byte c,c2;
 	unsigned long mask;
@@ -4295,7 +4293,7 @@ void printfloat()
 	for (i=0;;i++) {
 		if (num[i]=='e' && i) flag=1;
 		if (flag) flag++;
-		if (flag==4) continue; //转换x.xxxxxe+0yy为x.xxxxxe+yy
+		if (flag==4) continue; //杞崲x.xxxxxe+0yy涓簒.xxxxxe+yy
 		if (num[i]) cout(num[i]);
 		else break;
 	}
@@ -4402,7 +4400,7 @@ void Ellipsex(short x0,short y0,word r1,word r2,int mode)
 }
 
 /**
- * @brief 系统调用：输出单个字符
+ * @brief 绯荤粺璋冪敤锛氳緭鍑哄崟涓瓧绗?
  */
 void c_putchar()
 {
@@ -4412,18 +4410,18 @@ void c_putchar()
 }
 
 /**
- * @brief 解析 printf/sprintf 格式字符串
+ * @brief 瑙ｆ瀽 printf/sprintf 鏍煎紡瀛楃涓?
  * 
- * 解析格式说明符中的宽度和对齐标志。
- * 支持的格式：
- * - %nd: 右对齐，n 位宽度
- * - %-nd: 左对齐，n 位宽度
- * - %0nd: 前导零填充，n 位宽度
+ * 瑙ｆ瀽鏍煎紡璇存槑绗︿腑鐨勫搴﹀拰瀵归綈鏍囧織銆?
+ * 鏀寔鐨勬牸寮忥細
+ * - %nd: 鍙冲榻愶紝n 浣嶅搴?
+ * - %-nd: 宸﹀榻愶紝n 浣嶅搴?
+ * - %0nd: 鍓嶅闆跺～鍏咃紝n 浣嶅搴?
  * 
- * @param s 格式字符串当前位置
- * @param digit 返回宽度值
- * @param flag 返回对齐标志（0x80=左对齐，0x40=前导零）
- * @return a32 指向格式字符的新位置
+ * @param s 鏍煎紡瀛楃涓插綋鍓嶄綅缃?
+ * @param digit 杩斿洖瀹藉害鍊?
+ * @param flag 杩斿洖瀵归綈鏍囧織锛?x80=宸﹀榻愶紝0x40=鍓嶅闆讹級
+ * @return a32 鎸囧悜鏍煎紡瀛楃鐨勬柊浣嶇疆
  */
 a32 fenxi_fmt(a32 s,int *digit,int *flag)
 {
@@ -4435,8 +4433,8 @@ a32 fenxi_fmt(a32 s,int *digit,int *flag)
 	total_wei=0;
 	for (;;) {
 		c=lRamRead(s++);
-		if (c=='0') have_0=1;       /* 前导零标志 */
-		else if (c=='-') have_fu=1; /* 左对齐标志 */
+		if (c=='0') have_0=1;       /* 鍓嶅闆舵爣蹇?*/
+		else if (c=='-') have_fu=1; /* 宸﹀榻愭爣蹇?*/
 		else if (c>'0' && c<='9') {
 			total_wei=c-'0';
 			for (;;) {
@@ -4455,21 +4453,21 @@ a32 fenxi_fmt(a32 s,int *digit,int *flag)
 	}
 	*digit=total_wei;
 	if (total_wei) {
-		if (have_fu) *flag=0x80;  /* 左对齐 */
-		else if (have_0) *flag=0x40;  /* 前导零 */
+		if (have_fu) *flag=0x80;  /* 宸﹀榻?*/
+		else if (have_0) *flag=0x40;  /* 鍓嶅闆?*/
 	} else *flag=0;
 	return s;
 }
 
 /**
- * @brief 系统调用：格式化输出 (printf)
+ * @brief 绯荤粺璋冪敤锛氭牸寮忓寲杈撳嚭 (printf)
  * 
- * 支持格式：
- * - %d: 整数
- * - %f: 浮点数
- * - %c: 字符
- * - %s: 字符串
- * - %%: 百分号
+ * 鏀寔鏍煎紡锛?
+ * - %d: 鏁存暟
+ * - %f: 娴偣鏁?
+ * - %c: 瀛楃
+ * - %s: 瀛楃涓?
+ * - %%: 鐧惧垎鍙?
  */
 void c_printf()
 {
@@ -5161,7 +5159,7 @@ void c_sprintf()
 				for (i=0;;i++) {
 					if (num[i]=='e' && i) flag=1;
 					if (flag) flag++;
-					if (flag==4) continue; //转换x.xxxxxe+0yy为x.xxxxxe+yy
+					if (flag==4) continue; //杞崲x.xxxxxe+0yy涓簒.xxxxxe+yy
 					if (num[i]) lRamWrite(str1++,num[i]);
 					else break;
 				}
@@ -5353,23 +5351,23 @@ void c_getblock()
 	if (graph_mode==1)
 		width=(word)a1>>3;
 	else if (graph_mode==4)
-		width=(word)(a1&0xfff8)>>1; //使宽度是8的整数倍
+		width=(word)(a1&0xfff8)>>1; //浣垮搴︽槸8鐨勬暣鏁板€?
 	else
 		width=(word)a1;
 	get_val();
 	yy=(word)a1;
 	if (yy >= ScreenHeight) {
 		temp = 0x10000 - yy;
-		if (height <= temp) return; //全在画面外
+		if (height <= temp) return; //鍏ㄥ湪鐢婚潰澶?
 		height -= temp;
 		a3 += temp * width;
 		yy = 0;
 	}
 	get_val();
 	if (graph_mode==8) xx=(word)a1;
-	else xx=(word)(a1&0xfff8); //使xx是8的整数倍
+	else xx=(word)(a1&0xfff8); //浣縳x鏄?鐨勬暣鏁板€?
 	if (xx >= LCD_WIDTH) return;
-	if (width==0 || height==0) return; //容错
+	if (width==0 || height==0) return; //瀹归敊
 	ByteAddr();
 	if (RamBits>16) a3&=0xffffff;
 	else a3&=0xffff;
@@ -5454,7 +5452,7 @@ void c_setgraphmode()
 	if (a1==1 || a1==4 || a1==8) {
 		if (graph_mode!=(word)a1) {
 			if (NEED_REFRESH_ANY) {
-				//换调色板必须刷屏，否则旧数据+新调色板会闪屏
+				//鎹㈣皟鑹叉澘蹇呴』鍒峰睆锛屽惁鍒欐棫鏁版嵁+鏂拌皟鑹叉澘浼氶棯灞?
 				HardwareRefresh();
 			}
 			if (a1==4) {bgcolor=0;fgcolor=15;}
@@ -5589,10 +5587,10 @@ void c_math()
 //////////////////////////////
 
 /**
- * @brief 系统调用：等待并获取按键
+ * @brief 绯荤粺璋冪敤锛氱瓑寰呭苟鑾峰彇鎸夐敭
  * 
- * 阻塞等待用户按下按键，返回按键码。
- * 在等待过程中会定期刷新屏幕。
+ * 闃诲绛夊緟鐢ㄦ埛鎸変笅鎸夐敭锛岃繑鍥炴寜閿爜銆?
+ * 鍦ㄧ瓑寰呰繃绋嬩腑浼氬畾鏈熷埛鏂板睆骞曘€?
  */
 void c_getchar()
 {
@@ -5600,7 +5598,7 @@ void c_getchar()
 		HardwareRefresh();
 	}
 	while (lav_key<128) {
-		/* 等键时按下了像素间隙切换键也应该重新刷屏 */
+		/* 绛夐敭鏃舵寜涓嬩簡鍍忕礌闂撮殭鍒囨崲閿篃搴旇閲嶆柊鍒峰睆 */
 		if (NEED_REFRESH_SYN_DELAY) {
 			HardwareRefresh();
 		}
@@ -5612,10 +5610,10 @@ void c_getchar()
 }
 
 /**
- * @brief 系统调用：非阻塞检测按键
+ * @brief 绯荤粺璋冪敤锛氶潪闃诲妫€娴嬫寜閿?
  * 
- * 检测是否有按键按下，不阻塞。
- * 返回 0 表示无按键，否则返回按键码。
+ * 妫€娴嬫槸鍚︽湁鎸夐敭鎸変笅锛屼笉闃诲銆?
+ * 杩斿洖 0 琛ㄧず鏃犳寜閿紝鍚﹀垯杩斿洖鎸夐敭鐮併€?
  */
 void c_inkey()
 {
@@ -5628,10 +5626,10 @@ void c_inkey()
 }
 
 /**
- * @brief 系统调用：检测特定按键状态
+ * @brief 绯荤粺璋冪敤锛氭娴嬬壒瀹氭寜閿姸鎬?
  * 
- * @param a1 按键码（<128 检测特定键，>=128 检测任意键）
- * @return a1 LTRUE 表示按键按下，LFALSE 表示未按下
+ * @param a1 鎸夐敭鐮侊紙<128 妫€娴嬬壒瀹氶敭锛?=128 妫€娴嬩换鎰忛敭锛?
+ * @return a1 LTRUE 琛ㄧず鎸夐敭鎸変笅锛孡FALSE 琛ㄧず鏈寜涓?
  */
 void c_checkkey()
 {
@@ -5641,11 +5639,11 @@ void c_checkkey()
 	k=(byte)a1;
 	a1=LFALSE;
 	if (k<128) {
-		/* 检测特定按键 */
+		/* 妫€娴嬬壒瀹氭寜閿?*/
 		k=c_keyid(k);
 		if (k && (cur_keyb[k])) a1=LTRUE;
 	} else {
-		/* 检测任意按键 */
+		/* 妫€娴嬩换鎰忔寜閿?*/
 		for (i=0;i<sizeof(cur_keyb);i++) {
 			if (cur_keyb[i]) {
 				k=c_keyval((byte)i);
@@ -5660,11 +5658,11 @@ void c_checkkey()
 }
 
 /**
- * @brief 系统调用：释放按键
+ * @brief 绯荤粺璋冪敤锛氶噴鏀炬寜閿?
  * 
- * 清除特定按键或所有按键的按下状态。
+ * 娓呴櫎鐗瑰畾鎸夐敭鎴栨墍鏈夋寜閿殑鎸変笅鐘舵€併€?
  * 
- * @param a1 按键码（<128 释放特定键，>=128 释放所有键）
+ * @param a1 鎸夐敭鐮侊紙<128 閲婃斁鐗瑰畾閿紝>=128 閲婃斁鎵€鏈夐敭锛?
  */
 void c_releasekey()
 {
@@ -5674,21 +5672,21 @@ void c_releasekey()
 	k=(byte)a1;
 	t=k;
 	if (k<128) {
-		/* 释放特定按键 */
+		/* 閲婃斁鐗瑰畾鎸夐敭 */
 		k=c_keyid(k);
 		if (k) {
 			cur_keyb[k]=0;
 			if ((t|0x80)==lav_key) lav_key=t;
 		}
 	} else {
-		/* 释放所有按键 */
+		/* 閲婃斁鎵€鏈夋寜閿?*/
 		lav_key=0;
 		for (i=0;i<sizeof(cur_keyb);i++) cur_keyb[i]=0;
 	}
 }
 
 /**
- * @brief 系统调用：获取单词
+ * @brief 绯荤粺璋冪敤锛氳幏鍙栧崟璇?
  */
 void c_getword()
 {
@@ -5697,9 +5695,9 @@ void c_getword()
 }
 
 /**
- * @brief 系统调用：延时
+ * @brief 绯荤粺璋冪敤锛氬欢鏃?
  * 
- * @param a1 延时时间（单位：毫秒）
+ * @param a1 寤舵椂鏃堕棿锛堝崟浣嶏細姣锛?
  */
 void c_delay()
 {
@@ -5721,7 +5719,7 @@ void c_delay()
 }
 
 /**
- * @brief 系统调用：获取毫秒数
+ * @brief 绯荤粺璋冪敤锛氳幏鍙栨绉掓暟
  */
 void c_getms()
 {
@@ -5733,10 +5731,10 @@ void c_getms()
 }
 
 /**
- * @brief 系统调用：获取系统时间
+ * @brief 绯荤粺璋冪敤锛氳幏鍙栫郴缁熸椂闂?
  * 
- * 将当前时间写入指定内存地址。
- * 时间格式：年(2字节)、月、日、时、分、秒、星期
+ * 灏嗗綋鍓嶆椂闂村啓鍏ユ寚瀹氬唴瀛樺湴鍧€銆?
+ * 鏃堕棿鏍煎紡锛氬勾(2瀛楄妭)銆佹湀銆佹棩銆佹椂銆佸垎銆佺銆佹槦鏈?
  */
 void c_gettime()
 {
@@ -5758,9 +5756,9 @@ void c_gettime()
 }
 
 /**
- * @brief 系统调用：设置系统时间
+ * @brief 绯荤粺璋冪敤锛氳缃郴缁熸椂闂?
  * 
- * 从指定内存地址读取时间并设置系统时钟。
+ * 浠庢寚瀹氬唴瀛樺湴鍧€璇诲彇鏃堕棿骞惰缃郴缁熸椂閽熴€?
  */
 void c_settime()
 {
@@ -5778,10 +5776,10 @@ void c_settime()
 }
 
 /**
- * @brief 系统调用：执行外部程序 (exec)
+ * @brief 绯荤粺璋冪敤锛氭墽琛屽閮ㄧ▼搴?(exec)
  * 
- * 加载并执行另一个 .lav 程序。
- * 当前程序上下文被保存到任务栈，子程序退出后恢复执行。
+ * 鍔犺浇骞舵墽琛屽彟涓€涓?.lav 绋嬪簭銆?
+ * 褰撳墠绋嬪簭涓婁笅鏂囪淇濆瓨鍒颁换鍔℃爤锛屽瓙绋嬪簭閫€鍑哄悗鎭㈠鎵ц銆?
  */
 void c_exec()
 {
@@ -5794,7 +5792,7 @@ void c_exec()
 	get_val2();
 	get_exe_name();
 	a1=-1;
-	if (!FileName[0] || (task_lev==0 && RamBits==16)) { //16位小RAM无法加载执行lav程序
+	if (!FileName[0] || (task_lev==0 && RamBits==16)) { //16浣嶅皬RAM鏃犳硶鍔犺浇鎵цlav绋嬪簭
 		put_val();
 		return;
 	}
@@ -5948,23 +5946,23 @@ void PY2GB()
 }
 
 /**
- * @brief 系统调用：通用系统接口
+ * @brief 绯荤粺璋冪敤锛氶€氱敤绯荤粺鎺ュ彛
  * 
- * 提供多种系统功能的统一入口：
- * - 0: GetPID - 获取进程 ID
- * - 1: SetBrightness - 设置亮度
- * - 2: GetBrightness - 获取亮度
- * - 3-11: 串口通信相关
- * - 12: RamRead - 读取 RAM
- * - 13-14: 磁盘操作
- * - 15: FlmDecode - FLM 解码
- * - 20: PY2GB - 拼音转汉字
- * - 29: FindFileEx - 扩展文件查找
- * - 30: GetFileNumEx - 扩展文件计数
- * - 31: GetTickCount - 获取时钟滴答
- * - 32: PeekMessage - 获取触摸消息
- * - 33: GetFileAttributes - 获取文件属性
- * - 34: GetNanoSeconds - 获取纳秒时间
+ * 鎻愪緵澶氱绯荤粺鍔熻兘鐨勭粺涓€鍏ュ彛锛?
+ * - 0: GetPID - 鑾峰彇杩涚▼ ID
+ * - 1: SetBrightness - 璁剧疆浜害
+ * - 2: GetBrightness - 鑾峰彇浜害
+ * - 3-11: 涓插彛閫氫俊鐩稿叧
+ * - 12: RamRead - 璇诲彇 RAM
+ * - 13-14: 纾佺洏鎿嶄綔
+ * - 15: FlmDecode - FLM 瑙ｇ爜
+ * - 20: PY2GB - 鎷奸煶杞眽瀛?
+ * - 29: FindFileEx - 鎵╁睍鏂囦欢鏌ユ壘
+ * - 30: GetFileNumEx - 鎵╁睍鏂囦欢璁℃暟
+ * - 31: GetTickCount - 鑾峰彇鏃堕挓婊寸瓟
+ * - 32: PeekMessage - 鑾峰彇瑙︽懜娑堟伅
+ * - 33: GetFileAttributes - 鑾峰彇鏂囦欢灞炴€?
+ * - 34: GetNanoSeconds - 鑾峰彇绾崇鏃堕棿
  */
 void c_system()
 {
@@ -6003,10 +6001,10 @@ void c_system()
 	case 13: /* DiskReclaim */
 	case 14: /* DiskCheck */
 		break;
-	case 15: /* FlmDecode - 解码 FLM 压缩格式 */
+	case 15: /* FlmDecode - 瑙ｇ爜 FLM 鍘嬬缉鏍煎紡 */
 		FlmDecode();
 		break;
-	case 20: /* PY2GB - 拼音转汉字 */
+	case 20: /* PY2GB - 鎷奸煶杞眽瀛?*/
 		PY2GB();
 		break;
 	case 29: /* FindFileEx */
@@ -6021,7 +6019,7 @@ void c_system()
 		}
 		a1=GetTickCount_os();
 		break;
-	case 32: /* PeekMessage - 获取触摸消息 */
+	case 32: /* PeekMessage - 鑾峰彇瑙︽懜娑堟伅 */
 		get_vals();
 		if (RamBits>16) a1&=0xffffff;
 		else a1&=0xffff;
@@ -6048,13 +6046,13 @@ void c_system()
 }
 
 /**
- * @brief 系统调用：设置调色板
+ * @brief 绯荤粺璋冪敤锛氳缃皟鑹叉澘
  * 
- * 设置指定范围的调色板颜色。
+ * 璁剧疆鎸囧畾鑼冨洿鐨勮皟鑹叉澘棰滆壊銆?
  * 
- * @param addr 颜色数据地址（每个颜色 3 字节：R, G, B）
- * @param a1 起始调色板索引
- * @param a3 颜色数量
+ * @param addr 棰滆壊鏁版嵁鍦板潃锛堟瘡涓鑹?3 瀛楄妭锛歊, G, B锛?
+ * @param a1 璧峰璋冭壊鏉跨储寮?
+ * @param a3 棰滆壊鏁伴噺
  */
 void c_setpalette()
 {
@@ -6064,8 +6062,8 @@ void c_setpalette()
 	if (RamBits>16) addr=a1&0xffffff;
 	else addr=a1&0xffff;
 	get_vals();
-	a1&=0xff;       /* 起始索引 */
-	a3&=0x7fff;     /* 颜色数量 */
+	a1&=0xff;       /* 璧峰绱㈠紩 */
+	a3&=0x7fff;     /* 棰滆壊鏁伴噺 */
 	if (a1+a3>256) a3=256-a1;
 	lav_setpalette((byte)a1,a3,lRam+addr);
 	a1=a3;
@@ -6073,133 +6071,133 @@ void c_setpalette()
 }
 
 /**
- * @brief 系统调用字节码指令分发表（指令码 0x80-0xFF）
+ * @brief 绯荤粺璋冪敤瀛楄妭鐮佹寚浠ゅ垎鍙戣〃锛堟寚浠ょ爜 0x80-0xFF锛?
  * 
- * 当字节码最高位为 1 时，使用此表分发系统调用。
+ * 褰撳瓧鑺傜爜鏈€楂樹綅涓?1 鏃讹紝浣跨敤姝よ〃鍒嗗彂绯荤粺璋冪敤銆?
  */
 CODES codes2[]={
-	c_putchar,     /* 0x80: 输出字符 */
-	c_getchar,     /* 0x81: 获取字符 */
-	c_printf,      /* 0x82: 格式化输出 */
-	c_strcpy,      /* 0x83: 字符串复制 */
-	c_strlen,      /* 0x84: 字符串长度 */
-	c_setscreen,   /* 0x85: 设置屏幕模式 */
-	c_updatelcd,   /* 0x86: 更新 LCD 显示 */
-	c_delay,       /* 0x87: 延时 */
-	c_writeblock,  /* 0x88: 写入图形块 */
-	scroll_to_lcd, /* 0x89: 滚动到 LCD */
-	c_textout,     /* 0x8A: 文本输出 */
-	c_block,       /* 0x8B: 填充矩形 */
-	c_rectangle,   /* 0x8C: 矩形边框 */
-	c_exit,        /* 0x8D: 退出程序 */
-	c_clearscreen, /* 0x8E: 清屏 */
-	c_abs,         /* 0x8F: 绝对值 */
-	c_rand,        /* 0x90: 随机数 */
-	c_srand,       /* 0x91: 设置随机种子 */
-	c_locate,      /* 0x92: 定位光标 */
-	c_inkey,       /* 0x93: 检测按键 */
-	c_point,       /* 0x94: 画点 */
-	c_getpoint,    /* 0x95: 取点 */
-	c_line,        /* 0x96: 画线 */
-	c_box,         /* 0x97: 画矩形 */
-	c_circle,      /* 0x98: 画圆 */
-	c_ellipse,     /* 0x99: 画椭圆 */
-	c_beep,        /* 0x9A: 蜂鸣（占位） */
-	c_isalnum,     /* 0x9B: 字符分类 */
-	c_isalpha,     /* 0x9C: 字母判断 */
-	c_iscntrl,     /* 0x9D: 控制字符判断 */
-	c_isdigit,     /* 0x9E: 数字判断 */
-	c_isgraph,     /* 0x9F: 图形字符判断 */
-	c_islower,     /* 0xA0: 小写字母判断 */
-	c_isprint,     /* 0xA1: 可打印字符判断 */
-	c_ispunct,     /* 0xA2: 标点符号判断 */
-	c_isspace,     /* 0xA3: 空白字符判断 */
-	c_isupper,     /* 0xA4: 大写字母判断 */
-	c_isxdigit,    /* 0xA5: 十六进制数字判断 */
-	c_strcat,      /* 0xA6: 字符串连接 */
-	c_strchr,      /* 0xA7: 查找字符 */
-	c_strcmp,      /* 0xA8: 字符串比较 */
-	c_strstr,      /* 0xA9: 查找子串 */
-	c_tolower,     /* 0xAA: 转小写 */
-	c_toupper,     /* 0xAB: 转大写 */
-	c_memset,      /* 0xAC: 内存填充 */
-	c_memcpy,      /* 0xAD: 内存复制 */
-	c_fopen,       /* 0xAE: 打开文件 */
-	c_fclose,      /* 0xAF: 关闭文件 */
-	c_fread,       /* 0xB0: 读文件 */
-	c_fwrite,      /* 0xB1: 写文件 */
-	c_fseek,       /* 0xB2: 文件定位 */
-	c_ftell,       /* 0xB3: 获取文件位置 */
-	c_feof,        /* 0xB4: 文件结束判断 */
-	c_rewind,      /* 0xB5: 文件回绕 */
-	c_getc,        /* 0xB6: 读字符 */
-	c_putc,        /* 0xB7: 写字符 */
-	c_sprintf,     /* 0xB8: 格式化字符串 */
-	c_makedir,     /* 0xB9: 创建目录 */
-	c_deletefile,  /* 0xBA: 删除文件 */
-	c_getms,       /* 0xBB: 获取毫秒 */
-	c_checkkey,    /* 0xBC: 检测按键状态 */
-	c_memmove,     /* 0xBD: 内存移动 */
-	c_crc16,       /* 0xBE: CRC16 校验 */
-	c_jiami,       /* 0xBF: 加密 */
-	c_chdir,       /* 0xC0: 改变目录 */
-	c_filelist,    /* 0xC1: 文件列表 */
-	c_gettime,     /* 0xC2: 获取时间 */
-	c_settime,     /* 0xC3: 设置时间 */
-	c_getword,     /* 0xC4: 获取单词 */
-	c_xdraw,       /* 0xC5: 特殊绘图 */
-	c_releasekey,  /* 0xC6: 释放按键 */
-	c_getblock,    /* 0xC7: 获取图形块 */
-	c_sin,         /* 0xC8: 正弦函数 */
-	c_cos,         /* 0xC9: 余弦函数 */
-	c_fill,        /* 0xCA: 填充（占位） */
-	c_setgraphmode,/* 0xCB: 设置图形模式 */
-	c_setbgcolor,  /* 0xCC: 设置背景色 */
-	c_setfgcolor,  /* 0xCD: 设置前景色 */
-	c_setlist,     /* 0xCE: 设置列表 */
-	c_fade,        /* 0xCF: 淡入淡出 */
-	c_exec,        /* 0xD0: 执行程序 */
-	c_findfile,    /* 0xD1: 查找文件 */
-	c_getfilenum,  /* 0xD2: 获取文件数 */
-	c_system,      /* 0xD3: 系统调用 */
-	c_math,        /* 0xD4: 数学函数 */
-	c_setpalette,  /* 0xD5: 设置调色板 */
-	c_getcmdline   /* 0xD6: 获取命令行 */
+	c_putchar,     /* 0x80: 杈撳嚭瀛楃 */
+	c_getchar,     /* 0x81: 鑾峰彇瀛楃 */
+	c_printf,      /* 0x82: 鏍煎紡鍖栬緭鍑?*/
+	c_strcpy,      /* 0x83: 瀛楃涓插鍒?*/
+	c_strlen,      /* 0x84: 瀛楃涓查暱搴?*/
+	c_setscreen,   /* 0x85: 璁剧疆灞忓箷妯″紡 */
+	c_updatelcd,   /* 0x86: 鏇存柊 LCD 鏄剧ず */
+	c_delay,       /* 0x87: 寤舵椂 */
+	c_writeblock,  /* 0x88: 鍐欏叆鍥惧舰鍧?*/
+	scroll_to_lcd, /* 0x89: 婊氬姩鍒?LCD */
+	c_textout,     /* 0x8A: 鏂囨湰杈撳嚭 */
+	c_block,       /* 0x8B: 濉厖鐭╁舰 */
+	c_rectangle,   /* 0x8C: 鐭╁舰杈规 */
+	c_exit,        /* 0x8D: 閫€鍑虹▼搴?*/
+	c_clearscreen, /* 0x8E: 娓呭睆 */
+	c_abs,         /* 0x8F: 缁濆鍊?*/
+	c_rand,        /* 0x90: 闅忔満鏁?*/
+	c_srand,       /* 0x91: 璁剧疆闅忔満绉嶅瓙 */
+	c_locate,      /* 0x92: 瀹氫綅鍏夋爣 */
+	c_inkey,       /* 0x93: 妫€娴嬫寜閿?*/
+	c_point,       /* 0x94: 鐢荤偣 */
+	c_getpoint,    /* 0x95: 鍙栫偣 */
+	c_line,        /* 0x96: 鐢荤嚎 */
+	c_box,         /* 0x97: 鐢荤煩褰?*/
+	c_circle,      /* 0x98: 鐢诲渾 */
+	c_ellipse,     /* 0x99: 鐢绘き鍦?*/
+	c_beep,        /* 0x9A: 铚傞福锛堝崰浣嶏級 */
+	c_isalnum,     /* 0x9B: 瀛楃鍒嗙被 */
+	c_isalpha,     /* 0x9C: 瀛楁瘝鍒ゆ柇 */
+	c_iscntrl,     /* 0x9D: 鎺у埗瀛楃鍒ゆ柇 */
+	c_isdigit,     /* 0x9E: 鏁板瓧鍒ゆ柇 */
+	c_isgraph,     /* 0x9F: 鍥惧舰瀛楃鍒ゆ柇 */
+	c_islower,     /* 0xA0: 灏忓啓瀛楁瘝鍒ゆ柇 */
+	c_isprint,     /* 0xA1: 鍙墦鍗板瓧绗﹀垽鏂?*/
+	c_ispunct,     /* 0xA2: 鏍囩偣绗﹀彿鍒ゆ柇 */
+	c_isspace,     /* 0xA3: 绌虹櫧瀛楃鍒ゆ柇 */
+	c_isupper,     /* 0xA4: 澶у啓瀛楁瘝鍒ゆ柇 */
+	c_isxdigit,    /* 0xA5: 鍗佸叚杩涘埗鏁板瓧鍒ゆ柇 */
+	c_strcat,      /* 0xA6: 瀛楃涓茶繛鎺?*/
+	c_strchr,      /* 0xA7: 鏌ユ壘瀛楃 */
+	c_strcmp,      /* 0xA8: 瀛楃涓叉瘮杈?*/
+	c_strstr,      /* 0xA9: 鏌ユ壘瀛愪覆 */
+	c_tolower,     /* 0xAA: 杞皬鍐?*/
+	c_toupper,     /* 0xAB: 杞ぇ鍐?*/
+	c_memset,      /* 0xAC: 鍐呭瓨濉厖 */
+	c_memcpy,      /* 0xAD: 鍐呭瓨澶嶅埗 */
+	c_fopen,       /* 0xAE: 鎵撳紑鏂囦欢 */
+	c_fclose,      /* 0xAF: 鍏抽棴鏂囦欢 */
+	c_fread,       /* 0xB0: 璇绘枃浠?*/
+	c_fwrite,      /* 0xB1: 鍐欐枃浠?*/
+	c_fseek,       /* 0xB2: 鏂囦欢瀹氫綅 */
+	c_ftell,       /* 0xB3: 鑾峰彇鏂囦欢浣嶇疆 */
+	c_feof,        /* 0xB4: 鏂囦欢缁撴潫鍒ゆ柇 */
+	c_rewind,      /* 0xB5: 鏂囦欢鍥炵粫 */
+	c_getc,        /* 0xB6: 璇诲瓧绗?*/
+	c_putc,        /* 0xB7: 鍐欏瓧绗?*/
+	c_sprintf,     /* 0xB8: 鏍煎紡鍖栧瓧绗︿覆 */
+	c_makedir,     /* 0xB9: 鍒涘缓鐩綍 */
+	c_deletefile,  /* 0xBA: 鍒犻櫎鏂囦欢 */
+	c_getms,       /* 0xBB: 鑾峰彇姣 */
+	c_checkkey,    /* 0xBC: 妫€娴嬫寜閿姸鎬?*/
+	c_memmove,     /* 0xBD: 鍐呭瓨绉诲姩 */
+	c_crc16,       /* 0xBE: CRC16 鏍￠獙 */
+	c_jiami,       /* 0xBF: 鍔犲瘑 */
+	c_chdir,       /* 0xC0: 鏀瑰彉鐩綍 */
+	c_filelist,    /* 0xC1: 鏂囦欢鍒楄〃 */
+	c_gettime,     /* 0xC2: 鑾峰彇鏃堕棿 */
+	c_settime,     /* 0xC3: 璁剧疆鏃堕棿 */
+	c_getword,     /* 0xC4: 鑾峰彇鍗曡瘝 */
+	c_xdraw,       /* 0xC5: 鐗规畩缁樺浘 */
+	c_releasekey,  /* 0xC6: 閲婃斁鎸夐敭 */
+	c_getblock,    /* 0xC7: 鑾峰彇鍥惧舰鍧?*/
+	c_sin,         /* 0xC8: 姝ｅ鸡鍑芥暟 */
+	c_cos,         /* 0xC9: 浣欏鸡鍑芥暟 */
+	c_fill,        /* 0xCA: 濉厖锛堝崰浣嶏級 */
+	c_setgraphmode,/* 0xCB: 璁剧疆鍥惧舰妯″紡 */
+	c_setbgcolor,  /* 0xCC: 璁剧疆鑳屾櫙鑹?*/
+	c_setfgcolor,  /* 0xCD: 璁剧疆鍓嶆櫙鑹?*/
+	c_setlist,     /* 0xCE: 璁剧疆鍒楄〃 */
+	c_fade,        /* 0xCF: 娣″叆娣″嚭 */
+	c_exec,        /* 0xD0: 鎵ц绋嬪簭 */
+	c_findfile,    /* 0xD1: 鏌ユ壘鏂囦欢 */
+	c_getfilenum,  /* 0xD2: 鑾峰彇鏂囦欢鏁?*/
+	c_system,      /* 0xD3: 绯荤粺璋冪敤 */
+	c_math,        /* 0xD4: 鏁板鍑芥暟 */
+	c_setpalette,  /* 0xD5: 璁剧疆璋冭壊鏉?*/
+	c_getcmdline   /* 0xD6: 鑾峰彇鍛戒护琛?*/
 };
 
 /**
- * @brief LavaX 虚拟机主循环
+ * @brief LavaX 铏氭嫙鏈轰富寰幆
  * 
- * 这是虚拟机的核心执行函数：
- * 1. 初始化 Shell 程序
- * 2. 设置命令行参数
- * 3. 进入字节码执行循环
+ * 杩欐槸铏氭嫙鏈虹殑鏍稿績鎵ц鍑芥暟锛?
+ * 1. 鍒濆鍖?Shell 绋嬪簭
+ * 2. 璁剧疆鍛戒护琛屽弬鏁?
+ * 3. 杩涘叆瀛楄妭鐮佹墽琛屽惊鐜?
  * 
- * 字节码执行流程：
- * - 读取一个字节作为指令码
- * - 如果指令码 < 0x80，使用 codes[] 分发表
- * - 如果指令码 >= 0x80，使用 codes2[] 分发表
- * - 调用对应的处理函数执行指令
- * - 循环直到 force_exit_lav 被设置
+ * 瀛楄妭鐮佹墽琛屾祦绋嬶細
+ * - 璇诲彇涓€涓瓧鑺備綔涓烘寚浠ょ爜
+ * - 濡傛灉鎸囦护鐮?< 0x80锛屼娇鐢?codes[] 鍒嗗彂琛?
+ * - 濡傛灉鎸囦护鐮?>= 0x80锛屼娇鐢?codes2[] 鍒嗗彂琛?
+ * - 璋冪敤瀵瑰簲鐨勫鐞嗗嚱鏁版墽琛屾寚浠?
+ * - 寰幆鐩村埌 force_exit_lav 琚缃?
  */
 void main_loop()
 {
 	int t;
 	CODES code;
 
-	/* 初始化并加载 Shell 程序 */
+	/* 鍒濆鍖栧苟鍔犺浇 Shell 绋嬪簭 */
 	pLAVA=(byte*)shell_init();
 	
-	/* 检查是否成功加载 LavaX 程序 */
+	/* 妫€鏌ユ槸鍚︽垚鍔熷姞杞?LavaX 绋嬪簭 */
 	if (!pLAVA) {
 		mylog("Error: Failed to load LavaX program, exiting.\n");
 		return;
 	}
 
-	/* 初始化程序路径和命令行参数 */
+	/* 鍒濆鍖栫▼搴忚矾寰勫拰鍛戒护琛屽弬鏁?*/
 	strcpy(VirtualFullName, lavFilePath);
 	
-	/* CMDLINE 只使用文件名，不使用完整路径 */
+	/* CMDLINE 鍙娇鐢ㄦ枃浠跺悕锛屼笉浣跨敤瀹屾暣璺緞 */
 	{
 		char *p, *cmdline_start;
 		p = strrchr(lavFilePath, '/');
@@ -6211,7 +6209,7 @@ void main_loop()
 		strcpy((char*)lRam+CMDLINE, cmdline_start);
 	}
 	if (lavProgArgs[0] != '\0') {
-		/* 参数也只使用最后一部分（去掉路径前缀） */
+		/* 鍙傛暟涔熷彧浣跨敤鏈€鍚庝竴閮ㄥ垎锛堝幓鎺夎矾寰勫墠缂€锛?*/
 		char *arg_start;
 		arg_start = strrchr(lavProgArgs, '/');
 		if (arg_start) {
@@ -6224,25 +6222,27 @@ void main_loop()
 	}
 	mylog("[DEBUG] CMDLINE: %s\n", (char*)lRam+CMDLINE);
 
-	/* 重置虚拟机状态 */
+	/* 閲嶇疆铏氭嫙鏈虹姸鎬?*/
 	lavReset();
 	
-	/* 字节码执行主循环 */
+	/* 瀛楄妭鐮佹墽琛屼富寰幆 */
 	for (;;) {
-		/* 检查退出标志 */
+		/* 妫€鏌ラ€€鍑烘爣蹇?*/
 		if (force_exit_lav) return;
 		
-		/* 获取指令码 */
+		/* 鑾峰彇鎸囦护鐮?*/
 		t=getcode();
-		/* 根据最高位选择分发表 */
+		/* 鏍规嵁鏈€楂樹綅閫夋嫨鍒嗗彂琛?*/
 		if (t&0x80) {
-			/* 系统调用指令 (0x80-0xFF) */
+			/* 绯荤粺璋冪敤鎸囦护 (0x80-0xFF) */
 			code=codes2[t&0x7f];
 			(*code)();
 		} else {
-			/* 基础指令 (0x00-0x7F) */
+			/* 鍩虹鎸囦护 (0x00-0x7F) */
 			code=codes[t];
 			(*code)();
 		}
 	}
 }
+
+

@@ -8,15 +8,15 @@ ifndef TOP
  INCLUDED = no
 endif
 
-# 检查 config.mak 是否存在，不存在则自动运行 configure
-CONFIG_MAK := $(TOP)/config.mak
+# 检查 config.mk 是否存在，不存在则自动运行 configure
+CONFIG_MAK := $(TOP)/config.mk
 
-# 定义需要跳过 config.mak 检查的目标
+# 定义需要跳过 config.mk 检查的目标
 SKIP_CONFIG_CHECK := clean distclean
 
-# 如果目标不是 clean/distclean，则检查并生成 config.mak
+# 如果目标不是 clean/distclean，则检查并生成 config.mk
 ifeq ($(filter $(SKIP_CONFIG_CHECK),$(MAKECMDGOALS)),)
-  # config.mak 不存在时自动运行 configure
+  # config.mk 不存在时自动运行 configure
   ifeq ($(wildcard $(CONFIG_MAK)),)
     $(info running ./configure to Generate configuration file...)
     DUMMY := $(shell ./configure 2>&1)

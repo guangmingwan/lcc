@@ -152,6 +152,17 @@ void lrt_refresh(void);
  */
 int lrt_get_font_bitmap(LavaRuntime *rt, int ch, byte *buf, int buf_size);
 
+/**
+ * @brief 按字体规格获取字符点阵数据
+ * @param rt 运行时上下文
+ * @param ch 字符编码（ASCII 或 GB2312）
+ * @param font 字体规格（FONT_SMALL 或 FONT_MEDIUM）
+ * @param buf 输出缓冲区
+ * @param buf_size 缓冲区大小
+ * @return 点阵宽度，失败返回 0
+ */
+int lrt_get_font_bitmap_ex(LavaRuntime *rt, int ch, int font, byte *buf, int buf_size);
+
 #ifdef __cplusplus
 }
 #endif

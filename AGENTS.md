@@ -17,9 +17,20 @@ LavaX 是一个嵌入式 C 语言编译器和虚拟机系统，用于编译和�
 
 ```
 Lc-linux/
-├── cmain.c, cpre.c, clex.c, cexp.c, cdecl.c, cerror.c  # 编译器核心源码
-├── code.h, comm.h, platform.h                          # 核心头文件
-├── platform_posix.c, platform_win.c                    # 平台适配层
+├── configure, Makefile, build.sh          # 构建系统
+├── common/                # 共享模块
+│   ├── ldb.c/h           # 调试器模块
+│   ├── platform.h        # 平台抽象接口
+│   ├── platform_win.c    # Windows 平台实现
+│   └── platform_posix.c  # POSIX 平台实现
+├── lavaCC/                # LavaX 编译器
+│   ├── main.c            # 主程序入口
+│   ├── pre.c             # 预处理器
+│   ├── lex.c             # 词法分析
+│   ├── exp.c             # 表达式解析
+│   ├── decl.c            # 声明解析
+│   ├── code.h, comm.h    # 核心头文件
+│   └── debug.c/h         # 调试支持
 ├── lavaVM/                # SDL2 虚拟机实现
 │   ├── main.c            # 主程序入口
 │   ├── lava.c            # 字节码解释器核心
@@ -29,11 +40,18 @@ Lc-linux/
 │   ├── gui.c             # GUI 相关
 │   └── file.c, hardware.c, utf8gb.c 等
 ├── lavaInterpreter/       # SDL1 虚拟机实现（兼容旧版）
-├── lavaPP/               # 预处理器（TinyCC 移植）
+├── lavaPP/                # 预处理器（TinyCC 移植）
+├── lavaRuntime/           # 运行时库（原生编译支持）
+│   ├── lava_rt.c/h       # 运行时核心
+│   ├── font.c            # 字体支持
+│   └── graph/            # 图形库（VDC 实现）
+├── lavaDecompiler/       # 反编译器
 ├── test/                 # 测试用例（.c 源文件）
 ├── docs/                 # 文档
 ├── games/                # 示例游戏
 ├── src/                  # 共享图形模块源码
+├── scripts/              # 构建脚本
+├── npm/                  # npm 包发布
 └── LavaXOS/              # 操作系统镜像目录
 ```
 

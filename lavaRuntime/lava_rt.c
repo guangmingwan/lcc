@@ -1,8 +1,8 @@
-/**
+﻿/**
  * @file lava_rt.c
- * @brief Lava Runtime 核心实现
+ * @brief Lava Runtime 鏍稿績瀹炵幇
  * 
- * 实现运行时上下文管理和 API 封装
+ * 瀹炵幇杩愯鏃朵笂涓嬫枃绠＄悊鍜?API 灏佽
  */
 
 #include "lava_rt.h"
@@ -10,20 +10,20 @@
 #include <string.h>
 
 /*============================================================================
- * 外部字体数据（来自 font.c）
+ * 澶栭儴瀛椾綋鏁版嵁锛堟潵鑷?font.c锛?
  *============================================================================*/
 
 extern const unsigned char lav_font[];
 extern int utf8_to_gb(char* utf8, char* gb);
 
 /*============================================================================
- * 内部全局状态
+ * 鍐呴儴鍏ㄥ眬鐘舵€?
  *============================================================================*/
 
-/** 当前运行时上下文（单例模式） */
+/** 褰撳墠杩愯鏃朵笂涓嬫枃锛堝崟渚嬫ā寮忥級 */
 static LavaRuntime *g_runtime = NULL;
 
-/** 屏幕 VDC */
+/** 灞忓箷 VDC */
 static VDC g_screen_vdc = {0};
 
 static int has_high_bit_bytes(const char *str)
@@ -83,7 +83,7 @@ static int is_valid_utf8_string(const char *str)
 }
 
 /*============================================================================
- * 初始化/销毁
+ * 鍒濆鍖?閿€姣?
  *============================================================================*/
 
 LavaRuntime* lrt_create(int width, int height, const byte *font_data)
@@ -91,12 +91,12 @@ LavaRuntime* lrt_create(int width, int height, const byte *font_data)
     LavaRuntime *rt = (LavaRuntime*)calloc(1, sizeof(LavaRuntime));
     if (!rt) return NULL;
     
-    /* 屏幕配置 */
+    /* 灞忓箷閰嶇疆 */
     rt->screen_width = width;
     rt->screen_height = height;
-    rt->color_depth = 16;  /* 默认 16 位色 */
+    rt->color_depth = 16;  /* 榛樿 16 浣嶈壊 */
     
-    /* 分配屏幕 VDC 内存 */
+    /* 鍒嗛厤灞忓箷 VDC 鍐呭瓨 */
     g_screen_vdc.width = width;
     g_screen_vdc.height = height;
     g_screen_vdc.mem = (u32*)calloc(width * height, sizeof(u32));
@@ -105,33 +105,33 @@ LavaRuntime* lrt_create(int width, int height, const byte *font_data)
         return NULL;
     }
     
-    /* 设置裁剪区域 */
+    /* 璁剧疆瑁佸壀鍖哄煙 */
     g_screen_vdc.clip.x0 = 0;
     g_screen_vdc.clip.y0 = 0;
     g_screen_vdc.clip.x1 = width - 1;
     g_screen_vdc.clip.y1 = height - 1;
     
-    /* 默认颜色 */
+    /* 榛樿棰滆壊 */
     g_screen_vdc.fgcolor = COLOR_WHITE;
     g_screen_vdc.bgcolor = COLOR_BLACK;
     
     rt->screen_vdc = &g_screen_vdc;
     
-    /* 字体数据：若为 NULL 则使用内置字体 */
+    /* 瀛椾綋鏁版嵁锛氳嫢涓?NULL 鍒欎娇鐢ㄥ唴缃瓧浣?*/
     if (!font_data) {
-        font_data = lav_font;  /* 使用 font.c 中的内置字体 */
+        font_data = lav_font;  /* 浣跨敤 font.c 涓殑鍐呯疆瀛椾綋 */
     }
     rt->font_data = font_data;
     vw_SetFontData(font_data);
     
-    /* 默认调色板（灰度） */
+    /* 榛樿璋冭壊鏉匡紙鐏板害锛?*/
     for (int i = 0; i < 256; i++) {
         rt->palette[i] = RGB(i, i, i);
     }
     
     g_runtime = rt;
     
-    /* 初始化图形库 */
+    /* 鍒濆鍖栧浘褰㈠簱 */
     vw_Init();
     
     return rt;
@@ -151,7 +151,7 @@ void lrt_destroy(LavaRuntime *rt)
 }
 
 /*============================================================================
- * 图形 API
+ * 鍥惧舰 API
  *============================================================================*/
 
 VDC* lrt_get_screen(LavaRuntime *rt)
@@ -187,7 +187,7 @@ void lrt_set_bgcolor(LavaRuntime *rt, int color)
 }
 
 /*============================================================================
- * LAVA 兼容 API
+ * LAVA 鍏煎 API
  *============================================================================*/
 
 void lrt_point(int x, int y, int type)
@@ -196,7 +196,7 @@ void lrt_point(int x, int y, int type)
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
     
-    /* type: 0=背景色, 1=前景色, 2=XOR */
+    /* type: 0=鑳屾櫙鑹? 1=鍓嶆櫙鑹? 2=XOR */
     switch (type) {
         case 0:
             {
@@ -342,20 +342,70 @@ void lrt_clear_screen(void)
 
 void lrt_refresh(void)
 {
-    /* 刷新逻辑需要 SDL 或平台层实现 */
-    /* 这里只是占位符，实际实现由上层提供 */
+    /* 鍒锋柊閫昏緫闇€瑕?SDL 鎴栧钩鍙板眰瀹炵幇 */
+    /* 杩欓噷鍙槸鍗犱綅绗︼紝瀹為檯瀹炵幇鐢变笂灞傛彁渚?*/
 }
 
 /*============================================================================
- * 字体 API
+ * 瀛椾綋 API
  *============================================================================*/
+
+int lrt_get_font_bitmap_ex(LavaRuntime *rt, int ch, int font, byte *buf, int buf_size)
+{
+    const byte *font_data;
+    const byte *src;
+    int bytes;
+
+    if (!buf || buf_size <= 0) return 0;
+
+    font_data = rt && rt->font_data ? rt->font_data : lav_font;
+
+    if (ch >= 0 && ch < 0x80) {
+        if (font == FONT_SMALL) {
+            bytes = 12;
+            if (buf_size < bytes) return 0;
+            src = font_data + ch * 12;
+            memcpy(buf, src, bytes);
+            return 6;
+        }
+
+        bytes = 16;
+        if (buf_size < bytes) return 0;
+        src = font_data + 0x600 + ch * 16;
+        memcpy(buf, src, bytes);
+        return 8;
+    }
+
+    {
+        unsigned char c1 = (unsigned char)(ch >> 8);
+        unsigned char c2 = (unsigned char)ch;
+        int index;
+
+        if (c1 < 0xa1 || c1 > 0xfe || c2 < 0xa1 || c2 > 0xfe) return 0;
+
+        if (c1 < 0xb0) index = (c1 - 0xa1) * 94 + (c2 - 0xa1);
+        else index = (c1 - 0xa7) * 94 + (c2 - 0xa1);
+
+        if (font == FONT_SMALL) {
+            bytes = 24;
+            if (buf_size < bytes) return 0;
+            src = font_data + 0xe00 + index * 24;
+            memcpy(buf, src, bytes);
+            return 12;
+        }
+
+        bytes = 32;
+        if (buf_size < bytes) return 0;
+
+        src = font_data + 0x2d7d0 + index * 32;
+        memcpy(buf, src, bytes);
+        return 16;
+    }
+}
 
 int lrt_get_font_bitmap(LavaRuntime *rt, int ch, byte *buf, int buf_size)
 {
-    /* TODO: 实现字体位图获取 */
-    (void)rt;
-    (void)ch;
-    (void)buf;
-    (void)buf_size;
-    return 0;
+    return lrt_get_font_bitmap_ex(rt, ch, FONT_MEDIUM, buf, buf_size);
 }
+
+

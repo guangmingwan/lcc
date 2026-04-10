@@ -86,8 +86,8 @@ int main(int argc, char *argv[])
 
     (void)argc;
     (void)argv;
-
-    printf("=== Lava Runtime 独立测试 ===\n\n");
+    //独立测试
+    printf("=== Lava Runtime \xB6\xC0\xC1\xA2\xB2\xE2\xCA\xD4 ===\n\n");
 
     rt = lrt_create(320, 240, NULL);
     if (!rt) {

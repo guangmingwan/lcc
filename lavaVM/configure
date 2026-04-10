@@ -111,6 +111,7 @@ PREFIX = $PREFIX
 # Compiler flags
 CFLAGS = $DEBUG_FLAGS -Wall -std=gnu99
 CFLAGS += $SDL2_CFLAGS
+CFLAGS += -I../lavaRuntime
 
 # Linker flags
 LDFLAGS = $SDL2_LIBS $PTHREAD_FLAGS $MATH_LIBS

@@ -55,8 +55,8 @@ else
     PLATFORM_OBJ = platform_posix.o
     EXESUF =
 endif
-# Source files (排除 platform 文件和 ldb 文件，使用 common 目录)
-SRCS = $(filter-out platform_%.c ldb.c, $(wildcard *.c)) 
+# Source files (排除 platform、ldb、graph_vw 文件，使用 common 目录和 lavaRuntime)
+SRCS = $(filter-out platform_%.c ldb.c graph_vw.c, $(wildcard *.c)) 
 COMMON_OBJ = ldb.o
 OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ) $(COMMON_OBJ)
 

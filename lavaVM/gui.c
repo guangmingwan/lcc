@@ -20,7 +20,7 @@
 
 #include <SDL2/SDL.h>
 #include <stdio.h>
-#include "graph_vw.h"
+#include "graph/vdc.h"
 #include "base.h"
 
 /*============================================================================
