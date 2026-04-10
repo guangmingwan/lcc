@@ -10,6 +10,11 @@
 #include <string.h>
 #include "code.h"  /* 包含 byte 类型和字节码定义 */
 
+/* 全局变量起始地址（与虚拟机一致） */
+#ifndef VAR_START_ADDR
+#define VAR_START_ADDR 0x2000
+#endif
+
 /* 辅助：读取3字节地址 */
 static inline int read_addr3(byte *bc, int *i) {
 	int addr = bc[*i] | (bc[*i+1] << 8) | (bc[*i+2] << 16);
@@ -150,6 +155,7 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 	int val;
 	int is_x86 = (strcmp(target, "x86_64") == 0 || strcmp(target, "x86") == 0);
 	int main_addr = -1;
+	static int label_id = 0;  /* 用于生成唯一标签 */
 	
 	/* 第一遍：收集跳转目标，第一个是 main */
 	collect_label(bc, bc_len);
@@ -225,15 +231,30 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			break;
 		case CONLONG: {
 			int val = read_val4(bc, &i);
-			/* 检测局部变量地址标记 (0x820000 或 0x82000000) */
-			if ((val & 0x820000) == 0x820000) {
-				/* 局部变量地址：提取偏移量 */
+			/* 检测地址标记 */
+			if (val & 0x800000) {
+				/* 局部变量地址：bit 23 = 1，格式 0x0082xxxx */
 				int offset = val & 0xFFFF;
 				if (is_x86) {
 					fprintf(fp, "    leaq -%d(%%rbp), %%rax\n", offset * 4);
 					fprintf(fp, "    pushq %%rax\n");
 				} else {
 					fprintf(fp, "    sub x0, x29, #%d\n", offset * 4);
+					fprintf(fp, "    str x0, [sp, #-16]!\n");
+				}
+			} else if (val & 0x020000) {
+				/* 全局变量地址：bit 17 = 1，格式 0x0002xxxx
+				 * 编码值：(type << 48) | gvar_offset
+				 * 类型标记在 TK_LET 中解析
+				 */
+				int type_tag = (val >> 16) & 0x7f;
+				int gvar_offset = (val & 0xFFFF) - VAR_START_ADDR;
+				long long encoded = ((long long)type_tag << 48) | gvar_offset;
+				if (is_x86) {
+					fprintf(fp, "    movq $%lld, %%rax\n", encoded);
+					fprintf(fp, "    pushq %%rax\n");
+				} else {
+					fprintf(fp, "    mov x0, #%lld\n", encoded);
 					fprintf(fp, "    str x0, [sp, #-16]!\n");
 				}
 			} else {
@@ -279,62 +300,142 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			break;
 		}
 		
-		/* ==================== 全局变量读取 (VINT/VLONG 实际是全局) ==================== */
-		case VCHAR:
-		case VINT:
+		/* ==================== 全局变量读取 - 根据类型使用不同宽度 ==================== */
+		case VCHAR: {
+			int addr = read_val2(bc, &i) - VAR_START_ADDR;
+			if (is_x86) {
+				fprintf(fp, "    movzbq gvar_data+%d(%%rip), %%rax\n", addr);
+				fprintf(fp, "    pushq %%rax\n");
+			} else {
+				fprintf(fp, "    ldrb w0, [gvar_data, #%d]\n", addr);
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
+		case VINT: {
+		int addr = read_val2(bc, &i) - VAR_START_ADDR;
+		if (is_x86) {
+			fprintf(fp, "    movswq gvar_data+%d(%%rip), %%rax\n", addr);
+			fprintf(fp, "    pushq %%rax\n");
+		} else {
+			fprintf(fp, "    ldrh w0, [gvar_data, #%d]\n", addr);
+			fprintf(fp, "    str x0, [sp, #-16]!\n");
+		}
+		break;
+	}
 		case VLONG: {
-			int addr = read_val2(bc, &i);
+			int addr = read_val2(bc, &i) - VAR_START_ADDR;
 			if (is_x86) {
-				fprintf(fp, "    movq gvar_data+%d(%%rip), %%rax\n", addr);
+				fprintf(fp, "    movslq gvar_data+%d(%%rip), %%rax\n", addr);
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
-				fprintf(fp, "    ldr x0, [gvar_data, #%d]\n", addr);
+				fprintf(fp, "    ldr w0, [gvar_data, #%d]\n", addr);
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
 		}
 		
-		/* ==================== 全局数组读取 ==================== */
-		case GCHAR:
-		case GINT:
+		/* ==================== 全局数组读取 - 根据类型使用不同宽度 ==================== */
+		case GCHAR: {
+			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
+			if (is_x86) {
+				fprintf(fp, "    movzbq gvar_data+%d(%%rip), %%rax\n", addr);
+				fprintf(fp, "    pushq %%rax\n");
+			} else {
+				fprintf(fp, "    ldrb w0, [gvar_data, #%d]\n", addr);
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
+		case GINT: {
+			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
+			if (is_x86) {
+				fprintf(fp, "    movzwq gvar_data+%d(%%rip), %%rax\n", addr);
+				fprintf(fp, "    pushq %%rax\n");
+			} else {
+				fprintf(fp, "    ldrh w0, [gvar_data, #%d]\n", addr);
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
 		case GLONG: {
-			int addr = read_addr3(bc, &i);
+			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
 			if (is_x86) {
-				fprintf(fp, "    movq gvar_data+%d(%%rip), %%rax\n", addr);
+				fprintf(fp, "    movslq gvar_data+%d(%%rip), %%rax\n", addr);
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
-				fprintf(fp, "    ldr x0, [gvar_data, #%d]\n", addr);
+				fprintf(fp, "    ldr w0, [gvar_data, #%d]\n", addr);
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
 		}
 		
-		/* ==================== 局部变量读取 (LVINT/LVLONG) ==================== */
-		case LVCHAR:
-		case LVINT:
+		/* ==================== 局部变量读取 - 根据类型使用不同宽度 ==================== */
+		case LVCHAR: {
+			int offset = read_val2(bc, &i);
+			if (is_x86) {
+				fprintf(fp, "    movzbq -%d(%%rbp), %%rax\n", offset * 4);
+				fprintf(fp, "    pushq %%rax\n");
+			} else {
+				fprintf(fp, "    ldrb w0, [x29, #-%d]\n", offset * 4);
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
+		case LVINT: {
+		int offset = read_val2(bc, &i);
+		if (is_x86) {
+			fprintf(fp, "    movswq -%d(%%rbp), %%rax\n", offset * 4);
+			fprintf(fp, "    pushq %%rax\n");
+		} else {
+			fprintf(fp, "    ldrh w0, [x29, #-%d]\n", offset * 4);
+			fprintf(fp, "    str x0, [sp, #-16]!\n");
+		}
+		break;
+	}
 		case LVLONG: {
 			int offset = read_val2(bc, &i);
 			if (is_x86) {
-				fprintf(fp, "    movq -%d(%%rbp), %%rax\n", offset * 4);
+				fprintf(fp, "    movslq -%d(%%rbp), %%rax\n", offset * 4);
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
-				fprintf(fp, "    ldr x0, [x29, #-%d]\n", offset * 4);
+				fprintf(fp, "    ldr w0, [x29, #-%d]\n", offset * 4);
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
 		}
 		
-		/* ==================== 全局变量赋值 ==================== */
-		case LGCHAR:
-		case LGINT:
-		case LGLONG: {
-			int addr = read_addr3(bc, &i);
+		/* ==================== 全局变量赋值 - 根据类型使用不同宽度 ==================== */
+		case LGCHAR: {
+			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
 			if (is_x86) {
 				fprintf(fp, "    popq %%rax\n");
-				fprintf(fp, "    movq %%rax, gvar_data+%d(%%rip)\n", addr);
+				fprintf(fp, "    movb %%al, gvar_data+%d(%%rip)\n", addr);
 			} else {
 				fprintf(fp, "    ldr x0, [sp], #16\n");
-				fprintf(fp, "    str x0, [gvar_data, #%d]\n", addr);
+				fprintf(fp, "    strb w0, [gvar_data, #%d]\n", addr);
+			}
+			break;
+		}
+		case LGINT: {
+			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
+			if (is_x86) {
+				fprintf(fp, "    popq %%rax\n");
+				fprintf(fp, "    movw %%ax, gvar_data+%d(%%rip)\n", addr);
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    strh w0, [gvar_data, #%d]\n", addr);
+			}
+			break;
+		}
+		case LGLONG: {
+			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
+			if (is_x86) {
+				fprintf(fp, "    popq %%rax\n");
+				fprintf(fp, "    movl %%eax, gvar_data+%d(%%rip)\n", addr);
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    str w0, [gvar_data, #%d]\n", addr);
 			}
 			break;
 		}
@@ -749,29 +850,47 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			break;
 		
 		/* ==================== 逻辑运算 ==================== */
-		case TK_AND:  /* 逻辑与 (短路求值由编译器处理，这里是位运算) */
+		case TK_AND:  /* 逻辑与：返回 1 如果两个操作数都非零，否则返回 0 */
 			if (is_x86) {
 				fprintf(fp, "    popq %%rcx\n");
 				fprintf(fp, "    popq %%rax\n");
-				fprintf(fp, "    andq %%rcx, %%rax\n");
+				fprintf(fp, "    testq %%rax, %%rax\n");
+				fprintf(fp, "    setnz %%al\n");
+				fprintf(fp, "    testq %%rcx, %%rcx\n");
+				fprintf(fp, "    setnz %%cl\n");
+				fprintf(fp, "    andb %%cl, %%al\n");
+				fprintf(fp, "    movzbq %%al, %%rax\n");
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
 				fprintf(fp, "    ldr x1, [sp], #16\n");
 				fprintf(fp, "    ldr x0, [sp], #16\n");
-				fprintf(fp, "    and x0, x0, x1\n");
+				fprintf(fp, "    cmp xzr, x0\n");
+				fprintf(fp, "    cset w0, ne\n");
+				fprintf(fp, "    cmp xzr, x1\n");
+				fprintf(fp, "    cset w1, ne\n");
+				fprintf(fp, "    and w0, w0, w1\n");
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
-		case TK_OR:
+		case TK_OR:  /* 逻辑或：返回 1 如果任一操作数非零，否则返回 0 */
 			if (is_x86) {
 				fprintf(fp, "    popq %%rcx\n");
 				fprintf(fp, "    popq %%rax\n");
-				fprintf(fp, "    orq %%rcx, %%rax\n");
+				fprintf(fp, "    testq %%rax, %%rax\n");
+				fprintf(fp, "    setnz %%al\n");
+				fprintf(fp, "    testq %%rcx, %%rcx\n");
+				fprintf(fp, "    setnz %%cl\n");
+				fprintf(fp, "    orb %%cl, %%al\n");
+				fprintf(fp, "    movzbq %%al, %%rax\n");
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
 				fprintf(fp, "    ldr x1, [sp], #16\n");
 				fprintf(fp, "    ldr x0, [sp], #16\n");
-				fprintf(fp, "    orr x0, x0, x1\n");
+				fprintf(fp, "    cmp xzr, x0\n");
+				fprintf(fp, "    cset w0, ne\n");
+				fprintf(fp, "    cmp xzr, x1\n");
+				fprintf(fp, "    cset w1, ne\n");
+				fprintf(fp, "    orr w0, w0, w1\n");
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
@@ -964,20 +1083,45 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		case TK_LET: {
 			/* TK_LET 从求值栈弹出两个值进行赋值：
 			 * - 栈顶是要赋的值
-			 * - 栈顶-1 是目标地址（已由前面的指令压入）
-			 * 在虚拟机中：get_vals() 先弹出值到 a3，再弹出地址到 a1
-			 * 然后根据 a1 的标记位判断是局部变量还是全局变量
+			 * - 栈顶-1 是目标地址
 			 * 
-			 * 简化实现：直接使用栈上的地址进行间接存储
+			 * 地址类型：
+			 * 1. 普通地址（局部变量、指针等）- 直接存储 64 位
+			 * 2. 编码地址（全局变量）- 高 16 位为类型标记，低 48 位为 gvar_data 偏移
 			 */
 			if (is_x86) {
-				/* 弹出值到 rax，弹出目标地址到 rdi */
 				fprintf(fp, "    popq %%rax\n");      /* 值 */
 				fprintf(fp, "    popq %%rdi\n");      /* 目标地址 */
-				fprintf(fp, "    movq %%rax, (%%rdi)\n");  /* 存储到目标地址 */
+				fprintf(fp, "    movq %%rdi, %%rdx\n");
+				fprintf(fp, "    shrq $48, %%rdx\n");  /* 提取类型标记 */
+				fprintf(fp, "    testq %%rdx, %%rdx\n");
+				fprintf(fp, "    jz .L_let_normal_%d\n", label_id);
+				/* 编码地址（全局变量）：rdx=类型，计算实际地址 */
+				fprintf(fp, "    movq %%rdi, %%r9\n");
+				fprintf(fp, "    shlq $17, %%r9\n");  /* 清除高 17 位，保留低 47 位 */
+				fprintf(fp, "    shrq $17, %%r9\n");
+				fprintf(fp, "    leaq gvar_data(%%rip), %%rdi\n");
+				fprintf(fp, "    addq %%r9, %%rdi\n");
+				fprintf(fp, "    andq $0x7f, %%rdx\n");  /* 类型标记 */
+				fprintf(fp, "    cmpq $1, %%rdx\n");
+				fprintf(fp, "    je .L_let_char_%d\n", label_id);
+				fprintf(fp, "    cmpq $2, %%rdx\n");
+				fprintf(fp, "    je .L_let_int_%d\n", label_id);
+				fprintf(fp, "    movl %%eax, (%%rdi)\n");  /* long (4 bytes) */
+				fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
+				fprintf(fp, ".L_let_normal_%d:\n", label_id);
+			fprintf(fp, "    movw %%ax, (%%rdi)\n");  /* 普通地址，2字节存储 */
+			fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
+				fprintf(fp, ".L_let_char_%d:\n", label_id);
+				fprintf(fp, "    movb %%al, (%%rdi)\n");
+				fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
+				fprintf(fp, ".L_let_int_%d:\n", label_id);
+				fprintf(fp, "    movw %%ax, (%%rdi)\n");
+				fprintf(fp, ".L_let_done_%d:\n", label_id++);
 			} else {
-				fprintf(fp, "    ldr x0, [sp], #16\n");  /* 值 */
-				fprintf(fp, "    ldr x1, [sp], #16\n");  /* 目标地址 */
+				/* ARM64: 简化处理 */
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    ldr x1, [sp], #16\n");
 				fprintf(fp, "    str x0, [x1]\n");
 			}
 			break;
