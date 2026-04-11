@@ -316,19 +316,51 @@ TK_JMP / TK_JMPE / TK_JMPN / TK_CALL / TK_EXIT
 
 ## 十三、实施进度（2026-04-11 更新）
 
+### 测试总览
+
+| 指标 | 数量 |
+|------|------|
+| 测试文件总数 | 131 |
+| 编译通过 | 103 |
+| 编译失败 | 28 |
+| 运行通过 (PASS) | **27** |
+| 运行失败 (FAIL) | 76 |
+
+**运行失败分类：**
+| 类型 | 数量 | 常见原因 |
+|------|------|----------|
+| SEGV (139) | 31 | 未实现指令 TODO、栈不平衡、数组/指针操作 |
+| TIMEOUT (124) | 22 | GUI/SDL 程序、死循环（除零等） |
+| OTHER | 17 | 非零退出码（如 return 非0值） |
+| FPE (136) | 4 | 整数除零（除法指令未检查除数） |
+| BUS (135) | 2 | 未对齐内存访问 |
+
+**通过的 27 个测试用例：**
+`array_param`, `basic_definition`, `basic_empty_main`, `basic_hello_world`, `b`, `control_break_continue`, `control_switch`, `define_comments`, `functions_recursive`, `int_array_test`, `io_printf_simple`, `operators_arithmetic`, `pointers_basic`, `simple_test`, `test_array`, `test_crash`, `test_hello`, `test_minimal`, `test_ptr_array`, `test_ptr_array_utf8`, `test_ptr_init`, `test_stack_overflow`, `test_str_ptr_debug`, `test_str_ptr_init`, `test_strs_access`, `variables_global_var`, `variables_local_var`
+
+**覆盖的测试类别：**
+- 基础输出 (hello world, printf)
+- 变量定义 (局部/全局)
+- 算术运算 (加减乘除取模)
+- 控制流 (while, for, do-while, break, continue, switch)
+- 函数 (递归、参数传递)
+- 数组 (基本数组、参数传递、指针数组)
+- 指针 (基本指针、字符串指针)
+- 字符串 (字符串指针初始化、访问)
+
 ### 已完成工作
 
 #### 1. lavaCC 编译器重构
 
 | 模块 | 文件 | 说明 |
 |------|------|------|
-| Native 后端 | `native.c` / `native.h` | 字节码到汇编翻译器 |
+| Native 后端 | `native.c` / `native.h` | 字节码到汇编翻译器（~1700 行） |
 | 语句处理 | `stmt.c` / `stmt.h` | 控制流语句处理函数 |
 | 主程序 | `main.c` | 精简至 987 行（原 1499 行） |
 
 **代码规模变化：**
 - `main.c`: 1499 → 987 行（减少 512 行）
-- `native.c`: ~660 行（大幅扩展）
+- `native.c`: ~1700 行（大幅扩展，含完整 x86_64 + arm64 双架构支持）
 - 新增 `stmt.c`: 611 行
 
 #### 2. `-native` 参数骨架
@@ -340,49 +372,61 @@ TK_JMP / TK_JMPE / TK_JMPN / TK_CALL / TK_EXIT
 
 **使用示例：**
 ```bash
-lc test.c -native                    # 输出 test.lav + test.s
-lc test.c -native --emit-asm         # 只输出 test.s
+lc test.c -native                    # 输出可执行文件
+lc test.c -native --emit-asm         # 只输出 .s 汇编
 lc test.c -native --target arm64     # 指定 ARM64 架构
 ```
 
-#### 3. 字节码翻译器 `bc_to_asm()`（2026-04-10 大幅扩展）
+#### 3. 字节码翻译器 `bc_to_asm()`
 
-**已支持的指令：**
-| 类别 | 指令 | x86_64 | arm64 |
-|------|------|--------|-------|
-| 常量 | CONLONG, CONINT, CONCHAR, CONSTRING | ✅ | ✅ |
-| 变量读取 | VCHAR, VINT, VLONG, GCHAR, GINT, GLONG | ✅ | ✅ |
-| 变量赋值 | LVCHAR, LVINT, LVLONG, LGCHAR, LGINT, LGLONG | ✅ | ✅ |
-| 数组访问 | ACHAR, AINT, ALONG | ✅ | ✅ |
-| 算术 | TK_ADD, TK_SUB, TK_MUL, TK_DIV, TK_MOD | ✅ | ✅ |
-| 移位 | TK_LSHIFT, TK_RSHIFT | ✅ | ✅ |
-| 比较 | TK_EQL, TK_NEQ, TK_LEQ, TK_GEQ, TK_GT, TK_LS | ✅ | ✅ |
-| 逻辑 | TK_AND, TK_OR, TK_NOT, TK_and, TK_or, TK_not, TK_xor | ✅ | ✅ |
-| 跳转 | TK_JMP, TK_JMPE, TK_JMPN | ✅ | ✅ |
-| 函数 | TK_CALL, TK_EXIT, TK_EXIT0, TK_SETSP, TK_ADDBP, TK_SUBBP | ✅ | ✅ |
-| 其他 | TK_LET, TK_pop, TK_FUNCID | ✅ | ✅ |
+**已支持的指令（x86_64 + arm64）：**
+| 类别 | 指令 | 说明 |
+|------|------|------|
+| 常量 | CONLONG, CONINT, CONCHAR, CONSTRING | 常量/字符串嵌入 .rodata |
+| 变量读取 | VCHAR, VINT, VLONG, GCHAR, GINT, GLONG | 含类型编码地址解析 |
+| 变量赋值 | LVCHAR, LVINT, LVLONG, LGCHAR, LGINT, LGLONG | 含类型宽度处理 |
+| 数组访问 | ACHAR, AINT, ALONG | 数组元素读写 |
+| 算术 | TK_ADD, TK_SUB, TK_MUL, TK_DIV, TK_MOD | 含快速运算（QADD/QSUB 等） |
+| 移位 | TK_LSHIFT, TK_RSHIFT | 含快速移位（QLSHIFT/QRSHIFT 等） |
+| 比较 | TK_EQL, TK_NEQ, TK_LEQ, TK_GEQ, TK_GT, TK_LS | 含快速比较（QEQU/QNEQ 等） |
+| 逻辑 | TK_AND, TK_OR, TK_NOT, TK_and, TK_or, TK_not, TK_xor | |
+| 增减量 | TK_INC, TK_inc, TK_DEC, TK_dec | 前置/后置 ++/-- |
+| 跳转 | TK_JMP, TK_JMPE, TK_JMPN | 条件跳转通过 r15 寄存器 |
+| 函数 | TK_CALL, TK_EXIT, TK_EXIT0 | 函数调用/返回 |
+| 栈帧 | TK_SETSP, TK_ADDBP, TK_SUBBP | 栈帧管理，含局部变量分配 |
+| 赋值 | TK_LET | 含全局变量类型编码解析 |
+| I/O | TK_PRINTF, TK_PUTCHAR, TK_GETCHAR | 通过 lrt_stack_printf 包装 |
+| 屏幕 | TK_SETSCREEN, TK_UPDATELCD, TK_REFRESH | 调用 lrt_xxx 运行时函数 |
+| 绘图 | TK_BLOCK, TK_RECTANGLE, TK_CLEARSCREEN, TK_POINT, TK_LINE, TK_BOX, TK_CIRCLE, TK_ELLIPSE | 调用 lrt_xxx 运行时函数 |
+| 颜色 | TK_SETGRAPH, TK_SETBG, TK_SETFG, TK_SETPALETTE, TK_FADE | 调用 lrt_xxx 运行时函数 |
+| 数据块 | TK_WRITEBLOCK, TK_TEXTOUT, TK_GETBLOCK | 调用 lrt_xxx 运行时函数 |
+| 调试 | TK_pop, TK_FUNCID | pop 值到 r15 供条件跳转 |
 
-**生成的汇编示例：**
-```asm
-# LavaX Native Compilation Output
-# Source: test.c
-# Target: x86_64
+**总计：~70+ 条指令已翻译**
 
-.section .text
-    pushq $10          # CONLONG
-    pushq $3           # CONLONG
-    popq %rcx          # TK_DIV
-    popq %rax
-    cqto
-    idivq %rcx
-    pushq %rax
-```
+#### 4. 核心架构设计
 
-#### 4. lavaRuntime 图形 API（2026-04-10 完善）
+**标签分类机制：**
+- 函数入口标签（TK_CALL 目标）：生成完整的函数 prologue（push rbp, sub rsp）
+- 跳转/循环标签（TK_JMP/JMPE/JMPN 目标）：仅输出标签符号，不生成 prologue
+
+**栈操作模型：**
+- LavaX VM 的 eval_stack 映射到 x86 系统栈（pushq/popq）
+- TK_pop 使用 `movq (%rsp), %r15` 读取栈顶但不弹出，保持栈平衡
+- TK_LET 区分原生指针地址和 LavaX 类型编码地址（`cmpq $127, %rdx; ja`）
+
+**printf 可变参数处理：**
+- 通过 `lrt_stack_printf(n, stack)` 运行时包装函数
+- 接收 TK_VOID 值（参数个数）和栈指针
+- 在运行时从栈上读取格式字符串和参数，支持 0-5 个参数
+
+#### 5. lavaRuntime 运行时库
 
 **已实现的函数：**
 | 函数 | 说明 |
 |------|------|
+| `lrt_set_screen` | 设置屏幕模式 |
+| `lrt_stack_printf` | 可变参数 printf 包装（native 后端专用） |
 | `lrt_point` | 画点 |
 | `lrt_line` | 画线 |
 | `lrt_box` | 画矩形 |
@@ -391,7 +435,6 @@ lc test.c -native --target arm64     # 指定 ARM64 架构
 | `lrt_textout` | 文本输出 |
 | `lrt_clear_screen` | 清屏 |
 | `lrt_refresh` | 刷新屏幕（占位） |
-| `lrt_set_screen` | 设置屏幕模式 |
 | `lrt_write_block` | 写入图形块 |
 | `lrt_get_block` | 获取图形块 |
 | `lrt_get_pixel` | 获取像素点 |
@@ -401,59 +444,53 @@ lc test.c -native --target arm64     # 指定 ARM64 架构
 | `lrt_set_fgcolor` | 设置前景色 |
 | `lrt_set_bgcolor` | 设置背景色 |
 
-#### 5. 核心 bug 修复（2026-04-11）
+#### 6. 关键 bug 修复记录
 
-**修复的问题：**
-- **整数符号扩展错误**：在 `native.c` 中修改 LVINT 和 VINT 指令处理，将 `movzwq` 改为 `movswq`，确保 16 位整数的符号位正确扩展到 64 位寄存器
-- **变量存储大小错误**：修改 TK_LET 指令处理，将 `movq %rax, (%rdi)` 改为 `movw %ax, (%rdi)`，确保 int 变量以 2 字节存储，符合 LavaX 类型定义
+| 日期 | 问题 | 修复 |
+|------|------|------|
+| 04-10 | 整数符号扩展错误 (movzwq→movswq) | LVINT/VINT 指令 |
+| 04-10 | 变量存储大小错误 (movq→movw) | TK_LET 指令 |
+| 04-11 | 所有标签都生成函数 prologue | 区分函数入口标签和跳转标签 |
+| 04-11 | TK_pop 破坏栈平衡 | 改用 movq (%rsp), %r15 |
+| 04-11 | TK_LET 误判原生指针为编码地址 | 添加 cmpq $127 高位过滤 |
+| 04-11 | TK_INC/dec 未实现 | 实现前置/后置 ++/-- (4 条指令) |
+| 04-11 | printf 固定参数数量导致段错误 | 引入 lrt_stack_printf 运行时包装 |
 
-**验证结果：**
-- `test_all_instructions.c` 测试用例现在能够正常通过，退出码为 0
-- 复杂表达式 `result = ((a + 1) * (b + 1)) + c` 计算正确
-- 所有非 GUI 指令测试通过
+### 未完成的工作
 
-#### 6. 其他改进
+#### 高优先级
 
-- `code.h` 添加了 include guard
-- 修复了 native 模式输出逻辑（`--emit-asm` 现在只输出汇编）
-- 编写了兼容性测试程序 `test/test_native_compat.c`
+1. **修复 76 个运行失败测试用例**
+   - SEGV (31个)：数组操作、未实现指令、函数指针等
+   - TIMEOUT (22个)：GUI/SDL 程序需要 SDL2 运行时环境
+   - OTHER (17个)：非零退出码（程序逻辑问题）
+   - FPE (4个)：整数除零保护
+   - BUS (2个)：未对齐内存访问
 
-### 下一步计划
+2. **栈泄漏问题**
+   - printf 调用后格式字符串残留在栈上，多次调用会导致栈不断增长
+   - 需要在 TK_PRINTF 中计算并恢复正确的 rsp 偏移
 
-#### 短期任务（优先级高）
+3. **函数调用栈帧管理**
+   - 多层函数调用时 rbp/rsp 管理可能存在问题
+   - 需要验证函数参数传递和返回值
 
-1. **完善汇编与链接流程**
-   - 当前使用 `gcc -nostartfiles` 手动编译
-   - 需要集成到 lc 编译器中自动调用
+#### 中优先级
 
-2. **验证所有测试通过**
-   - 目标：所有测试用例正常通过
+4. **浮点运算支持**
+   - TK_ADDf, TK_SUBf 等浮点指令未翻译
+   - 需要 x86 SSE/ARM NEON 指令支持
 
-3. **优化汇编代码生成**
-   - 进一步优化寄存器使用
-   - 减少不必要的栈操作
+5. **指针运算**
+   - TK_PTR, TK_IPTR, TK_LPTR 指针解引用指令
+   - 字符串操作（strcpy, strlen 等）
 
-#### 中期任务
+6. **调试信息适配**
+   - 保留 `-g` 为自己的映射文件
+   - 后续考虑 `.loc` 指令和 DWARF
 
-1. 汇编与链接流程对接（调用系统 as/ld）
-2. 调试信息适配（DWARF 生成）
-3. 功能测试与性能对比
+#### 低优先级
 
-### 当前 lavaCC 模块结构
-
-```
-lavaCC/
-├── main.c      # 主程序入口（959 行）
-├── pre.c       # 预处理器
-├── lex.c       # 词法分析
-├── exp.c       # 表达式解析
-├── decl.c      # 声明解析
-├── stmt.c      # 语句处理（新增）
-├── native.c    # Native 后端（新增）
-├── debug.c     # 调试支持
-├── error.c     # 错误处理
-├── code.h      # 核心头文件
-├── comm.h      # 公共定义
-├── native.h    # Native 后端头文件（新增）
-└── stmt.h      # 语句处理头文件（新增）
-```
+7. **ARM64 架构验证**
+8. **性能优化（减少不必要的栈操作）**
+9. **DWARF 调试信息生成**
