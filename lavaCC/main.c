@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <errno.h>
 #include "config.h"
 #include "code.h"
@@ -382,6 +383,250 @@ void code()
 		}
 	}
 }
+/* ==================== Native 编译辅助函数 ==================== */
+
+/*
+ * 替换文件扩展名
+ * path: 输入路径
+ * ext: 新扩展名（含点号，如 ".s"）
+ * out: 输出缓冲区
+ */
+static void replace_ext(const char *path, const char *ext, char *out)
+{
+	int i, len;
+	strcpy(out, path);
+	len = strlen(out);
+	for (i = len - 1; i >= 0; i--) {
+		if (out[i] == '/') break;
+		if (out[i] == '.') {
+			out[i] = 0;
+			break;
+		}
+	}
+	strcat(out, ext);
+}
+
+/*
+ * 去掉文件扩展名（用于生成可执行文件名）
+ */
+static void strip_ext(const char *path, char *out)
+{
+	int i, len;
+	strcpy(out, path);
+	len = strlen(out);
+	for (i = len - 1; i >= 0; i--) {
+		if (out[i] == '/') break;
+		if (out[i] == '.') {
+			out[i] = 0;
+			break;
+		}
+	}
+}
+
+/*
+ * 查找 liblava-rt.a 运行时库路径
+ * 查找顺序：
+ *   1. lc 编译器同目录（安装场景）
+ *   2. 当前工作目录
+ *   3. 源文件同目录
+ * 返回 1 找到，0 未找到
+ */
+static int find_runtime_lib(const char *lc_path, const char *src_path, char *out)
+{
+	const char *candidates[] = {
+		NULL,  /* 动态填充：lc 同目录 */
+		"liblava-rt.a",
+		NULL,  /* 动态填充：源文件同目录 */
+		NULL
+	};
+	char buf[MAX_PATH];
+	const char *dir;
+	int i;
+
+	/* 1. lc 编译器所在目录 */
+	dir = lc_path;
+	for (i = strlen(dir) - 1; i >= 0; i--) {
+		if (dir[i] == '/' || dir[i] == '\\') break;
+	}
+	if (i >= 0) {
+		strncpy(buf, dir, i);
+		buf[i] = 0;
+	} else {
+		buf[0] = '.';
+		buf[1] = 0;
+	}
+#ifdef _WIN32
+	sprintf(out, "%s\\liblava-rt.a", buf);
+#else
+	sprintf(out, "%s/liblava-rt.a", buf);
+#endif
+	if (debug_verbose) printf("[DEBUG] Checking runtime: %s\n", out);
+	{
+		FILE *f = fopen(out, "rb");
+		if (f) { fclose(f); return 1; }
+	}
+
+	/* 2. 当前工作目录 */
+	strcpy(out, "liblava-rt.a");
+	if (debug_verbose) printf("[DEBUG] Checking runtime: %s\n", out);
+	{
+		FILE *f = fopen(out, "rb");
+		if (f) { fclose(f); return 1; }
+	}
+
+	/* 3. 源文件同目录 */
+	dir = src_path;
+	for (i = strlen(dir) - 1; i >= 0; i--) {
+		if (dir[i] == '/' || dir[i] == '\\') {
+			strncpy(buf, dir, i);
+			buf[i] = 0;
+#ifdef _WIN32
+			sprintf(out, "%s\\liblava-rt.a", buf);
+#else
+			sprintf(out, "%s/liblava-rt.a", buf);
+#endif
+			if (debug_verbose) printf("[DEBUG] Checking runtime: %s\n", out);
+		{
+			FILE *f = fopen(out, "rb");
+			if (f) { fclose(f); return 1; }
+		}
+			break;
+		}
+	}
+
+	return 0;
+}
+
+/*
+ * 获取 SDL2 链接参数
+ */
+static void get_sdl2_flags(char *cflags, int cflags_size, char *libs, int libs_size)
+{
+	FILE *pipe;
+
+	/* 尝试 pkg-config */
+	cflags[0] = 0;
+	libs[0] = 0;
+
+	pipe = popen("pkg-config --cflags sdl2 2>/dev/null", "r");
+	if (pipe) {
+		fgets(cflags, cflags_size, pipe);
+		pclose(pipe);
+		/* 去掉换行 */
+		{ int l = strlen(cflags); if (l > 0 && cflags[l-1] == '\n') cflags[l-1] = 0; }
+	}
+
+	pipe = popen("pkg-config --libs sdl2 2>/dev/null", "r");
+	if (pipe) {
+		fgets(libs, libs_size, pipe);
+		pclose(pipe);
+		{ int l = strlen(libs); if (l > 0 && libs[l-1] == '\n') libs[l-1] = 0; }
+	}
+
+	/* pkg-config 没有结果，使用默认值 */
+	if (cflags[0] == 0 && libs[0] == 0) {
+		strcpy(libs, "-lSDL2");
+	}
+}
+
+/*
+ * Native 编译完整链路
+ * 生成汇编 -> 调用 as 汇编 -> 调用 gcc 链接
+ *
+ * 返回 0 成功，非 0 失败
+ */
+static int native_build(byte *opcode_buf, int op_size)
+{
+	char asm_name[MAX_PATH];
+	char obj_name[MAX_PATH];
+	char exe_name[MAX_PATH];
+	char runtime_lib_path[MAX_PATH];
+	char cmd[2048];
+	char sdl_cflags[512];
+	char sdl_libs[512];
+	char lc_path[MAX_PATH];
+	int ret;
+	FILE *fp;
+
+	/* 获取 lc 编译器路径，用于查找运行时库 */
+	lc_path[0] = 0;
+	GetModuleFileName(lc_path, sizeof(lc_path));
+
+	/* 生成各阶段文件名 */
+	/* ObjName 此时已经被设为 .lav 文件名 */
+	replace_ext(ObjName, ".s", asm_name);
+	replace_ext(ObjName, ".o", obj_name);
+	strip_ext(ObjName, exe_name);
+
+	printf("[native] target=%s\n", target_arch);
+
+	/* === 步骤1：生成汇编文件 === */
+	printf("[native] Generating assembly: %s\n", asm_name);
+	fp = fopen(asm_name, "w");
+	if (!fp) {
+		printf("错误：无法创建汇编文件 %s\n", asm_name);
+		return 1;
+	}
+	fprintf(fp, "# LavaX Native Compilation Output\n");
+	fprintf(fp, "# Source: %s\n", SrcName);
+	fprintf(fp, "# Target: %s\n", target_arch);
+	fprintf(fp, "# Bytecode size: %d bytes\n\n", op_size);
+
+	bc_to_asm(opcode_buf, op_size, fp, target_arch);
+	fclose(fp);
+
+	/* 如果只要汇编，到这里就结束 */
+	if (emit_asm) {
+		printf("[native] Assembly output: %s\n", asm_name);
+		return 0;
+	}
+
+	/* === 步骤2：查找运行时库 === */
+	if (!find_runtime_lib(lc_path, SrcName, runtime_lib_path)) {
+		printf("错误：找不到运行时库 liblava-rt.a\n");
+		printf("  请先编译运行时库: make lava-rt\n");
+		remove(asm_name);
+		return 1;
+	}
+	printf("[native] Runtime library: %s\n", runtime_lib_path);
+
+	/* === 步骤3：汇编 === */
+	snprintf(cmd, sizeof(cmd), "as -o %s %s 2>&1", obj_name, asm_name);
+	if (debug_verbose) printf("[DEBUG] CMD: %s\n", cmd);
+	printf("[native] Assembling...\n");
+	ret = system(cmd);
+	if (ret != 0) {
+		printf("错误：汇编失败 (code %d)\n", ret);
+		remove(asm_name);
+		return 1;
+	}
+	printf("[native] Object file: %s\n", obj_name);
+
+	/* 删除汇编文件（中间产物） */
+	if (!debug_verbose) remove(asm_name);
+
+	/* === 步骤4：链接 === */
+	get_sdl2_flags(sdl_cflags, sizeof(sdl_cflags), sdl_libs, sizeof(sdl_libs));
+
+	snprintf(cmd, sizeof(cmd),
+		"gcc -nostartfiles %s -o %s %s %s -lm -lpthread %s",
+		sdl_cflags, exe_name, obj_name, runtime_lib_path, sdl_libs);
+	if (debug_verbose) printf("[DEBUG] CMD: %s\n", cmd);
+	printf("[native] Linking...\n");
+	ret = system(cmd);
+	if (ret != 0) {
+		printf("错误：链接失败 (code %d)\n", ret);
+		remove(obj_name);
+		return 1;
+	}
+	printf("[native] Executable: %s\n", exe_name);
+
+	/* 删除目标文件（中间产物） */
+	if (!debug_verbose) remove(obj_name);
+
+	return 0;
+}
+
 byte *cmd_line(int argc, char *argv[])
 {
 	FILE *fp;
@@ -888,114 +1133,24 @@ int main(int argc, char *argv[])
 				}
 			}
 			
-				// 输出逻辑：根据模式决定输出什么
-				// 1. native + emit_asm: 只输出汇编
-				// 2. native: 输出字节码 + 汇编
-				// 3. 非native: 只输出字节码
-				
-				if (native_mode && emit_asm) {
-					// 只输出汇编，不输出字节码
-					printf("Native mode: target=%s\n", target_arch);
-					printf("Translating bytecode to assembly: %s\n", ObjName);
-					
-					FILE *asm_fp = fopen(ObjName, "w");
-					if (asm_fp) {
-						fprintf(asm_fp, "# LavaX Native Compilation Output\n");
-						fprintf(asm_fp, "# Source: %s\n", SrcName);
-						fprintf(asm_fp, "# Target: %s\n", target_arch);
-						fprintf(asm_fp, "# Bytecode size: %d bytes\n\n", curr_op);
-						
-						bc_to_asm((byte*)opcode, curr_op, asm_fp, target_arch);
-						fclose(asm_fp);
-						printf("Assembly output: %s\n", ObjName);
-					} else {
-						printf("Error: Cannot create assembly file %s\n", ObjName);
-					}
-				} else {
-					// 输出字节码
-					if ((fp = fopen(ObjName, "wb")) != NULL)
-					{
-						fwrite(opcode, 1, curr_op, fp);
-						fclose(fp);
-					}
-					
-					// Native 模式：额外输出汇编
-					if (native_mode) {
-						char asm_name[MAX_PATH];
-						char obj_name[MAX_PATH];
-						char exe_name[MAX_PATH];
-						int name_len = strlen(ObjName);
-						int has_ext = 0;
-						
-						// 检查是否有扩展名
-						strcpy(asm_name, ObjName);
-						for (i = name_len - 1; i >= 0; i--) {
-							if (asm_name[i] == '/') break;  // 路径分隔符后停止
-							if (asm_name[i] == '.') {
-								has_ext = 1;
-								strcpy(asm_name + i, ".s");
-								strcpy(obj_name, ObjName);
-								strcpy(obj_name + i, ".o");
-								strcpy(exe_name, ObjName);
-								exe_name[i] = '\0';
-								break;
-							}
-						}
-						
-						// 如果没有扩展名，添加
-						if (!has_ext) {
-							strcpy(asm_name, ObjName);
-							strcat(asm_name, ".s");
-							strcpy(obj_name, ObjName);
-							strcat(obj_name, ".o");
-							strcpy(exe_name, ObjName);
-						}
-						
-						printf("Native mode: target=%s\n", target_arch);
-						printf("Translating bytecode to assembly: %s\n", asm_name);
-						
-						FILE *asm_fp = fopen(asm_name, "w");
-						if (asm_fp) {
-							fprintf(asm_fp, "# LavaX Native Compilation Output\n");
-							fprintf(asm_fp, "# Source: %s\n", SrcName);
-							fprintf(asm_fp, "# Target: %s\n", target_arch);
-							fprintf(asm_fp, "# Bytecode size: %d bytes\n\n", curr_op);
-							
-							bc_to_asm((byte*)opcode, curr_op, asm_fp, target_arch);
-							fclose(asm_fp);
-							printf("Assembly output: %s\n", asm_name);
-							
-							// 汇编：调用系统 as 生成目标文件
-							char cmd[512];
-							
-							// 调用 as
-							snprintf(cmd, sizeof(cmd), "as -o %s %s", obj_name, asm_name);
-							printf("Assembling: %s\n", cmd);
-							int as_ret = system(cmd);
-							if (as_ret != 0) {
-								printf("Error: Assembly failed (code %d)\n", as_ret);
-							} else {
-								printf("Object file: %s\n", obj_name);
-								
-														// 链接：调用 gcc（会自动处理动态链接器）
-														// 运行时库在项目根目录
-														const char *runtime_lib = "liblava-rt.a";
-														
-														snprintf(cmd, sizeof(cmd), 
-															"gcc -o %s %s %s -lSDL2 -lm -lpthread -ldl -nostartfiles",
-															exe_name, obj_name, runtime_lib);								printf("Linking: %s\n", cmd);
-								int ld_ret = system(cmd);
-								if (ld_ret != 0) {
-									printf("Error: Linking failed (code %d)\n", ld_ret);
-								} else {
-									printf("Executable: %s\n", exe_name);
-								}
-							}
-						} else {
-							printf("Error: Cannot create assembly file %s\n", asm_name);
-						}
-		}
-	}
+			// 输出逻辑：根据模式决定输出什么
+			// 1. native: 调用 native_build() 完成汇编/链接
+			// 2. 非native: 只输出字节码
+
+			if (native_mode) {
+				if (native_build((byte*)opcode, curr_op) != 0) {
+					have_err = 1;
+					printf("PASS FAIL! (native build error)\n");
+					cexit();
+					return 1;
+				}
+			} else {
+				if ((fp = fopen(ObjName, "wb")) != NULL)
+				{
+					fwrite(opcode, 1, curr_op, fp);
+					fclose(fp);
+				}
+			}
 	//
 	// 写入 .ldb 调试符号文件
 	if (generate_ldb)

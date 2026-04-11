@@ -143,6 +143,9 @@ void lrt_refresh(void);
 /* 设置屏幕模式 */
 void lrt_set_screen(int mode);
 
+/* native 后端 printf 包装 */
+int lrt_stack_printf(long n, long *stack);
+
 /* 写入图形块 */
 void lrt_write_block(int x, int y, int w, int h, int mode, const byte *data);
 

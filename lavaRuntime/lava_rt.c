@@ -8,6 +8,8 @@
 #include "lava_rt.h"
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
 
 /*============================================================================
  * 外部字体数据（来自 font.c）
@@ -505,5 +507,45 @@ void lrt_fade(int bright)
     for (int i = 0; i < dc->width * dc->height; i++) {
         u32 p = dc->mem[i];
         dc->mem[i] = RGBA((((p>>16)&0xFF)*factor)>>8, (((p>>8)&0xFF)*factor)>>8, ((p&0xFF)*factor)>>8, (p>>24)&0xFF);
+    }
+}
+
+/**
+ * lrt_stack_printf - native 后端 printf 包装
+ *
+ * LavaX 栈布局（从栈顶向下）:
+ *   [rsp]       第 N 个参数
+ *   [rsp+8]     第 N-1 个参数
+ *   ...
+ *   [rsp+8*(N-1)]  第 1 个参数
+ *   [rsp+8*N]   格式字符串指针
+ *   [rsp+8*(N+1)]  TK_VOID 值（参数个数 N+1 包含格式字符串）
+ *
+ * 参数说明:
+ *   n = TK_VOID 值（总参数个数，包含格式字符串）
+ *   stack = 指向第一个参数的栈位置
+ *
+ * 从 TK_VOID 值可以知道参数数量，从而定位格式字符串。
+ */
+int lrt_stack_printf(long n, long *stack)
+{
+    if (n <= 0) return 0;
+    const char *fmt = (const char *)stack[n - 1];  /* 格式字符串在栈上第 n 个位置 */
+    /* 用 va_list 逐个传递参数 */
+    va_list ap;
+    /* 先构建一个参数数组 */
+    long args[6];
+    int argc = n - 1;  /* 去掉格式字符串 */
+    for (int i = 0; i < argc && i < 6; i++) {
+        args[i] = stack[argc - 1 - i];  /* 反转：LavaX 栈是 [arg1, arg2, ...] */
+    }
+    switch (argc) {
+        case 0: return printf(fmt);
+        case 1: return printf(fmt, args[0]);
+        case 2: return printf(fmt, args[0], args[1]);
+        case 3: return printf(fmt, args[0], args[1], args[2]);
+        case 4: return printf(fmt, args[0], args[1], args[2], args[3]);
+        case 5: return printf(fmt, args[0], args[1], args[2], args[3], args[4]);
+        default: return printf(fmt, args[0], args[1], args[2], args[3], args[4]);
     }
 }

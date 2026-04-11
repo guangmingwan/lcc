@@ -15,6 +15,11 @@
 #define VAR_START_ADDR 0x2000
 #endif
 
+#define FRAME_LOCAL_SIZE 4096
+
+/* 字符串标签计数器 */
+static int g_str_id = 0;
+
 /* 辅助：读取3字节地址 */
 static inline int read_addr3(byte *bc, int *i) {
 	int addr = bc[*i] | (bc[*i+1] << 8) | (bc[*i+2] << 16);
@@ -36,16 +41,49 @@ static inline int read_val2(byte *bc, int *i) {
 	return val;
 }
 
+static inline int local_disp(int offset) {
+	return offset - FRAME_LOCAL_SIZE;
+}
+
+static void emit_decode_ptr(FILE *fp, int is_x86, const char *reg, const char *scratch, int id)
+{
+	if (is_x86) {
+		fprintf(fp, "    movq %%%s, %%%s\n", reg, scratch);
+		fprintf(fp, "    shrq $48, %%%s\n", scratch);
+		fprintf(fp, "    testq %%%s, %%%s\n", scratch, scratch);
+		fprintf(fp, "    jz .L_ptr_done_%d\n", id);
+		fprintf(fp, "    shlq $17, %%%s\n", reg);
+		fprintf(fp, "    shrq $17, %%%s\n", reg);
+		fprintf(fp, "    leaq gvar_data(%%rip), %%%s\n", scratch);
+		fprintf(fp, "    addq %%%s, %%%s\n", scratch, reg);
+		fprintf(fp, ".L_ptr_done_%d:\n", id);
+	} else {
+		fprintf(fp, "    lsr %s, %s, #48\n", scratch, reg);
+		fprintf(fp, "    cbz %s, .L_ptr_done_%d\n", scratch, id);
+		fprintf(fp, "    lsl %s, %s, #16\n", reg, reg);
+		fprintf(fp, "    lsr %s, %s, #16\n", reg, reg);
+		fprintf(fp, "    ldr %s, =gvar_data\n", scratch);
+		fprintf(fp, "    add %s, %s, %s\n", reg, reg, scratch);
+		fprintf(fp, ".L_ptr_done_%d:\n", id);
+	}
+}
+
 /* 辅助：收集跳转目标地址 */
 #define MAX_LABELS 1024
 static int label_addrs[MAX_LABELS];
 static int label_count = 0;
+static int is_func_label[MAX_LABELS];  /* 标记是否为函数入口标签 */
+static int func_addrs[MAX_LABELS];
+static int func_arg_cleanup[MAX_LABELS];
+static int func_count = 0;
 
 static void collect_label(byte *bc, int bc_len) {
 	int i = 18;  /* 跳过 LAV 文件头 */
 	label_count = 0;
+	func_count = 0;
 	
 	while (i < bc_len) {
+		int op_pos = i;
 		byte op = bc[i++];
 		int addr;
 		
@@ -53,7 +91,12 @@ static void collect_label(byte *bc, int bc_len) {
 		case CONLONG: i += 4; break;
 		case CONINT: i += 2; break;
 		case CONCHAR: i++; break;
-		case CONSTRING: i += 3; break;
+		case CONSTRING: {
+			/* CONSTRING: opcode + raw string bytes + null terminator */
+			while (i < bc_len && bc[i] != 0) i++;
+			if (i < bc_len) i++; /* skip null terminator */
+			break;
+		}
 		case VCHAR: case VINT: case VLONG:
 		case LVCHAR: case LVINT: case LVLONG:
 			i += 2; break;
@@ -68,19 +111,36 @@ static void collect_label(byte *bc, int bc_len) {
 		case TK_JMPN:
 			addr = bc[i] | (bc[i+1] << 8) | (bc[i+2] << 16);
 			i += 3;
-			/* 添加标签 */
+			/* 添加标签（非函数入口） */
 			if (label_count < MAX_LABELS) {
-				label_addrs[label_count++] = addr;
+				label_addrs[label_count] = addr;
+				is_func_label[label_count] = 0;
+				label_count++;
 			}
 			break;
 		case TK_CALL:
+			addr = bc[i] | (bc[i+1] << 8) | (bc[i+2] << 16);
 			i += 3;
+			if (label_count < MAX_LABELS) {
+				label_addrs[label_count] = addr;
+				is_func_label[label_count] = 1;  /* 函数调用目标 */
+				label_count++;
+			}
 			break;
 		case TK_SETSP:  /* 设置栈指针，2字节参数 */
 			i += 2; break;
-		case TK_ADDBP:  /* 调整基址指针，3字节参数 */
-		case TK_SUBBP:
-			i += 3; break;
+		case TK_ADDBP: { /* 函数入口 */
+			int packed = bc[i] | (bc[i+1] << 8) | (bc[i+2] << 16);
+			if (func_count < MAX_LABELS) {
+				func_addrs[func_count] = op_pos;
+				func_arg_cleanup[func_count] = ((packed >> 16) & 0xFF) * 8;
+				func_count++;
+			}
+			i += 3;
+			break;
+		}
+		case TK_SUBBP:  /* 减少基址指针，无参数 */
+			break;
 		case TK_pop:    /* 弹出值，单字节指令 */
 		case TK_LET:    /* 赋值，单字节指令 */
 			/* TK_LET 无参数，从栈操作 */
@@ -137,6 +197,16 @@ static int is_label_addr(int addr) {
 	return 0;
 }
 
+static int lookup_func_cleanup(int addr) {
+	int j;
+	for (j = 0; j < func_count; j++) {
+		if (func_addrs[j] == addr) {
+			return func_arg_cleanup[j];
+		}
+	}
+	return 0;
+}
+
 /**
  * @brief 字节码到汇编翻译器
  * 
@@ -155,7 +225,12 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 	int val;
 	int is_x86 = (strcmp(target, "x86_64") == 0 || strcmp(target, "x86") == 0);
 	int main_addr = -1;
+	int screen_width = bc_len > 9 ? (bc[9] << 4) : 0;
+	int screen_height = bc_len > 10 ? (bc[10] << 4) : 0;
 	static int label_id = 0;  /* 用于生成唯一标签 */
+
+	if (screen_width == 0) screen_width = 160;
+	if (screen_height == 0) screen_height = 80;
 	
 	/* 第一遍：收集跳转目标，第一个是 main */
 	collect_label(bc, bc_len);
@@ -172,16 +247,48 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		fprintf(fp, "    movq %%rsp, %%rbp\n");  /* 设置栈帧基址 */
 		fprintf(fp, "    andq $-16, %%rsp\n");   /* 16字节对齐栈 */
 		fprintf(fp, "    call main\n");
+		fprintf(fp, "    movq %%rax, %%rdi\n");
 		fprintf(fp, "    movq $60, %%rax\n");
-		fprintf(fp, "    xorq %%rdi, %%rdi\n");
 		fprintf(fp, "    syscall\n");
 	} else {
 		fprintf(fp, "    mov x29, #0\n");
 		fprintf(fp, "    mov x30, #0\n");
 		fprintf(fp, "    bl main\n");
-		fprintf(fp, "    mov x0, #0\n");
 		fprintf(fp, "    mov x8, #93\n");
 		fprintf(fp, "    svc #0\n");
+	}
+	fprintf(fp, "\n");
+	fprintf(fp, "main:\n");
+	if (is_x86) {
+		fprintf(fp, "    pushq %%rbp\n");
+		fprintf(fp, "    movq %%rsp, %%rbp\n");
+		fprintf(fp, "    movq $%d, %%rdi\n", screen_width);
+		fprintf(fp, "    movq $%d, %%rsi\n", screen_height);
+		fprintf(fp, "    xorq %%rdx, %%rdx\n");
+		fprintf(fp, "    call lrt_create\n");
+		fprintf(fp, "    movq %%rax, %%r12\n");
+		fprintf(fp, "    call L_%d\n", main_addr);
+		fprintf(fp, "    movq %%rax, %%r13\n");
+		fprintf(fp, "    movq %%r12, %%rdi\n");
+		fprintf(fp, "    call lrt_destroy\n");
+		fprintf(fp, "    movq %%r13, %%rax\n");
+		fprintf(fp, "    leave\n");
+		fprintf(fp, "    ret\n");
+	} else {
+		fprintf(fp, "    stp x29, x30, [sp, #-16]!\n");
+		fprintf(fp, "    mov x29, sp\n");
+		fprintf(fp, "    mov x0, #%d\n", screen_width);
+		fprintf(fp, "    mov x1, #%d\n", screen_height);
+		fprintf(fp, "    mov x2, #0\n");
+		fprintf(fp, "    bl lrt_create\n");
+		fprintf(fp, "    mov x19, x0\n");
+		fprintf(fp, "    bl L_%d\n", main_addr);
+		fprintf(fp, "    mov x20, x0\n");
+		fprintf(fp, "    mov x0, x19\n");
+		fprintf(fp, "    bl lrt_destroy\n");
+		fprintf(fp, "    mov x0, x20\n");
+		fprintf(fp, "    ldp x29, x30, [sp], #16\n");
+		fprintf(fp, "    ret\n");
 	}
 	fprintf(fp, "\n");
 	
@@ -189,7 +296,9 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 	fprintf(fp, ".section .bss\n");
 	fprintf(fp, ".comm gvar_data, 0x10000, 8\n");
 	fprintf(fp, "\n.section .text\n");
-	
+
+	int stk = 0;  /* 跟踪栈深度：每 push +8, 每 pop -8 */
+
 	while (i < bc_len) {
 		/* 跳过 LAV 文件头 (18 bytes) */
 		if (i < 18) { i++; continue; }
@@ -197,36 +306,88 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		/* 在标签地址处生成标签定义（在处理这个字节之前） */
 		for (int j = 0; j < label_count; j++) {
 			if (label_addrs[j] == i) {
-				if (label_addrs[j] == main_addr) {
-					fprintf(fp, "main:\n");  /* main 函数入口 */
-					/* 添加函数 prologue */
+				fprintf(fp, "L_%d:\n", label_addrs[j]);
+				/* 仅函数入口标签添加 prologue */
+				if (is_func_label[j]) {
 					if (is_x86) {
 						fprintf(fp, "    pushq %%rbp\n");
 						fprintf(fp, "    movq %%rsp, %%rbp\n");
-						fprintf(fp, "    subq $1024, %%rsp\n");  /* 分配栈空间 */
+						fprintf(fp, "    subq $%d, %%rsp\n", FRAME_LOCAL_SIZE);
 					} else {
 						fprintf(fp, "    stp x29, x30, [sp, #-16]!\n");
 						fprintf(fp, "    mov x29, sp\n");
-						fprintf(fp, "    sub sp, sp, #1024\n");
+						fprintf(fp, "    sub sp, sp, #%d\n", FRAME_LOCAL_SIZE);
 					}
-				} else {
-					fprintf(fp, "L_%d:\n", label_addrs[j]);
 				}
 				break;
 			}
 		}
-		
+
 		byte op = bc[i++];
-		
+
 		switch (op) {
-		/* ==================== 常量加载 ==================== */
-		case 0x00:  /* 填充字节，跳过 */
 			break;
-		case TK_DEC:  /* 后置减量 (0x20) */
+		case TK_DEC:  /* 后置减量 x-- (0x20) */
+			/* 栈顶是变量地址，读取旧值push，减1写回 */
 			if (is_x86) {
-				fprintf(fp, "    # TK_DEC\n");
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    movl (%%rdi), %%eax\n");    /* 读取旧值 */
+				fprintf(fp, "    pushq %%rax\n");           /* push 旧值（后置返回旧值）*/
+				fprintf(fp, "    decl %%eax\n");            /* 值-1 */
+				fprintf(fp, "    movl %%eax, (%%rdi)\n");    /* 写回 */
 			} else {
-				fprintf(fp, "    // TK_DEC\n");
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    ldr w1, [x0]\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");   /* push 旧值 */
+				fprintf(fp, "    sub w1, w1, #1\n");
+				fprintf(fp, "    str w1, [x0]\n");
+			}
+			break;
+		case TK_inc:  /* 前置增量 ++x (29) */
+			/* 加1后push新值 */
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    movl (%%rdi), %%eax\n");
+				fprintf(fp, "    incl %%eax\n");
+				fprintf(fp, "    movl %%eax, (%%rdi)\n");
+				fprintf(fp, "    pushq %%rax\n");           /* push 新值 */
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    ldr w1, [x0]\n");
+				fprintf(fp, "    add w1, w1, #1\n");
+				fprintf(fp, "    str w1, [x0]\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		case TK_INC:  /* 后置增量 x++ (31) */
+			/* push旧值，加1写回 */
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    movl (%%rdi), %%eax\n");    /* 读取旧值 */
+				fprintf(fp, "    pushq %%rax\n");           /* push 旧值 */
+				fprintf(fp, "    incl %%eax\n");            /* 值+1 */
+				fprintf(fp, "    movl %%eax, (%%rdi)\n");    /* 写回 */
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    ldr w1, [x0]\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");   /* push 旧值 */
+				fprintf(fp, "    add w1, w1, #1\n");
+				fprintf(fp, "    str w1, [x0]\n");
+			}
+			break;
+		case TK_dec:  /* 前置减量 --x */
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    movl (%%rdi), %%eax\n");
+				fprintf(fp, "    decl %%eax\n");
+				fprintf(fp, "    movl %%eax, (%%rdi)\n");
+				fprintf(fp, "    pushq %%rax\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    ldr w1, [x0]\n");
+				fprintf(fp, "    sub w1, w1, #1\n");
+				fprintf(fp, "    str w1, [x0]\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
 		case CONLONG: {
@@ -236,10 +397,10 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 				/* 局部变量地址：bit 23 = 1，格式 0x0082xxxx */
 				int offset = val & 0xFFFF;
 				if (is_x86) {
-					fprintf(fp, "    leaq -%d(%%rbp), %%rax\n", offset * 4);
+					fprintf(fp, "    leaq %d(%%rbp), %%rax\n", local_disp(offset));
 					fprintf(fp, "    pushq %%rax\n");
 				} else {
-					fprintf(fp, "    sub x0, x29, #%d\n", offset * 4);
+					fprintf(fp, "    add x0, x29, #%d\n", local_disp(offset));
 					fprintf(fp, "    str x0, [sp, #-16]!\n");
 				}
 			} else if (val & 0x020000) {
@@ -289,17 +450,38 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			break;
 		}
 		case CONSTRING: {
-			int addr = read_addr3(bc, &i);
+			/* CONSTRING: opcode + raw string bytes + null terminator
+			 * 将字符串嵌入 .rodata 段，直接引用 */
+			int str_start = i;
+			int str_len = 0;
+			while (i < bc_len && bc[i] != 0) { i++; str_len++; }
+			if (i < bc_len) i++; /* skip null terminator */
+
+			/* 写入 .rodata 段 */
+			fprintf(fp, ".section .rodata\n");
+			fprintf(fp, ".L_str_%d:\n", g_str_id);
+			fprintf(fp, "    .byte ");
+			{
+				int k;
+				for (k = 0; k < str_len; k++) {
+					if (k > 0) fprintf(fp, ", ");
+					fprintf(fp, "0x%02x", bc[str_start + k]);
+				}
+			}
+			fprintf(fp, ", 0\n");
+			fprintf(fp, ".section .text\n");
+
 			if (is_x86) {
-				fprintf(fp, "    leaq gvar_data+%d(%%rip), %%rax\n", addr);
+				fprintf(fp, "    leaq .L_str_%d(%%rip), %%rax\n", g_str_id);
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
-				fprintf(fp, "    ldr x0, =gvar_data+%d\n", addr);
+				fprintf(fp, "    adr x0, .L_str_%d\n", g_str_id);
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
+			g_str_id++;
 			break;
 		}
-		
+
 		/* ==================== 全局变量读取 - 根据类型使用不同宽度 ==================== */
 		case VCHAR: {
 			int addr = read_val2(bc, &i) - VAR_START_ADDR;
@@ -348,16 +530,16 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			break;
 		}
 		case GINT: {
-			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
-			if (is_x86) {
-				fprintf(fp, "    movzwq gvar_data+%d(%%rip), %%rax\n", addr);
-				fprintf(fp, "    pushq %%rax\n");
-			} else {
-				fprintf(fp, "    ldrh w0, [gvar_data, #%d]\n", addr);
-				fprintf(fp, "    str x0, [sp, #-16]!\n");
+				int addr = read_addr3(bc, &i) - VAR_START_ADDR;
+				if (is_x86) {
+					fprintf(fp, "    movswq gvar_data+%d(%%rip), %%rax\n", addr);
+					fprintf(fp, "    pushq %%rax\n");
+				} else {
+					fprintf(fp, "    ldrh w0, [gvar_data, #%d]\n", addr);
+					fprintf(fp, "    str x0, [sp, #-16]!\n");
+				}
+				break;
 			}
-			break;
-		}
 		case GLONG: {
 			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
 			if (is_x86) {
@@ -374,10 +556,10 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		case LVCHAR: {
 			int offset = read_val2(bc, &i);
 			if (is_x86) {
-				fprintf(fp, "    movzbq -%d(%%rbp), %%rax\n", offset * 4);
+				fprintf(fp, "    movzbq %d(%%rbp), %%rax\n", local_disp(offset));
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
-				fprintf(fp, "    ldrb w0, [x29, #-%d]\n", offset * 4);
+				fprintf(fp, "    ldrb w0, [x29, #%d]\n", local_disp(offset));
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
@@ -385,10 +567,10 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		case LVINT: {
 		int offset = read_val2(bc, &i);
 		if (is_x86) {
-			fprintf(fp, "    movswq -%d(%%rbp), %%rax\n", offset * 4);
+			fprintf(fp, "    movswq %d(%%rbp), %%rax\n", local_disp(offset));
 			fprintf(fp, "    pushq %%rax\n");
 		} else {
-			fprintf(fp, "    ldrh w0, [x29, #-%d]\n", offset * 4);
+			fprintf(fp, "    ldrh w0, [x29, #%d]\n", local_disp(offset));
 			fprintf(fp, "    str x0, [sp, #-16]!\n");
 		}
 		break;
@@ -396,10 +578,10 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		case LVLONG: {
 			int offset = read_val2(bc, &i);
 			if (is_x86) {
-				fprintf(fp, "    movslq -%d(%%rbp), %%rax\n", offset * 4);
+				fprintf(fp, "    movslq %d(%%rbp), %%rax\n", local_disp(offset));
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
-				fprintf(fp, "    ldr w0, [x29, #-%d]\n", offset * 4);
+				fprintf(fp, "    ldr w0, [x29, #%d]\n", local_disp(offset));
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
@@ -421,10 +603,10 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			int addr = read_addr3(bc, &i) - VAR_START_ADDR;
 			if (is_x86) {
 				fprintf(fp, "    popq %%rax\n");
-				fprintf(fp, "    movw %%ax, gvar_data+%d(%%rip)\n", addr);
+				fprintf(fp, "    movl %%eax, gvar_data+%d(%%rip)\n", addr);
 			} else {
 				fprintf(fp, "    ldr x0, [sp], #16\n");
-				fprintf(fp, "    strh w0, [gvar_data, #%d]\n", addr);
+				fprintf(fp, "    str w0, [gvar_data, #%d]\n", addr);
 			}
 			break;
 		}
@@ -448,16 +630,16 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			if (is_x86) {
 				fprintf(fp, "    popq %%rcx\n");  /* index */
 				if (op == ACHAR) {
-					fprintf(fp, "    movq %d(%%rbp,%%rcx,1), %%rax\n", -offset);
+					fprintf(fp, "    movzbq %d(%%rbp,%%rcx,1), %%rax\n", local_disp(offset));
 				} else if (op == AINT) {
-					fprintf(fp, "    movq %d(%%rbp,%%rcx,2), %%rax\n", -offset);
+					fprintf(fp, "    movswq %d(%%rbp,%%rcx,2), %%rax\n", local_disp(offset));
 				} else {
-					fprintf(fp, "    movq %d(%%rbp,%%rcx,4), %%rax\n", -offset);
+					fprintf(fp, "    movslq %d(%%rbp,%%rcx,4), %%rax\n", local_disp(offset));
 				}
 				fprintf(fp, "    pushq %%rax\n");
 			} else {
 				fprintf(fp, "    ldr x1, [sp], #16\n");  /* index */
-				fprintf(fp, "    add x1, x29, #-%d\n", offset);
+				fprintf(fp, "    add x1, x29, #%d\n", local_disp(offset));
 				if (op == ACHAR) {
 					fprintf(fp, "    ldrb w0, [x1]\n");
 				} else if (op == AINT) {
@@ -958,22 +1140,288 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
+
+		/* ==================== 图形/运行时 API ==================== */
+		case TK_SETSCREEN:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    andq $0xff, %%rdi\n");
+				fprintf(fp, "    call lrt_set_screen\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    and x0, x0, #0xff\n");
+				fprintf(fp, "    bl lrt_set_screen\n");
+			}
+			break;
+		case TK_UPDATELCD:
+		case TK_REFRESH:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rax\n");
+				fprintf(fp, "    call lrt_refresh\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    bl lrt_refresh\n");
+			}
+			break;
+		case TK_WRITEBLOCK:
+			if (is_x86) {
+				fprintf(fp, "    popq %%r9\n");   /* data */
+				emit_decode_ptr(fp, 1, "r9", "r10", label_id++);
+				fprintf(fp, "    popq %%r8\n");   /* mode */
+				fprintf(fp, "    popq %%rcx\n");  /* h */
+				fprintf(fp, "    popq %%rdx\n");  /* w */
+				fprintf(fp, "    popq %%rsi\n");  /* y */
+				fprintf(fp, "    popq %%rdi\n");  /* x */
+				fprintf(fp, "    call lrt_write_block\n");
+			} else {
+				fprintf(fp, "    ldr x5, [sp], #16\n");  /* data */
+				emit_decode_ptr(fp, 0, "x5", "x6", label_id++);
+				fprintf(fp, "    ldr x4, [sp], #16\n");  /* mode */
+				fprintf(fp, "    ldr x3, [sp], #16\n");  /* h */
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* w */
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x */
+				fprintf(fp, "    bl lrt_write_block\n");
+			}
+			break;
+		case TK_TEXTOUT:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rcx\n");  /* mode */
+				fprintf(fp, "    popq %%rdx\n");  /* str */
+				fprintf(fp, "    popq %%rsi\n");  /* y */
+				fprintf(fp, "    popq %%rdi\n");  /* x */
+				fprintf(fp, "    call lrt_textout\n");
+			} else {
+				fprintf(fp, "    ldr x3, [sp], #16\n");  /* mode */
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* str */
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x */
+				fprintf(fp, "    bl lrt_textout\n");
+			}
+			break;
+		case TK_BLOCK:
+		case TK_RECTANGLE:
+			if (is_x86) {
+				fprintf(fp, "    popq %%r9\n");   /* type/mode */
+				fprintf(fp, "    andq $0x3, %%r9\n");
+				fprintf(fp, "    popq %%rcx\n");  /* y1 */
+				fprintf(fp, "    popq %%rdx\n");  /* x1 */
+				fprintf(fp, "    popq %%rsi\n");  /* y0 */
+				fprintf(fp, "    popq %%rdi\n");  /* x0 */
+				fprintf(fp, "    movq $%d, %%r8\n", op == TK_BLOCK ? 1 : 0);
+				fprintf(fp, "    call lrt_box\n");
+			} else {
+				fprintf(fp, "    ldr x5, [sp], #16\n");  /* type/mode */
+				fprintf(fp, "    and x5, x5, #0x3\n");
+				fprintf(fp, "    ldr x3, [sp], #16\n");  /* y1 */
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* x1 */
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y0 */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x0 */
+				fprintf(fp, "    mov x4, #%d\n", op == TK_BLOCK ? 1 : 0);
+				fprintf(fp, "    bl lrt_box\n");
+			}
+			break;
+		case TK_CLEARSCREEN:
+			if (is_x86) {
+				fprintf(fp, "    call lrt_clear_screen\n");
+			} else {
+				fprintf(fp, "    bl lrt_clear_screen\n");
+			}
+			break;
+		case TK_POINT:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdx\n");  /* type/mode */
+				fprintf(fp, "    andq $0x3, %%rdx\n");
+				fprintf(fp, "    popq %%rsi\n");  /* y */
+				fprintf(fp, "    popq %%rdi\n");  /* x */
+				fprintf(fp, "    call lrt_point\n");
+			} else {
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* type/mode */
+				fprintf(fp, "    and x2, x2, #0x3\n");
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x */
+				fprintf(fp, "    bl lrt_point\n");
+			}
+			break;
+		case TK_GETPOINT:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rsi\n");  /* y */
+				fprintf(fp, "    popq %%rdi\n");  /* x */
+				fprintf(fp, "    call lrt_get_pixel\n");
+				fprintf(fp, "    pushq %%rax\n");
+			} else {
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x */
+				fprintf(fp, "    bl lrt_get_pixel\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		case TK_GETBLOCK:
+			if (is_x86) {
+				fprintf(fp, "    popq %%r9\n");   /* data */
+				emit_decode_ptr(fp, 1, "r9", "r10", label_id++);
+				fprintf(fp, "    popq %%r8\n");   /* mode */
+				fprintf(fp, "    popq %%rcx\n");  /* h */
+				fprintf(fp, "    popq %%rdx\n");  /* w */
+				fprintf(fp, "    popq %%rsi\n");  /* y */
+				fprintf(fp, "    popq %%rdi\n");  /* x */
+				fprintf(fp, "    call lrt_get_block\n");
+			} else {
+				fprintf(fp, "    ldr x5, [sp], #16\n");  /* data */
+				emit_decode_ptr(fp, 0, "x5", "x6", label_id++);
+				fprintf(fp, "    ldr x4, [sp], #16\n");  /* mode */
+				fprintf(fp, "    ldr x3, [sp], #16\n");  /* h */
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* w */
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x */
+				fprintf(fp, "    bl lrt_get_block\n");
+			}
+			break;
+		case TK_LINE:
+			if (is_x86) {
+				fprintf(fp, "    popq %%r8\n");   /* type/mode */
+				fprintf(fp, "    andq $0x3, %%r8\n");
+				fprintf(fp, "    popq %%rcx\n");  /* y1 */
+				fprintf(fp, "    popq %%rdx\n");  /* x1 */
+				fprintf(fp, "    popq %%rsi\n");  /* y0 */
+				fprintf(fp, "    popq %%rdi\n");  /* x0 */
+				fprintf(fp, "    call lrt_line\n");
+			} else {
+				fprintf(fp, "    ldr x4, [sp], #16\n");  /* type/mode */
+				fprintf(fp, "    and x4, x4, #0x3\n");
+				fprintf(fp, "    ldr x3, [sp], #16\n");  /* y1 */
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* x1 */
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y0 */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x0 */
+				fprintf(fp, "    bl lrt_line\n");
+			}
+			break;
+		case TK_BOX:
+			if (is_x86) {
+				fprintf(fp, "    popq %%r9\n");   /* type/mode */
+				fprintf(fp, "    andq $0x3, %%r9\n");
+				fprintf(fp, "    popq %%r8\n");   /* fill */
+				fprintf(fp, "    popq %%rcx\n");  /* y1 */
+				fprintf(fp, "    popq %%rdx\n");  /* x1 */
+				fprintf(fp, "    popq %%rsi\n");  /* y0 */
+				fprintf(fp, "    popq %%rdi\n");  /* x0 */
+				fprintf(fp, "    call lrt_box\n");
+			} else {
+				fprintf(fp, "    ldr x5, [sp], #16\n");  /* type/mode */
+				fprintf(fp, "    and x5, x5, #0x3\n");
+				fprintf(fp, "    ldr x4, [sp], #16\n");  /* fill */
+				fprintf(fp, "    ldr x3, [sp], #16\n");  /* y1 */
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* x1 */
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y0 */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x0 */
+				fprintf(fp, "    bl lrt_box\n");
+			}
+			break;
+		case TK_CIRCLE:
+			if (is_x86) {
+				fprintf(fp, "    popq %%r8\n");   /* type/mode */
+				fprintf(fp, "    andq $0x3, %%r8\n");
+				fprintf(fp, "    popq %%rcx\n");  /* fill */
+				fprintf(fp, "    popq %%rdx\n");  /* r */
+				fprintf(fp, "    popq %%rsi\n");  /* y */
+				fprintf(fp, "    popq %%rdi\n");  /* x */
+				fprintf(fp, "    call lrt_circle\n");
+			} else {
+				fprintf(fp, "    ldr x4, [sp], #16\n");  /* type/mode */
+				fprintf(fp, "    and x4, x4, #0x3\n");
+				fprintf(fp, "    ldr x3, [sp], #16\n");  /* fill */
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* r */
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x */
+				fprintf(fp, "    bl lrt_circle\n");
+			}
+			break;
+		case TK_ELLIPSE:
+			if (is_x86) {
+				fprintf(fp, "    popq %%r9\n");   /* type/mode */
+				fprintf(fp, "    andq $0x3, %%r9\n");
+				fprintf(fp, "    popq %%r8\n");   /* fill */
+				fprintf(fp, "    popq %%rcx\n");  /* b */
+				fprintf(fp, "    popq %%rdx\n");  /* a */
+				fprintf(fp, "    popq %%rsi\n");  /* y */
+				fprintf(fp, "    popq %%rdi\n");  /* x */
+				fprintf(fp, "    call lrt_ellipse\n");
+			} else {
+				fprintf(fp, "    ldr x5, [sp], #16\n");  /* type/mode */
+				fprintf(fp, "    and x5, x5, #0x3\n");
+				fprintf(fp, "    ldr x4, [sp], #16\n");  /* fill */
+				fprintf(fp, "    ldr x3, [sp], #16\n");  /* b */
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* a */
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* y */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* x */
+				fprintf(fp, "    bl lrt_ellipse\n");
+			}
+			break;
+		case TK_SETGRAPH:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    movq %%rdi, %%rax\n");
+				fprintf(fp, "    andq $0xff, %%rdi\n");
+				fprintf(fp, "    call lrt_set_graph_mode\n");
+				fprintf(fp, "    pushq $0\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    and x0, x0, #0xff\n");
+				fprintf(fp, "    bl lrt_set_graph_mode\n");
+				fprintf(fp, "    mov x0, #0\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		case TK_SETBG:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    call lrt_set_bgcolor_global\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    bl lrt_set_bgcolor_global\n");
+			}
+			break;
+		case TK_SETFG:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    call lrt_set_fgcolor_global\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    bl lrt_set_fgcolor_global\n");
+			}
+			break;
+		case TK_SETPALETTE:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdx\n");  /* data */
+				emit_decode_ptr(fp, 1, "rdx", "r10", label_id++);
+				fprintf(fp, "    popq %%rsi\n");  /* count */
+				fprintf(fp, "    popq %%rdi\n");  /* start */
+				fprintf(fp, "    call lrt_set_palette_block\n");
+			} else {
+				fprintf(fp, "    ldr x2, [sp], #16\n");  /* data */
+				emit_decode_ptr(fp, 0, "x2", "x6", label_id++);
+				fprintf(fp, "    ldr x1, [sp], #16\n");  /* count */
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* start */
+				fprintf(fp, "    bl lrt_set_palette_block\n");
+			}
+			break;
+		case TK_FADE:
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    call lrt_fade\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    bl lrt_fade\n");
+			}
+			break;
 		
 		/* ==================== 跳转指令 ==================== */
 		case TK_JMP: {
 			int addr = read_addr3(bc, &i);
 			if (is_x86) {
-				if (addr == main_addr) {
-					fprintf(fp, "    jmp main\n");
-				} else {
-					fprintf(fp, "    jmp L_%d\n", addr);
-				}
+				fprintf(fp, "    jmp L_%d\n", addr);
 			} else {
-				if (addr == main_addr) {
-					fprintf(fp, "    b main\n");
-				} else {
-					fprintf(fp, "    b L_%d\n", addr);
-				}
+				fprintf(fp, "    b L_%d\n", addr);
 			}
 			break;
 		}
@@ -982,17 +1430,9 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			/* 检查 result 寄存器 (r15)，如果为 0 则跳转 */
 			if (is_x86) {
 				fprintf(fp, "    testq %%r15, %%r15\n");
-				if (addr == main_addr) {
-					fprintf(fp, "    jz main\n");
-				} else {
-					fprintf(fp, "    jz L_%d\n", addr);
-				}
+				fprintf(fp, "    jz L_%d\n", addr);
 			} else {
-				if (addr == main_addr) {
-					fprintf(fp, "    cbz x15, main\n");
-				} else {
-					fprintf(fp, "    cbz x15, L_%d\n", addr);
-				}
+				fprintf(fp, "    cbz x15, L_%d\n", addr);
 			}
 			break;
 		}
@@ -1001,17 +1441,9 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			/* 检查 result 寄存器 (r15)，如果非 0 则跳转 */
 			if (is_x86) {
 				fprintf(fp, "    testq %%r15, %%r15\n");
-				if (addr == main_addr) {
-					fprintf(fp, "    jnz main\n");
-				} else {
-					fprintf(fp, "    jnz L_%d\n", addr);
-				}
+				fprintf(fp, "    jnz L_%d\n", addr);
 			} else {
-				if (addr == main_addr) {
-					fprintf(fp, "    cbnz x15, main\n");
-				} else {
-					fprintf(fp, "    cbnz x15, L_%d\n", addr);
-				}
+				fprintf(fp, "    cbnz x15, L_%d\n", addr);
 			}
 			break;
 		}
@@ -1024,23 +1456,49 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			break;
 		}
 		case TK_ADDBP: {
-			int offset = read_val2(bc, &i);
-			/* 调整 local_bp，在原生代码中忽略 */
-			fprintf(fp, "    # ADDBP: %d (ignored)\n", offset);
+			int packed = read_addr3(bc, &i);
+			int local_size = packed & 0xFFFF;
+			int many = (packed >> 16) & 0xFF;
+			fprintf(fp, "    # ADDBP: local_size=%d, args=%d\n", local_size, many);
+			if (is_x86) {
+				int arg;
+				for (arg = 0; arg < many; arg++) {
+					int src_off = 16 + (many - 1 - arg) * 8;
+					int dst_off = local_disp(5 + arg * 4);
+					fprintf(fp, "    movl %d(%%rbp), %%eax\n", src_off);
+					fprintf(fp, "    movl %%eax, %d(%%rbp)\n", dst_off);
+				}
+			}
 			break;
 		}
 		case TK_SUBBP: {
-			int offset = read_val2(bc, &i);
-			/* 调整 local_bp，在原生代码中忽略 */
-			fprintf(fp, "    # SUBBP: %d (ignored)\n", offset);
+			/* 函数返回，恢复调用者栈帧 */
+			fprintf(fp, "    # SUBBP (function return)\n");
+			if (is_x86) {
+				fprintf(fp, "    popq %%rax\n");
+				fprintf(fp, "    leave\n");
+				fprintf(fp, "    ret\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    add sp, sp, #%d\n", FRAME_LOCAL_SIZE);
+				fprintf(fp, "    ldp x29, x30, [sp], #16\n");
+				fprintf(fp, "    ret\n");
+			}
 			break;
 		}
 		case TK_CALL: {
 			int addr = read_addr3(bc, &i);
+			int cleanup = lookup_func_cleanup(addr);
 			if (is_x86) {
+				fprintf(fp, "    # CALL cleanup=%d\n", cleanup);
 				fprintf(fp, "    call L_%d\n", addr);
+				if (cleanup > 0) {
+					fprintf(fp, "    addq $%d, %%rsp\n", cleanup);
+				}
+				fprintf(fp, "    pushq %%rax\n");
 			} else {
 				fprintf(fp, "    bl L_%d\n", addr);
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
 			break;
 		}
@@ -1048,20 +1506,21 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		case TK_EXIT0:
 			if (is_x86) {
 				if (op == TK_EXIT) {
-					fprintf(fp, "    popq %%rdi\n");  /* 返回值 */
+					fprintf(fp, "    popq %%rax\n");  /* 返回值 */
 				} else {
-					fprintf(fp, "    xorq %%rdi, %%rdi\n");
+					fprintf(fp, "    xorq %%rax, %%rax\n");
 				}
-				fprintf(fp, "    movq $60, %%rax\n");
-				fprintf(fp, "    syscall\n");
+				fprintf(fp, "    leave\n");
+				fprintf(fp, "    ret\n");
 			} else {
 				if (op == TK_EXIT) {
 					fprintf(fp, "    ldr x0, [sp], #16\n");
 				} else {
 					fprintf(fp, "    mov x0, #0\n");
 				}
-				fprintf(fp, "    mov x8, #93\n");
-				fprintf(fp, "    svc #0\n");
+				fprintf(fp, "    add sp, sp, #%d\n", FRAME_LOCAL_SIZE);
+				fprintf(fp, "    ldp x29, x30, [sp], #16\n");
+				fprintf(fp, "    ret\n");
 			}
 			break;
 		case TK_FUNCID: {
@@ -1072,12 +1531,12 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		
 		/* ==================== 其他指令 ==================== */
 		case TK_pop:
-			/* pop_val：弹出值并保存到 result 寄存器 (r15/x15)
-			 * 后续的 c_jmpe/c_jmpn 会检查这个值 */
+			/* pop_val：从栈顶读取值到 r15（不弹出，避免破坏栈平衡）
+			 * r15 用于 TK_JMPE/TK_JMPN 的条件判断 */
 			if (is_x86) {
-				fprintf(fp, "    popq %%r15\n");  /* 保存到 r15 作为 result */
+				fprintf(fp, "    movq (%%rsp), %%r15\n");
 			} else {
-				fprintf(fp, "    ldr x15, [sp], #16\n");
+				fprintf(fp, "    ldr x15, [sp]\n");
 			}
 			break;
 		case TK_LET: {
@@ -1093,7 +1552,10 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 				fprintf(fp, "    popq %%rax\n");      /* 值 */
 				fprintf(fp, "    popq %%rdi\n");      /* 目标地址 */
 				fprintf(fp, "    movq %%rdi, %%rdx\n");
-				fprintf(fp, "    shrq $48, %%rdx\n");  /* 提取类型标记 */
+				fprintf(fp, "    shrq $48, %%rdx\n");  /* 提取高 16 位 */
+				/* 原生指针高 16 位 >= 0x7f00，LavaX 类型标记 1-127 */
+				fprintf(fp, "    cmpq $127, %%rdx\n");
+				fprintf(fp, "    ja .L_let_normal_%d\n", label_id);
 				fprintf(fp, "    testq %%rdx, %%rdx\n");
 				fprintf(fp, "    jz .L_let_normal_%d\n", label_id);
 				/* 编码地址（全局变量）：rdx=类型，计算实际地址 */
@@ -1110,13 +1572,13 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 				fprintf(fp, "    movl %%eax, (%%rdi)\n");  /* long (4 bytes) */
 				fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
 				fprintf(fp, ".L_let_normal_%d:\n", label_id);
-			fprintf(fp, "    movw %%ax, (%%rdi)\n");  /* 普通地址，2字节存储 */
+						fprintf(fp, "    movl %%eax, (%%rdi)\n");  /* 普通地址，4字节存储 */
 			fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
 				fprintf(fp, ".L_let_char_%d:\n", label_id);
 				fprintf(fp, "    movb %%al, (%%rdi)\n");
 				fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
 				fprintf(fp, ".L_let_int_%d:\n", label_id);
-				fprintf(fp, "    movw %%ax, (%%rdi)\n");
+					fprintf(fp, "    movl %%eax, (%%rdi)\n");
 				fprintf(fp, ".L_let_done_%d:\n", label_id++);
 			} else {
 				/* ARM64: 简化处理 */
@@ -1126,13 +1588,60 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			}
 			break;
 		}
-		
+
+		/* ==================== 系统函数调用 ==================== */
+		case TK_PRINTF: {
+			/* printf(fmt, arg1, arg2, ...)
+			 * LavaX 栈布局（从栈顶向下）:
+			 *   TK_VOID_val (参数总个数, 含格式字符串)
+			 *   argN ... arg1
+			 *   fmt_str
+			 *
+			 * 调用 lrt_stack_printf(n, rsp)，让它从栈上读取参数 */
+			if (is_x86) {
+				/* pop TK_VOID 值到 rdi (参数个数) */
+				fprintf(fp, "    popq %%rdi\n");
+				/* rsp 现在指向第一个参数 */
+				fprintf(fp, "    movq %%rsp, %%rsi\n");
+				fprintf(fp, "    call lrt_stack_printf\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");  /* n = TK_VOID 值 */
+				fprintf(fp, "    mov x1, sp\n");          /* stack 指针 */
+				fprintf(fp, "    bl lrt_stack_printf\n");
+			}
+			break;
+		}
+
+		case TK_PUTCHAR: {
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    call putchar\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    bl putchar\n");
+			}
+			break;
+		}
+
+		case TK_GETCHAR: {
+			if (is_x86) {
+				fprintf(fp, "    call getchar\n");
+				fprintf(fp, "    pushq %%rax\n");
+			} else {
+				fprintf(fp, "    bl getchar\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
+
 		default:
 			/* 未实现的指令，输出注释 */
 			fprintf(fp, "    # TODO: opcode 0x%02x at offset %d\n", op, i-1);
 			break;
 		}
 	}
+
+	fprintf(fp, "\n.section .note.GNU-stack,\"\",@progbits\n");
 	
 	return 0;
 }
