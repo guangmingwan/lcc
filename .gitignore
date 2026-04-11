@@ -41,8 +41,17 @@ bin/
 log.txt
 
 # LAV files
-*.lav
+
 test/lpp/*.i
 SDL.dll
 SDL2.dll
 Release/lavax-20260316.zip
+build-cross/
+lavaCC/arms_cache/
+test/*.i
+lavaInterpreter/Makefile.config
+lavaCC/config.mak
+test/*.lav
+test/*.s
+cchess.asm
+lavaCC/config.h

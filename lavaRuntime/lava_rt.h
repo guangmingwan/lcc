@@ -146,6 +146,9 @@ void lrt_set_screen(int mode);
 /* native 后端 printf 包装 */
 int lrt_stack_printf(long n, long *stack);
 
+/* 从 LAV 数据段初始化 gvar_data */
+void lrt_init_data(const unsigned char *data, int len);
+
 /* 写入图形块 */
 void lrt_write_block(int x, int y, int w, int h, int mode, const byte *data);
 

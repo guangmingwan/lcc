@@ -15,6 +15,9 @@
 #define VAR_START_ADDR 0x2000
 #endif
 
+/* LAV 文件头大小 */
+#define LAV_HEADER_SIZE 16
+
 #define FRAME_LOCAL_SIZE 4096
 
 /* 字符串标签计数器 */
@@ -78,7 +81,7 @@ static int func_arg_cleanup[MAX_LABELS];
 static int func_count = 0;
 
 static void collect_label(byte *bc, int bc_len) {
-	int i = 18;  /* 跳过 LAV 文件头 */
+	int i = 0;  /* 从字节 0 开始扫描（header 中也可能有标签） */
 	label_count = 0;
 	func_count = 0;
 	
@@ -111,11 +114,13 @@ static void collect_label(byte *bc, int bc_len) {
 		case TK_JMPN:
 			addr = bc[i] | (bc[i+1] << 8) | (bc[i+2] << 16);
 			i += 3;
-			/* 添加标签（非函数入口） */
-			if (label_count < MAX_LABELS) {
-				label_addrs[label_count] = addr;
-				is_func_label[label_count] = 0;
-				label_count++;
+			/* 只接受合理的标签地址（在字节码范围内） */
+			if (addr > 0 && addr < bc_len) {
+				if (label_count < MAX_LABELS) {
+					label_addrs[label_count] = addr;
+					is_func_label[label_count] = 0;
+					label_count++;
+				}
 			}
 			break;
 		case TK_CALL:
@@ -175,9 +180,20 @@ static void collect_label(byte *bc, int bc_len) {
 		case TK_subf: case TK_f0:
 			break;
 		/* 其他可能的无参数指令 */
-		case TK_TEXT: case TK_GRAPH: case TK_PRESET: case TK_GBUF:
+		case TK_TEXT: case TK_GRAPH: case TK_GBUF:
 		case TK_SECRET: case TK_LOADALL:
 			break;
+		/* TK_PRESET: 数据初始化 - opcode + addr(2-3) + len(2) + data(len) */
+		case TK_PRESET: {
+			if (i + 4 < bc_len) {
+				int plen = bc[i+1] | (bc[i+2] << 8);
+				int pa = bc[i+3] | (bc[i+4] << 8);
+				i += 5 + plen;
+			} else {
+				i = bc_len;  /* 跳到末尾 */
+			}
+			break;
+		}
 		/* 其他可能的 2 字节参数指令 */
 		case TK_LETX: case TK_IDX: case TK_PASS:
 			i += 2; break;
@@ -219,7 +235,7 @@ static int lookup_func_cleanup(int addr) {
  * @param target 目标架构
  * @return 0 成功，非0 失败
  */
-int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
+int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_main_addr)
 {
 	int i = 0;
 	int val;
@@ -232,12 +248,160 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 	if (screen_width == 0) screen_width = 160;
 	if (screen_height == 0) screen_height = 80;
 	
-	/* 第一遍：收集跳转目标，第一个是 main */
-	collect_label(bc, bc_len);
-	if (label_count > 0) {
-		main_addr = label_addrs[0];
+	/* 使用编译器提供的主函数偏移（文件偏移） */
+	main_addr = compiler_main_addr;
+
+	/* 第二遍：收集跳转目标（函数标签）
+	 * 从 main_addr 开始扫描，跳过数据段
+	 * 注意：bc 数组包含完整的 LAV 文件内容（从 magic 开始），
+	 * si 和 op_pos 是文件偏移，直接访问 bc[si] 即可 */
+	label_count = 0;
+	func_count = 0;
+	{
+		int si = main_addr;  /* 从主函数开始扫描（文件偏移） */
+		while (si < bc_len) {
+			int op_pos = si;
+			byte op = bc[si]; si++;
+			int addr;
+
+			switch (op) {
+			case CONLONG: si += 4; break;
+			case CONINT: si += 2; break;
+			case CONCHAR: si++; break;
+			case CONSTRING: {
+				while (si < bc_len && bc[si] != 0) si++;
+				if (si < bc_len) si++;
+				break;
+			}
+			case VCHAR: case VINT: case VLONG:
+			case LVCHAR: case LVINT: case LVLONG:
+				si += 2; break;
+			case GCHAR: case GINT: case GLONG:
+			case LGCHAR: case LGINT: case LGLONG:
+				si += 3; break;
+			case ACHAR: case AINT: case ALONG:
+			case LACHAR: case LAINT: case LALONG:
+				si += 2; break;
+			case TK_JMP:
+			case TK_JMPE:
+			case TK_JMPN:
+				addr = bc[si] | (bc[si+1] << 8) | (bc[si+2] << 16);
+				si += 3;
+				if (addr > 0 && addr < bc_len) {
+					if (label_count < MAX_LABELS) {
+						label_addrs[label_count] = addr;
+						is_func_label[label_count] = 0;
+						label_count++;
+					}
+				}
+				break;
+			case TK_SETSP:
+				si += 2; break;
+			case TK_ADDBP: {
+				int packed = bc[si] | (bc[si+1] << 8) | (bc[si+2] << 16);
+				if (func_count < MAX_LABELS) {
+					func_addrs[func_count] = op_pos;
+					func_arg_cleanup[func_count] = ((packed >> 16) & 0xFF) * 8;
+					func_count++;
+				}
+				si += 3;
+				break;
+			}
+			case TK_SUBBP:
+			case TK_pop:
+			case TK_LET:
+			case TK_EXIT: case TK_EXIT0:
+			case TK_ADD: case TK_SUB: case TK_MUL: case TK_DIV: case TK_MOD:
+			case TK_AND: case TK_OR: case TK_NOT: case TK_xor:
+			case TK_LSHIFT: case TK_RSHIFT:
+			case TK_EQL: case TK_NEQ: case TK_LEQ: case TK_GEQ:
+			case TK_GT: case TK_LS:
+			case TK_PTR: case TK_IPTR: case TK_LPTR:
+			case TK_CPTR: case TK_INC: case TK_DEC:
+			case TK_ADDff: case TK_SUBff: case TK_MULff: case TK_DIVff:
+			case TK_ADDf: case TK_SUBf: case TK_MULf: case TK_DIVf:
+			case TK_ADD0f: case TK_SUB0f: case TK_MUL0f: case TK_DIV0f:
+			case TK_subf: case TK_LSf: case TK_GTf:
+			case TK_EQLf: case TK_NEQf: case TK_LEQf: case TK_GEQf:
+			case TK_f0:
+			case TK_TEXT: case TK_GRAPH: case TK_GBUF:
+			case TK_SECRET: case TK_LOADALL:
+			case TK_SETSCREEN: case TK_UPDATELCD: case TK_REFRESH:
+			case TK_CLEARSCREEN: case TK_POINT: case TK_LINE:
+			case TK_BOX: case TK_CIRCLE: case TK_ELLIPSE:
+			case TK_BLOCK: case TK_RECTANGLE: case TK_GETPOINT:
+			case TK_WRITEBLOCK: case TK_GETBLOCK: case TK_TEXTOUT:
+			case TK_SETGRAPH: case TK_SETBG: case TK_SETFG:
+			case TK_SETPALETTE: case TK_FADE:
+			case TK_PUTCHAR: case TK_GETCHAR:
+			case TK_PRINTF:
+				/* 无参数指令，直接跳过 */
+				break;
+			case TK_PRESET: {
+				/* TK_PRESET: 数据初始化块，需要跳过数据 */
+				if (si + 4 < bc_len) {
+					int plen = bc[si+1] | (bc[si+2] << 8);
+					si += 5 + plen;
+				} else {
+					si = bc_len;
+				}
+				break;
+			}
+			/* 快速操作指令：2 字节立即数参数 */
+			case TK_QADD: case TK_QSUB: case TK_QMUL: case TK_QDIV: case TK_QMOD:
+			case TK_QLSHIFT: case TK_QRSHIFT:
+			case TK_QEQU: case TK_QNEQ: case TK_QGREAT: case TK_QLESS: case TK_QGE: case TK_QLE:
+				si += 2; break;
+			case TK_LETX: case TK_IDX: case TK_PASS:
+				si += 2; break;
+			case TK_CALL: {
+				addr = bc[si] | (bc[si+1] << 8) | (bc[si+2] << 16);
+				si += 3;
+				if (addr > 0 && addr < bc_len) {
+					if (label_count < MAX_LABELS) {
+						label_addrs[label_count] = addr;
+						is_func_label[label_count] = 1;
+						label_count++;
+					}
+				}
+				break;
+			}
+			case 0x00:
+				break;
+			default:
+				/* 未知指令，跳过 */
+				break;
+			}
+		}
 	}
-	
+
+	/* 确保 main_addr 在标签列表中 */
+	{
+		int found = 0;
+		for (int j = 0; j < label_count; j++) {
+			if (label_addrs[j] == main_addr) { found = 1; break; }
+		}
+		if (!found && label_count < MAX_LABELS) {
+			label_addrs[label_count] = main_addr;
+			is_func_label[label_count] = 1;
+			label_count++;
+		}
+	}
+	/* 把函数地址也加入标签列表 */
+	for (int fi = 0; fi < func_count; fi++) {
+		int found = 0;
+		for (int li = 0; li < label_count; li++) {
+			if (label_addrs[li] == func_addrs[fi]) { found = 1; break; }
+		}
+		if (!found && label_count < MAX_LABELS) {
+			label_addrs[label_count] = func_addrs[fi];
+			is_func_label[label_count] = 1;
+			label_count++;
+		}
+	}
+
+	int data_section_len = main_addr;  /* main 标签位置之前是数据段 */
+
 	fprintf(fp, "\n.section .text\n");
 	fprintf(fp, ".globl _start\n");
 	fprintf(fp, ".globl main\n");
@@ -248,14 +412,13 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		fprintf(fp, "    andq $-16, %%rsp\n");   /* 16字节对齐栈 */
 		fprintf(fp, "    call main\n");
 		fprintf(fp, "    movq %%rax, %%rdi\n");
-		fprintf(fp, "    movq $60, %%rax\n");
-		fprintf(fp, "    syscall\n");
+		fprintf(fp, "    call exit\n");
 	} else {
 		fprintf(fp, "    mov x29, #0\n");
 		fprintf(fp, "    mov x30, #0\n");
 		fprintf(fp, "    bl main\n");
-		fprintf(fp, "    mov x8, #93\n");
-		fprintf(fp, "    svc #0\n");
+		fprintf(fp, "    mov x0, x0\n");
+		fprintf(fp, "    bl exit\n");
 	}
 	fprintf(fp, "\n");
 	fprintf(fp, "main:\n");
@@ -267,6 +430,9 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 		fprintf(fp, "    xorq %%rdx, %%rdx\n");
 		fprintf(fp, "    call lrt_create\n");
 		fprintf(fp, "    movq %%rax, %%r12\n");
+		fprintf(fp, "    leaq .L_lav_data(%%rip), %%rdi\n");
+		fprintf(fp, "    movq $%d, %%rsi\n", data_section_len - 16 + 1);
+		fprintf(fp, "    call lrt_init_data\n");
 		fprintf(fp, "    call L_%d\n", main_addr);
 		fprintf(fp, "    movq %%rax, %%r13\n");
 		fprintf(fp, "    movq %%r12, %%rdi\n");
@@ -297,11 +463,22 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 	fprintf(fp, ".comm gvar_data, 0x10000, 8\n");
 	fprintf(fp, "\n.section .text\n");
 
+	/* 嵌入 LAV 数据段用于初始化 gvar_data */
+	if (data_section_len > 16) {
+		fprintf(fp, "\n.section .rodata\n");
+		fprintf(fp, ".L_lav_data:\n");
+		for (int k = 16; k < data_section_len; k++) {
+			fprintf(fp, "    .byte %d\n", (unsigned char)bc[k]);
+		}
+		fprintf(fp, "    .byte 0\n");  /* 终止标记 */
+		fprintf(fp, "\n.section .text\n");
+	}
+
 	int stk = 0;  /* 跟踪栈深度：每 push +8, 每 pop -8 */
 
 	while (i < bc_len) {
-		/* 跳过 LAV 文件头 (18 bytes) */
-		if (i < 18) { i++; continue; }
+		/* 跳过 LAV 文件头和数据段（由 lrt_init_data 处理） */
+		if (i < main_addr) { i++; continue; }
 		
 		/* 在标签地址处生成标签定义（在处理这个字节之前） */
 		for (int j = 0; j < label_count; j++) {
@@ -394,13 +571,25 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			int val = read_val4(bc, &i);
 			/* 检测地址标记 */
 			if (val & 0x800000) {
-				/* 局部变量地址：bit 23 = 1，格式 0x0082xxxx */
+				/* 局部变量地址：bit 23 = 1，格式 0x00XYxxxx
+				 * XY 的高 7 位是类型标记：1=char, 2=int, 3+=long
+				 * xxxx 是相对于 local_bp 的偏移
+				 * 需要将类型标记编码进 push 的地址值，供 TK_LET 使用
+				 */
+				int type_tag = (val >> 16) & 0x7f;
 				int offset = val & 0xFFFF;
+				int rbp_offset = local_disp(offset);
+				/* 编码格式：(type_tag << 48) | rbp_offset
+				 * 高 16 位存储类型标记，低 48 位存储 rbp 偏移
+				 * 原生指针的高 16 位通常是 0x0000 或 0x7fff，
+				 * 而 LavaX 类型标记是 1-127，可以区分
+				 */
+				long long encoded = ((long long)type_tag << 48) | (rbp_offset & 0xFFFFFFFFFFFFLL);
 				if (is_x86) {
-					fprintf(fp, "    leaq %d(%%rbp), %%rax\n", local_disp(offset));
+					fprintf(fp, "    movq $%lld, %%rax\n", encoded);
 					fprintf(fp, "    pushq %%rax\n");
 				} else {
-					fprintf(fp, "    add x0, x29, #%d\n", local_disp(offset));
+					fprintf(fp, "    mov x0, #%lld\n", encoded);
 					fprintf(fp, "    str x0, [sp, #-16]!\n");
 				}
 			} else if (val & 0x020000) {
@@ -696,29 +885,58 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			if (is_x86) {
 				fprintf(fp, "    popq %%rcx\n");
 				fprintf(fp, "    popq %%rax\n");
+				/* 除零保护：除数为 0 时结果为 0 */
+				fprintf(fp, "    testq %%rcx, %%rcx\n");
+				fprintf(fp, "    jz .L_divz_%d\n", label_id);
 				fprintf(fp, "    cqto\n");
 				fprintf(fp, "    idivq %%rcx\n");
+				fprintf(fp, "    jmp .L_div_done_%d\n", label_id);
+				fprintf(fp, ".L_divz_%d:\n", label_id);
+				fprintf(fp, "    xorq %%rax, %%rax\n");
+				fprintf(fp, ".L_div_done_%d:\n", label_id);
 				fprintf(fp, "    pushq %%rax\n");
+				label_id++;
 			} else {
 				fprintf(fp, "    ldr x1, [sp], #16\n");
 				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    cbz x1, .L_divz_%d\n", label_id);
 				fprintf(fp, "    sdiv x0, x0, x1\n");
+				fprintf(fp, "    b .L_div_done_%d\n", label_id);
+				fprintf(fp, ".L_divz_%d:\n", label_id);
+				fprintf(fp, "    mov x0, #0\n");
+				fprintf(fp, ".L_div_done_%d:\n", label_id);
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
+				label_id++;
 			}
 			break;
 		case TK_MOD:
 			if (is_x86) {
 				fprintf(fp, "    popq %%rcx\n");
 				fprintf(fp, "    popq %%rax\n");
+				/* 除零保护：除数为 0 时余数为被除数 */
+				fprintf(fp, "    testq %%rcx, %%rcx\n");
+				fprintf(fp, "    jz .L_modz_%d\n", label_id);
 				fprintf(fp, "    cqto\n");
 				fprintf(fp, "    idivq %%rcx\n");
-				fprintf(fp, "    pushq %%rdx\n");  /* 余数在 rdx */
+				fprintf(fp, "    movq %%rdx, %%rax\n");
+				fprintf(fp, "    jmp .L_mod_done_%d\n", label_id);
+				fprintf(fp, ".L_modz_%d:\n", label_id);
+				/* rax 已经是被除数 */
+				fprintf(fp, ".L_mod_done_%d:\n", label_id);
+				fprintf(fp, "    pushq %%rax\n");
+				label_id++;
 			} else {
 				fprintf(fp, "    ldr x1, [sp], #16\n");
 				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    cbz x1, .L_modz_%d\n", label_id);
 				fprintf(fp, "    sdiv x2, x0, x1\n");
 				fprintf(fp, "    msub x0, x2, x1, x0\n");  /* x0 = x0 - x2*x1 */
+				fprintf(fp, "    b .L_mod_done_%d\n", label_id);
+				fprintf(fp, ".L_modz_%d:\n", label_id);
+				/* x0 已经是被除数 */
+				fprintf(fp, ".L_mod_done_%d:\n", label_id);
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
+				label_id++;
 			}
 			break;
 		case TK_LSHIFT:
@@ -789,7 +1007,18 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			break;
 		case TK_QDIV:  /* 快速除法：栈顶 / 立即数 */
 			val = read_val2(bc, &i);
-			if (is_x86) {
+			if (val == 0) {
+				/* 除数为 0：弹出被除数，push 0 */
+				if (is_x86) {
+					fprintf(fp, "    popq %%rax\n");
+					fprintf(fp, "    xorq %%rax, %%rax\n");
+					fprintf(fp, "    pushq %%rax\n");
+				} else {
+					fprintf(fp, "    ldr x0, [sp], #16\n");
+					fprintf(fp, "    mov x0, #0\n");
+					fprintf(fp, "    str x0, [sp, #-16]!\n");
+				}
+			} else if (is_x86) {
 				fprintf(fp, "    popq %%rax\n");
 				fprintf(fp, "    cqto\n");
 				fprintf(fp, "    movq $%d, %%rcx\n", val);
@@ -804,7 +1033,17 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			break;
 		case TK_QMOD:  /* 快速取模：栈顶 % 立即数 */
 			val = read_val2(bc, &i);
-			if (is_x86) {
+			if (val == 0) {
+				/* 除数为 0：保留被除数作为余数，不做任何额外操作 */
+				if (is_x86) {
+					fprintf(fp, "    popq %%rax\n");
+					fprintf(fp, "    pushq %%rax\n");
+				} else {
+					/* ldr + str 保留原值 */
+					fprintf(fp, "    ldr x0, [sp], #16\n");
+					fprintf(fp, "    str x0, [sp, #-16]!\n");
+				}
+			} else if (is_x86) {
 				fprintf(fp, "    popq %%rax\n");
 				fprintf(fp, "    cqto\n");
 				fprintf(fp, "    movq $%d, %%rcx\n", val);
@@ -1545,40 +1784,53 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			 * - 栈顶-1 是目标地址
 			 * 
 			 * 地址类型：
-			 * 1. 普通地址（局部变量、指针等）- 直接存储 64 位
-			 * 2. 编码地址（全局变量）- 高 16 位为类型标记，低 48 位为 gvar_data 偏移
+			 * 1. 普通地址（原生指针）- 高 16 位为 0 或 >= 0x8000
+			 * 2. 编码地址 - 高 16 位为类型标记 (1-127)
+			 *    格式：(type_tag << 48) | offset
+			 *    - 局部变量：offset 是 rbp 的偏移（负值，如 -4091）
+			 *    - 全局变量：offset 是 gvar_data 的偏移（正值）
 			 */
 			if (is_x86) {
 				fprintf(fp, "    popq %%rax\n");      /* 值 */
 				fprintf(fp, "    popq %%rdi\n");      /* 目标地址 */
 				fprintf(fp, "    movq %%rdi, %%rdx\n");
-				fprintf(fp, "    shrq $48, %%rdx\n");  /* 提取高 16 位 */
-				/* 原生指针高 16 位 >= 0x7f00，LavaX 类型标记 1-127 */
-				fprintf(fp, "    cmpq $127, %%rdx\n");
-				fprintf(fp, "    ja .L_let_normal_%d\n", label_id);
+				fprintf(fp, "    shrq $48, %%rdx\n");  /* 提取高 16 位 = 类型标记 */
+				/* 检查是否为编码地址：类型标记 1-127 */
 				fprintf(fp, "    testq %%rdx, %%rdx\n");
-				fprintf(fp, "    jz .L_let_normal_%d\n", label_id);
-				/* 编码地址（全局变量）：rdx=类型，计算实际地址 */
+				fprintf(fp, "    jz .L_let_normal_%d\n", label_id);  /* 0 = 普通地址 */
+				fprintf(fp, "    cmpq $127, %%rdx\n");
+				fprintf(fp, "    ja .L_let_normal_%d\n", label_id);  /* > 127 = 普通地址 */
+				/* 编码地址：rdx = 类型标记 */
+				/* 提取低 48 位 = 偏移 */
 				fprintf(fp, "    movq %%rdi, %%r9\n");
-				fprintf(fp, "    shlq $17, %%r9\n");  /* 清除高 17 位，保留低 47 位 */
-				fprintf(fp, "    shrq $17, %%r9\n");
+				fprintf(fp, "    shlq $16, %%r9\n");   /* 清除高 16 位 */
+				fprintf(fp, "    sarq $16, %%r9\n");   /* 算术右移保留符号（局部变量偏移为负） */
+				/* 检查偏移符号：负值 = 局部变量，正值 = 全局变量 */
+				fprintf(fp, "    testq %%r9, %%r9\n");
+				fprintf(fp, "    js .L_let_local_%d\n", label_id);  /* 负值 = 局部变量 */
+				/* 全局变量：rdi = gvar_data + offset */
 				fprintf(fp, "    leaq gvar_data(%%rip), %%rdi\n");
 				fprintf(fp, "    addq %%r9, %%rdi\n");
-				fprintf(fp, "    andq $0x7f, %%rdx\n");  /* 类型标记 */
+				fprintf(fp, "    jmp .L_let_write_%d\n", label_id);
+				/* 局部变量：rdi = rbp + offset */
+				fprintf(fp, ".L_let_local_%d:\n", label_id);
+				fprintf(fp, "    leaq (%%rbp,%%r9,1), %%rdi\n");
+				/* 根据类型写入 */
+				fprintf(fp, ".L_let_write_%d:\n", label_id);
 				fprintf(fp, "    cmpq $1, %%rdx\n");
 				fprintf(fp, "    je .L_let_char_%d\n", label_id);
 				fprintf(fp, "    cmpq $2, %%rdx\n");
 				fprintf(fp, "    je .L_let_int_%d\n", label_id);
-				fprintf(fp, "    movl %%eax, (%%rdi)\n");  /* long (4 bytes) */
+				fprintf(fp, "    movl %%eax, (%%rdi)\n");  /* long: 4 bytes */
 				fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
 				fprintf(fp, ".L_let_normal_%d:\n", label_id);
-						fprintf(fp, "    movl %%eax, (%%rdi)\n");  /* 普通地址，4字节存储 */
-			fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
+				fprintf(fp, "    movl %%eax, (%%rdi)\n");  /* 普通地址: 4 bytes */
+				fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
 				fprintf(fp, ".L_let_char_%d:\n", label_id);
-				fprintf(fp, "    movb %%al, (%%rdi)\n");
+				fprintf(fp, "    movw %%ax, (%%rdi)\n");  /* char: 2 bytes (LavaX char is 8-bit but stored as 16-bit) */
 				fprintf(fp, "    jmp .L_let_done_%d\n", label_id);
 				fprintf(fp, ".L_let_int_%d:\n", label_id);
-					fprintf(fp, "    movl %%eax, (%%rdi)\n");
+				fprintf(fp, "    movw %%ax, (%%rdi)\n");  /* int: 2 bytes */
 				fprintf(fp, ".L_let_done_%d:\n", label_id++);
 			} else {
 				/* ARM64: 简化处理 */
@@ -1597,17 +1849,21 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 			 *   argN ... arg1
 			 *   fmt_str
 			 *
-			 * 调用 lrt_stack_printf(n, rsp)，让它从栈上读取参数 */
+			 * 调用 lrt_stack_printf(n, rsp)，然后清理栈上残留值 */
 			if (is_x86) {
-				/* pop TK_VOID 值到 rdi (参数个数) */
-				fprintf(fp, "    popq %%rdi\n");
-				/* rsp 现在指向第一个参数 */
-				fprintf(fp, "    movq %%rsp, %%rsi\n");
+				fprintf(fp, "    popq %%rdi\n");          /* n = TK_VOID 值 */
+				fprintf(fp, "    movq %%rsp, %%rsi\n");    /* stack pointer */
+				fprintf(fp, "    movq %%rdi, %%rcx\n");    /* save n */
 				fprintf(fp, "    call lrt_stack_printf\n");
+				fprintf(fp, "    shlq $3, %%rcx\n");       /* n * 8 = 字节数 */
+				fprintf(fp, "    addq %%rcx, %%rsp\n");    /* 清理栈上残留 */
 			} else {
 				fprintf(fp, "    ldr x0, [sp], #16\n");  /* n = TK_VOID 值 */
-				fprintf(fp, "    mov x1, sp\n");          /* stack 指针 */
+				fprintf(fp, "    mov x1, sp\n");          /* stack pointer */
+				fprintf(fp, "    mov x2, x0\n");          /* save n */
 				fprintf(fp, "    bl lrt_stack_printf\n");
+				fprintf(fp, "    lsl x2, x2, #4\n");       /* n * 16 (ARM64 栈槽 16B) */
+				fprintf(fp, "    add sp, sp, x2\n");       /* 清理栈上残留 */
 			}
 			break;
 		}
@@ -1631,6 +1887,166 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target)
 				fprintf(fp, "    bl getchar\n");
 				fprintf(fp, "    str x0, [sp, #-16]!\n");
 			}
+			break;
+		}
+
+		/* ==================== 数据初始化 ==================== */
+		case TK_PRESET: {
+			/* TK_PRESET: 从字节码复制数据到 gvar_data
+			 * 格式: opcode + addr(2 bytes) + len(2 bytes) + data(len bytes)
+			 * 在 native 中，由 lrt_init_data 在运行时处理，此处只需跳过 */
+			int pa = bc[i+1] | (bc[i+2] << 8);
+			int plen = bc[i+3] | (bc[i+4] << 8);
+			i += 5 + plen;
+			break;
+		}
+		case TK_GBUF: {
+			/* 图形缓冲区查询 - 在 native 中 push 0 */
+			if (is_x86) {
+				fprintf(fp, "    pushq $0\n");
+			} else {
+				fprintf(fp, "    str xzr, [sp, #-16]!\n");
+			}
+			break;
+		}
+		case TK_SECRET:
+		case TK_LOADALL:
+			/* 平台特定指令 - 跳过 */
+			break;
+
+		/* ==================== 指针解引用 ==================== */
+		/* TK_PTR: 读取 1 字节 (char *)
+		 * TK_IPTR: 读取 2 字节 (int *, sign-extended)
+		 * TK_LPTR: 读取 4 字节 (long *)
+		 * 栈顶是地址（可能是编码地址或原生指针），解引用后 push 值 */
+		case TK_PTR: {
+			/* char* 解引用：读取 1 字节 */
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    # PTR: decode address\n");
+				fprintf(fp, "    movq %%rdi, %%rdx\n");
+				fprintf(fp, "    shrq $48, %%rdx\n");
+				fprintf(fp, "    cmpq $127, %%rdx\n");
+				fprintf(fp, "    ja .L_ptr_native_%d\n", label_id);
+				fprintf(fp, "    testq %%rdx, %%rdx\n");
+				fprintf(fp, "    jz .L_ptr_native_%d\n", label_id);
+				/* 编码地址：解码 gvar_data 偏移 */
+				fprintf(fp, "    movq %%rdi, %%r9\n");
+				fprintf(fp, "    shlq $17, %%r9\n");
+				fprintf(fp, "    shrq $17, %%r9\n");
+				fprintf(fp, "    leaq gvar_data(%%rip), %%rdi\n");
+				fprintf(fp, "    addq %%r9, %%rdi\n");
+				fprintf(fp, ".L_ptr_native_%d:\n", label_id);
+				fprintf(fp, "    movzbq (%%rdi), %%rax\n");
+				fprintf(fp, "    pushq %%rax\n");
+				label_id++;
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    # PTR: decode address (simplified)\n");
+				fprintf(fp, "    ldrb w0, [x0]\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
+		case TK_IPTR: {
+			/* int* 解引用：读取 2 字节，符号扩展 */
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    # IPTR: decode address\n");
+				fprintf(fp, "    movq %%rdi, %%rdx\n");
+				fprintf(fp, "    shrq $48, %%rdx\n");
+				fprintf(fp, "    cmpq $127, %%rdx\n");
+				fprintf(fp, "    ja .L_iptr_native_%d\n", label_id);
+				fprintf(fp, "    testq %%rdx, %%rdx\n");
+				fprintf(fp, "    jz .L_iptr_native_%d\n", label_id);
+				/* 编码地址 */
+				fprintf(fp, "    movq %%rdi, %%r9\n");
+				fprintf(fp, "    shlq $17, %%r9\n");
+				fprintf(fp, "    shrq $17, %%r9\n");
+				fprintf(fp, "    leaq gvar_data(%%rip), %%rdi\n");
+				fprintf(fp, "    addq %%r9, %%rdi\n");
+				fprintf(fp, ".L_iptr_native_%d:\n", label_id);
+				fprintf(fp, "    movswq (%%rdi), %%rax\n");
+				fprintf(fp, "    pushq %%rax\n");
+				label_id++;
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    ldrsh x0, [x0]\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
+		case TK_LPTR: {
+			/* long* 解引用：读取 4 字节 */
+			if (is_x86) {
+				fprintf(fp, "    popq %%rdi\n");
+				fprintf(fp, "    # LPTR: decode address\n");
+				fprintf(fp, "    movq %%rdi, %%rdx\n");
+				fprintf(fp, "    shrq $48, %%rdx\n");
+				fprintf(fp, "    cmpq $127, %%rdx\n");
+				fprintf(fp, "    ja .L_lptr_native_%d\n", label_id);
+				fprintf(fp, "    testq %%rdx, %%rdx\n");
+				fprintf(fp, "    jz .L_lptr_native_%d\n", label_id);
+				/* 编码地址 */
+				fprintf(fp, "    movq %%rdi, %%r9\n");
+				fprintf(fp, "    shlq $17, %%r9\n");
+				fprintf(fp, "    shrq $17, %%r9\n");
+				fprintf(fp, "    leaq gvar_data(%%rip), %%rdi\n");
+				fprintf(fp, "    addq %%r9, %%rdi\n");
+				fprintf(fp, ".L_lptr_native_%d:\n", label_id);
+				fprintf(fp, "    movslq (%%rdi), %%rax\n");
+				fprintf(fp, "    pushq %%rax\n");
+				label_id++;
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    ldrsw x0, [x0]\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
+		case TK_CPTR: {
+			/* char* 类型标记：在 VM 中设置类型位，native 中为 no-op
+			 * 地址在栈上保持不变，由 TK_LET 决定写入宽度 */
+			break;
+		}
+
+		/* ==================== 辅助指令 ==================== */
+		case TK_VOID: {
+			/* 参数个数标记，通常作为 CONLONG 被 push 到栈上
+			 * 在函数调用时用于标记参数数量，native 中为 no-op */
+			break;
+		}
+		case TK_TEXT: {
+			/* 文本输出指令（VM 内部使用），native 中跳过 */
+			break;
+		}
+		case TK_LcI: {
+			/* long → int 截断：取低 16 位并符号扩展 */
+			if (is_x86) {
+				fprintf(fp, "    popq %%rax\n");
+				fprintf(fp, "    movswq %%ax, %%rax\n");
+				fprintf(fp, "    pushq %%rax\n");
+			} else {
+				fprintf(fp, "    ldr x0, [sp], #16\n");
+				fprintf(fp, "    sxth x0, w0\n");
+				fprintf(fp, "    str x0, [sp, #-16]!\n");
+			}
+			break;
+		}
+		case TK_IcF:
+		case TK_FcI:
+		case TK_LcC: {
+			/* 类型转换：native 中暂时跳过 */
+			break;
+		}
+		case TK_NOP: {
+			/* 空操作 */
+			break;
+		}
+		case TK_AX:
+		case TK_IDX: {
+			/* 数组下标运算：VM 内部处理，在 native 中通常为 no-op
+			 * （编译器已在编译期计算好地址偏移） */
 			break;
 		}
 

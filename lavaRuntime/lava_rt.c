@@ -9,7 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include <stdarg.h>
 
 /*============================================================================
  * 外部字体数据（来自 font.c）
@@ -511,41 +510,91 @@ void lrt_fade(int bright)
 }
 
 /**
+ * lrt_init_data - 从 LAV 数据段初始化 gvar_data
+ * @param data: LAV 数据段字节（不含头部前16字节）
+ * @param len:  数据段长度
+ *
+ * 遍历数据段，处理 TK_PRESET (0x41) 指令将数据写入 gvar_data。
+ * TK_PRESET 格式: opcode(1) + addr(2) + len(2) + data(len)
+ */
+void lrt_init_data(const unsigned char *data, int len)
+{
+    extern byte gvar_data[];
+    int i = 0;
+    while (i + 4 < len) {
+        unsigned char op = data[i];
+        if (op == 0x41) { /* TK_PRESET */
+            int addr = data[i+1] | (data[i+2] << 8);
+            int plen = data[i+3] | (data[i+4] << 8);
+            if (plen >= 0 && addr + plen <= 0x10000 && i + 5 + plen <= len) {
+                memcpy(gvar_data + addr, data + i + 5, plen);
+            }
+            i += 5 + plen;
+        } else {
+            i++;
+        }
+    }
+}
+
+/**
  * lrt_stack_printf - native 后端 printf 包装
  *
- * LavaX 栈布局（从栈顶向下）:
- *   [rsp]       第 N 个参数
- *   [rsp+8]     第 N-1 个参数
+ * 调用约定：rdi=n (参数个数), rsi=调用前rsp (指向参数区域)
+ * 注意：call 指令会在栈上 push 返回地址，所以实际栈顶是返回地址。
+ * rsi 指向返回地址下方，即第一个参数。
+ * 但在函数内部，rsp 比 rsi 少 8（返回地址）。
+ *
+ * 栈布局（从 rsi 向高地址）:
+ *   rsi+0       第 1 个参数 (arg1)
+ *   rsi+8       第 2 个参数 (arg2)
  *   ...
- *   [rsp+8*(N-1)]  第 1 个参数
- *   [rsp+8*N]   格式字符串指针
- *   [rsp+8*(N+1)]  TK_VOID 值（参数个数 N+1 包含格式字符串）
- *
- * 参数说明:
- *   n = TK_VOID 值（总参数个数，包含格式字符串）
- *   stack = 指向第一个参数的栈位置
- *
- * 从 TK_VOID 值可以知道参数数量，从而定位格式字符串。
+ *   rsi+8*(n-2) 第 n-1 个参数
+ *   rsi+8*(n-1) 格式字符串指针
  */
 int lrt_stack_printf(long n, long *stack)
 {
     if (n <= 0) return 0;
-    const char *fmt = (const char *)stack[n - 1];  /* 格式字符串在栈上第 n 个位置 */
-    /* 用 va_list 逐个传递参数 */
-    va_list ap;
-    /* 先构建一个参数数组 */
+    const char *fmt = (const char *)stack[n - 1];
+    int argc = n - 1;
+
+    /* 解码 LavaX 编码地址为主机地址
+     * LavaX 编码地址格式：
+     *   高 16 位为类型标记 (1-127)，低 48 位为偏移
+     *   - 全局变量：offset 是 gvar_data 偏移（正值）
+     *   - 局部变量：offset 是 rbp 偏移（负值）
+     * 
+     * 原生指针高位 >= 0x7f00（用户空间高地址）
+     * 普通整数高位 = 0
+     * 只有类型标记 1-127 才是编码地址，需要解码
+     */
+    extern byte gvar_data[];
     long args[6];
-    int argc = n - 1;  /* 去掉格式字符串 */
     for (int i = 0; i < argc && i < 6; i++) {
-        args[i] = stack[argc - 1 - i];  /* 反转：LavaX 栈是 [arg1, arg2, ...] */
+        long val = stack[argc - 1 - i];
+        unsigned long uval = (unsigned long)val;
+        unsigned long tag = uval >> 48;
+        if (tag > 0 && tag <= 127) {
+            /* 有类型标记：是编码地址，提取低 48 位偏移 */
+            long offset = (long)(uval << 16) >> 16;  /* 符号扩展 */
+            if (offset < 0) {
+                /* 局部变量：offset 是 rbp 偏移，这里无法解码，保持原值 */
+                /* 实际上 printf 不应该打印局部变量地址，打印其值 */
+                val = val;  /* 保持原值，作为整数打印 */
+            } else {
+                /* 全局变量：offset 是 gvar_data 偏移 */
+                val = (long)(size_t)(gvar_data + offset);
+            }
+        }
+        /* 无类型标记（tag=0）或原生指针（tag>=0x8000）：保持原值 */
+        args[i] = val;
     }
+
     switch (argc) {
         case 0: return printf(fmt);
         case 1: return printf(fmt, args[0]);
         case 2: return printf(fmt, args[0], args[1]);
         case 3: return printf(fmt, args[0], args[1], args[2]);
         case 4: return printf(fmt, args[0], args[1], args[2], args[3]);
-        case 5: return printf(fmt, args[0], args[1], args[2], args[3], args[4]);
         default: return printf(fmt, args[0], args[1], args[2], args[3], args[4]);
     }
 }

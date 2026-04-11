@@ -25,6 +25,10 @@
 #include "../common/platform.h"   /* 跨平台支持，Windows下UTF-8转GBK */
 #include "../common/ldb.h"             /* 调试符号加载模块 */
 
+/* gvar_data 全局数据区 - 用于 native 编译模式的 lrt_init_data */
+typedef unsigned char byte;
+byte gvar_data[0x10000];
+
 extern int gb_to_utf8(char* gb, char* utf8);
 
 /* 当前加载的 .lav 文件路径 (用于加载 .ldb) */

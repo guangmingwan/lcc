@@ -142,6 +142,7 @@ extern int debug;
 extern int sysvoid[];
 extern int endcode;
 extern int main_blank, cur_func, load_blank;
+extern int main_addr;
 extern TOKEN tok;
 extern byte *prog;
 extern int cur_label;

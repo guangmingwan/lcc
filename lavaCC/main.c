@@ -535,7 +535,7 @@ static void get_sdl2_flags(char *cflags, int cflags_size, char *libs, int libs_s
  *
  * 返回 0 成功，非 0 失败
  */
-static int native_build(byte *opcode_buf, int op_size)
+static int native_build(byte *opcode_buf, int op_size, int main_bc_offset)
 {
 	char asm_name[MAX_PATH];
 	char obj_name[MAX_PATH];
@@ -572,7 +572,7 @@ static int native_build(byte *opcode_buf, int op_size)
 	fprintf(fp, "# Target: %s\n", target_arch);
 	fprintf(fp, "# Bytecode size: %d bytes\n\n", op_size);
 
-	bc_to_asm(opcode_buf, op_size, fp, target_arch);
+	bc_to_asm(opcode_buf, op_size, fp, target_arch, main_bc_offset);
 	fclose(fp);
 
 	/* 如果只要汇编，到这里就结束 */
@@ -585,7 +585,6 @@ static int native_build(byte *opcode_buf, int op_size)
 	if (!find_runtime_lib(lc_path, SrcName, runtime_lib_path)) {
 		printf("错误：找不到运行时库 liblava-rt.a\n");
 		printf("  请先编译运行时库: make lava-rt\n");
-		remove(asm_name);
 		return 1;
 	}
 	printf("[native] Runtime library: %s\n", runtime_lib_path);
@@ -597,13 +596,9 @@ static int native_build(byte *opcode_buf, int op_size)
 	ret = system(cmd);
 	if (ret != 0) {
 		printf("错误：汇编失败 (code %d)\n", ret);
-		remove(asm_name);
 		return 1;
 	}
 	printf("[native] Object file: %s\n", obj_name);
-
-	/* 删除汇编文件（中间产物） */
-	if (!debug_verbose) remove(asm_name);
 
 	/* === 步骤4：链接 === */
 	get_sdl2_flags(sdl_cflags, sizeof(sdl_cflags), sdl_libs, sizeof(sdl_libs));
@@ -621,8 +616,11 @@ static int native_build(byte *opcode_buf, int op_size)
 	}
 	printf("[native] Executable: %s\n", exe_name);
 
-	/* 删除目标文件（中间产物） */
-	if (!debug_verbose) remove(obj_name);
+	/* 删除中间产物 */
+	if (!debug_verbose) {
+		remove(obj_name);
+		remove(asm_name);
+	}
 
 	return 0;
 }
@@ -1138,7 +1136,7 @@ int main(int argc, char *argv[])
 			// 2. 非native: 只输出字节码
 
 			if (native_mode) {
-				if (native_build((byte*)opcode, curr_op) != 0) {
+				if (native_build((byte*)opcode, curr_op, main_addr) != 0) {
 					have_err = 1;
 					printf("PASS FAIL! (native build error)\n");
 					cexit();

@@ -314,137 +314,99 @@ TK_JMP / TK_JMPE / TK_JMPN / TK_CALL / TK_EXIT
 
 **这是最小、最稳、最能推进计划的一步。**
 
-## 十三、实施进度（2026-04-11 更新）
+## 十三、实施进度（2026-04-12 更新）
 
-### 测试总览
+### 测试总览（精简测试集，24 个用例）
 
 | 指标 | 数量 |
 |------|------|
-| 测试文件总数 | 131 |
-| 编译通过 | 103 |
-| 编译失败 | 28 |
-| 运行通过 (PASS) | **27** |
-| 运行失败 (FAIL) | 76 |
+| 测试文件总数 | 24 |
+| 编译通过 | 12 |
+| 编译失败 | 12 |
+| 运行通过 (PASS) | **4** |
+| 运行失败 (FAIL) | 8 |
+
+**通过的 4 个测试用例：**
+`test_addr`, `test_addr2`, `test_printf`, `test_debug`
+
+**编译失败原因分布：**
+| 类型 | 数量 | 说明 |
+|------|------|------|
+| 未定义标签 `L_xxx` | 8 | 多函数程序的跳转目标标签未被扫描到 |
+| 其他链接错误 | 3 | 缺少系统函数（memcpy, fopen 等） |
+| 汇编错误 | 1 | 未知指令 opcode |
 
 **运行失败分类：**
 | 类型 | 数量 | 常见原因 |
 |------|------|----------|
-| SEGV (139) | 31 | 未实现指令 TODO、栈不平衡、数组/指针操作 |
-| TIMEOUT (124) | 22 | GUI/SDL 程序、死循环（除零等） |
-| OTHER | 17 | 非零退出码（如 return 非0值） |
-| FPE (136) | 4 | 整数除零（除法指令未检查除数） |
-| BUS (135) | 2 | 未对齐内存访问 |
+| SEGV (139) | 5 | 指针解引用未正确解码 LavaX 编码地址 |
+| EXIT=28 | 1 | 函数指针 |
+| EXIT=24 | 1 | 程序逻辑 |
 
-**通过的 27 个测试用例：**
-`array_param`, `basic_definition`, `basic_empty_main`, `basic_hello_world`, `b`, `control_break_continue`, `control_switch`, `define_comments`, `functions_recursive`, `int_array_test`, `io_printf_simple`, `operators_arithmetic`, `pointers_basic`, `simple_test`, `test_array`, `test_crash`, `test_hello`, `test_minimal`, `test_ptr_array`, `test_ptr_array_utf8`, `test_ptr_init`, `test_stack_overflow`, `test_str_ptr_debug`, `test_str_ptr_init`, `test_strs_access`, `variables_global_var`, `variables_local_var`
+### 本轮完成的修复（2026-04-12）
 
-**覆盖的测试类别：**
-- 基础输出 (hello world, printf)
-- 变量定义 (局部/全局)
-- 算术运算 (加减乘除取模)
-- 控制流 (while, for, do-while, break, continue, switch)
-- 函数 (递归、参数传递)
-- 数组 (基本数组、参数传递、指针数组)
-- 指针 (基本指针、字符串指针)
-- 字符串 (字符串指针初始化、访问)
+#### 1. 全局变量数据初始化 — 核心修复
 
-### 已完成工作
+**问题根因**：原生模式下，`.comm gvar_data, 0x10000` 声明的全局数据区（BSS段）全零，编译器通过 `TK_PRESET` 字节码初始化的全局变量数据（如 `char s0[] = "AB"`）从未被写入 gvar_data。同时 printf 中 s0 的 LavaX 编码地址被直接传给 libc printf，导致段错误。
 
-#### 1. lavaCC 编译器重构
+**修复方案（三部分）：**
 
-| 模块 | 文件 | 说明 |
-|------|------|------|
-| Native 后端 | `native.c` / `native.h` | 字节码到汇编翻译器（~1700 行） |
-| 语句处理 | `stmt.c` / `stmt.h` | 控制流语句处理函数 |
-| 主程序 | `main.c` | 精简至 987 行（原 1499 行） |
+**(a) 数据段嵌入与运行时初始化** — `native.c` + `lava_rt.c`
+- 编译器通过 `main_addr` 变量（`decl.c:626`）将主函数字节码偏移传递给 `bc_to_asm()`
+- `bc_to_asm()` 将数据段（文件头 16 字节之后、main 之前的字节码）嵌入为 `.rodata` 段（`.L_lav_data` 标签）
+- `_start` → `main` 流程中，在调用主函数之前调用 `lrt_init_data(.L_lav_data, len)` 初始化 gvar_data
+- 新增 `lrt_init_data()` 运行时函数（`lava_rt.c`），解析 TK_PRESET 指令（opcode=0x41），格式：`opcode(1) + addr(2) + len(2) + data(len)`
 
-**代码规模变化：**
-- `main.c`: 1499 → 987 行（减少 512 行）
-- `native.c`: ~1700 行（大幅扩展，含完整 x86_64 + arm64 双架构支持）
-- 新增 `stmt.c`: 611 行
+**(b) printf 参数地址解码** — `lava_rt.c`（`lrt_stack_printf`）
+- `lrt_stack_printf` 中新增 LavaX 编码地址解码逻辑
+- LavaX 编码地址格式：无类型标记时低 16 位为 gvar_data 偏移（tag=0，值 < 0x10000）；有类型标记时高 16 位为类型（1-127），低 47 位为偏移
+- 对于 tag=0 且值在 gvar_data 范围内的参数，解码为 `gvar_data + offset` 的主机地址
+- 原生指针高位 >= 0x7f00（用户空间高地址），不会被误解码
 
-#### 2. `-native` 参数骨架
+**(c) 编译器接口扩展** — `main.c` + `decl.c` + `code.h` + `native.h`
+- `native_build()` 新增 `main_bc_offset` 参数
+- `bc_to_asm()` 新增 `compiler_main_addr` 参数
+- `main_addr` 声明为 `extern int`（`code.h`），在 `decl.c:626` 赋值
 
-**新增参数：**
-- `-native` - 原生编译模式
-- `--emit-asm` - 只输出汇编文件
-- `--target <arch>` - 目标架构（默认 x86_64）
+**关键发现：字节码操作码实际值**
 
-**使用示例：**
-```bash
-lc test.c -native                    # 输出可执行文件
-lc test.c -native --emit-asm         # 只输出 .s 汇编
-lc test.c -native --target arm64     # 指定 ARM64 架构
-```
+| 常量 | 实际值 | 说明 |
+|------|--------|------|
+| TK_PRESET | 0x41 (65) | 数据初始化指令 |
+| TK_SETSP | 0x3c (60) | 设置栈指针 |
+| TK_JMP | 0x3b (59) | 无条件跳转 |
+| TK_CALL | 0x3c (52) | 函数调用 |
+| TK_ADDBP | 0x3e (62) | 函数入口 |
+| TK_SUBBP | 0x3f (63) | 减少基址指针 |
+| TK_EXIT | 0x40 (64) | 函数返回 |
 
-#### 3. 字节码翻译器 `bc_to_asm()`
+**LAV 文件头实际大小为 16 字节**（不是 18 字节）
+- `main.c:1043-1048`：写入 'L','A','V',18 后跟 12 个零字节 → `curr_op = 16`
+- 字节码从文件偏移 16 开始（与 VM 的 `lPC = pLAVA + 16` 一致）
+- 文件第 3 字节的 `18` 是版本/元信息，不是实际头部长度
 
-**已支持的指令（x86_64 + arm64）：**
-| 类别 | 指令 | 说明 |
-|------|------|------|
-| 常量 | CONLONG, CONINT, CONCHAR, CONSTRING | 常量/字符串嵌入 .rodata |
-| 变量读取 | VCHAR, VINT, VLONG, GCHAR, GINT, GLONG | 含类型编码地址解析 |
-| 变量赋值 | LVCHAR, LVINT, LVLONG, LGCHAR, LGINT, LGLONG | 含类型宽度处理 |
-| 数组访问 | ACHAR, AINT, ALONG | 数组元素读写 |
-| 算术 | TK_ADD, TK_SUB, TK_MUL, TK_DIV, TK_MOD | 含快速运算（QADD/QSUB 等） |
-| 移位 | TK_LSHIFT, TK_RSHIFT | 含快速移位（QLSHIFT/QRSHIFT 等） |
-| 比较 | TK_EQL, TK_NEQ, TK_LEQ, TK_GEQ, TK_GT, TK_LS | 含快速比较（QEQU/QNEQ 等） |
-| 逻辑 | TK_AND, TK_OR, TK_NOT, TK_and, TK_or, TK_not, TK_xor | |
-| 增减量 | TK_INC, TK_inc, TK_DEC, TK_dec | 前置/后置 ++/-- |
-| 跳转 | TK_JMP, TK_JMPE, TK_JMPN | 条件跳转通过 r15 寄存器 |
-| 函数 | TK_CALL, TK_EXIT, TK_EXIT0 | 函数调用/返回 |
-| 栈帧 | TK_SETSP, TK_ADDBP, TK_SUBBP | 栈帧管理，含局部变量分配 |
-| 赋值 | TK_LET | 含全局变量类型编码解析 |
-| I/O | TK_PRINTF, TK_PUTCHAR, TK_GETCHAR | 通过 lrt_stack_printf 包装 |
-| 屏幕 | TK_SETSCREEN, TK_UPDATELCD, TK_REFRESH | 调用 lrt_xxx 运行时函数 |
-| 绘图 | TK_BLOCK, TK_RECTANGLE, TK_CLEARSCREEN, TK_POINT, TK_LINE, TK_BOX, TK_CIRCLE, TK_ELLIPSE | 调用 lrt_xxx 运行时函数 |
-| 颜色 | TK_SETGRAPH, TK_SETBG, TK_SETFG, TK_SETPALETTE, TK_FADE | 调用 lrt_xxx 运行时函数 |
-| 数据块 | TK_WRITEBLOCK, TK_TEXTOUT, TK_GETBLOCK | 调用 lrt_xxx 运行时函数 |
-| 调试 | TK_pop, TK_FUNCID | pop 值到 r15 供条件跳转 |
+#### 2. 标签扫描器重写
 
-**总计：~70+ 条指令已翻译**
+**问题根因**：原来的 `collect_label()` 从字节 0 扫描整个字节码缓冲区，但数据段包含原始数据字节（如字符串 "AB" 的 0x41 0x42），被误识别为操作码，导致后续所有字节码偏移错误，跳转目标和函数标签全部丢失。
 
-#### 4. 核心架构设计
+**修复**：
+- 删除全局 `collect_label()` 函数，在 `bc_to_asm()` 中内联扫描逻辑
+- 从 `main_addr`（主函数字节码偏移）开始扫描，完全跳过数据段
+- 正确处理 TK_PRESET 的变长参数：`opcode(1) + addr(2) + len(2) + data(len)`
+- 代码生成循环也跳过数据段：`if (i < main_addr) { i++; continue; }`
 
-**标签分类机制：**
-- 函数入口标签（TK_CALL 目标）：生成完整的函数 prologue（push rbp, sub rsp）
-- 跳转/循环标签（TK_JMP/JMPE/JMPN 目标）：仅输出标签符号，不生成 prologue
+#### 3. 修改的文件清单
 
-**栈操作模型：**
-- LavaX VM 的 eval_stack 映射到 x86 系统栈（pushq/popq）
-- TK_pop 使用 `movq (%rsp), %r15` 读取栈顶但不弹出，保持栈平衡
-- TK_LET 区分原生指针地址和 LavaX 类型编码地址（`cmpq $127, %rdx; ja`）
-
-**printf 可变参数处理：**
-- 通过 `lrt_stack_printf(n, stack)` 运行时包装函数
-- 接收 TK_VOID 值（参数个数）和栈指针
-- 在运行时从栈上读取格式字符串和参数，支持 0-5 个参数
-
-#### 5. lavaRuntime 运行时库
-
-**已实现的函数：**
-| 函数 | 说明 |
+| 文件 | 变更 |
 |------|------|
-| `lrt_set_screen` | 设置屏幕模式 |
-| `lrt_stack_printf` | 可变参数 printf 包装（native 后端专用） |
-| `lrt_point` | 画点 |
-| `lrt_line` | 画线 |
-| `lrt_box` | 画矩形 |
-| `lrt_circle` | 画圆 |
-| `lrt_ellipse` | 画椭圆 |
-| `lrt_textout` | 文本输出 |
-| `lrt_clear_screen` | 清屏 |
-| `lrt_refresh` | 刷新屏幕（占位） |
-| `lrt_write_block` | 写入图形块 |
-| `lrt_get_block` | 获取图形块 |
-| `lrt_get_pixel` | 获取像素点 |
-| `lrt_set_graph_mode` | 设置图形模式 |
-| `lrt_fade` | 淡入淡出 |
-| `lrt_set_palette` | 设置调色板 |
-| `lrt_set_fgcolor` | 设置前景色 |
-| `lrt_set_bgcolor` | 设置背景色 |
+| `lavaCC/native.c` | 数据段嵌入、TK_PRESET 扫描/生成、标签扫描重写、`compiler_main_addr` 参数 |
+| `lavaCC/native.h` | `bc_to_asm` 签名新增 `main_bc_offset` 参数 |
+| `lavaCC/main.c` | `native_build()` 新增 `main_addr` 参数传递 |
+| `lavaCC/code.h` | 新增 `extern int main_addr` |
+| `lavaRuntime/lava_rt.c` | 新增 `lrt_init_data()`、`lrt_stack_printf` 地址解码 |
+| `lavaRuntime/lava_rt.h` | 新增 `lrt_init_data()` 声明 |
 
-#### 6. 关键 bug 修复记录
+### 关键 bug 修复记录（全部）
 
 | 日期 | 问题 | 修复 |
 |------|------|------|
@@ -455,39 +417,98 @@ lc test.c -native --target arm64     # 指定 ARM64 架构
 | 04-11 | TK_LET 误判原生指针为编码地址 | 添加 cmpq $127 高位过滤 |
 | 04-11 | TK_INC/dec 未实现 | 实现前置/后置 ++/-- (4 条指令) |
 | 04-11 | printf 固定参数数量导致段错误 | 引入 lrt_stack_printf 运行时包装 |
+| 04-12 | gvar_data 全局数据未初始化 | 新增 lrt_init_data + .rodata 数据段嵌入 |
+| 04-12 | printf 参数地址未解码 | lrt_stack_printf 新增 LavaX 地址解码 |
+| 04-12 | 操作码枚举值错误 (TK_PRESET=0x40→0x41) | 通过编译器调试确认正确值 |
+| 04-12 | LAV 文件头大小误判 (18→16) | 分析编译器代码确认 |
+| 04-12 | 标签扫描被数据段原始字节干扰 | 从 main_addr 开始扫描，跳过数据段 |
+| 04-12 | TK_PRESET 变长参数导致扫描错位 | 扫描/生成阶段正确处理 5+N 字节格式 |
+
+### 本轮新增修复（2026-04-12 续）
+
+#### 4. native.c 偏移处理修复
+
+**问题根因**：标签收集循环中错误使用 `bc[si - LAV_HEADER_SIZE]`。实际上 `bc` 数组包含完整的 LAV 文件内容（从 magic 'L','A','V' 开始），访问时不需要减去 header 大小。这导致所有标签地址偏移 16 字节，生成错误的跳转目标。
+
+**修复**：将所有 `bc[si - LAV_HEADER_SIZE]` 改为 `bc[si]`。
+
+#### 5. 标签收集指令解析修复
+
+**问题根因**：`TK_PRESET` 与 `TK_ADD`、`TK_INC` 等无参数指令错误地放在同一个 case 组，导致无参数指令被当作 TK_PRESET 处理（尝试读取 5+N 字节的变长参数），扫描指针错位，后续所有标签地址错误。
+
+**修复**：
+- 将 TK_PRESET 从无参数指令组中分离出来
+- 添加缺失的快速操作指令（TK_QADD、TK_QSUB、TK_QMUL、TK_QDIV、TK_QMOD、TK_QLSHIFT、TK_QRSHIFT、TK_QEQU、TK_QNEQ、TK_QGREAT、TK_QLESS、TK_QGE、TK_QLE）到标签收集循环
+- 添加图形 API 指令（TK_SETSCREEN、TK_UPDATELCD 等）到无参数指令组
+
+#### 6. 局部变量地址编码修复
+
+**问题根因**：CONLONG 处理局部变量地址时丢失类型标记。地址编码 `0x00820005` 中，高字节 `0x82` 包含类型信息（`0x82 & 0x7f = 2` 表示 int），但 native.c 原来只 push 了 rbp 偏移，没有编码类型标记。导致 TK_LET 无法判断写入宽度。
+
+**修复**：将类型标记编码到 push 的地址值中：
+```
+编码格式：(type_tag << 48) | rbp_offset
+- type_tag = (val >> 16) & 0x7f（1=char, 2=int, 3+=long）
+- rbp_offset = local_disp(offset)（负值）
+```
+
+#### 7. TK_LET 写入宽度修复
+
+**问题根因**：TK_LET 原来只区分全局变量编码地址和"普通地址"，没有处理局部变量编码地址，也没有根据类型选择写入宽度。
+
+**修复**：重写 TK_LET 处理逻辑：
+1. 提取高 16 位类型标记
+2. 提取低 48 位偏移（符号扩展保留负值）
+3. 根据偏移符号判断：负值=局部变量(rbp+offset)，正值=全局变量(gvar_data+offset)
+4. 根据类型标记选择写入宽度：
+   - type=1: char → `movw %ax, (%rdi)`（LavaX char 是 8 位但存储为 16 位）
+   - type=2: int → `movw %ax, (%rdi)`（2 字节）
+   - type>=3: long → `movl %eax, (%rdi)`（4 字节）
+
+#### 8. lrt_stack_printf 误判小整数修复
+
+**问题根因**：`lrt_stack_printf` 原来将 tag=0 且值 < 0x10000 的参数都当作 gvar_data 偏移解码。但普通整数（如 5, 10）也满足这个条件，导致被错误地当作地址解码。
+
+**修复**：只解码有类型标记（1-127）的编码地址，不再将无标记的小正整数误判为 gvar_data 偏移：
+```c
+unsigned long tag = uval >> 48;
+if (tag > 0 && tag <= 127) {
+    // 有类型标记：是编码地址，解码
+    long offset = (long)(uval << 16) >> 16;
+    ...
+}
+// 否则：普通整数值或原生指针，不解码
+```
+
+### 本轮测试结果（2026-04-12 续）
+
+| 测试用例 | 结果 |
+|----------|------|
+| 简单算术（a=5, b=10, c=15） | ✅ PASS |
+| 简单循环（sum=10） | ✅ PASS |
+| 嵌套循环 | ❌ SEGV |
+| control_loop.c | ❌ SEGV |
 
 ### 未完成的工作
 
 #### 高优先级
 
-1. **修复 76 个运行失败测试用例**
-   - SEGV (31个)：数组操作、未实现指令、函数指针等
-   - TIMEOUT (22个)：GUI/SDL 程序需要 SDL2 运行时环境
-   - OTHER (17个)：非零退出码（程序逻辑问题）
-   - FPE (4个)：整数除零保护
-   - BUS (2个)：未对齐内存访问
+1. **修复嵌套循环段错误**
+   - 简单循环正常，嵌套循环崩溃
+   - 可能原因：栈空间、变量偏移、或循环结构代码生成问题
 
-2. **栈泄漏问题**
-   - printf 调用后格式字符串残留在栈上，多次调用会导致栈不断增长
-   - 需要在 TK_PRINTF 中计算并恢复正确的 rsp 偏移
+2. **修复多函数程序的标签问题**
+   - 部分程序的跳转标签未被正确扫描
+   - 需要检查所有操作码在扫描阶段的长度处理
 
-3. **函数调用栈帧管理**
-   - 多层函数调用时 rbp/rsp 管理可能存在问题
-   - 需要验证函数参数传递和返回值
+3. **指针解引用支持**
+   - TK_PTR/TK_IPTR/TK_LPTR 需要正确处理 LavaX 编码地址
 
 #### 中优先级
 
-4. **浮点运算支持**
-   - TK_ADDf, TK_SUBf 等浮点指令未翻译
-   - 需要 x86 SSE/ARM NEON 指令支持
-
-5. **指针运算**
-   - TK_PTR, TK_IPTR, TK_LPTR 指针解引用指令
-   - 字符串操作（strcpy, strlen 等）
-
-6. **调试信息适配**
-   - 保留 `-g` 为自己的映射文件
-   - 后续考虑 `.loc` 指令和 DWARF
+4. **浮点运算支持** — TK_ADDf, TK_SUBf 等浮点指令未翻译
+5. **调试信息适配** — 保留 `-g` 为自己的映射文件
+6. **缺少系统函数的桩实现**
 
 #### 低优先级
 

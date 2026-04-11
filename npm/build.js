@@ -213,6 +213,69 @@ if (checkErrors > 0) {
 console.log('========================================');
 console.log('');
 
+// ============================================================
+// 复制 games 目录
+// ============================================================
+console.log('Copying games directory:');
+console.log('------------------');
+
+const sourceGamesDir = path.join(scriptDir, '..', 'games');
+const targetGamesDir = path.join(scriptDir, 'games');
+
+function copyDirSync(src, dest) {
+  if (!fs.existsSync(src)) {
+    console.log(`  ✗ Source directory not found: ${src}`);
+    return false;
+  }
+
+  // 创建目标目录
+  if (!fs.existsSync(dest)) {
+    fs.mkdirSync(dest, { recursive: true });
+  }
+
+  // 读取源目录内容
+  const entries = fs.readdirSync(src, { withFileTypes: true });
+  let copiedFiles = 0;
+  let copiedDirs = 0;
+
+  for (const entry of entries) {
+    const srcPath = path.join(src, entry.name);
+    const destPath = path.join(dest, entry.name);
+
+    if (entry.isDirectory()) {
+      // 递归复制子目录
+      const subdirFiles = copyDirSync(srcPath, destPath);
+      copiedFiles += subdirFiles;
+      copiedDirs++;
+    } else {
+      // 复制文件
+      fs.copyFileSync(srcPath, destPath);
+      copiedFiles++;
+    }
+  }
+
+  if (copiedDirs > 0) {
+    console.log(`  ✓ Copied ${copiedDirs} directories, ${copiedFiles} files to games/`);
+  } else {
+    console.log(`  ✓ Copied ${copiedFiles} files to games/`);
+  }
+  return copiedFiles;
+}
+
+let gamesCopied = false;
+if (fs.existsSync(sourceGamesDir)) {
+  copyDirSync(sourceGamesDir, targetGamesDir);
+  gamesCopied = true;
+} else {
+  console.log('  Warning: games directory not found in source');
+}
+
+console.log('');
+console.log('========================================');
+console.log('  All tasks completed!');
+console.log('========================================');
+console.log('');
+
 // 如果有缺失文件或检查错误，退出码为 1
 if (missingCount > 0 || checkErrors > 0) {
   process.exit(1);

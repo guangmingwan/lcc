@@ -11,7 +11,7 @@
 /**
  * @brief 字节码到汇编翻译器
  */
-int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target);
+int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int main_bc_offset);
 
 /**
  * @brief Native 后端存根

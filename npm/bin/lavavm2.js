@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const { execFileSync } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 
 function getBinaryName(baseName) {
   const platform = process.platform === 'win32' ? 'win' : process.platform;
@@ -11,8 +12,29 @@ function getBinaryName(baseName) {
 }
 
 const binPath = path.join(__dirname, getBinaryName('lvm2'));
+
+// 处理参数：如果参数是 games/ 开头，检查是否存在，不存在则从 lava 安装目录查找
+const args = process.argv.slice(2);
+if (args.length > 0) {
+  const firstArg = args[0];
+  // 检查是否是 games/ 开头的路径
+  if (firstArg.startsWith('games/') || firstArg.startsWith('games\\')) {
+    // 先检查当前工作目录
+    const localPath = path.resolve(firstArg);
+    if (!fs.existsSync(localPath)) {
+      // 从 lava 安装目录查找
+      const lavaGamesPath = path.join(__dirname, '..', firstArg);
+      if (fs.existsSync(lavaGamesPath)) {
+        args[0] = lavaGamesPath;
+      }
+    } else {
+      args[0] = localPath;
+    }
+  }
+}
+
 try {
-  execFileSync(binPath, process.argv.slice(2), { stdio: 'inherit' });
+  execFileSync(binPath, args, { stdio: 'inherit' });
 } catch (e) {
   process.exit(e.status || 1);
 }
