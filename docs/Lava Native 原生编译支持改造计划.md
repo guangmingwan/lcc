@@ -605,3 +605,69 @@ if (tag > 0 && tag <= 127) {
 
 4. **ARM64 架构验证**
 5. **DWARF 调试信息生成**
+
+---
+
+## 六、提交总结
+
+### 提交信息
+
+- **Commit**: `d979e2a`
+- **标题**: `feat(native): fix zero-crash native compilation with full x86_64 support`
+- **日期**: 2026-04-12
+
+### 核心成果
+
+**零崩溃目标达成！** 🎉
+
+从初始的 4 个 PASS、~24 个 CRASH，提升至 **17 个 PASS、0 个 CRASH**，彻底消除了所有段错误。
+
+### 修复问题清单（37 项）
+
+| 阶段 | 修复项 | 影响范围 |
+|------|--------|----------|
+| 1-10 | 基础扫描器、标签收集、数据段解析 | 编译失败 |
+| 11-20 | 跳转指令、函数调用、栈平衡 | 控制流崩溃 |
+| 21-30 | 指针编码、地址解码、类型标记 | 指针解引用崩溃 |
+| 31-37 | local_disp 映射、movq 存储、GBK→UTF8 | 剩余 2 个 CRASH 消除 |
+
+### 关键架构决策
+
+1. **局部变量 4x 偏移映射** — LavaX 按 4 字节字分配，x86_64 扩展到 16 字节槽，避免指针重叠
+2. **统一 8 字节指针存储** — TK_LET/TK_LPTR/TK_INC 全部使用 `movq`，适配 x86_64 ABI
+3. **LavaX 地址三格式解码** — 编码地址(tag 1-127)、简单地址(0x2000-0xFFFF)、原生指针
+4. **GBK→UTF-8 运行时转换** — 字节码内字符串为 GBK 编码，原生编译时转换为 UTF-8
+5. **printf 快速路径优化** — n=1 时直接调用 libc printf，避免 lrt_stack_printf 栈问题
+
+### 修改文件清单
+
+| 文件 | 变更行数 | 主要变更 |
+|------|----------|----------|
+| `lavaCC/native.c` | +404/-141 | 37 项核心修复 |
+| `lavaRuntime/lava_rt.c` | +46/-12 | 简化 printf、全局颜色包装 |
+| `lavaRuntime/lava_rt.h` | +5/-0 | 函数声明 |
+| `docs/...改造计划.md` | +170/-30 | 测试记录、文档更新 |
+
+### 测试验证
+
+```bash
+# 编译测试
+./lc test/test_hello.c -native -o /tmp/hello
+./tmp/hello  # Hello Lava!
+
+# UTF-8 中文支持
+./lc test/test_local_ptr_array_utf8.c -native -o /tmp/utf8
+./tmp/utf8  # hi,你好 world
+
+# 内存操作
+./lc test/test_memory.c -native -o /tmp/mem
+./tmp/mem  # s1[0]=f1, s1[1]=52, bytes at addr: f1 52 00
+```
+
+### 下一步计划
+
+1. **修复 9 个编译失败** — 完善标签扫描器，处理复杂函数调用
+2. **解决 TIMEOUT** — test_xor_mode 图形死循环排查
+3. **EXIT_CODE 归零** — 验证 12 个非零返回码是否为正确行为
+4. **性能基准测试** — 对比字节码模式 vs 原生模式执行时间
+5. **DWARF 调试信息** — 生成标准调试符号，支持 GDB 源码级调试
