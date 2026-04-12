@@ -109,6 +109,11 @@ void lrt_set_fgcolor(LavaRuntime *rt, int color);
  */
 void lrt_set_bgcolor(LavaRuntime *rt, int color);
 
+/* 全局版本（原生模式使用，不需要传递 rt 参数） */
+void lrt_set_fgcolor_global(int color);
+void lrt_set_bgcolor_global(int color);
+void lrt_set_palette_block(int start, int count, unsigned char *data);
+
 /* ==================== LAVA 兼容 API ==================== */
 
 /**

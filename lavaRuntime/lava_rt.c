@@ -187,6 +187,29 @@ void lrt_set_bgcolor(LavaRuntime *rt, int color)
     }
 }
 
+/* 全局版本（原生模式使用） */
+void lrt_set_fgcolor_global(int color)
+{
+    lrt_set_fgcolor(g_runtime, color);
+}
+
+void lrt_set_bgcolor_global(int color)
+{
+    lrt_set_bgcolor(g_runtime, color);
+}
+
+void lrt_set_palette_block(int start, int count, unsigned char *data)
+{
+    if (!g_runtime) return;
+    for (int i = 0; i < count && start + i < 256; i++) {
+        int idx = start + i;
+        int r = data[i * 3];
+        int g = data[i * 3 + 1];
+        int b = data[i * 3 + 2];
+        g_runtime->palette[idx] = RGB(r, g, b);
+    }
+}
+
 /*============================================================================
  * LAVA 兼容 API
  *============================================================================*/
@@ -526,12 +549,14 @@ void lrt_init_data(const unsigned char *data, int len)
         if (op == 0x41) { /* TK_PRESET */
             int addr = data[i+1] | (data[i+2] << 8);
             int plen = data[i+3] | (data[i+4] << 8);
-            if (plen >= 0 && addr + plen <= 0x10000 && i + 5 + plen <= len) {
-                memcpy(gvar_data + addr, data + i + 5, plen);
+            /* addr 是 LavaX 地址（如 0x2000），需要转换为 gvar_data 偏移 */
+            int offset = addr - 0x2000;  /* VAR_START_ADDR */
+            if (plen >= 0 && offset >= 0 && offset + plen <= 0x10000 && i + 5 + plen <= len) {
+                memcpy(gvar_data + offset, data + i + 5, plen);
             }
             i += 5 + plen;
         } else {
-            i++;
+            break;
         }
     }
 }
@@ -557,35 +582,28 @@ int lrt_stack_printf(long n, long *stack)
     const char *fmt = (const char *)stack[n - 1];
     int argc = n - 1;
 
-    /* 解码 LavaX 编码地址为主机地址
-     * LavaX 编码地址格式：
-     *   高 16 位为类型标记 (1-127)，低 48 位为偏移
-     *   - 全局变量：offset 是 gvar_data 偏移（正值）
-     *   - 局部变量：offset 是 rbp 偏移（负值）
-     * 
-     * 原生指针高位 >= 0x7f00（用户空间高地址）
-     * 普通整数高位 = 0
-     * 只有类型标记 1-127 才是编码地址，需要解码
-     */
+    /* 解码 LavaX 编码地址为主机地址 */
     extern byte gvar_data[];
     long args[6];
     for (int i = 0; i < argc && i < 6; i++) {
         long val = stack[argc - 1 - i];
         unsigned long uval = (unsigned long)val;
         unsigned long tag = uval >> 48;
+
         if (tag > 0 && tag <= 127) {
-            /* 有类型标记：是编码地址，提取低 48 位偏移 */
-            long offset = (long)(uval << 16) >> 16;  /* 符号扩展 */
+            long offset = (long)(uval << 16) >> 16;
             if (offset < 0) {
-                /* 局部变量：offset 是 rbp 偏移，这里无法解码，保持原值 */
-                /* 实际上 printf 不应该打印局部变量地址，打印其值 */
-                val = val;  /* 保持原值，作为整数打印 */
+                /* 局部变量：保持原值 */
             } else {
-                /* 全局变量：offset 是 gvar_data 偏移 */
+                val = (long)(size_t)(gvar_data + offset);
+            }
+        } else if (uval >= 0x2000 && uval < 0x10000) {
+            /* LavaX 全局地址 */
+            long offset = uval - 0x2000;
+            if (offset >= 0 && offset < 0x10000) {
                 val = (long)(size_t)(gvar_data + offset);
             }
         }
-        /* 无类型标记（tag=0）或原生指针（tag>=0x8000）：保持原值 */
         args[i] = val;
     }
 
