@@ -10,22 +10,36 @@
                 "isDefault": true
             },
             "workingDirectory": "${workspaceFolder}",
-            "problemMatcher": ["$gcc"]
+            "problemMatcher": []
         },
         {
-            "label": "compile test file",
+            "label": "编译 LavaX Native 程序",
             "type": "shell",
-            "command": "./lc_debug ${input:testFile} -o ${input:testFile}.lav",
-            "group": "test",
-            "workingDirectory": "${workspaceFolder}",
+            "command": "cd ${workspaceFolder} && ./lc test/test_hello.c -native -o /tmp/lavax_native_test -g",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "编译 LavaX Native 程序（选择文件）",
+            "type": "shell",
+            "command": "cd ${workspaceFolder} && ./lc ${input:nativeTestFile} -native -o /tmp/lavax_native_test -g",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "编译 test_hello_simple.c (Native)",
+            "type": "shell",
+            "command": "cd ${workspaceFolder} && ./lc test/test_hello_simple.c -native -o /tmp/test_hello_simple_native -g",
+            "group": "build",
             "problemMatcher": []
         }
     ],
     "inputs": [
         {
-            "id": "testFile",
+            "id": "nativeTestFile",
             "type": "promptString",
-            "description": "输入测试文件路径 (如：test/多任务.txt)"
+            "description": "选择要 Native 编译的测试文件",
+            "default": "${workspaceFolder}/test/test_hello.c"
         }
     ]
 }

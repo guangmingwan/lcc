@@ -44,33 +44,20 @@
 
 /* --- 内部数据结构 --- */
 
-typedef struct {
-    int code_addr;
-    int file_index;
-    int line;
-} LdbLineEntry;
-
-typedef struct {
-    int func_id;
-    char name[32];
-    int start_addr;
-    int end_addr;
-    char file[LDB_FILENAME_LEN];
-    int line;
-    int reserved;
-} LdbFuncEntry;
+/* 注意：LdbLineEntry 和 LdbFuncEntry 已在 debug.h 中定义 */
 
 /* --- 模块内部状态 --- */
 
-static char ldb_files[LDB_MAX_FILES][LDB_FILENAME_LEN];
-static int ldb_file_count = 0;
-static int ldb_current_file = -1;
+/* 导出调试符号表，供 native.c 生成 .loc 指令使用 */
+char ldb_files[LDB_MAX_FILES][LDB_FILENAME_LEN];
+int ldb_file_count = 0;
+int ldb_current_file = -1;
 
-static LdbLineEntry ldb_lines[LDB_MAX_LINES];
-static int ldb_line_count = 0;
+LdbLineEntry ldb_lines[LDB_MAX_LINES];
+int ldb_line_count = 0;
 
-static LdbFuncEntry ldb_funcs[LDB_MAX_FUNCS];
-static int ldb_func_count = 0;
+LdbFuncEntry ldb_funcs[LDB_MAX_FUNCS];
+int ldb_func_count = 0;
 
 /* --- 内部辅助函数 --- */
 

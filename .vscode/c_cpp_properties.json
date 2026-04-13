@@ -1,0 +1,26 @@
+{
+    "configurations": [
+        {
+            "name": "LavaX",
+            "includePath": [
+                "${workspaceFolder}/lavaCC",
+                "${workspaceFolder}/lavaRuntime",
+                "${workspaceFolder}/common"
+            ],
+            "defines": [
+                "_LINUX"
+            ],
+            "compilerPath": "/usr/bin/gcc",
+            "cStandard": "c89",
+            "cppStandard": "c++11",
+            "intelliSenseMode": "linux-gcc-x64",
+            "browse": {
+                "path": [
+                    "${workspaceFolder}"
+                ],
+                "limitSymbolsToIncludedHeaders": false
+            }
+        }
+    ],
+    "version": 4
+}

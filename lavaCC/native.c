@@ -1,17 +1,22 @@
 /**
  * @file native.c
  * @brief LavaX Native 后端 - 字节码到汇编翻译
- * 
+ *
  * 将 LavaX 字节码翻译为目标平台汇编代码
  * 支持 x86_64 和 arm64 架构
  */
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>  /* getcwd */
 #include "code.h"  /* 包含 byte 类型和字节码定义 */
+#include "debug.h"  /* 调试符号接口 */
 
 /* GBK 到 UTF-8 转换函数（定义在 utf8gb.c 中） */
 extern int gb_to_utf8(char *gb, char *utf8);
+
+/* 外部调试符号表（由 debug.c 维护） */
+extern int generate_ldb;  /* -g 参数，定义在 main.c */
 
 /* 全局变量起始地址（与虚拟机一致） */
 #ifndef VAR_START_ADDR
@@ -280,12 +285,41 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 	int screen_width = bc_len > 9 ? (bc[9] << 4) : 0;
 	int screen_height = bc_len > 10 ? (bc[10] << 4) : 0;
 	static int label_id = 0;  /* 用于生成唯一标签 */
+	int generate_debug = generate_ldb;  /* 使用全局 -g 参数 */
 
 	if (screen_width == 0) screen_width = 160;
 	if (screen_height == 0) screen_height = 80;
 
 	/* 使用编译器提供的主函数偏移（文件偏移） */
 	main_addr = compiler_main_addr;
+
+	/* 如果启用调试，生成 DWARF 调试信息 */
+	if (generate_debug) {
+		/* 声明源文件（使用 GCC 兼容格式，转换为绝对路径） */
+		const char *src_file = ldb_func_count > 0 ? ldb_funcs[0].file : "unknown.c";
+		char abs_path[512];
+		
+		/* 尝试转换为绝对路径 */
+		if (src_file[0] != '/') {
+			/* 相对路径，获取当前工作目录 */
+			char cwd[256];
+			if (getcwd(cwd, sizeof(cwd)) != NULL) {
+				snprintf(abs_path, sizeof(abs_path), "%s/%s", cwd, src_file);
+			} else {
+				strncpy(abs_path, src_file, sizeof(abs_path) - 1);
+			}
+		} else {
+			strncpy(abs_path, src_file, sizeof(abs_path) - 1);
+		}
+		abs_path[sizeof(abs_path) - 1] = '\0';
+		
+		fprintf(fp, "\t.file\t1\t\"%s\"\n", abs_path);
+		
+		/* 生成编译注释 */
+		fprintf(fp, "# DWARF2 行号映射\n");
+		fprintf(fp, "# 源文件: %s\n", abs_path);
+		fprintf(fp, "# 调试符号: %d 行号记录, %d 函数记录\n", ldb_line_count, ldb_func_count);
+	}
 
 	/* 向前查找 TK_SETSP（数据段结束标记）
 	 * main_addr 可能指向函数体内（TK_ADDBP 之后），
@@ -547,20 +581,106 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 	}
 
 	int stk = 0;  /* 跟踪栈深度：每 push +8, 每 pop -8 */
+	int current_func_label = 0;  /* 当前函数的标签地址 */
+
+	/* 辅助函数：查找字节码偏移对应的源码行号 */
+	int find_line_for_addr(int addr) {
+		for (int li = 0; li < ldb_line_count; li++) {
+			if (ldb_lines[li].code_addr == addr) {
+				return ldb_lines[li].line;
+			}
+		}
+		return -1;  /* 未找到 */
+	}
+
+	/* 辅助函数：查找字节码偏移对应的源文件索引 */
+	int find_file_for_addr(int addr) {
+		for (int li = 0; li < ldb_line_count; li++) {
+			if (ldb_lines[li].code_addr == addr) {
+				return ldb_lines[li].file_index;
+			}
+		}
+		return 0;  /* 默认文件 0 */
+	}
+
+	int last_line = -1;  /* 跟踪上次插入的 .loc，避免重复 */
 
 	while (i < bc_len) {
 		/* 跳过文件头和数据段（由 lrt_init_data 处理） */
 		if (i < entry_addr) { i++; continue; }
+
+		/* 如果启用调试，在标签定义前插入 .loc */
+		if (generate_debug) {
+			for (int j = 0; j < label_count; j++) {
+				if (label_addrs[j] == i) {
+					/* 查找函数定义的行号 */
+					int func_line = -1;
+					for (int fi = 0; fi < ldb_func_count; fi++) {
+						if (ldb_funcs[fi].start_addr == i) {
+							func_line = ldb_funcs[fi].line;
+							break;
+						}
+					}
+					if (func_line > 0) {
+						int file_idx = 0;
+						for (int fi = 0; fi < ldb_func_count; fi++) {
+							if (ldb_funcs[fi].start_addr == i) {
+								/* 查找文件索引 */
+								for (int fii = 0; fii < ldb_file_count; fii++) {
+									if (strcmp(ldb_files[fii], ldb_funcs[fi].file) == 0) {
+										file_idx = fii + 1;  /* .file 索引从 1 开始 */
+										break;
+									}
+								}
+								break;
+							}
+						}
+						fprintf(fp, "\t.loc 1 %d 1  # 函数定义\n", func_line);
+						last_line = func_line;
+					}
+					break;
+				}
+			}
+			
+			/* 为普通指令插入 .loc（跳过数据段） */
+			if (i >= main_addr && last_line != -2) {
+				int line = find_line_for_addr(i);
+				if (line > 0 && line != last_line) {
+					fprintf(fp, "\t.loc 1 %d 1\n", line);
+					last_line = line;
+				}
+			}
+		}
 		
 		/* 在标签地址处生成标签定义（在处理这个字节之前） */
 		for (int j = 0; j < label_count; j++) {
 			if (label_addrs[j] == i) {
+				/* 函数入口标签：添加 .globl 和 .type 声明 */
+				if (is_func_label[j]) {
+					if (generate_debug) {
+						fprintf(fp, "\t.globl\tL_%d\n", label_addrs[j]);
+						fprintf(fp, "\t.type\tL_%d, @function\n", label_addrs[j]);
+					}
+				}
 				fprintf(fp, "L_%d:\n", label_addrs[j]);
 				/* 仅函数入口标签添加 prologue */
 				if (is_func_label[j]) {
+					current_func_label = label_addrs[j];  /* 记录当前函数标签 */
 					if (is_x86) {
+						/* 添加 DWARF/CFI 调试信息 */
+						if (generate_debug) {
+							fprintf(fp, ".LFB%d:\n", label_addrs[j]);
+							fprintf(fp, "\t.cfi_startproc\n");
+						}
 						fprintf(fp, "    pushq %%rbp\n");
+						if (generate_debug) {
+							fprintf(fp, "\t.cfi_def_cfa_offset 16\n");
+							fprintf(fp, "\t.cfi_offset 6, -16\n");
+						}
 						fprintf(fp, "    movq %%rsp, %%rbp\n");
+						if (generate_debug) {
+							fprintf(fp, "\t.cfi_def_cfa_register 6\n");
+						}
 						fprintf(fp, "    subq $%d, %%rsp\n", FRAME_LOCAL_SIZE);
 					} else {
 						fprintf(fp, "    stp x29, x30, [sp, #-16]!\n");
@@ -1908,7 +2028,15 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 				} else {
 					fprintf(fp, "    xorq %%rax, %%rax\n");
 				}
+				if (generate_debug) {
+					fprintf(fp, "\t.cfi_def_cfa 7, 8\n");
+				}
 				fprintf(fp, "    leave\n");
+				if (generate_debug) {
+					fprintf(fp, "\t.cfi_endproc\n");
+					fprintf(fp, ".LFE%d:\n", current_func_label);
+					fprintf(fp, "\t.size\tL_%d, .LFE%d-L_%d\n", current_func_label, current_func_label, current_func_label);
+				}
 				fprintf(fp, "    ret\n");
 			} else {
 				if (op == TK_EXIT) {

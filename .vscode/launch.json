@@ -2,17 +2,13 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "调试 - 多任务.txt",
+            "name": "🔥 LavaX Native GDB 源码级调试",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/lc_debug",
-            "args": [
-                "${workspaceFolder}/test/多任务.txt",
-                "-o",
-                "${workspaceFolder}/test/多任务.lav"
-            ],
+            "program": "test/test_hello",
+            "args": [],
             "cwd": "${workspaceFolder}",
-            "preLaunchTask": "build debug",
+            "preLaunchTask": "编译 LavaX Native 程序",
             "MIMode": "gdb",
             "setupCommands": [
                 {
@@ -21,73 +17,40 @@
                     "ignoreFailures": true
                 },
                 {
-                    "description": "设置断点在 main",
-                    "text": "-break-insert main",
+                    "description": "断点在 main 函数 (L_29)",
+                    "text": "-break-insert L_29",
                     "ignoreFailures": true
                 }
             ],
             "stopAtEntry": false,
-            "externalConsole": false,
-            "internalConsoleOptions": "openOnSessionStart"
+            "externalConsole": false
         },
         {
-            "name": "调试 - 选择测试文件",
+            "name": "🔥 LavaX Native 调试 test_hello_simple.c",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/lc_debug",
-            "args": [
-                "${input:testFile}",
-                "-o",
-                "${input:testFile}.lav"
-            ],
+            "program": "/tmp/test_hello_simple_native",
+            "args": [],
             "cwd": "${workspaceFolder}",
-            "preLaunchTask": "build debug",
+            "preLaunchTask": "编译 test_hello_simple.c (Native)",
             "MIMode": "gdb",
             "setupCommands": [
                 {
-                    "description": "启用美化打印",
-                    "text": "-enable-pretty-printing",
+                    "description": "断点在 main 函数 (L_29)",
+                    "text": "-break-insert L_29",
                     "ignoreFailures": true
                 }
             ],
             "stopAtEntry": false,
-            "externalConsole": false,
-            "internalConsoleOptions": "openOnSessionStart"
-        },
-        {
-            "name": "调试 - main_chess.c",
-            "type": "cppdbg",
-            "request": "launch",
-            "program": "${workspaceFolder}/lc_debug",
-            "args": [
-                "/home/netwan/myprojects/rc4b/lavax/lavacch.app/main_cchess.c",
-            ],
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "build debug",
-            "MIMode": "gdb",
-            "setupCommands": [
-                {
-                    "description": "启用美化打印",
-                    "text": "-enable-pretty-printing",
-                    "ignoreFailures": true
-                },
-                {
-                    "description": "设置断点在 main",
-                    "text": "-break-insert main",
-                    "ignoreFailures": true
-                }
-            ],
-            "stopAtEntry": false,
-            "externalConsole": false,
-            "internalConsoleOptions": "openOnSessionStart"
+            "externalConsole": false
         }
     ],
     "inputs": [
         {
-            "id": "testFile",
+            "id": "nativeTestFile",
             "type": "promptString",
-            "description": "输入测试文件路径 (如：/home/netwan/myprojects/Lc-linux/test/多任务.txt)",
-            "default": "${workspaceFolder}/test/多任务.txt"
+            "description": "选择要 Native 编译的测试文件",
+            "default": "${workspaceFolder}/test/test_hello.c"
         }
     ]
 }

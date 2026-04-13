@@ -1,0 +1,17 @@
+{
+    // C/C++ 扩展设置
+    "C_Cpp.default.intelliSenseMode": "linux-gcc-x64",
+    "C_Cpp.default.cStandard": "c89",
+    "C_Cpp.default.includePath": [
+        "${workspaceFolder}/lavaCC",
+        "${workspaceFolder}/lavaRuntime",
+        "${workspaceFolder}/common"
+    ],
+    "C_Cpp.errorSquiggles": "disabled",
+    
+    // 文件关联
+    "files.associations": {
+        "*.lav": "plaintext",
+        "*.ldb": "plaintext"
+    }
+}

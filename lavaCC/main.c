@@ -590,7 +590,14 @@ static int native_build(byte *opcode_buf, int op_size, int main_bc_offset)
 	printf("[native] Runtime library: %s\n", runtime_lib_path);
 
 	/* === 步骤3：汇编 === */
-	snprintf(cmd, sizeof(cmd), "as -o %s %s 2>&1", obj_name, asm_name);
+	/* 如果启用调试，使用 gcc 而不是 as，以便正确处理 .loc 指令并生成 DWARF 调试信息 */
+	if (generate_ldb) {
+		/* 使用 gcc 汇编，保留调试信息 */
+		snprintf(cmd, sizeof(cmd), "gcc -c -x assembler-with-cpp -o %s %s 2>&1", obj_name, asm_name);
+	} else {
+		/* 不调试，使用 as 直接汇编 */
+		snprintf(cmd, sizeof(cmd), "as -o %s %s 2>&1", obj_name, asm_name);
+	}
 	if (debug_verbose) printf("[DEBUG] CMD: %s\n", cmd);
 	printf("[native] Assembling...\n");
 	ret = system(cmd);
