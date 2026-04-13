@@ -8,7 +8,13 @@
         "${workspaceFolder}/common"
     ],
     "C_Cpp.errorSquiggles": "disabled",
-    
+
+    // 禁用 Makefile Tools 自动配置
+    "makefile.configureOnOpen": false,
+    "makefile.autogenRequest": "skip",
+    "makefile.buildBeforeLaunch": "never",
+    "makefile.configureOnEdit": false,
+
     // 文件关联
     "files.associations": {
         "*.lav": "plaintext",
