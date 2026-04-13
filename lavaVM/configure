@@ -2,7 +2,56 @@
 
 # Configure script for LavaX_miyoo_a30
 # Generated for Linux build environment
+print_status() {
+    echo -e "${BLUE}[INFO]${NC} $1"
+}
 
+print_success() {
+    echo -e "${GREEN}[OK]${NC} $1"
+}
+
+print_warning() {
+    echo -e "${YELLOW}[WARN]${NC} $1"
+}
+
+print_error() {
+    echo -e "${RED}[ERROR]${NC} $1"
+}
+# 检测操作系统
+detect_os() {
+    print_status "检测操作系统..."
+
+    UNAME_S=$(uname -s 2>/dev/null || echo "Unknown")
+    UNAME_M=$(uname -m 2>/dev/null || echo "Unknown")
+    UNAME_R=$(uname -r 2>/dev/null || echo "Unknown")
+
+    OS_NAME="Unknown"
+    OS_ARCH="$UNAME_M"
+    IS_WINDOWS="no"
+
+    case "$UNAME_S" in
+        Linux)
+            OS_NAME="Linux"
+            if [ -f /etc/os-release ]; then
+                . /etc/os-release
+                OS_NAME="$NAME $VERSION_ID"
+            fi
+            ;;
+        Darwin)
+            OS_NAME="macOS"
+            ;;
+        FreeBSD)
+            OS_NAME="FreeBSD"
+            ;;
+        MINGW*|MSYS*|CYGWIN*)
+            OS_NAME="Windows (MinGW/MSYS2)"
+            IS_WINDOWS="yes"
+            ;;
+    esac
+
+    print_success "操作系统：$OS_NAME ($OS_ARCH)"
+    echo "  Kernel: $UNAME_S $UNAME_R"
+}
 set -e
 
 # Default values
@@ -20,7 +69,7 @@ echo "========================================"
 echo "  LavaX VM Configuration Script"
 echo "========================================"
 echo ""
-
+detect_os
 # Check for required tools
 echo "Checking for required tools..."
 
@@ -94,6 +143,13 @@ else
     DEBUG_FLAGS="-O2 -D_GNU_SOURCE"
 fi
 
+# Windows platform flags
+EXTRA_CFLAGS=""
+if [ "$IS_WINDOWS" = "yes" ]; then
+    EXTRA_CFLAGS="-D_WIN32"
+    echo -e "${GREEN}✓${NC} Windows platform flags enabled (-D_WIN32)"
+fi
+
 # Generate config.mk
 echo ""
 echo "Generating config.mk..."
@@ -109,14 +165,14 @@ CC = $CC
 PREFIX = $PREFIX
 
 # Compiler flags
-CFLAGS = $DEBUG_FLAGS -Wall -std=gnu99
+CFLAGS = $DEBUG_FLAGS $EXTRA_CFLAGS -Wall -std=gnu99
 CFLAGS += $SDL2_CFLAGS
 CFLAGS += -I../lavaRuntime
 
 # Linker flags
 LDFLAGS = $SDL2_LIBS $PTHREAD_FLAGS $MATH_LIBS
 
-# Binary name
+# Binary name (without extension - Makefile adds \$(EXESUF))
 BIN = ../lvm2
 EOF
 
@@ -135,3 +191,4 @@ echo "========================================"
 echo ""
 echo "Now you can run 'make' to build the project."
 echo ""
+

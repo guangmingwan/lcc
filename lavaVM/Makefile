@@ -73,11 +73,11 @@ OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ) $(COMMON_OBJ)
 .DEFAULT_GOAL := all
 
 all:
-	@$(MAKE) --no-print-directory $(BIN)
+	@$(MAKE) --no-print-directory $(BIN)$(EXESUF)
 
 # Link - 依赖 liblava-rt.a
-$(BIN): $(OBJS) ../liblava-rt.a
-	$(CC) $(OBJS) -o $(BIN) -L.. -llava-rt $(LDFLAGS)
+$(BIN)$(EXESUF): $(OBJS) ../liblava-rt.a
+	$(CC) $(OBJS) -o $(BIN)$(EXESUF) -L.. -llava-rt $(LDFLAGS)
 
 # Compile
 %.o: %.c
@@ -96,10 +96,10 @@ ldb.o: ../common/ldb.c ../common/ldb.h
 
 # Clean
 clean:
-	rm -f $(OBJS) $(BIN)
+	rm -f $(OBJS) $(BIN)$(EXESUF)
 
 # Install
-install: $(BIN)
-	install -m 755 $(BIN) $(PREFIX)/bin/
+install: $(BIN)$(EXESUF)
+	install -m 755 $(BIN)$(EXESUF) $(PREFIX)/bin/
 
 .PHONY: all clean install

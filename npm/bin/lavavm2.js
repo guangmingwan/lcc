@@ -20,10 +20,12 @@ if (args.length > 0) {
   // 检查是否是 games/ 开头的路径
   if (firstArg.startsWith('games/') || firstArg.startsWith('games\\')) {
     // 先检查当前工作目录
+    console.log(`Checking for game file at: ${firstArg}`);
     const localPath = path.resolve(firstArg);
     if (!fs.existsSync(localPath)) {
       // 从 lava 安装目录查找
       const lavaGamesPath = path.join(__dirname, '..', firstArg);
+      console.log(`Checking for game file at: ${lavaGamesPath}`);
       if (fs.existsSync(lavaGamesPath)) {
         args[0] = lavaGamesPath;
       }
@@ -32,7 +34,7 @@ if (args.length > 0) {
     }
   }
 }
-
+console.log(`Executing binary: ${binPath} with args: ${args.join(' ')}`);
 try {
   execFileSync(binPath, args, { stdio: 'inherit' });
 } catch (e) {

@@ -70,9 +70,16 @@ TARGET_DEBUG = lc_debug$(EXESUF)
 LPP = lpp$(EXESUF)
 LPP_DEBUG = lpp_debug$(EXESUF)
 
+# LavaX 虚拟机
+LVM1 = lvm1$(EXESUF)
+LVM2 = lvm2$(EXESUF)
+
+# 反编译器
+LDC = ldc$(EXESUF)
+
 # 默认目标
 all: lava-rt lc lvm1 lvm2 lpp ldc
-	@echo "Build complete: $(TARGET), lvm1, lvm2, $(LPP), ldc, liblava-rt.a"
+	@echo "Build complete: $(TARGET), $(LVM1), $(LVM2), $(LPP), $(LDC), liblava-rt.a"
 
 # ============== lavaRuntime 静态库 ==============
 lava-rt:

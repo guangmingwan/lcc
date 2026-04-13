@@ -74,10 +74,10 @@
 
 /**
  * @brief 十六进制数字掩码
- * 
+ *
  * 用于标识十六进制数字 0-9, A-F, a-f
  */
-#define _X    0x40    /* hex digit */
+#define _X_DIGIT    0x40    /* hex digit */
 
 /**
  * @brief 硬空格掩码
@@ -186,21 +186,25 @@ extern const unsigned char _ctype[];
  * @param c 待判断的字符
  * @return 非零值表示是十六进制数字（0-9, A-F, a-f），0 表示不是
  */
-#define isxdigit(c)    ((__ismask(c)&(_D|_X)) != 0)
+#define isxdigit(c)    ((__ismask(c)&(_D|_X_DIGIT)) != 0)
 
 /**
  * @brief 判断是否为 ASCII 字符
  * @param c 待判断的字符
  * @return 非零值表示是 ASCII 字符（0-127），0 表示不是
  */
+#ifndef isascii
 #define isascii(c) (((unsigned char)(c))<=0x7f)
+#endif
 
 /**
  * @brief 转换为 ASCII 字符
  * @param c 输入字符
  * @return 截断后的 ASCII 字符（低 7 位）
  */
+#ifndef toascii
 #define toascii(c) (((unsigned char)(c))&0x7f)
+#endif
 
 /* ==================== 大小写转换函数 ==================== */
 

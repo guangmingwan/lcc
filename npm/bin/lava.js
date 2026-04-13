@@ -16,13 +16,13 @@ if (showGames) {
   console.log('LavaX 示例游戏和演示程序');
   console.log('========================');
   console.log('');
-  
+
   // 获取 games 目录路径
   const gamesDir = path.join(__dirname, '..', 'games');
-  
+
   if (fs.existsSync(gamesDir)) {
     const items = fs.readdirSync(gamesDir, { withFileTypes: true });
-    
+
     // 列出 .c 源文件
     const cFiles = items.filter(item => item.isFile() && item.name.endsWith('.c'));
     if (cFiles.length > 0) {
@@ -34,12 +34,31 @@ if (showGames) {
       console.log('');
     }
 
-    console.log('运行游戏：');
-    console.log('  lvm2 games/中国象棋.app          # 运行中国象棋');
-    console.log('  lvm2 games/博士失踪记.app        # 运行博士失踪记');
-    console.log('  lvm2 games/神州.app              # 运行神州');
-    console.log('  lvm2 games/3D羽毛球.app          # 运行3D羽毛球');
-    console.log('');
+    // 动态扫描所有 .app 目录和 .lav 文件
+    const appDirs = items.filter(item => item.isDirectory() && item.name.endsWith('.app'));
+    const lavFiles = items.filter(item => item.isFile() && item.name.endsWith('.lav'));
+
+    if (appDirs.length > 0 || lavFiles.length > 0) {
+      console.log('🎮 可用游戏和程序：');
+      console.log('');
+      
+      // 列出 .app 目录
+      for (const dir of appDirs) {
+        const gameName = dir.name.replace('.app', '');
+        console.log(`  lvm2 games/${dir.name}          # 运行${gameName}`);
+      }
+      
+      // 列出独立的 .lav 文件
+      for (const file of lavFiles) {
+        const fileName = file.name.replace('.lav', '');
+        console.log(`  lvm2 games/${file.name}          # 运行${fileName}`);
+      }
+      console.log('');
+    } else {
+      console.log('⚠ 未找到任何游戏程序');
+      console.log('');
+    }
+
     console.log('键盘映射：');
     console.log('  方向键: ↑↓←→  |  A: L/Space  |  B: K/Ctrl');
     console.log('  X: P/Shift    |  Y: O/Alt     |  退出: ESC');

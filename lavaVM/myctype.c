@@ -108,7 +108,7 @@ _D,_D,_P,_P,_P,_P,_P,_P,                /* 56-63 */
 
 /* @ 和大写字母区 (64-71): @ A B C D E F G */
 /* A-F 同时是十六进制数字 */
-_P,_U|_X,_U|_X,_U|_X,_U|_X,_U|_X,_U|_X,_U,        /* 64-71 */
+_P,_U|_X_DIGIT,_U|_X_DIGIT,_U|_X_DIGIT,_U|_X_DIGIT,_U|_X_DIGIT,_U|_X_DIGIT,_U,        /* 64-71 */
 
 /* 大写字母区 (72-79): H I J K L M N O */
 _U,_U,_U,_U,_U,_U,_U,_U,                /* 72-79 */
@@ -121,7 +121,7 @@ _U,_U,_U,_P,_P,_P,_P,_P,                /* 88-95 */
 
 /* 符号和小写字母区 (96-103): ` a b c d e f g */
 /* a-f 同时是十六进制数字 */
-_P,_L|_X,_L|_X,_L|_X,_L|_X,_L|_X,_L|_X,_L,        /* 96-103 */
+_P,_L|_X_DIGIT,_L|_X_DIGIT,_L|_X_DIGIT,_L|_X_DIGIT,_L|_X_DIGIT,_L|_X_DIGIT,_L,        /* 96-103 */
 
 /* 小写字母区 (104-111): h i j k l m n o */
 _L,_L,_L,_L,_L,_L,_L,_L,                /* 104-111 */
