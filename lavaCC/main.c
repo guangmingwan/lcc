@@ -590,6 +590,12 @@ static int native_build(byte *opcode_buf, int op_size, int main_bc_offset)
 	printf("[native] Runtime library: %s\n", runtime_lib_path);
 
 	/* === 步骤3：汇编 === */
+	snprintf(cmd, sizeof(cmd), "gcc --version");
+	ret = system(cmd);
+	if (ret != 0) {
+		printf("错误：获取 gcc 版本失败 (code %d)\n", ret);
+		return 1;
+	}
 	/* 如果启用调试，使用 gcc 而不是 as，以便正确处理 .loc 指令并生成 DWARF 调试信息 */
 	if (generate_ldb) {
 		/* 使用 gcc 汇编，保留调试信息 */
@@ -600,6 +606,10 @@ static int native_build(byte *opcode_buf, int op_size, int main_bc_offset)
 	}
 	if (debug_verbose) printf("[DEBUG] CMD: %s\n", cmd);
 	printf("[native] Assembling...\n");
+	printf("Executing: %s\n", cmd);
+	//print gcc version
+	
+
 	ret = system(cmd);
 	if (ret != 0) {
 		printf("错误：汇编失败 (code %d)\n", ret);
@@ -611,10 +621,11 @@ static int native_build(byte *opcode_buf, int op_size, int main_bc_offset)
 	get_sdl2_flags(sdl_cflags, sizeof(sdl_cflags), sdl_libs, sizeof(sdl_libs));
 
 	snprintf(cmd, sizeof(cmd),
-		"gcc -nostartfiles %s -o %s %s %s -lm -lpthread %s",
+		"gcc -nostartfiles %s -o \"%s\" \"%s\" \"%s\" -lm -lpthread %s",
 		sdl_cflags, exe_name, obj_name, runtime_lib_path, sdl_libs);
 	if (debug_verbose) printf("[DEBUG] CMD: %s\n", cmd);
 	printf("[native] Linking...\n");
+	printf("Executing: %s\n", cmd);
 	ret = system(cmd);
 	if (ret != 0) {
 		printf("错误：链接失败 (code %d)\n", ret);

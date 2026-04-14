@@ -9,6 +9,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>  /* getcwd */
+
+/* 平台检测：Windows (PE/COFF) 不支持 ELF 的 .type/.size 伪指令 */
+#if defined(_WIN32) || defined(__CYGWIN__) || defined(__MINGW32__) || defined(__MINGW64__)
+#define IS_ELF_TARGET 0
+#else
+#define IS_ELF_TARGET 1
+#endif
 #include "code.h"  /* 包含 byte 类型和字节码定义 */
 #include "debug.h"  /* 调试符号接口 */
 
@@ -313,6 +320,10 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 		}
 		abs_path[sizeof(abs_path) - 1] = '\0';
 		
+		/* Windows: convert backslash to forward slash for DWARF compatibility */
+		for (char *p = abs_path; *p; p++) {
+			if (*p == '\\') *p = '/';
+		}
 		fprintf(fp, "\t.file\t1\t\"%s\"\n", abs_path);
 		
 		/* 生成编译注释 */
@@ -450,8 +461,8 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 			case TK_LETX: case TK_IDX: case TK_PASS:
 				si += 2; break;
 			case TK_CALL: {
-				addr = bc[si] | (bc[si+1] << 8);
-				si += 2;
+				addr = bc[si] | (bc[si+1] << 8) | (bc[si+2] << 16);
+				si += 3;
 				if (addr > 0 && addr < bc_len) {
 					if (label_count < MAX_LABELS) {
 						label_addrs[label_count] = addr;
@@ -659,7 +670,7 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 				if (is_func_label[j]) {
 					if (generate_debug) {
 						fprintf(fp, "\t.globl\tL_%d\n", label_addrs[j]);
-						fprintf(fp, "\t.type\tL_%d, @function\n", label_addrs[j]);
+						if (IS_ELF_TARGET) fprintf(fp, "\t.type\tL_%d, @function\n", label_addrs[j]);
 					}
 				}
 				fprintf(fp, "L_%d:\n", label_addrs[j]);
@@ -2005,7 +2016,7 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 			break;
 		}
 		case TK_CALL: {
-			int addr = read_val2(bc, &i);
+			int addr = read_addr3(bc, &i);
 			int cleanup = lookup_func_cleanup(addr);
 			if (is_x86) {
 				fprintf(fp, "    # CALL cleanup=%d\n", cleanup);
@@ -2035,7 +2046,7 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 				if (generate_debug) {
 					fprintf(fp, "\t.cfi_endproc\n");
 					fprintf(fp, ".LFE%d:\n", current_func_label);
-					fprintf(fp, "\t.size\tL_%d, .LFE%d-L_%d\n", current_func_label, current_func_label, current_func_label);
+					if (IS_ELF_TARGET) fprintf(fp, "\t.size\tL_%d, .LFE%d-L_%d\n", current_func_label, current_func_label, current_func_label);
 				}
 				fprintf(fp, "    ret\n");
 			} else {
@@ -2347,7 +2358,7 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 		}
 	}
 
-	fprintf(fp, "\n.section .note.GNU-stack,\"\",@progbits\n");
+	if (IS_ELF_TARGET) fprintf(fp, "\n.section .note.GNU-stack,\"\",@progbits\n");
 	
 	return 0;
 }

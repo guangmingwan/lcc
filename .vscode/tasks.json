@@ -15,23 +15,32 @@
         {
             "label": "编译 LavaX Native 程序",
             "type": "shell",
-            "command": "cd ${workspaceFolder} && ./lc test/test_hello.c -native -o /tmp/lavax_native_test -g",
+            "command": "cd \"${workspaceFolder}\" && ./lc test/test_hello.c -native -o test/test_hello -g",
             "group": "build",
-            "problemMatcher": []
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            }
         },
         {
             "label": "编译 LavaX Native 程序（选择文件）",
             "type": "shell",
-            "command": "cd ${workspaceFolder} && ./lc ${input:nativeTestFile} -native -o /tmp/lavax_native_test -g",
+            "command": "cd \"${workspaceFolder}\" && ./lc ${input:nativeTestFile} -native -o /tmp/lavax_native_test -g",
             "group": "build",
-            "problemMatcher": []
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            }
         },
         {
             "label": "编译 test_hello_simple.c (Native)",
             "type": "shell",
-            "command": "cd ${workspaceFolder} && ./lc test/test_hello_simple.c -native -o /tmp/test_hello_simple_native -g",
+            "command": "cd \"${workspaceFolder}\" && ./lc test/test_hello_simple.c -native -o /tmp/test_hello_simple_native -g",
             "group": "build",
-            "problemMatcher": []
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            }
         }
     ],
     "inputs": [
