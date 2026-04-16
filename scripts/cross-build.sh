@@ -168,7 +168,7 @@ build_win_x64() {
                 -c "$src" -o "${BUILD_DIR}/lvm1_${src%.c}.o"
         fi
     done
-    $CC32 $CFLAGS -c ../lavaVM/utf8gb.c -o "${BUILD_DIR}/lvm1_utf8gb.o"
+    $CC32 $CFLAGS -c ../lavaRuntime/utf8gb.c -o "${BUILD_DIR}/lvm1_utf8gb.o"
     $CC32 $CFLAGS -c ../lavaVM/font.c -o "${BUILD_DIR}/lvm1_font_vm.o"
     $CC32 $CFLAGS -c ../common/platform_win.c -o "${BUILD_DIR}/lvm1_platform.o"
     

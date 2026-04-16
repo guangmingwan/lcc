@@ -2,7 +2,7 @@
  * platform_win.c - Windows 平台实现
  *
  * 提供与 POSIX 兼容的函数实现
- * 注意：utf8_to_gb 和 utf8_to_gb_static 已在 lavaVM/utf8gb.c 中定义
+ * 注意：utf8_to_gb 和 utf8_to_gb_static 已在 lavaRuntime/utf8gb.c 中定义
  */
 
 #include "platform.h"

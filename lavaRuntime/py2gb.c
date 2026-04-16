@@ -21,7 +21,9 @@
  */
 
 #include <string.h>
-#include "define.h"
+#include "lava_rt.h"
+
+typedef u32 a32;
 
 /**
  * @defgroup PinyinConstants 拼音输入法常量定义

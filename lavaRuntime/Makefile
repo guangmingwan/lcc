@@ -32,6 +32,8 @@ LIB = ../liblava-rt.a
 # 源文件
 SRCS = lava_rt.c \
        font.c \
+       pinyin.c \
+       py2gb.c \
        graph/vdc.c \
        utf8gb.c \
        myctype.c

@@ -41,7 +41,7 @@ TARGET_DEBUG = ../ldc_debug$(EXESUF)
 
 LOCAL_SRCS = main.c
 PLATFORM_SRC = ../common/platform_posix.c
-UTF8GB_SRC = ../lavaVM/utf8gb.c
+UTF8GB_SRC = ../lavaRuntime/utf8gb.c
 
 ifeq ($(IS_WINDOWS),1)
     PLATFORM_SRC = ../common/platform_win.c

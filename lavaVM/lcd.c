@@ -47,7 +47,7 @@ extern word graph_mode,bgcolor,fgcolor;
  * LavaX 程序可以通过 #width/#height 指令设置虚拟屏幕尺寸。
  * 默认值为 256x16（文本模式初始值）。
  */
-int ScreenWidth=256,ScreenHeight=16;
+int ScreenWidth=256,ScreenHeight=160;
 
 /** @brief 垂直偏移量（用于 DMA 传输） */
 int voff,vcnt;
