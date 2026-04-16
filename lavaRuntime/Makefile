@@ -20,7 +20,8 @@ CC ?= gcc
 AR ?= ar
 
 ifeq ($(IS_WINDOWS),1)
-    CFLAGS ?= -Wall -O2 -D_WIN32
+    #CFLAGS ?= -Wall -O2 -D_WIN32
+    CFLAGS ?= -Wall -g -D_WIN32
 else
     CFLAGS ?= -Wall -O2 -fPIC -D_LINUX
 endif

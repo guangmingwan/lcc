@@ -2,53 +2,30 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "build debug",
+            "label": "编译 graphics_gui.c (Native)",
             "type": "shell",
-            "command": "make debug",
-            "group": {
-                "kind": "build",
-                "isDefault": true
+            "command": "gcc",
+            "args": [
+                "-Wall",
+                "-O2",
+                "-D_WIN32",
+                "-IlavaRuntime",
+                "test/graphics_gui.c",
+                "-o",
+                "test/graphics_gui",
+                "-L.",
+                "-llava-rt",
+                "-g"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
             },
-            "workingDirectory": "${workspaceFolder}",
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
             "problemMatcher": []
-        },
-        {
-            "label": "编译 LavaX Native 程序",
-            "type": "shell",
-            "command": "cd \"${workspaceFolder}\" && ./lc test/test_hello.c -native -o test/test_hello -g",
-            "group": "build",
-            "problemMatcher": [],
-            "options": {
-                "cwd": "${workspaceFolder}"
-            }
-        },
-        {
-            "label": "编译 LavaX Native 程序（选择文件）",
-            "type": "shell",
-            "command": "cd \"${workspaceFolder}\" && ./lc ${input:nativeTestFile} -native -o /tmp/lavax_native_test -g",
-            "group": "build",
-            "problemMatcher": [],
-            "options": {
-                "cwd": "${workspaceFolder}"
-            }
-        },
-        {
-            "label": "编译 test_hello_simple.c (Native)",
-            "type": "shell",
-            "command": "cd \"${workspaceFolder}\" && ./lc test/test_hello_simple.c -native -o /tmp/test_hello_simple_native -g",
-            "group": "build",
-            "problemMatcher": [],
-            "options": {
-                "cwd": "${workspaceFolder}"
-            }
-        }
-    ],
-    "inputs": [
-        {
-            "id": "nativeTestFile",
-            "type": "promptString",
-            "description": "选择要 Native 编译的测试文件",
-            "default": "${workspaceFolder}/test/test_hello.c"
         }
     ]
 }

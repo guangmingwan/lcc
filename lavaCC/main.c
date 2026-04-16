@@ -508,24 +508,31 @@ static void get_sdl2_flags(char *cflags, int cflags_size, char *libs, int libs_s
 	cflags[0] = 0;
 	libs[0] = 0;
 
-	pipe = popen("pkg-config --cflags sdl2 2>/dev/null", "r");
-	if (pipe) {
-		fgets(cflags, cflags_size, pipe);
-		pclose(pipe);
-		/* 去掉换行 */
-		{ int l = strlen(cflags); if (l > 0 && cflags[l-1] == '\n') cflags[l-1] = 0; }
-	}
+	#ifdef _WIN32
+		/* Windows: pkg-config 可能不存在，跳过 */
+		if (debug_verbose) printf("[native] Windows: 跳过 pkg-config，使用默认 SDL2 参数\n");
+	#else
+		/* Linux/macOS: 尝试 pkg-config */
+		pipe = popen("pkg-config --cflags sdl2 2>/dev/null", "r");
+		if (pipe) {
+			fgets(cflags, cflags_size, pipe);
+			pclose(pipe);
+			/* 去掉换行 */
+			{ int l = strlen(cflags); if (l > 0 && cflags[l-1] == '\n') cflags[l-1] = 0; }
+		}
 
-	pipe = popen("pkg-config --libs sdl2 2>/dev/null", "r");
-	if (pipe) {
-		fgets(libs, libs_size, pipe);
-		pclose(pipe);
-		{ int l = strlen(libs); if (l > 0 && libs[l-1] == '\n') libs[l-1] = 0; }
-	}
+		pipe = popen("pkg-config --libs sdl2 2>/dev/null", "r");
+		if (pipe) {
+			fgets(libs, libs_size, pipe);
+			pclose(pipe);
+			{ int l = strlen(libs); if (l > 0 && libs[l-1] == '\n') libs[l-1] = 0; }
+		}
+	#endif
 
 	/* pkg-config 没有结果，使用默认值 */
 	if (cflags[0] == 0 && libs[0] == 0) {
 		strcpy(libs, "-lSDL2");
+		if (debug_verbose) printf("[native] 使用默认 SDL2 库: %s\n", libs);
 	}
 }
 
@@ -621,7 +628,7 @@ static int native_build(byte *opcode_buf, int op_size, int main_bc_offset)
 	get_sdl2_flags(sdl_cflags, sizeof(sdl_cflags), sdl_libs, sizeof(sdl_libs));
 
 	snprintf(cmd, sizeof(cmd),
-		"gcc -nostartfiles %s -o \"%s\" \"%s\" \"%s\" -lm -lpthread %s",
+		"gcc %s -o \"%s\" \"%s\" \"%s\" -lm -lpthread %s",
 		sdl_cflags, exe_name, obj_name, runtime_lib_path, sdl_libs);
 	if (debug_verbose) printf("[DEBUG] CMD: %s\n", cmd);
 	printf("[native] Linking...\n");

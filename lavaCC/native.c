@@ -128,11 +128,13 @@ static int func_addrs[MAX_LABELS];
 static int func_arg_cleanup[MAX_LABELS];
 static int func_count = 0;
 
-static void collect_label(byte *bc, int bc_len) {
-	int i = 0;  /* 从字节 0 开始扫描（header 中也可能有标签） */
+static void collect_label(byte *bc, int bc_len, int main_addr) {
+	int i = main_addr;  /* 从代码段开始扫描，跳过 header 和数据段 */
 	label_count = 0;
 	func_count = 0;
-	
+
+	if (i < 0 || i >= bc_len) return;  /* 无效的 main_addr */
+
 	while (i < bc_len) {
 		int op_pos = i;
 		byte op = bc[i++];
@@ -299,6 +301,8 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 
 	/* 使用编译器提供的主函数偏移（文件偏移） */
 	main_addr = compiler_main_addr;
+	
+	fprintf(stderr, "[DEBUG native] main_addr=%d, bc_len=%d\n", main_addr, bc_len);
 
 	/* 如果启用调试，生成 DWARF 调试信息 */
 	if (generate_debug) {
@@ -352,16 +356,21 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 			break;
 		}
 	}
+	
+	fprintf(stderr, "[DEBUG native] entry_addr=%d, data_end=%d\n", entry_addr, data_end);
 
 	/* x86_64 上指针为 8 字节，但 LavaX 分配局部变量按 4 字节对齐
 	 * 需要重新计算偏移映射 */
 
 	/* 第二遍：收集跳转目标（函数标签）
-	 * 从 header 后开始扫描，处理所有指令包括数据段 */
+	 * 从 entry_addr 开始扫描，只处理代码段，跳过 header、数据段和字符串常量 */
 	label_count = 0;
 	func_count = 0;
 	{
-		int si = 16;  /* 从 header 之后开始扫描 */
+		int si = entry_addr;  /* 从 entry_addr 开始扫描，这是真正的代码入口 */
+		if (si < 0) si = main_addr;  /* 回退到 main_addr */
+		if (si < 0) si = 16;  /* 最后回退到 header 之后 */
+		fprintf(stderr, "[DEBUG] Second pass scan from %d to %d\n", si, bc_len);
 		while (si < bc_len) {
 			int op_pos = si;
 			byte op = bc[si]; si++;
@@ -462,6 +471,7 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 				si += 2; break;
 			case TK_CALL: {
 				addr = bc[si] | (bc[si+1] << 8) | (bc[si+2] << 16);
+				fprintf(stderr, "[DEBUG] TK_CALL at offset %d, addr=%d\n", op_pos, addr);
 				si += 3;
 				if (addr > 0 && addr < bc_len) {
 					if (label_count < MAX_LABELS) {
@@ -535,19 +545,36 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 	if (is_x86) {
 		fprintf(fp, "    pushq %%rbp\n");
 		fprintf(fp, "    movq %%rsp, %%rbp\n");
+#ifdef _WIN32
+		/* Windows x86_64: rcx, rdx, r8, r9 */
+		fprintf(fp, "    movq $%d, %%rcx\n", screen_width);
+		fprintf(fp, "    movq $%d, %%rdx\n", screen_height);
+		fprintf(fp, "    xorq %%r8, %%r8\n");
+#else
+		/* Linux x86_64: rdi, rsi, rdx */
 		fprintf(fp, "    movq $%d, %%rdi\n", screen_width);
 		fprintf(fp, "    movq $%d, %%rsi\n", screen_height);
 		fprintf(fp, "    xorq %%rdx, %%rdx\n");
+#endif
 		fprintf(fp, "    call lrt_create\n");
 		fprintf(fp, "    movq %%rax, %%r12\n");
 		if (data_section_len > 16) {
+#ifdef _WIN32
+			fprintf(fp, "    leaq .L_lav_data(%%rip), %%rcx\n");
+			fprintf(fp, "    movq $%d, %%rdx\n", data_section_len - 16);
+#else
 			fprintf(fp, "    leaq .L_lav_data(%%rip), %%rdi\n");
 			fprintf(fp, "    movq $%d, %%rsi\n", data_section_len - 16);
+#endif
 			fprintf(fp, "    call lrt_init_data\n");
 		}
 		fprintf(fp, "    call L_%d\n", entry_addr);
 		fprintf(fp, "    movq %%rax, %%r13\n");
+#ifdef _WIN32
+		fprintf(fp, "    movq %%r12, %%rcx\n");
+#else
 		fprintf(fp, "    movq %%r12, %%rdi\n");
+#endif
 		fprintf(fp, "    call lrt_destroy\n");
 		fprintf(fp, "    movq %%r13, %%rax\n");
 		fprintf(fp, "    leave\n");
@@ -2018,16 +2045,79 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 		case TK_CALL: {
 			int addr = read_addr3(bc, &i);
 			int cleanup = lookup_func_cleanup(addr);
-			if (is_x86) {
-				fprintf(fp, "    # CALL cleanup=%d\n", cleanup);
-				fprintf(fp, "    call L_%d\n", addr);
-				if (cleanup > 0) {
-					fprintf(fp, "    addq $%d, %%rsp\n", cleanup);
+			fprintf(stderr, "[DEBUG] GENERATE TK_CALL at offset %d, addr=%d\n", i-3, addr);
+			
+			/* 区分内部函数和外部函数调用 */
+			if (addr >= bc_len) {
+				/* 外部函数调用：地址格式为 (func_id << 16) | param_count */
+				int func_id = (addr >> 16) & 0xFF;
+				int param_count = addr & 0xFFFF;
+				
+				/* 生成外部函数调用 */
+				if (is_x86) {
+					/* 外部函数调用不需要 cleanup（调用者已清理栈） */
+					fprintf(fp, "    # CALL external func_id=%d, params=%d\n", func_id, param_count);
+					
+					/* 根据函数 ID 生成对应的调用 */
+					switch (func_id) {
+						case 130: /* TK_PRINTF */
+							fprintf(fp, "    # printf call\n");
+							if (param_count <= 1) {
+								/* 只有格式字符串，直接调用 printf */
+								fprintf(fp, "    popq %%rdi\n");
+								fprintf(fp, "    xorl %%eax, %%eax\n");
+								fprintf(fp, "    call printf\n");
+							} else {
+								/* 多个参数，使用 lrt_stack_printf */
+								fprintf(fp, "    movq $%d, %%rcx\n", param_count);
+								fprintf(fp, "    leaq 8(%%rsp), %%rdx\n");
+								fprintf(fp, "    call lrt_stack_printf\n");
+								/* 清理栈上的参数 */
+								fprintf(fp, "    addq $%d, %%rsp\n", param_count * 8);
+							}
+							break;
+						case 128: /* TK_PUTCHAR */
+							fprintf(fp, "    # putchar call\n");
+							fprintf(fp, "    popq %%rdi\n");
+							fprintf(fp, "    call putchar\n");
+							break;
+						case 129: /* TK_GETCHAR */
+							fprintf(fp, "    # getchar call\n");
+							fprintf(fp, "    call getchar\n");
+							fprintf(fp, "    pushq %%rax\n");
+							break;
+						default:
+							/* 其他外部函数：使用通用调用模式 */
+							fprintf(fp, "    # external func_id=%d not implemented\n", func_id);
+							fprintf(fp, "    # TODO: implement external function call\n");
+							fprintf(fp, "    xorq %%rax, %%rax\n");  /* 返回 0 作为占位符 */
+							break;
+					}
+					
+					/* 非void函数需要push返回值 */
+					if (func_id != 128 && func_id != 130) {  /* PUTCHAR 和 printf 已经处理 */
+						fprintf(fp, "    pushq %%rax\n");
+					}
+				} else {
+					/* ARM64 处理 */
+					fprintf(fp, "    # CALL external func_id=%d, params=%d\n", func_id, param_count);
+					fprintf(fp, "    # TODO: implement ARM64 external function call\n");
+					fprintf(fp, "    mov x0, #0\n");
+					fprintf(fp, "    str x0, [sp, #-16]!\n");
 				}
-				fprintf(fp, "    pushq %%rax\n");
 			} else {
-				fprintf(fp, "    bl L_%d\n", addr);
-				fprintf(fp, "    str x0, [sp, #-16]!\n");
+				/* 内部函数调用 */
+				if (is_x86) {
+					fprintf(fp, "    # CALL cleanup=%d\n", cleanup);
+					fprintf(fp, "    call L_%d\n", addr);
+					if (cleanup > 0) {
+						fprintf(fp, "    addq $%d, %%rsp\n", cleanup);
+					}
+					fprintf(fp, "    pushq %%rax\n");
+				} else {
+					fprintf(fp, "    bl L_%d\n", addr);
+					fprintf(fp, "    str x0, [sp, #-16]!\n");
+				}
 			}
 			break;
 		}
@@ -2126,6 +2216,8 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 		/* ==================== 系统函数调用 ==================== */
 		case TK_PRINTF: {
 			/* printf(fmt, arg1, arg2, ...)
+			 * 栈布局（从低到高）：arg1, arg2, ..., fmt, n
+			 * n 是参数个数（包括 fmt）
 			 * 对于 n=1（只有格式字符串），直接调用 printf */
 			if (is_x86) {
 				fprintf(fp, "    popq %%rax\n");          /* n */
@@ -2134,15 +2226,31 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 				/* 简单情况：直接调用 printf */
 				fprintf(fp, "    popq %%rdi\n");          /* fmt */
 				fprintf(fp, "    xorl %%eax, %%eax\n");   /* 无变参 */
+#ifdef _WIN32
+				fprintf(fp, "    call printf\n");
+#else
 				fprintf(fp, "    call printf@PLT\n");
+#endif
 				fprintf(fp, "    jmp .L_printf_done_%d\n", label_id);
 				fprintf(fp, ".L_printf_complex_%d:\n", label_id);
-				fprintf(fp, "    movq %%rax, %%rdi\n");   /* n */
-				fprintf(fp, "    movq %%rsp, %%rsi\n");   /* stack */
-				fprintf(fp, "    movq %%rdi, %%rcx\n");   /* save n */
+#ifdef _WIN32
+				/* Windows x86_64: rcx=n, rdx=stack
+				 * 栈布局（从低到高）：arg1, arg2, ..., fmt
+				 * rsp 指向 fmt
+				 * 先保存 n 到 r8，用于后续栈清理 */
+				fprintf(fp, "    movq %%rax, %%r8\n");    /* r8 = n (保存用于栈清理) */
+				fprintf(fp, "    movq %%rax, %%rcx\n");   /* rcx = n */
+				fprintf(fp, "    movq %%rsp, %%rdx\n");   /* rdx = 指向 fmt */
+#else
+				/* Linux x86_64: rdi=n, rsi=stack */
+				fprintf(fp, "    movq %%rax, %%r8\n");    /* r8 = n (保存用于栈清理) */
+				fprintf(fp, "    movq %%rax, %%rdi\n");   /* rdi = n */
+				fprintf(fp, "    movq %%rsp, %%rsi\n");   /* rsi = 指向 fmt */
+#endif
 				fprintf(fp, "    call lrt_stack_printf\n");
-				fprintf(fp, "    shlq $3, %%rcx\n");
-				fprintf(fp, "    addq %%rcx, %%rsp\n");
+				/* 清理栈上的参数：n 个参数（n 保存在 r8 中）*/
+				fprintf(fp, "    shlq $3, %%r8\n");       /* n * 8 */
+				fprintf(fp, "    addq %%r8, %%rsp\n");    /* 清理所有参数 */
 				fprintf(fp, ".L_printf_done_%d:\n", label_id);
 				label_id++;
 			} else {
@@ -2338,10 +2446,6 @@ int bc_to_asm(byte *bc, int bc_len, FILE *fp, const char *target, int compiler_m
 		case TK_FcI:
 		case TK_LcC: {
 			/* 类型转换：native 中暂时跳过 */
-			break;
-		}
-		case TK_NOP: {
-			/* 空操作 */
 			break;
 		}
 		case TK_AX:

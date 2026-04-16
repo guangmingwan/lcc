@@ -1,5 +1,4 @@
-/* 最简单的测试 - 只有返回 */
-int main()
-{
-    return 0;
+int main() {
+  printf("Hello\n");
+  return 0;
 }

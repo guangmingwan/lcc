@@ -1,56 +1,45 @@
 {
-    "version": "0.2.0",
-    "configurations": [
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "🔥 LavaX Native 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/test/graphics_gui",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "gdb",
+      "preLaunchTask": "编译 graphics_gui.c (Native)",
+      "setupCommands": [
         {
-            "name": "🔥 LavaX Native GDB 源码级调试",
-            "type": "cppdbg",
-            "request": "launch",
-            "program": "test/test_hello",
-            "args": [],
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "编译 LavaX Native 程序",
-            "MIMode": "gdb",
-            "setupCommands": [
-                {
-                    "description": "启用美化打印",
-                    "text": "-enable-pretty-printing",
-                    "ignoreFailures": true
-                },
-                {
-                    "description": "断点在 main 函数 (L_29)",
-                    "text": "-break-insert L_29",
-                    "ignoreFailures": true
-                }
-            ],
-            "stopAtEntry": false,
-            "externalConsole": false
-        },
-        {
-            "name": "🔥 LavaX Native 调试 test_hello_simple.c",
-            "type": "cppdbg",
-            "request": "launch",
-            "program": "/tmp/test_hello_simple_native",
-            "args": [],
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "编译 test_hello_simple.c (Native)",
-            "MIMode": "gdb",
-            "setupCommands": [
-                {
-                    "description": "断点在 main 函数 (L_29)",
-                    "text": "-break-insert L_29",
-                    "ignoreFailures": true
-                }
-            ],
-            "stopAtEntry": false,
-            "externalConsole": false
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
         }
-    ],
-    "inputs": [
+      ]
+    },
+    {
+      "name": "C/C++ Runner: Debug Session",
+      "type": "cppdbg",
+      "request": "launch",
+      "args": [],
+      "stopAtEntry": false,
+      "externalConsole": true,
+      "cwd": "d:/myprojects/Lc-linux",
+      "program": "d:/myprojects/Lc-linux/build/Debug/outDebug",
+      "MIMode": "gdb",
+      "miDebuggerPath": "gdb",
+      "setupCommands": [
         {
-            "id": "nativeTestFile",
-            "type": "promptString",
-            "description": "选择要 Native 编译的测试文件",
-            "default": "${workspaceFolder}/test/test_hello.c"
+          "description": "Enable pretty-printing for gdb",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
         }
-    ]
+      ]
+    }
+  ]
 }

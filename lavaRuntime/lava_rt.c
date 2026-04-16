@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file lava_rt.c
  * @brief Lava Runtime 核心实现
  * 
@@ -26,6 +26,9 @@ static LavaRuntime *g_runtime = NULL;
 
 /** 屏幕 VDC */
 static VDC g_screen_vdc = {0};
+
+/** 全局变量数据区 */
+byte gvar_data[0x10000] = {0};
 
 static int has_high_bit_bytes(const char *str)
 {
@@ -576,32 +579,32 @@ void lrt_init_data(const unsigned char *data, int len)
  *   rsi+8*(n-2) 第 n-1 个参数
  *   rsi+8*(n-1) 格式字符串指针
  */
-int lrt_stack_printf(long n, long *stack)
+int lrt_stack_printf(long long n, long long *stack)
 {
     if (n <= 0) return 0;
     const char *fmt = (const char *)stack[n - 1];
-    int argc = n - 1;
+    int argc = (int)(n - 1);
 
     /* 解码 LavaX 编码地址为主机地址 */
     extern byte gvar_data[];
-    long args[6];
+    long long args[6];
     for (int i = 0; i < argc && i < 6; i++) {
-        long val = stack[argc - 1 - i];
-        unsigned long uval = (unsigned long)val;
-        unsigned long tag = uval >> 48;
+        long long val = stack[argc - 1 - i];
+        unsigned long long uval = (unsigned long long)val;
+        unsigned long long tag = uval >> 48;
 
         if (tag > 0 && tag <= 127) {
-            long offset = (long)(uval << 16) >> 16;
+            long long offset = (long long)(uval << 16) >> 16;
             if (offset < 0) {
                 /* 局部变量：保持原值 */
             } else {
-                val = (long)(size_t)(gvar_data + offset);
+                val = (long long)(size_t)(gvar_data + offset);
             }
         } else if (uval >= 0x2000 && uval < 0x10000) {
             /* LavaX 全局地址 */
-            long offset = uval - 0x2000;
+            long long offset = uval - 0x2000;
             if (offset >= 0 && offset < 0x10000) {
-                val = (long)(size_t)(gvar_data + offset);
+                val = (long long)(size_t)(gvar_data + offset);
             }
         }
         args[i] = val;

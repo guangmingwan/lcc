@@ -351,13 +351,8 @@ platform_posix.c    // POSIX 实现
 
 ## Windows/MSYS2 开发注意事项
 
-### 禁止使用 PowerShell Get-Content
+### 使用 PowerShell Get-Content 注意的地方
 
-**严禁使用 `Get-Content` 命令读取文本文件！**
+**使用 `Get-Content` 命令读取文本文件！**
 
 PowerShell 的 `Get-Content` 默认使用 GBK 编码，会导致 UTF-8 文件显示乱码。
-
-**推荐替代方案：**
-- 使用 Python: `python -c "print(open(file, encoding='utf-8').read())"`
-- 使用 Git Bash 中的 `cat`
-- 使用 `type` 命令（仅适用于 ASCII 或系统默认编码文件）

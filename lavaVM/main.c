@@ -55,8 +55,7 @@
  */
 static SDL_atomic_t can_refresh;
 
-/* gvar_data 全局数据区 - 用于 native 编译模式的 lrt_init_data */
-byte gvar_data[0x10000];
+
 
 #ifdef USE_SDL2
 

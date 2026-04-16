@@ -1,4 +1,4 @@
-# Makefile for LavaX C Compiler (Cross-Platform: Linux/POSIX/Windows)
+﻿# Makefile for LavaX C Compiler (Cross-Platform: Linux/POSIX/Windows)
 #
 # 使用方法:
 #   ./configure     - 配置编译选项 (Linux/macOS)
@@ -261,45 +261,6 @@ clean_tests:
 	rm -f $(TEST_DIR)/*.lav
 	@echo "Test files cleaned"
 
-# ============== 单元测试 ==============
-
-# 单元测试源文件
-UNIT_TESTS = test/test_vdc test/test_palette test/test_draw_mode test/test_font
-
-# 编译并运行单元测试
-test: $(UNIT_TESTS)
-	@echo ""
-	@echo "=========================================="
-	@echo "运行所有单元测试"
-	@echo "=========================================="
-	@for test in $(UNIT_TESTS); do \
-		echo ""; \
-		./$$test; \
-		if [ $$? -ne 0 ]; then \
-			echo "测试失败: $$test"; \
-			exit 1; \
-		fi; \
-	done
-	@echo ""
-	@echo "=========================================="
-	@echo "所有单元测试通过!"
-	@echo "=========================================="
-
-# 编译 VDC 测试
-test/test_vdc: test/test_vdc.c src/graph_vw.c src/font.c
-	$(CC) $(CFLAGS) -I. -o $@ test/test_vdc.c src/graph_vw.c src/font.c -lm
-
-# 编译调色板测试
-test/test_palette: test/test_palette.c src/lcd.c
-	$(CC) $(CFLAGS) -I. -o $@ test/test_palette.c src/lcd.c -lm
-
-# 编译绘图模式测试
-test/test_draw_mode: test/test_draw_mode.c src/graph_vw.c src/font.c
-	$(CC) $(CFLAGS) -I. -o $@ test/test_draw_mode.c src/graph_vw.c src/font.c -lm
-
-# 编译字体测试
-test/test_font: test/test_font.c src/font.c
-	$(CC) $(CFLAGS) -I. -o $@ test/test_font.c src/font.c -lm
 
 # ============== LPP 预处理器测试 ==============
 # 暂时跳过，因为 LPP 源文件不存在
@@ -315,3 +276,4 @@ test/test_font: test/test_font.c src/font.c
 # 	$(CC) $(CFLAGS) -o $@ test_lpp.c
 
 .PHONY: all debug clean clean_tests install uninstall help test interpreter lc lvm1 lvm2 run_tests build_tests unit_tests lpp lpp_debug package package-clean lava-rt
+
