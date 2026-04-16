@@ -1,15 +1,19 @@
-
+#if defined(__GNUC__)
+  #include "../lavaRuntime/lava_rt_bridge.h"
+#endif
+#ifdef LAVA_NATIVE_COMPILED
+  #define LAVA_WIDTH 240
+  #define LAVA_HEIGHT 160
+  #define LAVA_COLOR 4
+#else
+#width  240
+#height 160
+#color 4
+#encoding utf8
+#endif
 // LavaX 特殊指令 - lc 读取，GCC 也通过宏读取尺寸
-/* #width  160   */
-#define LAVA_WIDTH 320
-/* #height 100   */
-#define LAVA_HEIGHT 240
 
-/* #color 4 */
-#define LAVA_COLOR 4
-
-#include "lava_rt_bridge.h"
-// #encoding utf8
+// 
 
 // GUI 绘图测试程序 - 覆盖所有绘图指令 (160x100 屏幕)
 // 自动检测：gcc 编译 → 原生可执行；lc 编译 → 字节码.lav
@@ -70,8 +74,8 @@ int main(int argc, char *argv[]) {
   int i;
 
   printf("running main...\n");
-  
-  (void)argc; (void)argv;
+  //SetFgColor(15);
+  //(void)argc; (void)argv;
 
   // 1. 清屏
   ClearScreen();
@@ -82,17 +86,17 @@ int main(int argc, char *argv[]) {
   }
 
   // 3. 画线 Line(x1, y1, x2, y2, color) - 160x100
-  Line(10, 20, 80, 20, 1);
-  Line(10, 20, 10, 50, 1);
-  Line(10, 50, 80, 20, 1);
+  Line(10, 20, 80, 20, 0x41);
+  Line(10, 20, 10, 50, 0x41);
+  Line(10, 50, 80, 20, 0x41);
 
   // 4. 画矩形 Box(x1, y1, x2, y2, fill, color) - 160x100
-  Box(90, 10, 150, 35, 0, 1);
+  Box(90, 10, 150, 35, 0, 0x41);
 
   // 5. 画圆 Circle(x, y, r, fill, color) - 160x100
-  Circle(30, 65, 15, 0, 1);
-  Circle(70, 65, 18, 0, 1);
-
+  Circle(30, 65, 15, 0, 0x41);
+  Circle(70, 65, 18, 0, 0x41);
+  Refresh();
   // 6. WriteBlock 测试 - 160x100
   WriteBlock(100, 45, 16, 16, 1, smiley);
 
@@ -100,11 +104,12 @@ int main(int argc, char *argv[]) {
 
   // 7. 文本输出 TextOut(x, y, str, mode) - 160x100
   TextOut(10, 85, "TextOut:", 0);
-  TextOut(90, 85, "你好，LAVA Native is OK", 0);
+  TextOut(10, 120, "你好，LAVA Native is OK", 0);
 
   // 刷新屏幕
   Refresh();
 
   // 事件循环和清理自动处理
+  getchar();
   return 0;
 }
