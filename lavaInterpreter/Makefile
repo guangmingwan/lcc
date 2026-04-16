@@ -67,13 +67,13 @@ else
 endif
 
 # SDL1 支持 (追加到 CFLAGS)
-CFLAGS += -DUSE_SDL -I../common
+CFLAGS += -DUSE_SDL -I../common -I../lavaRuntime
 
 # 目标文件
 BIN = ../lvm1$(EXESUF)
 
-# 源文件
-SRCS = lav_interpreter.c graph_vw.c lcd.c font.c ../common/ldb.c ../lavaVM/font.c ../lavaVM/utf8gb.c
+# 源文件 (链接 liblava-rt.a，不使用重复的 graph_vw)
+SRCS = lav_interpreter.c lcd.c font.c ../common/ldb.c
 OBJS = $(SRCS:.c=.o) $(PLATFORM_OBJ)
 
 # 默认目标 - 依赖配置文件
@@ -89,9 +89,9 @@ $(CONFIG_FILE): configure
 config: $(CONFIG_FILE)
 	@echo "Configuration updated."
 
-# 链接
-$(BIN): $(OBJS)
-	$(CC) -o $(BIN) $(OBJS) $(LDFLAGS)
+# 链接 - 依赖 liblava-rt.a
+$(BIN): $(OBJS) ../liblava-rt.a
+	$(CC) -o $(BIN) $(OBJS) -L.. -llava-rt $(LDFLAGS)
 
 # 编译
 %.o: %.c

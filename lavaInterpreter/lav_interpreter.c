@@ -59,7 +59,7 @@ __attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
 
 #include <SDL/SDL.h>
 #include <SDL/SDL_main.h>
-#include "graph_vw.h"
+#include "graph/vdc.h"
 #include "lcd.h"
 #include "font.h"
 
@@ -768,22 +768,41 @@ int gui_init(int width, int height) {
 
     /* 初始化新的图形模块 */
     vw_Init();                          /* 初始化图形库 */
+    vw_SetFontData(lav_font);          /* 设置字体数据 */
     font_init();                        /* 初始化字体 */
     
-    /* 创建 VDC 虚拟设备上下文 */
-    gui_vdc = vw_CreateVDC(gui_width, gui_height);
+    /* 创建 VDC 虚拟设备上下文 - 手动分配内存 */
+    gui_vdc = (VDC*)malloc(sizeof(VDC));
     if (!gui_vdc) {
         eprintf("VDC 创建失败\n");
         SDL_Quit();
         return -1;
     }
+    memset(gui_vdc, 0, sizeof(VDC));
+    /* 为 VDC 分配像素缓冲区 */
+    gui_vdc->mem = (u32*)calloc((size_t)gui_width * gui_height, sizeof(u32));
+    if (!gui_vdc->mem) {
+        eprintf("VDC 像素缓冲区分配失败\n");
+        free(gui_vdc);
+        gui_vdc = NULL;
+        SDL_Quit();
+        return -1;
+    }
+    gui_vdc->width = gui_width;
+    gui_vdc->height = gui_height;
+    gui_vdc->depth = 32;  /* 32位颜色 */
+    /* 初始化默认状态 */
+    vw_SetFgColor(gui_vdc, COLOR_WHITE);
+    vw_SetBgColor(gui_vdc, COLOR_BLACK);
+    vw_SetArea(gui_vdc, 0, 0, gui_width - 1, gui_height - 1);
     
     /* 初始化 LCD 缓冲区和调色板 */
     lcd_init();
     lcd_set_size(gui_width, gui_height);
-    gui_saved_mem = (uint32_t*)calloc((size_t)gui_width * gui_height, sizeof(uint32_t));
+    gui_saved_mem = (u32*)calloc((size_t)gui_width * gui_height, sizeof(u32));
     if (!gui_saved_mem) {
-        vw_DestroyVDC(gui_vdc);
+        free(gui_vdc->mem);
+        free(gui_vdc);
         gui_vdc = NULL;
         lcd_cleanup();
         font_cleanup();
@@ -791,11 +810,12 @@ int gui_init(int width, int height) {
         eprintf("图形缓冲区分配失败\n");
         return -1;
     }
-    gui_help_mem = (uint32_t*)calloc((size_t)gui_width * gui_height, sizeof(uint32_t));
+    gui_help_mem = (u32*)calloc((size_t)gui_width * gui_height, sizeof(u32));
     if (!gui_help_mem) {
         free(gui_saved_mem);
         gui_saved_mem = NULL;
-        vw_DestroyVDC(gui_vdc);
+        free(gui_vdc->mem);
+        free(gui_vdc);
         gui_vdc = NULL;
         lcd_cleanup();
         font_cleanup();
@@ -827,7 +847,11 @@ void gui_cleanup(void) {
     gui_saved_mem = NULL;
     free(gui_help_mem);
     gui_help_mem = NULL;
-    if (gui_vdc) vw_DestroyVDC(gui_vdc);
+    if (gui_vdc) {
+        free(gui_vdc->mem);
+        free(gui_vdc);
+        gui_vdc = NULL;
+    }
     lcd_cleanup();
     font_cleanup();
     SDL_Quit();

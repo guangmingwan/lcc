@@ -4,23 +4,14 @@
         {
             "label": "编译 graphics_gui.c (Native)",
             "type": "shell",
-            "command": "gcc",
-            "args": [
-                "-Wall",
-                "-O2",
-                "-D_WIN32",
-                "-IlavaRuntime",
-                "test/graphics_gui.c",
-                "-o",
-                "test/graphics_gui",
-                "-L.",
-                "-llava-rt",
-                "-g"
-            ],
+            "command": "gcc -Wall -O2 -D_WIN32 -IlavaRuntime -ID:/msys64/mingw64/include/SDL2 test/graphics_gui.c -o test/graphics_gui.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -mwindows -lSDL2main -lSDL2 -g",
             "options": {
                 "cwd": "${workspaceFolder}"
             },
-            "group": "build",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
             "presentation": {
                 "reveal": "always",
                 "panel": "new"

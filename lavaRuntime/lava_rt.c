@@ -90,6 +90,36 @@ static int is_valid_utf8_string(const char *str)
  * 初始化与销毁
  *============================================================================*/
 
+/* 如果是原生编译且开启自动桥接，自动创建窗口 */
+#ifdef LAVA_NATIVE_COMPILED
+#include <SDL2/SDL.h>
+static SDL_Window   *lava_bridge_window = NULL;
+static SDL_Renderer *lava_bridge_renderer = NULL;
+static SDL_Texture  *lava_bridge_texture = NULL;
+
+/* 默认缩放倍数 */
+#ifndef LAVA_BRIDGE_SCALE
+#define LAVA_BRIDGE_SCALE 3
+#endif
+
+/* 覆盖 lrt_refresh - 自动刷新到 SDL 窗口 */
+__attribute__((weak)) void lrt_refresh(void)
+{
+    if (!lava_bridge_window || !lava_bridge_texture) return;
+    
+    LavaRuntime *rt = lrt_get_global();
+    if (!rt) return;
+    
+    VDC *vdc = lrt_get_screen(rt);
+    int w = rt->screen_width;
+    
+    SDL_UpdateTexture(lava_bridge_texture, NULL, vdc->mem, w * sizeof(u32));
+    SDL_RenderClear(lava_bridge_renderer);
+    SDL_RenderCopy(lava_bridge_renderer, lava_bridge_texture, NULL, NULL);
+    SDL_RenderPresent(lava_bridge_renderer);
+}
+#endif
+
 LavaRuntime* lrt_create(int width, int height, const byte *font_data)
 {
     LavaRuntime *rt = (LavaRuntime*)calloc(1, sizeof(LavaRuntime));
@@ -138,7 +168,34 @@ LavaRuntime* lrt_create(int width, int height, const byte *font_data)
     /* 初始化图形库 */
     vw_Init();
     
+#ifdef LAVA_NATIVE_COMPILED
+    /* 原生桥接模式：自动创建 SDL 窗口 */
+    lava_bridge_window = SDL_CreateWindow(
+        "LavaX Native",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        width * LAVA_BRIDGE_SCALE, height * LAVA_BRIDGE_SCALE,
+        0);
+    if (!lava_bridge_window) {
+        fprintf(stderr, "Lava bridge: Create window failed: %s\n", SDL_GetError());
+        free(g_screen_vdc.mem);
+        free(rt);
+        return NULL;
+    }
+    lava_bridge_renderer = SDL_CreateRenderer(lava_bridge_window, -1, 0);
+    lava_bridge_texture = SDL_CreateTexture(
+        lava_bridge_renderer,
+        SDL_PIXELFORMAT_BGRA8888,
+        SDL_TEXTUREACCESS_STREAMING,
+        width, height);
+    SDL_RenderSetScale(lava_bridge_renderer, LAVA_BRIDGE_SCALE, LAVA_BRIDGE_SCALE);
+#endif
+    
     return rt;
+}
+
+LavaRuntime* lrt_get_global(void)
+{
+    return g_runtime;
 }
 
 void lrt_destroy(LavaRuntime *rt)
@@ -367,7 +424,8 @@ void lrt_clear_screen(void)
     vw_ClearArea(dc);
 }
 
-void lrt_refresh(void)
+/* 默认空实现，使用弱符号允许用户空间覆盖 */
+__attribute__((weak)) void lrt_refresh(void)
 {
     /* 刷新显示需要 SDL 或平台层实现 */
     /* 这里只是占位符，实际实现由上层提供 */
@@ -479,10 +537,8 @@ void lrt_write_block(int x, int y, int w, int h, int mode, const byte *data)
             if (px < dc->clip.x0 || px > dc->clip.x1 || py < dc->clip.y0 || py > dc->clip.y1) continue;
             int idx = dy * w + dx;
             byte pixel = (mode == 0) ? ((data[idx/8] >> (7 - idx%8)) & 1) : data[idx];
-            if (pixel) {
-                u32 color = (pixel < 256) ? g_runtime->palette[pixel] : dc->fgcolor;
-                dc->mem[py * dc->width + px] = color;
-            }
+            u32 color = (pixel < 256) ? g_runtime->palette[pixel] : dc->fgcolor;
+            dc->mem[py * dc->width + px] = color;
         }
     }
 }

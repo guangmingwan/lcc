@@ -85,7 +85,7 @@ TARGET_DEBUG = ../lc_debug$(EXESUF)
 
 # 源文件 (本地源文件)
 LOCAL_SRCS = main.c pre.c lex.c exp.c decl.c error.c debug.c native.c stmt.c
-EXT_SRCS = ../lavaVM/utf8gb.c
+EXT_SRCS = ../lavaRuntime/utf8gb.c
 PLATFORM_SRC = ../common/platform_posix.c
 
 # Windows 平台
@@ -126,12 +126,12 @@ $(TARGET_DEBUG): $(SRCS) $(EXT_SRCS) $(HEADERS) $(COMMON_HEADERS)
 %_debug.o: %.c $(HEADERS) $(COMMON_HEADERS)
 	$(CC) $(DEBUG_CFLAGS) -I. -I../common -c $< -o $@
 
-# 编译外部源文件 (lavaVM/utf8gb.c)
-utf8gb.o: ../lavaVM/utf8gb.c
-	$(CC) $(CFLAGS) -I. -I../common -c $< -o $@
+# 编译外部源文件 (lavaRuntime/utf8gb.c)
+utf8gb.o: ../lavaRuntime/utf8gb.c
+	$(CC) $(CFLAGS) -I. -I../common -I../lavaRuntime -c $< -o $@
 
-utf8gb_debug.o: ../lavaVM/utf8gb.c
-	$(CC) $(DEBUG_CFLAGS) -I. -I../common -c $< -o $@
+utf8gb_debug.o: ../lavaRuntime/utf8gb.c
+	$(CC) $(DEBUG_CFLAGS) -I. -I../common -I../lavaRuntime -c $< -o $@
 
 # 编译 platform 源文件 (输出到当前目录)
 platform_win.o: ../common/platform_win.c

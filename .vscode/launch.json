@@ -5,7 +5,7 @@
       "name": "🔥 LavaX Native 调试",
       "type": "cppdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/test/graphics_gui",
+      "program": "${workspaceFolder}/test/graphics_gui.exe",
       "args": [],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",

@@ -17,6 +17,7 @@
 #define LAVA_RT_H
 
 #include <stdint.h>
+#include "myctype.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -78,15 +79,22 @@ void lrt_destroy(LavaRuntime *rt);
 
 #include "graph/vdc.h"
 
-/**
- * @brief 获取屏幕 VDC
- * @param rt 运行时上下文
- * @return 屏幕 VDC 指针
- */
-VDC* lrt_get_screen(LavaRuntime *rt);
+ /**
+  * @brief 获取屏幕 VDC
+  * @param rt 运行时上下文
+  * @return 屏幕 VDC 指针
+  */
+ VDC* lrt_get_screen(LavaRuntime *rt);
 
-/**
- * @brief 设置调色板
+ /**
+  * @brief 获取全局单例运行时上下文
+  * @details 用于原生 bridge 模式下刷新显示
+  * @return 全局运行时指针
+  */
+ LavaRuntime* lrt_get_global(void);
+
+ /**
+  * @brief 设置调色板
  * @param rt 运行时上下文
  * @param index 调色板索引
  * @param r 红色分量
@@ -191,6 +199,32 @@ int lrt_get_font_bitmap(LavaRuntime *rt, int ch, byte *buf, int buf_size);
  * @return 点阵宽度，失败返回 0
  */
 int lrt_get_font_bitmap_ex(LavaRuntime *rt, int ch, int font, byte *buf, int buf_size);
+
+/* ==================== 编码转换 API ==================== */
+
+/**
+ * @brief 将 UTF-8 编码字符串转换为 GBK 编码字符串
+ * @param utf8 输入的 UTF-8 编码字符串（以 '\0' 结尾）
+ * @param gb 输出缓冲区，用于存储转换后的 GBK 字符串
+ * @return 成功返回 1，失败返回 0
+ */
+int utf8_to_gb(char* utf8, char* gb);
+
+/**
+ * @brief 将 GBK 编码字符串转换为 UTF-8 编码字符串
+ * @param gb 输入的 GBK 编码字符串（以 '\0' 结尾）
+ * @param utf8 输出缓冲区，用于存储转换后的 UTF-8 字符串
+ * @return 成功返回 1，失败返回 0
+ */
+int gb_to_utf8(char* gb, char* utf8);
+
+/**
+ * @brief UTF-8 到 GBK 转换的静态缓冲区版本
+ * @param utf8_str 输入的 UTF-8 编码字符串
+ * @return 指向静态缓冲区中 GBK 编码字符串的指针
+ * @warning 非线程安全，连续调用会覆盖之前的结果
+ */
+char* utf8_to_gb_static(const char* utf8_str);
 
 #ifdef __cplusplus
 }

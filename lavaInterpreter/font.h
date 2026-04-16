@@ -8,7 +8,7 @@
 #define FONT_H
 
 #include <stdint.h>
-#include "graph_vw.h"  /* VDC 结构 */
+#include "graph/vdc.h"  /* VDC 结构 from lavaRuntime */
 
 #ifdef __cplusplus
 extern "C" {
