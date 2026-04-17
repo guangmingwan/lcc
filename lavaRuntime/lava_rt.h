@@ -17,6 +17,22 @@
 #define LAVA_RT_H
 
 #include <stdint.h>
+
+/* Undefine ctype macros to avoid conflicts */
+#undef isalnum
+#undef isalpha
+#undef iscntrl
+#undef isdigit
+#undef isgraph
+#undef islower
+#undef isprint
+#undef ispunct
+#undef isspace
+#undef isupper
+#undef isxdigit
+#undef tolower
+#undef toupper
+
 #include "myctype.h"
 
 #ifdef __cplusplus
@@ -28,6 +44,8 @@ extern "C" {
 typedef uint8_t  byte;
 typedef uint16_t word;
 typedef uint32_t u32;
+typedef int32_t  lava_long;
+typedef uint32_t addr;
 
 /* ==================== 运行时上下文 ==================== */
 
@@ -174,6 +192,9 @@ u32 lrt_get_pixel(int x, int y);
 /* 设置图形模式 */
 void lrt_set_graph_mode(int mode);
 
+/* 256色初始化 */
+void lrt_Color256Init(void);
+
 /* 淡入淡出 */
 void lrt_fade(int bright);
 
@@ -225,6 +246,64 @@ int gb_to_utf8(char* gb, char* utf8);
  * @warning 非线程安全，连续调用会覆盖之前的结果
  */
 char* utf8_to_gb_static(const char* utf8_str);
+
+/* ==================== 标准 I/O API ==================== */
+
+int lrt_putchar(int c);
+int lrt_getchar(void);
+int lrt_inkey(void);
+int lrt_checkkey(int key);
+void lrt_releasekey(int key);
+
+/* ==================== 时间 API ==================== */
+
+void lrt_delay(unsigned int ms);
+unsigned int lrt_getms(void);
+void lrt_gettime(int *t);
+void lrt_settime(int y, int m, int d, int h, int mi, int s);
+
+/* ==================== 随机数 API ==================== */
+
+int lrt_random(void);
+void lrt_srandom(unsigned int seed);
+
+/* ==================== 字符串 API ==================== */
+
+lava_long lrt_strlen(addr str);
+lava_long lrt_strcmp(addr str1, addr str2);
+addr lrt_strcpy(addr dst, addr src);
+addr lrt_strcat(addr dst, addr src);
+addr lrt_strchr(addr str, int c);
+addr lrt_strstr(addr haystack, addr needle);
+
+/* ==================== 字符判断 API ==================== */
+
+int lrt_isalnum(int c);
+int lrt_isalpha(int c);
+int lrt_iscntrl(int c);
+int lrt_isdigit(int c);
+int lrt_isgraph(int c);
+int lrt_islower(int c);
+int lrt_isprint(int c);
+int lrt_ispunct(int c);
+int lrt_isspace(int c);
+int lrt_isupper(int c);
+int lrt_isxdigit(int c);
+int lrt_tolower(int c);
+int lrt_toupper(int c);
+
+/* ==================== 文件 API ==================== */
+
+addr lrt_fopen(addr path, addr mode);
+int lrt_fclose(addr fp);
+lava_long lrt_fread(addr buf, lava_long size, lava_long nmemb, addr fp);
+lava_long lrt_fwrite(addr buf, lava_long size, lava_long nmemb, addr fp);
+int lrt_fseek(addr fp, lava_long offset, int whence);
+lava_long lrt_ftell(addr fp);
+int lrt_feof(addr fp);
+void lrt_rewind(addr fp);
+int lrt_fgetc(addr fp);
+int lrt_fputc(int c, addr fp);
 
 #ifdef __cplusplus
 }

@@ -56,7 +56,7 @@
  * 
  * 用于标识控制字符（ASCII 0-31, 127）
  */
-#define _C    0x08    /* cntrl */
+#define _CT    0x08    /* cntrl */
 
 /**
  * @brief 标点符号掩码
@@ -128,7 +128,7 @@ extern const unsigned char _ctype[];
  * @param c 待判断的字符
  * @return 非零值表示是控制字符，0 表示不是
  */
-#define iscntrl(c)    ((__ismask(c)&(_C)) != 0)
+#define iscntrl(c)    ((__ismask(c)&(_CT)) != 0)
 
 /**
  * @brief 判断是否为十进制数字

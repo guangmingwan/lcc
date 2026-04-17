@@ -5,10 +5,14 @@
  * 实现运行时上下文管理和 API 挂载
  */
 
-#include "lava_rt.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <ctype.h>
+#include <time.h>
+
+/* Include lava_rt.h - now it will use standard ctype */
+#include "lava_rt.h"
 
 /*============================================================================
  * 外部字体数据（来自 font.c）
@@ -115,7 +119,7 @@ __attribute__((weak)) void lrt_refresh(void)
     
     SDL_UpdateTexture(lava_bridge_texture, NULL, vdc->mem, w * sizeof(u32));
     SDL_RenderClear(lava_bridge_renderer);
-    SDL_RenderCopy(lava_bridge_renderer, lava_bridge_texture, NULL, NULL);
+    SDL_RenderCopy(lava_bridge_renderer, lava_bridge_texture, NULL, &lava_bridge_dest);
     SDL_RenderPresent(lava_bridge_renderer);
 }
 #endif
@@ -168,27 +172,27 @@ LavaRuntime* lrt_create(int width, int height, const byte *font_data)
     /* 初始化图形库 */
     vw_Init();
     
-#ifdef LAVA_NATIVE_COMPILED
-    /* 原生桥接模式：自动创建 SDL 窗口 */
-    lava_bridge_window = SDL_CreateWindow(
-        "LavaX Native",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        width * LAVA_BRIDGE_SCALE, height * LAVA_BRIDGE_SCALE,
-        0);
-    if (!lava_bridge_window) {
-        fprintf(stderr, "Lava bridge: Create window failed: %s\n", SDL_GetError());
-        free(g_screen_vdc.mem);
-        free(rt);
-        return NULL;
-    }
-    lava_bridge_renderer = SDL_CreateRenderer(lava_bridge_window, -1, 0);
-    lava_bridge_texture = SDL_CreateTexture(
-        lava_bridge_renderer,
-        SDL_PIXELFORMAT_BGRA8888,
-        SDL_TEXTUREACCESS_STREAMING,
-        width, height);
-    SDL_RenderSetScale(lava_bridge_renderer, LAVA_BRIDGE_SCALE, LAVA_BRIDGE_SCALE);
-#endif
+// #ifdef LAVA_NATIVE_COMPILED
+//     /* 原生桥接模式：自动创建 SDL 窗口 */
+//     lava_bridge_window = SDL_CreateWindow(
+//         "LavaX Native",
+//         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+//         640, 480,
+//         0);
+//     if (!lava_bridge_window) {
+//         fprintf(stderr, "Lava bridge: Create window failed: %s\n", SDL_GetError());
+//         free(g_screen_vdc.mem);
+//         free(rt);
+//         return NULL;
+//     }
+//     lava_bridge_renderer = SDL_CreateRenderer(lava_bridge_window, -1, 0);
+//     lava_bridge_texture = SDL_CreateTexture(
+//         lava_bridge_renderer,
+//         SDL_PIXELFORMAT_BGRA8888,
+//         SDL_TEXTUREACCESS_STREAMING,
+//         width, height);
+//     SDL_RenderSetScale(lava_bridge_renderer, LAVA_BRIDGE_SCALE, LAVA_BRIDGE_SCALE);
+// #endif
     
     return rt;
 }
@@ -499,7 +503,7 @@ int lrt_get_font_bitmap(LavaRuntime *rt, int ch, byte *buf, int buf_size)
  * 扩展图形 API（新增）
  *============================================================================*/
 
-void lrt_set_screen(int mode)
+ void lrt_set_screen(int mode)
 {
     if (!g_runtime) return;
     g_runtime->graph_mode = (word)mode;
@@ -511,17 +515,38 @@ void lrt_set_screen(int mode)
             g_runtime->palette[1] = COLOR_WHITE;
             dc->fgcolor = COLOR_WHITE;
             dc->bgcolor = COLOR_BLACK;
+            g_runtime->fgcolor = 1;
+            g_runtime->bgcolor = 0;
             break;
         case 1:
             for (int i = 0; i < 16; i++) {
                 int gray = i * 17;
                 g_runtime->palette[i] = RGB(gray, gray, gray);
             }
+            dc->fgcolor = g_runtime->palette[15];
+            dc->bgcolor = g_runtime->palette[0];
+            g_runtime->fgcolor = 15;
+            g_runtime->bgcolor = 0;
+            break;
+        case 4:
+            /* 16 color grayscale mode - same as lvm2: black background(0), white foreground(15) */
+            for (int i = 0; i < 16; i++) {
+                int gray = i * 17;
+                g_runtime->palette[i] = RGB(gray, gray, gray);
+            }
+            dc->fgcolor = g_runtime->palette[15];
+            dc->bgcolor = g_runtime->palette[0];
+            g_runtime->fgcolor = 15;
+            g_runtime->bgcolor = 0;
             break;
         default:
             for (int i = 0; i < 256; i++) {
                 g_runtime->palette[i] = RGB(i, i, i);
             }
+            dc->fgcolor = g_runtime->palette[255];
+            dc->bgcolor = g_runtime->palette[0];
+            g_runtime->fgcolor = 255;
+            g_runtime->bgcolor = 0;
             break;
     }
 }
@@ -575,6 +600,36 @@ void lrt_set_graph_mode(int mode)
     if (!g_runtime) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (dc) vw_SetDrawMode(dc, mode);
+}
+
+/* ========== 256色初始化 - 参照 lavaVM 实现 ========== */
+void lrt_Color256Init(void)
+{
+    if (!g_runtime) return;
+    
+    int i;
+    
+    /* 设置 256 色模式调色板 */
+    /* 颜色 0: 黑色，255: 白色 */
+    g_runtime->palette[0] = 0x000000;
+    g_runtime->palette[255] = 0xFFFFFF;
+    
+    /* 225 色 (5红 x 9绿 x 5蓝) */
+    unsigned char lv5[] = {0, 64, 128, 192, 255};
+    unsigned char lv9[] = {0, 32, 64, 96, 128, 160, 192, 224, 255};
+    for(i=0;i<225;i++) {
+        int r = lv5[i%5];
+        int g = lv9[i/25];
+        int b = lv5[(i/5)%5];
+        g_runtime->palette[16 + i] = (r << 16) | (g << 8) | b;
+    }
+    
+    /* 设置默认颜色：背景色 0，前景色 255 */
+    lrt_set_fgcolor_global(255);
+    lrt_set_bgcolor_global(0);
+    
+    /* 设置图形模式为 256 色 */
+    lrt_set_graph_mode(8);
 }
 
 void lrt_fade(int bright)
@@ -674,4 +729,414 @@ int lrt_stack_printf(long long n, long long *stack)
         case 4: return printf(fmt, args[0], args[1], args[2], args[3]);
         default: return printf(fmt, args[0], args[1], args[2], args[3], args[4]);
     }
+}
+
+/*============================================================================
+ * 标准 I/O API
+ *============================================================================*/
+
+/* 前置声明 */
+__attribute__((weak)) void lrt_poll_keys(void);
+
+/* 键盘状态 - 保持与 LavaX 虚拟机模型一致 */
+static int lrt_key_buffer[128] = {0};
+static int lrt_key_head = 0;
+static int lrt_key_tail = 0;
+
+int lrt_putchar(int c)
+{
+    /* 默认实现输出到 stdout，上层可覆盖 */
+    return putchar(c);
+}
+
+int lrt_getchar(void)
+{
+    /* 阻塞直到有按键 */
+    while (lrt_key_head == lrt_key_tail) {
+        lrt_poll_keys();
+        lrt_delay(1);
+    }
+    int key = lrt_key_buffer[lrt_key_tail];
+    lrt_key_tail = (lrt_key_tail + 1) % 128;
+    return key;
+}
+
+int lrt_inkey(void)
+{
+    /* 非阻塞获取按键，返回 0 表示无按键 */
+    lrt_poll_keys();
+    if (lrt_key_head == lrt_key_tail) {
+        return 0;
+    }
+    int key = lrt_key_buffer[lrt_key_tail];
+    lrt_key_tail = (lrt_key_tail + 1) % 128;
+    return key;
+}
+
+int lrt_checkkey(int key)
+{
+    /* 检查特定按键是否按下 */
+    lrt_poll_keys();
+    int i = lrt_key_tail;
+    while (i != lrt_key_head) {
+        if (lrt_key_buffer[i] == key) {
+            return 1;
+        }
+        i = (i + 1) % 128;
+    }
+    return 0;
+}
+
+void lrt_releasekey(int key)
+{
+    /* 从缓冲区移除指定按键 */
+    int prev = lrt_key_tail;
+    int curr = lrt_key_tail;
+    while (curr != lrt_key_head) {
+        if (lrt_key_buffer[curr] != key) {
+            lrt_key_buffer[prev] = lrt_key_buffer[curr];
+            prev = (prev + 1) % 128;
+        }
+        curr = (curr + 1) % 128;
+    }
+    lrt_key_head = prev;
+}
+
+/* 上层可以调用这个函数来推送按键事件 */
+__attribute__((weak)) void lrt_push_key(int key)
+{
+    int next_head = (lrt_key_head + 1) % 128;
+    if (next_head != lrt_key_tail) {
+        lrt_key_buffer[lrt_key_head] = key;
+        lrt_key_head = next_head;
+    }
+}
+
+/* 上层需要实现这个来从系统获取按键事件 */
+__attribute__((weak)) void lrt_poll_keys(void)
+{
+    /* 默认实现调用标准 getchar() 读取一个字符 */
+    /* 对于图形环境，上层需要覆盖此函数处理 SDL 事件 */
+    static int first = 1;
+    if (first) {
+        /* 禁用 stdio 缓冲 */
+        setvbuf(stdin, NULL, _IONBF, 0);
+        first = 0;
+    }
+    int c = getchar();
+    if (c != EOF) {
+        lrt_push_key(c);
+    }
+}
+
+/*============================================================================
+ * 时间 API
+ *============================================================================*/
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#include <sys/time.h>
+#include <time.h>
+#endif
+
+void lrt_delay(unsigned int ms)
+{
+#ifdef _WIN32
+    Sleep(ms);
+#else
+    usleep(ms * 1000);
+#endif
+}
+
+unsigned int lrt_getms(void)
+{
+#ifdef _WIN32
+    return GetTickCount();
+#else
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return tv.tv_sec * 1000 + tv.tv_usec / 1000;
+#endif
+}
+
+void lrt_gettime(int *t)
+{
+    /* t[0] = year, t[1] = month, t[2] = day, t[3] = hour, t[4] = minute, t[5] = second */
+    time_t now = time(NULL);
+    struct tm *tm;
+#ifdef _WIN32
+    tm = localtime(&now);
+#else
+    struct tm tm_buf;
+    tm = localtime_r(&now, &tm_buf);
+#endif
+    t[0] = tm->tm_year + 1900;
+    t[1] = tm->tm_mon + 1;
+    t[2] = tm->tm_mday;
+    t[3] = tm->tm_hour;
+    t[4] = tm->tm_min;
+    t[5] = tm->tm_sec;
+}
+
+void lrt_settime(int y, int m, int d, int h, int mi, int s)
+{
+    /* 大多数系统不允许用户空间设置时间，仅保留接口 */
+    (void)y; (void)m; (void)d; (void)h; (void)mi; (void)s;
+}
+
+/*============================================================================
+ * 随机数 API
+ *============================================================================*/
+
+int lrt_random(void)
+{
+    return rand();
+}
+
+void lrt_srandom(unsigned int seed)
+{
+    srand(seed);
+}
+
+/*============================================================================
+ * 字符串 API
+ *============================================================================*/
+
+/* 辅助函数：将 LavaX 地址转换为主机指针 */
+static inline char* addr_to_ptr(addr a)
+{
+    extern byte gvar_data[];
+    if (a >= 0x2000 && a < 0x10000) {
+        return (char*)(gvar_data + (a - 0x2000));
+    }
+    return (char*)(size_t)a;
+}
+
+lava_long lrt_strlen(addr str)
+{
+    return (lava_long)strlen(addr_to_ptr(str));
+}
+
+lava_long lrt_strcmp(addr str1, addr str2)
+{
+    return (lava_long)strcmp(addr_to_ptr(str1), addr_to_ptr(str2));
+}
+
+addr lrt_strcpy(addr dst, addr src)
+{
+    strcpy(addr_to_ptr(dst), addr_to_ptr(src));
+    return dst;
+}
+
+addr lrt_strcat(addr dst, addr src)
+{
+    strcat(addr_to_ptr(dst), addr_to_ptr(src));
+    return dst;
+}
+
+addr lrt_strchr(addr str, int c)
+{
+    char *result = strchr(addr_to_ptr(str), c);
+    if (!result) return 0;
+    /* 如果结果在 gvar_data 内部，返回 LavaX 地址 */
+    extern byte gvar_data[];
+    if (result >= (char*)gvar_data && result < (char*)gvar_data + 0x10000) {
+        return (addr)(0x2000 + (result - (char*)gvar_data));
+    }
+    return (addr)(size_t)result;
+}
+
+addr lrt_strstr(addr haystack, addr needle)
+{
+    char *result = strstr(addr_to_ptr(haystack), addr_to_ptr(needle));
+    if (!result) return 0;
+    /* 如果结果在 gvar_data 内部，返回 LavaX 地址 */
+    extern byte gvar_data[];
+    if (result >= (char*)gvar_data && result < (char*)gvar_data + 0x10000) {
+        return (addr)(0x2000 + (result - (char*)gvar_data));
+    }
+    return (addr)(size_t)result;
+}
+
+/*============================================================================
+ * 字符判断 API
+ *============================================================================*/
+
+/* myctype.h already provides all the necessary macros and functions,
+ * we just implement them with the correct function names */
+
+int lrt_isalnum(int c)
+{
+    return isalnum(c);
+}
+
+int lrt_isalpha(int c)
+{
+    return isalpha(c);
+}
+
+int lrt_iscntrl(int c)
+{
+    return iscntrl(c);
+}
+
+int lrt_isdigit(int c)
+{
+    return isdigit(c);
+}
+
+int lrt_isgraph(int c)
+{
+    return isgraph(c);
+}
+
+int lrt_islower(int c)
+{
+    return islower(c);
+}
+
+int lrt_isprint(int c)
+{
+    return isprint(c);
+}
+
+int lrt_ispunct(int c)
+{
+    return ispunct(c);
+}
+
+int lrt_isspace(int c)
+{
+    return isspace(c);
+}
+
+int lrt_isupper(int c)
+{
+    return isupper(c);
+}
+
+int lrt_isxdigit(int c)
+{
+    return isxdigit(c);
+}
+
+int lrt_tolower(int c)
+{
+    return tolower(c);
+}
+
+int lrt_toupper(int c)
+{
+    return toupper(c);
+}
+
+/*============================================================================
+ * 文件 API
+ *============================================================================*/
+
+/* 我们需要将 FILE* 封装为 LavaX 地址 */
+#define MAX_OPEN_FILES 16
+static FILE *lrt_open_files[MAX_OPEN_FILES] = {NULL};
+
+static addr fptr_to_addr(FILE *fp)
+{
+    int i;
+    for (i = 0; i < MAX_OPEN_FILES; i++) {
+        if (lrt_open_files[i] == NULL) {
+            lrt_open_files[i] = fp;
+            /* 使用 0x10000 + slot 作为地址，避免与 gvar_data 冲突 */
+            return (addr)(0x10000 + i);
+        }
+    }
+    return 0; /* 超出最大打开文件数 */
+}
+
+static FILE* addr_to_fptr(addr a)
+{
+    int slot = a - 0x10000;
+    if (slot >= 0 && slot < MAX_OPEN_FILES) {
+        return lrt_open_files[slot];
+    }
+    return NULL;
+}
+
+static void free_fptr_slot(addr a)
+{
+    int slot = a - 0x10000;
+    if (slot >= 0 && slot < MAX_OPEN_FILES) {
+        lrt_open_files[slot] = NULL;
+    }
+}
+
+addr lrt_fopen(addr path, addr mode)
+{
+    FILE *fp = fopen(addr_to_ptr(path), addr_to_ptr(mode));
+    if (!fp) return 0;
+    return fptr_to_addr(fp);
+}
+
+int lrt_fclose(addr fp)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (!f) return EOF;
+    int ret = fclose(f);
+    free_fptr_slot(fp);
+    return ret;
+}
+
+lava_long lrt_fread(addr buf, lava_long size, lava_long nmemb, addr fp)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (!f) return 0;
+    return (lava_long)fread(addr_to_ptr(buf), (size_t)size, (size_t)nmemb, f);
+}
+
+lava_long lrt_fwrite(addr buf, lava_long size, lava_long nmemb, addr fp)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (!f) return 0;
+    return (lava_long)fwrite(addr_to_ptr(buf), (size_t)size, (size_t)nmemb, f);
+}
+
+int lrt_fseek(addr fp, lava_long offset, int whence)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (!f) return -1;
+    return fseek(f, (long)offset, whence);
+}
+
+lava_long lrt_ftell(addr fp)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (!f) return 0;
+    return (lava_long)ftell(f);
+}
+
+int lrt_feof(addr fp)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (!f) return 1;
+    return feof(f);
+}
+
+void lrt_rewind(addr fp)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (f) rewind(f);
+}
+
+int lrt_fgetc(addr fp)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (!f) return EOF;
+    return fgetc(f);
+}
+
+int lrt_fputc(int c, addr fp)
+{
+    FILE *f = addr_to_fptr(fp);
+    if (!f) return EOF;
+    return fputc(c, f);
 }

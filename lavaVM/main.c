@@ -186,6 +186,11 @@ static SDL_Window *sdlWindow;
 /** @brief SDL 渲染器句柄 */
 static SDL_Renderer *sdlRenderer;
 
+/* 默认缩放倍数 */
+#ifndef LAVA_SCALE
+#define LAVA_SCALE 1
+#endif
+
 /** @brief 游戏控制器句柄 */
 static SDL_GameController *gGameController = NULL;
 
@@ -1333,7 +1338,7 @@ void initSDL() {
       // 高分辨率显示器：使用窗口模式
       windowWidth = 640;
       windowHeight = 480;
-      sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED,
+      sdlWindow = SDL_CreateWindow("LavaX VM", SDL_WINDOWPOS_UNDEFINED,
                                    SDL_WINDOWPOS_UNDEFINED, windowWidth,
                                    windowHeight, SDL_WINDOW_OPENGL);
     } else {
@@ -1341,7 +1346,7 @@ void initSDL() {
       windowWidth = 0;
       windowHeight = 0;
       sdlWindow =
-          SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED,
+          SDL_CreateWindow("LavaX VM", SDL_WINDOWPOS_UNDEFINED,
                            SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight,
                            SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_OPENGL);
       SDL_GetWindowSize(sdlWindow, &windowWidth, &windowHeight);
@@ -1407,7 +1412,7 @@ void initSDL() {
   if (!sdlRenderer) {
     mylog("Couldn't create SDL renderer: %s\n", SDL_GetError());
   }
-
+  SDL_RenderSetScale(sdlRenderer, LAVA_SCALE, LAVA_SCALE);
   /* 创建主屏幕 Surface（原始分辨率，通常 320x240） */
   gScreenSurface = SDL_CreateRGBSurface(0, LCD_WIDTH, LCD_HEIGHT,
                                         8 * PIXEL_SIZE, 0, 0, 0, 0);
@@ -1427,6 +1432,7 @@ void initSDL() {
 
   /* 设置缩放质量为最近邻插值（保持像素风格） */
   setScaleQuality(0);
+  
 }
 
 /**

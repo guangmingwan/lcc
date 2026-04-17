@@ -57,8 +57,6 @@
 #include <stdlib.h>
 #include <ctype.h>
 
-#include "lava_rt.h"
-
 /* ==================== 类型定义 ==================== */
 
 /* LavaX 数据类型 - 使用别名而非重定义内置类型 */
@@ -67,6 +65,8 @@ typedef int16_t lava_int;  /* 16 位有符号整数 (-32768~32767) */
 typedef int32_t lava_long; /* 32 位有符号整数 */
 typedef float lava_float;  /* 32 位 IEEE 浮点数 */
 typedef uint32_t addr;     /* 32 位内存地址 */
+
+#include "lava_rt.h"
 
 /* 指针操作宏（模拟 LavaX 语法） */
 #define PTR(type, addr) (*((type *)addr))
@@ -85,11 +85,11 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #define Line(x0, y0, x1, y1, type) lrt_line(x0, y0, x1, y1, type)
 #define Box(x0, y0, x1, y1, fill, type) lrt_box(x0, y0, x1, y1, fill, type)
 #define Circle(x, y, r, fill, type) lrt_circle(x, y, r, fill, type)
-#define Ellipse(x, y, a, b, fill, type) lrt_ellipse(x, y, a, b, fill, type)
+/* Ellipse 和 TextOut 会和 Windows API 冲突，在 #include <windows.h> 之后重新定义 */
 #define Block(x0, y0, x1, y1, type) lrt_box(x0, y0, x1, y1, 1, type)
 
 /* 文本 */
-#define TextOut(x, y, str, mode) lrt_textout(x, y, (const char *)str, mode)
+/* TextOut 和 Windows API 冲突，在 #include <windows.h> 之后重新定义 */
 #define Locate(y, x) /* 预留，暂未实现 */
 
 /* 图形块操作 */
@@ -105,9 +105,72 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #define SetPalette(index, r, g, b) lrt_set_palette(NULL, index, r, g, b)
 #define Fade(bright) lrt_fade(bright)
 
-/* ==================== 其他函数 ==================== */
+/* ==================== 标准 I/O API ==================== */
+#define putchar(c) lrt_putchar(c)
+#define getchar() lrt_getchar()
+#define inkey() lrt_inkey()
+#define checkkey(key) lrt_checkkey(key)
+#define releasekey(key) lrt_releasekey(key)
 
-/* 内存操作 */
+/* ==================== 时间 API ==================== */
+#define delay(ms) lrt_delay(ms)
+#define getms() lrt_getms()
+#define gettime(t) lrt_gettime(t)
+#define settime(y, m, d, h, mi, s) lrt_settime(y, m, d, h, mi, s)
+
+/* ==================== 随机数 API ==================== */
+#define random() lrt_random()
+#define srandom(seed) lrt_srandom(seed)
+
+/* ==================== 字符串 API ==================== */
+#define strlen(str) lrt_strlen((addr)str)
+#define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
+#define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
+#define strcat(dst, src) lrt_strcat((addr)dst, (addr)src)
+#define strchr(str, c) lrt_strchr((addr)str, c)
+#define strstr(haystack, needle) lrt_strstr((addr)haystack, (addr)needle)
+
+/* ==================== 字符判断 API ==================== */
+#undef isalnum
+#undef isalpha
+#undef iscntrl
+#undef isdigit
+#undef isgraph
+#undef islower
+#undef isprint
+#undef ispunct
+#undef isspace
+#undef isupper
+#undef isxdigit
+#undef tolower
+#undef toupper
+#define isalnum(c) lrt_isalnum(c)
+#define isalpha(c) lrt_isalpha(c)
+#define iscntrl(c) lrt_iscntrl(c)
+#define isdigit(c) lrt_isdigit(c)
+#define isgraph(c) lrt_isgraph(c)
+#define islower(c) lrt_islower(c)
+#define isprint(c) lrt_isprint(c)
+#define ispunct(c) lrt_ispunct(c)
+#define isspace(c) lrt_isspace(c)
+#define isupper(c) lrt_isupper(c)
+#define isxdigit(c) lrt_isxdigit(c)
+#define tolower(c) lrt_tolower(c)
+#define toupper(c) lrt_toupper(c)
+
+/* ==================== 文件 API ==================== */
+#define fopen(path, mode) ((FILE *)lrt_fopen((addr)path, (addr)mode))
+#define fclose(fp) lrt_fclose((addr)fp)
+#define fread(buf, size, nmemb, fp) lrt_fread((addr)buf, (lava_long)size, (lava_long)nmemb, (addr)fp)
+#define fwrite(buf, size, nmemb, fp) lrt_fwrite((addr)buf, (lava_long)size, (lava_long)nmemb, (addr)fp)
+#define fseek(fp, offset, whence) lrt_fseek((addr)fp, (lava_long)offset, whence)
+#define ftell(fp) lrt_ftell((addr)fp)
+#define feof(fp) lrt_feof((addr)fp)
+#define rewind(fp) lrt_rewind((addr)fp)
+#define fgetc(fp) lrt_fgetc((addr)fp)
+#define fputc(c, fp) lrt_fputc(c, (addr)fp)
+
+/* ==================== 内存操作 ==================== */
 #define malloc(size) malloc(size)
 #define free(ptr) free(ptr)
 #define memset(ptr, value, size) memset(ptr, value, size)
@@ -155,9 +218,185 @@ extern byte gvar_data[0x10000];
 
 #ifdef LAVA_NATIVE_COMPILED
 
+/**
+ * @brief 禁用 SDL 的 stdout/stderr 重定向（仅 Windows）
+ *
+ * 在 Windows 平台上，SDL 默认会将 stdout 和 stderr 重定向到文件。
+ * 此函数在程序启动前（通过 constructor 属性）设置环境变量，
+ * 禁用此行为，使控制台输出正常工作。
+ */
+#if defined(_WIN32)
+__attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
+  _putenv("SDL_STDIO_REDIRECT=0");
+}
+#endif
+
 /* 需要在我们的宏定义之前包含 SDL */
 #include <SDL2/SDL.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+
+/* 平台相关头文件 */
+#ifdef _WIN32
+#undef main /* 取消 SDL 的 main 宏重定义 */
+#include <direct.h>
+#include <windows.h>
+/* 解决 Windows API 宏冲突 */
+#undef Ellipse
+#undef TextOut
+#define getcwd _getcwd /* Windows 使用 _getcwd */
+
+
+
+// 终极万能根号：自动适配 GBK / UTF-8，#define 一行搞定
+#define GET_SQRT() "√"
+
+
+/**
+ * @brief 分配控制台并绑定标准输入输出（仅 Windows）
+ *
+ * 当程序使用 -mwindows 编译为 GUI 程序时，没有控制台。
+ * 此函数显式分配控制台，并重新绑定 stdin/stdout/stderr。
+ */
+__attribute__((constructor)) static void allocate_console(void) {
+
+  AllocConsole();  
+  freopen("CONOUT$", "w", stdout);
+  freopen("CONOUT$", "w", stderr);
+  freopen("CONIN$",  "r", stdin);
+  // 再设置编码
+  SetConsoleOutputCP(65001); /* 设置输出为 UTF-8 编码 */
+  fprintf(stdout, "[Lava bridge] √ Set font pointer\n");
+}
+#else
+#include <unistd.h>
+#ifndef _WIN32
+#include <dirent.h>
+#include <linux/limits.h>
+#endif
+#endif
+
+/* 重新定义 LavaX API 宏，Ellipse 和 TextOut 需要在 undef Windows 冲突之后 */
+#define Ellipse(x, y, a, b, fill, type) lrt_ellipse(x, y, a, b, fill, type)
+#define TextOut(x, y, str, mode) lrt_textout(x, y, (const char *)str, mode)
+
+/* ========== ReadConfig 配置读取 - 完整复刻 lavaVM ========== */
+#define MAX_CONFIG_SIZE 4096
+
+/* 跳过空格 */
+static char *skip_space(char *p) {
+    while(*p == ' ' || *p == '\t') p++;
+    return p;
+}
+
+/* 获取字符串 */
+static char *get_string(char *p,char *buf,int blen) {
+    int len = 0;
+    while(*p && *p != ' ' && *p != '\t' && *p != '=' && *p != '\n' && *p != '\r') {
+        if(len < blen-1) buf[len++] = *p;
+        p++;
+    }
+    buf[len] = 0;
+    return p;
+}
+
+/* 跳到下一行 */
+static char *to_next_line(char *p) {
+    while(*p && *p != '\n') p++;
+    if(*p == '\n') p++;
+    return p;
+}
+
+/* 配置项结构 */
+typedef struct {
+    char name[64];
+    char val[260];
+} config_t;
+
+static config_t configs[64];
+static int num_configs = 0;
+
+/* 设置配置项 */
+static void set_config(char *name,char *val) {
+    int i;
+    for(i=0; i<num_configs; i++) {
+        if(strcmp(configs[i].name, name) == 0) {
+            strcpy(configs[i].val, val);
+            return;
+        }
+    }
+    if(num_configs < 64) {
+        strcpy(configs[num_configs].name, name);
+        strcpy(configs[num_configs].val, val);
+        num_configs++;
+    }
+}
+
+/* 获取配置项 */
+int ConfigKey(char *name, char *val) {
+    int i;
+    for(i=0; i<num_configs; i++) {
+        if(strcmp(configs[i].name, name) == 0) {
+            strcpy(val, configs[i].val);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* 读取配置文件 - 1:1 复刻 lavaVM */
+/* 使用 #undef 取消我们的宏，用真实的标准库函数 */
+#undef fopen
+#undef fread
+#undef fclose
+void ReadConfig(char *fname)
+{
+    FILE *fp;
+    int len;
+    char buf[MAX_CONFIG_SIZE];
+    char name[64];
+    char val[260];
+    char *p;
+
+    fp = fopen(fname, "rb");
+    if (!fp) {
+        return;
+    }
+    len = fread(buf, 1, MAX_CONFIG_SIZE-1, fp);
+    fclose(fp);
+    buf[len] = 0;
+
+    p = buf;
+    for(;;) {
+        if (!p[0]) {
+            break;
+        }
+        p = skip_space(p);
+        p = get_string(p, name, sizeof(name));
+        if (name[0]) {
+            p = skip_space(p);
+            if (*p == '=') {
+                p = skip_space(p+1);
+                p = get_string(p, val, sizeof(val));
+                if (val[0]) {
+                    set_config(name, val);
+                }
+            }
+        }
+        p = to_next_line(p);
+    }
+}
+/* 重新定义宏 */
+#define fopen(path, mode) ((FILE *)lrt_fopen((addr)path, (addr)mode))
+#define fclose(fp) lrt_fclose((addr)fp)
+#define fread(buf, size, nmemb, fp) lrt_fread((addr)buf, (lava_long)size, (lava_long)nmemb, (addr)fp)
+
+/* Color256Init - 调用 lavaRuntime 实现 */
+void Color256Init(void) {
+    lrt_Color256Init();
+}
 
 /* 基础类型定义（和lavaVM保持一致） */
 typedef unsigned char byte;     /* 8位无符号字节类型 */
@@ -177,10 +416,23 @@ byte *VRam = NULL;                    /* LavaX 程序 RAM */
 byte *lav_fonts = NULL;               /* 字体数据指针 */
 int s_year = 2022, s_month = 7, s_day = 15, s_hour = 9, s_min = 0, s_sec = 0; /* 日期时间 */
 
-/* 全局 SDL 对象 - 由 bridge 管理 */
-static SDL_Window   *lava_bridge_window = NULL;
-static SDL_Renderer *lava_bridge_renderer = NULL;
+/* 全局 SDL 对象 - 和lavaVM命名保持一致 */
+static SDL_Window   *sdlWindow = NULL;
+static SDL_Renderer *sdlRenderer = NULL;
 static SDL_Texture  *lava_bridge_texture = NULL;
+SDL_Surface *gScreenSurface = NULL;
+SDL_Surface *gScreenSurfaceFull = NULL;
+
+/* 窗口尺寸 */
+static int windowWidth, windowHeight;
+
+/* 控制器相关 */
+static SDL_GameController *gGameController = NULL;
+static SDL_GameControllerType controllerType;
+static int need_rotate_270 = 0;
+
+/* 计算好的目标矩形（居中缩放） */
+static SDL_Rect lava_bridge_dest;
 
 /* 默认缩放倍数 */
 #ifndef LAVA_BRIDGE_SCALE
@@ -190,10 +442,135 @@ static SDL_Texture  *lava_bridge_texture = NULL;
 /* 刷新同步锁（和lavaVM保持一致） */
 static SDL_atomic_t can_refresh;
 
+/* 基础定义（和lavaVM保持一致） */
+#ifndef PIXEL_SIZE
+#define PIXEL_SIZE 4
+#endif
+typedef unsigned int PIXEL_TYPE;
+
+#ifndef LAVA_SCALE
+#define LAVA_SCALE 1
+#endif
+
+#ifndef MY_DATA_SIZE
+#define MY_DATA_SIZE    0x100000 /* 1MB */
+#endif
+
+/**
+ * @brief 可执行文件所在目录路径
+ *
+ * 用于定位 LavaXOS 系统目录和资源文件。
+ */
+char ExePath[260];
+
+/* 可执行文件路径获取和工作目录初始化（参照lavaVM/main.c实现） */
+
+#ifndef _WIN32
+#include <dirent.h>
+#include <linux/limits.h>
+
+static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
+    struct stat st;
+    char buf[PATH_MAX];
+    DIR *d;
+    struct dirent *ent;
+
+    sprintf(buf, "%s/%s", path, dir);
+    if (!stat(buf, &st) && (st.st_mode & S_IFDIR)) {
+        strcpy(out, path);
+        return 1;
+    }
+    if (lev < max_lev) {
+        d = opendir(path);
+        if (d) {
+            for (;;) {
+                ent = readdir(d);
+                if (!ent) {
+                    break;
+                }
+                if (ent->d_name[0] == '.') {
+                    continue;
+                }
+                sprintf(buf, "%s/%s", path, ent->d_name);
+                if (!stat(buf, &st) && (st.st_mode & S_IFDIR) &&
+                    findDir(out, buf, "LavaXOS", lev + 1, max_lev)) {
+                    closedir(d);
+                    return 1;
+                }
+            }
+            closedir(d);
+        }
+    }
+    return 0;
+}
+#endif
+
+void GetExePath() {
+#ifdef _WIN32
+    /* Windows: 从 GetModuleFileName 获取并提取目录部分 */
+    char *p, *p2 = NULL;
+
+    GetModuleFileName(NULL, ExePath, 260);
+    p = ExePath;
+    while (*p) {
+        if (*p == '\\')
+            p2 = p; // 记录最后一个反斜杠位置
+        p++;
+    }
+    *(p2 + 1) = 0; // 截断到目录名
+#else
+    /* Linux/POSIX: 按优先级搜索 LavaXOS 目录 */
+    struct stat st;
+    if (!stat("./LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
+        strcpy(ExePath, ".");
+    } else if (!stat("/mnt/SDCARD/LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
+        strcpy(ExePath, "/mnt/SDCARD");
+    } else if (!stat("/media/sdcard/LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
+        strcpy(ExePath, "/media/sdcard");
+    } else if (!stat("/mnt/LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
+        strcpy(ExePath, "/mnt");
+    } else if (!stat("/storage/emulated/0/LavaXOS", &st) &&
+               (st.st_mode & S_IFDIR)) {
+        strcpy(ExePath, "/storage/emulated/0");
+    } else if (findDir(ExePath, "/media", "LavaXOS", 0, 2)) {
+    } else if (findDir(ExePath, "/", "LavaXOS", 0, 4)) {
+    } else {
+        strcpy(ExePath, "/media/QEMU VVFAT"); // QEMU 默认路径
+    }
+#endif
+}
+
+#ifdef _WIN32
+/**
+ * @brief 设置当前工作目录（Windows 版本）
+ * @param dir 目标目录路径
+ * 注：重命名避免和 Windows API SetCurrentDirectoryA 冲突
+ */
+static void lava_SetCurrentDirectory(char *dir) { _chdir(dir); }
+#else
+/**
+ * @brief 设置当前工作目录（POSIX 版本）
+ * @param dir 目标目录路径
+ */
+static void lava_SetCurrentDirectory(char *dir) { chdir(dir); }
+#endif
+
+/**
+ * @brief 初始化工作目录
+ *
+ * 获取可执行文件所在目录并切换到该目录，
+ * 确保程序能正确找到资源文件。
+ */
+static void initWorkDir() {
+    GetExePath();
+    fprintf(stdout, "[Lava bridge] root = %s\n", ExePath);
+    lava_SetCurrentDirectory(ExePath);
+}
+
 /* 覆盖 lrt_refresh - 实际刷新到 SDL 窗口，和lavaVM机制保持一致 */
 __attribute__((weak)) void lrt_refresh(void)
 {
-    if (!lava_bridge_window || !lava_bridge_texture) return;
+    if (!sdlWindow || !lava_bridge_texture) return;
     
     LavaRuntime *rt = lrt_get_global();
     if (!rt) return;
@@ -208,11 +585,201 @@ __attribute__((weak)) void lrt_refresh(void)
     int w = rt->screen_width;
     
     SDL_UpdateTexture(lava_bridge_texture, NULL, vdc->mem, w * sizeof(u32));
-    SDL_RenderClear(lava_bridge_renderer);
-    SDL_RenderCopy(lava_bridge_renderer, lava_bridge_texture, NULL, NULL);
-    SDL_RenderPresent(lava_bridge_renderer);
+    SDL_RenderClear(sdlRenderer);
+    SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
+    SDL_RenderPresent(sdlRenderer);
     
     SDL_AtomicSet(&can_refresh, 1);
+}
+
+/**
+ * @brief 设置 SDL 纹理缩放质量
+ */
+static void setScaleQuality(int quality) {
+    static int old_quality = -1;
+    if (quality != old_quality) {
+        old_quality = quality;
+        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, quality ? "1" : "0");
+    }
+}
+
+/**
+ * @brief 判断是否为 Xbox 系列控制器
+ */
+#define IS_XBOX_CONTROLLER                                                     \
+  (controllerType == SDL_CONTROLLER_TYPE_XBOX360 ||                            \
+   controllerType == SDL_CONTROLLER_TYPE_XBOXONE)
+
+/**
+ * @brief 初始化游戏控制器
+ */
+static void set_controler() {
+    int n;
+    if (gGameController) {
+        SDL_GameControllerClose(gGameController);
+        gGameController = 0;
+        controllerType = 0;
+    }
+
+    n = SDL_NumJoysticks();
+    if (n < 1) {
+        printf("[Lava bridge] Warning: No joysticks connected!\n");
+    } else {
+        int i;
+        int id = -1;
+        for (i = 0; i < n; i++) {
+            if (SDL_IsGameController(i)) {
+                id = i;
+                break;
+            }
+        }
+        if (id < 0) {
+            printf("[Lava bridge] Warning: No game controller connected!\n");
+        } else {
+            gGameController = SDL_GameControllerOpen(id);
+            if (gGameController == NULL) {
+                printf("[Lava bridge] Warning: Unable to open game controller! SDL Error: %s\n",
+                       SDL_GetError());
+            } else {
+                controllerType = SDL_GameControllerGetType(gGameController);
+                printf("[Lava bridge] gGameController %d\n", controllerType);
+            }
+        }
+    }
+}
+
+/**
+ * @brief 初始化 SDL2 子系统 (1:1 复刻 lavaVM)
+ */
+static void initSDL() {
+    /* 初始化 SDL 子系统 */
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) <
+        0) {
+        printf("[Lava bridge] SDL could not initialize! SDL Error: %s\n", SDL_GetError());
+        exit(1);
+    }
+
+    /* 初始化游戏控制器 */
+    set_controler();
+
+    /* 注册退出时清理 SDL */
+    atexit(SDL_Quit);
+
+#ifdef _WIN32
+    {
+        /* 获取桌面分辨率 */
+        SDL_DisplayMode dm;
+        int desktopWidth = 0, desktopHeight = 0;
+        if (SDL_GetDesktopDisplayMode(0, &dm) == 0) {
+            desktopWidth = dm.w;
+            desktopHeight = dm.h;
+        }
+
+        /* 根据桌面分辨率决定窗口/全屏模式 */
+        if (desktopWidth > 1024 || desktopHeight > 600) {
+            // 高分辨率显示器：使用窗口模式
+            windowWidth = 640;
+            windowHeight = 480;
+            sdlWindow = SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
+                                   SDL_WINDOWPOS_UNDEFINED, windowWidth,
+                                   windowHeight, SDL_WINDOW_OPENGL);
+        } else {
+            // 低分辨率设备：使用全屏模式
+            windowWidth = 0;
+            windowHeight = 0;
+            sdlWindow =
+                SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
+                           SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight,
+                           SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_OPENGL);
+            SDL_GetWindowSize(sdlWindow, &windowWidth, &windowHeight);
+            printf("[Lava bridge] Window size %d x %d\n", windowWidth, windowHeight);
+        }
+    }
+#else
+    /* Linux/POSIX 平台 */
+    {
+        SDL_DisplayMode dm;
+        int desktopWidth = 0, desktopHeight = 0;
+        if (SDL_GetDesktopDisplayMode(0, &dm) == 0) {
+            desktopWidth = dm.w;
+            desktopHeight = dm.h;
+        }
+        printf("[Lava bridge] Desktop size %d x %d\n", desktopWidth, desktopHeight);
+
+        /* 根据桌面分辨率决定窗口/全屏模式 */
+        if (desktopWidth > 1024 || desktopHeight > 600) {
+            // 高分辨率显示器：使用窗口模式
+            windowWidth = 640;
+            windowHeight = 480;
+            sdlWindow = SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
+                                   SDL_WINDOWPOS_UNDEFINED, windowWidth,
+                                   windowHeight, SDL_WINDOW_OPENGL);
+            if (!sdlWindow) {
+                printf("[Lava bridge] Couldn't create SDL window: %s\n", SDL_GetError());
+                printf("[Lava bridge] Trying software rendering...\n");
+                sdlWindow = SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
+                                     SDL_WINDOWPOS_UNDEFINED, windowWidth,
+                                     windowHeight, 0);
+            }
+            if (!sdlWindow) {
+                printf("[Lava bridge] Fatal: Couldn't create SDL window at all!\n");
+                exit(1);
+            }
+            printf("[Lava bridge] Window mode: %d x %d\n", windowWidth, windowHeight);
+        } else {
+            // 低分辨率设备：使用全屏模式
+            windowWidth = 0;
+            windowHeight = 0;
+            sdlWindow =
+                SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
+                           SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight,
+                           SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_OPENGL);
+            SDL_GetWindowSize(sdlWindow, &windowWidth, &windowHeight);
+            printf("[Lava bridge] Fullscreen mode: %d x %d\n", windowWidth, windowHeight);
+
+            // 如果窗口是竖屏，设置旋转标志
+            if (windowWidth < windowHeight) {
+                int t = windowWidth;
+                windowWidth = windowHeight;
+                windowHeight = t;
+                need_rotate_270 = 1;
+            }
+        }
+    }
+#endif
+
+    /* 创建渲染器（启用垂直同步和硬件加速） */
+    sdlRenderer = SDL_CreateRenderer(
+        sdlWindow, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    if (!sdlRenderer) {
+        printf("[Lava bridge] Couldn't create SDL renderer: %s\n", SDL_GetError());
+    }
+    SDL_RenderSetScale(sdlRenderer, LAVA_SCALE, LAVA_SCALE);
+
+    /* 创建主屏幕 Surface（原始分辨率，通常 320x240） */
+    gScreenSurface = SDL_CreateRGBSurface(0, LCD_WIDTH, LCD_HEIGHT,
+                                       8 * PIXEL_SIZE, 0, 0, 0, 0);
+    if (gScreenSurface == NULL) {
+        printf("[Lava bridge] Couldn't set 320x240x8 video mode: %s\n", SDL_GetError());
+        exit(1);
+    }
+
+#ifdef _WIN32
+    /* Windows: 立即创建全屏 Surface */
+    gScreenSurfaceFull = SDL_CreateRGBSurface(0, windowWidth, windowHeight,
+                                         8 * PIXEL_SIZE, 0, 0, 0, 0);
+#endif
+
+    /* 隐藏鼠标光标 */
+    SDL_ShowCursor(0);
+
+    /* 设置缩放质量为最近邻插值（保持像素风格） */
+    setScaleQuality(0);
+}
+
+/* initSystem - 1:1 参照lavaVM原样复刻 */
+static void initSystem(void) {
+    initSDL();
 }
 
 /*
@@ -239,13 +806,11 @@ static int run_user_main(void *p) {
 /* 真正的main函数 - 按照lavaVM的机制 */
 int SDL_main(int argc, char *argv[]) {
     extern byte *lav_fonts;
-    void initSystem(void);
     void Color256Init(void);
     extern byte *VRam;
-    extern void ReadConfig(const char *path);
+    extern void ReadConfig(char *path);
     
-    _putenv("SDL_STDIO_REDIRECT=0");
-    fprintf(stderr, "[Lava bridge] Initializing...\n");
+    fprintf(stdout, "[Lava bridge] Initializing...\n");
     
     /* 初始化刷新同步锁（1=可以刷新，和lavaVM一致） */
     SDL_AtomicSet(&can_refresh, 1);
@@ -257,100 +822,98 @@ int SDL_main(int argc, char *argv[]) {
     
     #ifdef LAVA_WIDTH
     width = LAVA_WIDTH;
-    fprintf(stderr, "[Lava bridge] User defined width = %d\n", width);
+    fprintf(stdout, "[Lava bridge] User defined width = %d\n", width);
     #endif
     
     #ifdef LAVA_HEIGHT
     height = LAVA_HEIGHT;
-    fprintf(stderr, "[Lava bridge] User defined height = %d\n", height);
+    fprintf(stdout, "[Lava bridge] User defined height = %d\n", height);
     #endif
     
     #ifdef LAVA_COLOR
     color = LAVA_COLOR;
-    fprintf(stderr, "[Lava bridge] User defined color = %d (%d bits)\n", color, color);
+    fprintf(stdout, "[Lava bridge] User defined color = %d (%d bits)\n", color, color);
+    #endif
+     
+    // ========== 系统初始化 ==========
+    initWorkDir(); // 设置工作目录
+    #ifdef _WIN32
+    ReadConfig("Config.ini"); // Windows: 读取配置
     #endif
     
-    /* 初始化 SDL */
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
-        fprintf(stderr, "[Lava bridge] ❌ SDL init failed: %s\n", SDL_GetError());
-        exit(1);
-    }
-    fprintf(stderr, "[Lava bridge] ✓ SDL initialized\n");
+    // 设置字体指针
+    lav_fonts = (byte *)lav_font;
+    fprintf(stdout, "[Lava bridge] √ Set font pointer\n");
     
-    /* 创建窗口 */
-    lava_bridge_window = SDL_CreateWindow(
-        "LavaX Native",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        width * LAVA_BRIDGE_SCALE, height * LAVA_BRIDGE_SCALE,
-        0);
-    if (!lava_bridge_window) {
-        fprintf(stderr, "[Lava bridge] ❌ Create window failed: %s\n", SDL_GetError());
-        exit(1);
-    }
-    lava_bridge_renderer = SDL_CreateRenderer(lava_bridge_window, -1, 0);
+    // 初始化 SDL 和图形系统（创建窗口、渲染器）
+    initSystem();
+    fprintf(stdout, "[Lava bridge] √ System initialized\n");
+    
+    // 创建纹理并计算居中缩放矩形
     lava_bridge_texture = SDL_CreateTexture(
-        lava_bridge_renderer,
+        sdlRenderer,
         SDL_PIXELFORMAT_BGRA8888,
         SDL_TEXTUREACCESS_STREAMING,
         width, height);
-    SDL_RenderSetScale(lava_bridge_renderer, LAVA_BRIDGE_SCALE, LAVA_BRIDGE_SCALE);
     
-    fprintf(stderr, "[Lava bridge] ✓ Window created: %dx%d (scaled %dx%d)\n",
-            width, height, width * LAVA_BRIDGE_SCALE, height * LAVA_BRIDGE_SCALE);
+    int window_w, window_h;
+    SDL_GetWindowSize(sdlWindow, &window_w, &window_h);
+    int scale_w = window_w / width;
+    int scale_h = window_h / height;
+    int scale = scale_w < scale_h ? scale_w : scale_h;
     
-    /* ========== 按照 lavaVM 相同顺序初始化 ========== */
+    lava_bridge_dest.w = width * scale;
+    lava_bridge_dest.h = height * scale;
+    lava_bridge_dest.x = (window_w - lava_bridge_dest.w) / 2;
+    lava_bridge_dest.y = (window_h - lava_bridge_dest.h) / 2;
     
-    /* 1. 设置字体指针（和lavaVM一致） */
-    lav_fonts = (byte *)lav_font;
-    fprintf(stderr, "[Lava bridge] ✓ Set font pointer\n");
+    fprintf(stdout, "[Lava bridge] √ Texture created: %dx%d, content %dx%d centered at (%d,%d), scale %d\n",
+            window_w, window_h, lava_bridge_dest.w, lava_bridge_dest.h,
+            lava_bridge_dest.x, lava_bridge_dest.y, scale);
     
-    /* 2. 初始化系统 - 我们已经在前面完成了SDL初始化，这里不需要重复 */
-    /* initSystem() in lavaVM just calls initSDL() which we've already done */
-    fprintf(stderr, "[Lava bridge] ✓ System initialized\n");
+    // 创建 LavaRuntime（配合上面的 SDL 窗口/纹理）
+    if (!lrt_get_global()) {
+        fprintf(stdout, "[Lava bridge] Auto-creating LavaRuntime %dx%d\n", width, height);
+        lrt_create(width, height, lav_fonts);
+    }  
     
-    /* 3. 对于原生桥接，调色板由runtime管理，这里已经处理了 */
-    /* Color256Init() is handled by lrt_set_graph_mode */
-    fprintf(stderr, "[Lava bridge] ✓ Color system ready\n");
+    // 先设置图形颜色模式（初始化基础）
+    lrt_set_graph_mode(color);
+    fprintf(stdout, "[Lava bridge] √ Graphics mode set: %d\n", color);
     
-    /* 4. 设置默认日期时间已经完成（文件全局定义） */
-    fprintf(stderr, "[Lava bridge] ✓ Date/time set\n");
+    // 再初始化颜色（覆盖调色板为 256 色）
+    Color256Init();
+    fprintf(stdout, "[Lava bridge] √ Color system ready\n");
     
-    /* 5. 设置 RAM 指针（和lavaVM一致分配内存） */
+    /* 设置默认日期时间已经完成（文件全局定义） */
+    fprintf(stdout, "[Lava bridge] √ Date/time set\n");
+    
+    /* 设置 RAM 指针（和lavaVM一致分配内存） */
     static u32 local_ram[LCD_WIDTH * LCD_HEIGHT / 4];
     static u32 lavax_ram[MY_DATA_SIZE / 4]; // 1MB
     ram_base = (byte *)local_ram; // 本地 RAM（显示缓冲）
     VRam = (byte *)lavax_ram;     // LavaX 程序 RAM
-    fprintf(stderr, "[Lava bridge] ✓ RAM pointers set\n");
+    fprintf(stdout, "[Lava bridge] √ RAM pointers set\n");
     
-    /* 6. 如果用户还没创建 runtime，自动创建 */
-    if (!lrt_get_global()) {
-        fprintf(stderr, "[Lava bridge] Auto-creating LavaRuntime %dx%d\n", width, height);
-        lrt_create(width, height, lav_fonts);
-    }
     
-    /* 7. 设置图形颜色模式 */
-    lrt_set_graph_mode(color);
-    fprintf(stderr, "[Lava bridge] ✓ Graphics mode set: %d\n", color);
     
-    /* 配置读取对于原生编译可选 */
-    fprintf(stderr, "[Lava bridge] ✓ Initialization complete\n");
-    
+      
     /* ========== 启动用户代码线程（和lavaVM机制完全一致） ========== */
-    fprintf(stderr, "[Lava bridge] Starting user main thread...\n");
+    fwprintf(stdout, L"[Lava bridge] Starting user main thread...\n");
     SDL_CreateThread(run_user_main, NULL, NULL);
     
     /* ========== 主线程运行SDL事件循环（和lavaVM一致） ========== */
-    fprintf(stderr, "[Lava bridge] Entering main event loop...\n");
+    fwprintf(stdout, L"[Lava bridge] Entering main event loop...\n");
     
     int running = 1;
     SDL_Event e;
     while (running) {
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) {
-                fprintf(stderr, "[Lava bridge] Window closed, exiting...\n");
+                fwprintf(stdout, L"[Lava bridge] Window closed, exiting...\n");
                 running = 0;
             } else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
-                fprintf(stderr, "[Lava bridge] ESC pressed, exiting...\n");
+                fwprintf(stdout, L"[Lava bridge] ESC pressed, exiting...\n");
                 running = 0;
             }
         }
@@ -358,16 +921,19 @@ int SDL_main(int argc, char *argv[]) {
     }
 
     /* ========== 清理 ========== */
-    fprintf(stderr, "[Lava bridge] Cleaning up...\n");
+    fwprintf(stdout, L"[Lava bridge] Cleaning up...\n");
     
+    if (gGameController) SDL_GameControllerClose(gGameController);
+    if (gScreenSurface) SDL_FreeSurface(gScreenSurface);
+    if (gScreenSurfaceFull) SDL_FreeSurface(gScreenSurfaceFull);
     if (lava_bridge_texture) SDL_DestroyTexture(lava_bridge_texture);
-    if (lava_bridge_renderer) SDL_DestroyRenderer(lava_bridge_renderer);
-    if (lava_bridge_window) SDL_DestroyWindow(lava_bridge_window);
+    if (sdlRenderer) SDL_DestroyRenderer(sdlRenderer);
+    if (sdlWindow) SDL_DestroyWindow(sdlWindow);
     LavaRuntime *rt = lrt_get_global();
     if (rt) lrt_destroy(rt);
     SDL_Quit();
     
-    fprintf(stderr, "[Lava bridge] ✓ Done, exit\n");
+    fprintf(stdout, "[Lava bridge] √ Done, exit\n");
     return 0;
 }
 

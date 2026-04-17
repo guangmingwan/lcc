@@ -103,7 +103,7 @@ int main(int argc, char *argv[]) {
   WriteBlock(100, 90, 50, 25, 1, g_horse_logo);
 
   // 7. 文本输出 TextOut(x, y, str, mode) - 160x100
-  TextOut(10, 85, "TextOut:", 0);
+  TextOut(10, 85, "TextOut: Hello world!", 0);
   TextOut(10, 120, "你好，LAVA Native is OK", 0);
 
   // 刷新屏幕
