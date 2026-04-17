@@ -1,10 +1,9 @@
 #if defined(__GNUC__)
-  #include "../lavaRuntime/lava_rt_bridge.h"
-#endif
-#ifdef LAVA_NATIVE_COMPILED
+  #define LAVA_NATIVE_COMPILED 1
   #define LAVA_WIDTH 240
   #define LAVA_HEIGHT 160
   #define LAVA_COLOR 4
+  #include "../lavaRuntime/lava_rt_bridge.h"
 #else
 #width  240
 #height 160

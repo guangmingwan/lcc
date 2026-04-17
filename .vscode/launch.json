@@ -2,7 +2,121 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "🔥 LavaX Native 调试",
+      "name": "[Ubuntu] 🔥 LavaX Native 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/test/graphics_gui",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build Native (SDL2, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Ubuntu] 🚀 lvm2 运行 .lav 字节码",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/lvm2",
+      "args": [
+        "${workspaceFolder}/test/graphics_gui.lav"
+      ],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build LVM2 (SDL2, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Ubuntu] 🚀 lvm2 默认 Shell",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/lvm2",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build LVM2 (SDL2, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Ubuntu] 🔧 lc 编译测试文件",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/lc",
+      "args": [
+        "${workspaceFolder}/test/test.c",
+        "-o",
+        "${workspaceFolder}/test/output.lav",
+        "-v"
+      ],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build Compiler (lc, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Ubuntu] 🚀 lvm1 (SDL1) 运行 .lav 字节码",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/lvm1",
+      "args": [
+        "${workspaceFolder}/test/graphics_gui.lav"
+      ],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build LVM1 (SDL1, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "🔥 LavaX Native 调试 (Windows)",
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/test/graphics_gui.exe",
@@ -15,7 +129,7 @@
       "externalConsole": false,
       "MIMode": "gdb",
       "miDebuggerPath": "gdb",
-      "preLaunchTask": "编译 graphics_gui.c (Native)",
+      "preLaunchTask": "编译 graphics_gui.c (Native, Windows)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
@@ -25,7 +139,7 @@
       ]
     },
     {
-      "name": "🚀 lvm2 运行 .lav 字节码",
+      "name": "🚀 lvm2 运行 .lav 字节码 (Windows)",
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/lvm2.exe",
@@ -47,7 +161,7 @@
       ]
     },
     {
-      "name": "🚀 lvm2 默认 Shell",
+      "name": "🚀 lvm2 默认 Shell (Windows)",
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/lvm2.exe",
@@ -67,7 +181,7 @@
       ]
     },
     {
-      "name": "🔧 lc 编译测试文件",
+      "name": "🔧 lc 编译测试文件 (Windows)",
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/lc.exe",
@@ -86,25 +200,6 @@
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
-          "text": "-enable-pretty-printing",
-          "ignoreFailures": true
-        }
-      ]
-    },
-    {
-      "name": "C/C++ Runner: Debug Session",
-      "type": "cppdbg",
-      "request": "launch",
-      "args": [],
-      "stopAtEntry": false,
-      "externalConsole": true,
-      "cwd": "d:/myprojects/Lc-linux",
-      "program": "d:/myprojects/Lc-linux/build/Debug/outDebug",
-      "MIMode": "gdb",
-      "miDebuggerPath": "gdb",
-      "setupCommands": [
-        {
-          "description": "Enable pretty-printing for gdb",
           "text": "-enable-pretty-printing",
           "ignoreFailures": true
         }

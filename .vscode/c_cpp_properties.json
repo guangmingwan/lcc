@@ -1,12 +1,37 @@
 {
   "configurations": [
     {
+      "name": "Linux",
+      "includePath": [
+        "${workspaceFolder}/**",
+        "/usr/include",
+        "/usr/include/SDL",
+        "/usr/include/SDL2"
+      ],
+      "defines": [
+        "_LINUX"
+      ],
+      "compilerPath": "/usr/bin/gcc",
+      "cStandard": "c99",
+      "cppStandard": "c++11",
+      "intelliSenseMode": "linux-gcc-x64",
+      "browse": {
+        "path": [
+          "${workspaceFolder}",
+          "/usr/include",
+          "/usr/include/SDL",
+          "/usr/include/SDL2"
+        ],
+        "limitSymbolsToIncludedHeaders": false
+      }
+    },
+    {
       "name": "windows-gcc-x64",
       "includePath": [
         "${workspaceFolder}/**"
       ],
       "defines": [
-        "_LINUX"
+        "_WIN32"
       ],
       "compilerPath": "d:/msys64/ucrt64/bin/gcc.exe",
       "cStandard": "${default}",

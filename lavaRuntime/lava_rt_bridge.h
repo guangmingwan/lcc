@@ -321,6 +321,9 @@ static int num_configs = 0;
 /* 设置配置项 */
 static void set_config(char *name,char *val) {
     int i;
+    /* 临时取消定义宏，使用标准库函数 */
+    #undef strcmp
+    #undef strcpy
     for(i=0; i<num_configs; i++) {
         if(strcmp(configs[i].name, name) == 0) {
             strcpy(configs[i].val, val);
@@ -332,17 +335,26 @@ static void set_config(char *name,char *val) {
         strcpy(configs[num_configs].val, val);
         num_configs++;
     }
+    /* 重新定义宏 */
+    #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
+    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
 }
 
 /* 获取配置项 */
 int ConfigKey(char *name, char *val) {
     int i;
+    /* 临时取消定义宏，使用标准库函数 */
+    #undef strcmp
+    #undef strcpy
     for(i=0; i<num_configs; i++) {
         if(strcmp(configs[i].name, name) == 0) {
             strcpy(val, configs[i].val);
             return 1;
         }
     }
+    /* 重新定义宏 */
+    #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
+    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
     return 0;
 }
 
@@ -475,6 +487,9 @@ static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
     DIR *d;
     struct dirent *ent;
 
+    /* 临时取消定义宏，使用标准库函数 */
+    #undef strcpy
+    #undef sprintf
     sprintf(buf, "%s/%s", path, dir);
     if (!stat(buf, &st) && (st.st_mode & S_IFDIR)) {
         strcpy(out, path);
@@ -501,6 +516,9 @@ static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
             closedir(d);
         }
     }
+    /* 重新定义宏 */
+    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
+    #define sprintf(...) lrt_sprintf(__VA_ARGS__)
     return 0;
 }
 #endif
@@ -521,6 +539,8 @@ void GetExePath() {
 #else
     /* Linux/POSIX: 按优先级搜索 LavaXOS 目录 */
     struct stat st;
+    /* 临时取消定义宏，使用标准库函数 */
+    #undef strcpy
     if (!stat("./LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
         strcpy(ExePath, ".");
     } else if (!stat("/mnt/SDCARD/LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
@@ -537,6 +557,8 @@ void GetExePath() {
     } else {
         strcpy(ExePath, "/media/QEMU VVFAT"); // QEMU 默认路径
     }
+    /* 重新定义宏 */
+    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
 #endif
 }
 

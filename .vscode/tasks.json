@@ -2,16 +2,197 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "编译 graphics_gui.c (Native)",
+            "label": "Configure (Ubuntu)",
             "type": "shell",
-            "command": "gcc -Wall -O2 -D_WIN32 -IlavaRuntime -ID:/msys64/mingw64/include/SDL2 test/graphics_gui.c -o test/graphics_gui.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -mwindows -lSDL2main -lSDL2 -g",
-            "options": {
-                "cwd": "${workspaceFolder}"
-            },
+            "command": "./configure",
+            "group": "build",
+            "problemMatcher": [],
+            "detail": "Run configure script to set up build environment on Ubuntu"
+        },
+        {
+            "label": "Configure (Debug, Ubuntu)",
+            "type": "shell",
+            "command": "./configure",
+            "args": [
+                "--debug"
+            ],
+            "group": "build",
+            "problemMatcher": [],
+            "detail": "Run configure script with debug mode enabled on Ubuntu"
+        },
+        {
+            "label": "Build All (Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "all"
+            ],
             "group": {
                 "kind": "build",
                 "isDefault": true
             },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build all components (lc, lvm1, lvm2, lpp, ldc, lava-rt) on Ubuntu"
+        },
+        {
+            "label": "Build Debug (Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "debug"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build debug version of the compiler on Ubuntu"
+        },
+        {
+            "label": "Build Compiler (lc, Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "lc"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build only the LavaX compiler (lc) on Ubuntu"
+        },
+        {
+            "label": "Build LVM1 (SDL1, Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "lvm1"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build SDL1 version of the virtual machine on Ubuntu"
+        },
+        {
+            "label": "Build LVM2 (SDL2, Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "lvm2"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build SDL2 version of the virtual machine on Ubuntu"
+        },
+        {
+            "label": "Build Preprocessor (lpp, Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "lpp"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build LavaX preprocessor (lpp) on Ubuntu"
+        },
+        {
+            "label": "Build Runtime (lava-rt, Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "lava-rt"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build LavaX runtime library on Ubuntu"
+        },
+        {
+            "label": "Build Tests (Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "build_tests"
+            ],
+            "group": "test",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Compile test files in test/ directory on Ubuntu"
+        },
+        {
+            "label": "Run Tests (Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "run_tests"
+            ],
+            "group": "test",
+            "problemMatcher": [],
+            "detail": "Run all .lav test files on Ubuntu"
+        },
+        {
+            "label": "Clean (Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "clean"
+            ],
+            "group": "build",
+            "problemMatcher": [],
+            "detail": "Clean all build artifacts on Ubuntu"
+        },
+        {
+            "label": "Clean Tests (Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "clean_tests"
+            ],
+            "group": "test",
+            "problemMatcher": [],
+            "detail": "Clean compiled test .lav files on Ubuntu"
+        },
+        {
+            "label": "Install (Ubuntu)",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "install"
+            ],
+            "group": "build",
+            "problemMatcher": [],
+            "detail": "Install to /usr/local/bin on Ubuntu"
+        },
+        {
+            "label": "Build Native (SDL2, Ubuntu)",
+            "type": "shell",
+            "command": "gcc -Wall -g -O2 -D_LINUX -IlavaRuntime test/graphics_gui.c -o test/graphics_gui -L. -llava-rt `pkg-config --libs sdl2` -lm -lSDL2main",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "编译 graphics_gui.c (Native, Windows)",
+            "type": "shell",
+            "command": "gcc -Wall -O2 -D_WIN32 -IlavaRuntime -ID:/msys64/mingw64/include/SDL2 test/graphics_gui.c -o test/graphics_gui.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -g",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
             "presentation": {
                 "reveal": "always",
                 "panel": "new"
