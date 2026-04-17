@@ -262,13 +262,15 @@ __attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
  */
 __attribute__((constructor)) static void allocate_console(void) {
 
-  AllocConsole();  
-  freopen("CONOUT$", "w", stdout);
-  freopen("CONOUT$", "w", stderr);
-  freopen("CONIN$",  "r", stdin);
-  // 再设置编码
-  SetConsoleOutputCP(65001); /* 设置输出为 UTF-8 编码 */
-  fprintf(stdout, "[Lava bridge] √ Set font pointer\n");
+  #ifdef _WIN32
+    AllocConsole();  
+    freopen("CONOUT$", "w", stdout);
+    freopen("CONOUT$", "w", stderr);
+    freopen("CONIN$",  "r", stdin);
+    // 再设置编码
+    SetConsoleOutputCP(65001); /* 设置输出为 UTF-8 编码 */
+    fprintf(stdout, "[Lava bridge] √ Set font pointer\n");
+  #endif
 }
 #else
 #include <unistd.h>
@@ -454,6 +456,56 @@ static SDL_Rect lava_bridge_dest;
 /* 刷新同步锁（和lavaVM保持一致） */
 static SDL_atomic_t can_refresh;
 
+/* 按键定义（和lavaVM保持一致） */
+#define NDS_UP        64
+#define NDS_DOWN      128
+#define NDS_LEFT      32
+#define NDS_RIGHT     16
+#define NDS_A         1
+#define NDS_B         2
+#define NDS_SELECT    4
+#define NDS_START     8
+#define NDS_L1        512
+#define NDS_R1        256
+#define NDS_X         1024
+#define NDS_Y         2048
+
+/* 刷新模式定义（和lavaVM保持一致） */
+#define REFRESH_MODE_ASYN       0
+#define REFRESH_MODE_SYN_IMM    1
+#define REFRESH_MODE_SYN_DELAY  2
+#define NEED_REFRESH_ASYN (need_refresh && refresh_mode == REFRESH_MODE_ASYN)
+#define NEED_REFRESH_SYN_DELAY (need_refresh && refresh_mode == REFRESH_MODE_SYN_DELAY)
+
+/* 虚拟按键状态（和lavaVM保持一致） */
+static unsigned int vk = 0xffff;
+static int need_refresh = 1;
+static int refresh_mode = REFRESH_MODE_ASYN;
+static int force_exit_lav = 0;
+static int show_keymap = 0;
+static int fps_st = 0;
+static int show_fps = 0;
+
+/* 键盘状态数组（和lavaVM保持一致） */
+static unsigned char cur_keyb[128];
+static unsigned char old_keyb[128];
+
+/* 按键码映射表（和lavaVM保持一致） */
+static const unsigned char default_key_code[]={0,0x14,0x15,0x17,0x16,0xd,0x1b,0x1c,0x1d,0x13,0x0e,0x1f,0x19};
+static unsigned char key_code[]={
+	0,0x14,0x15,0x17,0x16,0xd,0x1b,0x1c,0x1d,0x13,0x0e,0x1f,0x19,
+	0,0,0,0,0,0,28,29,30,31,
+	'q','w','e','r','t','y','u','i','o','p',
+	'a','s','d','f','g','h','j','k','l',13,
+	'z','x','c','v','b','n','m',19,20,14,
+	25,26,18,27,'0','.',' ',23,21,22};
+
+/* 按键位掩码数组（和lavaVM保持一致） */
+static const unsigned short kb[]={0,64,128,32,16,1,2,4,8,512,256,1024,2048};
+
+/* LavaX 虚拟按键（和lavaVM保持一致） */
+volatile unsigned char lav_key = 0;
+
 /* 基础定义（和lavaVM保持一致） */
 #ifndef PIXEL_SIZE
 #define PIXEL_SIZE 4
@@ -589,29 +641,13 @@ static void initWorkDir() {
     lava_SetCurrentDirectory(ExePath);
 }
 
+/* 硬件刷新函数声明 */
+static void HardwareRefresh();
+
 /* 覆盖 lrt_refresh - 实际刷新到 SDL 窗口，和lavaVM机制保持一致 */
-__attribute__((weak)) void lrt_refresh(void)
+void lrt_refresh(void)
 {
-    if (!sdlWindow || !lava_bridge_texture) return;
-    
-    LavaRuntime *rt = lrt_get_global();
-    if (!rt) return;
-    
-    /* 使用原子锁避免并发刷新 */
-    while (!SDL_AtomicGet(&can_refresh)) {
-        SDL_Delay(1);
-    }
-    SDL_AtomicSet(&can_refresh, 0);
-    
-    VDC *vdc = lrt_get_screen(rt);
-    int w = rt->screen_width;
-    
-    SDL_UpdateTexture(lava_bridge_texture, NULL, vdc->mem, w * sizeof(u32));
-    SDL_RenderClear(sdlRenderer);
-    SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
-    SDL_RenderPresent(sdlRenderer);
-    
-    SDL_AtomicSet(&can_refresh, 1);
+    HardwareRefresh();
 }
 
 /**
@@ -804,6 +840,358 @@ static void initSystem(void) {
     initSDL();
 }
 
+/* 获取虚拟按键状态（和lavaVM保持一致） */
+static void GetVKeyState(unsigned char *k)
+{
+	memset(k+sizeof(default_key_code),0,sizeof(key_code)-sizeof(default_key_code));
+}
+
+/* 获取键盘状态（和lavaVM保持一致） */
+static void getKeyboardState(unsigned char *k, unsigned short key)
+{
+	unsigned short i;
+	for (i=1;i<sizeof(kb)/sizeof(kb[0]);i++) {
+		if (key & kb[i]) k[i]=0;
+		else k[i]=1;
+	}
+	GetVKeyState(k);
+}
+
+/* 更新游戏手柄状态（和lavaVM保持一致） */
+static void SetGamePad(int vk)
+{
+	int i;
+	memcpy(old_keyb, cur_keyb, sizeof(cur_keyb));
+	getKeyboardState(cur_keyb, vk);
+	if (lav_key < 128) {
+		for (i = 1; i < sizeof(key_code); i++) {
+			if (cur_keyb[i]) {
+				if (!old_keyb[i]) {
+					lav_key = key_code[i] | 0x80;
+					break;
+				}
+			}
+		}
+	}
+}
+
+/* 按键处理函数（和lavaVM保持一致） */
+static void checkKey(SDL_Event *e) {
+	switch (e->type) {
+	case SDL_KEYDOWN:
+		switch (e->key.keysym.sym) {
+		case SDLK_UP:
+			vk &= ~NDS_UP;
+			break;
+		case SDLK_DOWN:
+			vk &= ~NDS_DOWN;
+			break;
+		case SDLK_LEFT:
+			vk &= ~NDS_LEFT;
+			break;
+		case SDLK_RIGHT:
+			vk &= ~NDS_RIGHT;
+			break;
+		case SDLK_l:
+		case SDLK_SPACE:
+			vk &= ~NDS_A;
+			break;
+		case SDLK_k:
+		case SDLK_LCTRL:
+			vk &= ~NDS_B;
+			break;
+		case SDLK_p:
+		case SDLK_LSHIFT:
+			vk &= ~NDS_X;
+			break;
+		case SDLK_o:
+		case SDLK_LALT:
+			vk &= ~NDS_Y;
+			break;
+		case SDLK_5:
+		case SDLK_RCTRL:
+			vk &= ~NDS_SELECT;
+			break;
+		case SDLK_6:
+		case SDLK_RETURN:
+			if ((vk & NDS_SELECT) == 0) {
+				force_exit_lav = 1;
+			}
+			vk &= ~NDS_START;
+			break;
+		case SDLK_PAGEUP:
+		case SDLK_TAB:
+			vk &= ~NDS_L1;
+			break;
+		case SDLK_PAGEDOWN:
+		case SDLK_BACKSPACE:
+			vk &= ~NDS_R1;
+			break;
+		case SDLK_ESCAPE:
+			force_exit_lav = 1;
+			vk &= ~(NDS_L1 | NDS_R1 | NDS_START);
+			break;
+		default:
+			break;
+		}
+		break;
+	case SDL_KEYUP:
+		switch (e->key.keysym.sym) {
+		case SDLK_UP:
+			vk |= NDS_UP;
+			break;
+		case SDLK_DOWN:
+			vk |= NDS_DOWN;
+			break;
+		case SDLK_LEFT:
+			vk |= NDS_LEFT;
+			break;
+		case SDLK_RIGHT:
+			vk |= NDS_RIGHT;
+			break;
+		case SDLK_l:
+		case SDLK_SPACE:
+			vk |= NDS_A;
+			break;
+		case SDLK_k:
+		case SDLK_LCTRL:
+			vk |= NDS_B;
+			break;
+		case SDLK_p:
+		case SDLK_LSHIFT:
+			vk |= NDS_X;
+			break;
+		case SDLK_o:
+		case SDLK_LALT:
+			vk |= NDS_Y;
+			break;
+		case SDLK_5:
+		case SDLK_RCTRL:
+			vk |= NDS_SELECT;
+			break;
+		case SDLK_6:
+		case SDLK_RETURN:
+			vk |= NDS_START;
+			break;
+		case SDLK_PAGEUP:
+		case SDLK_TAB:
+			vk |= NDS_L1;
+			break;
+		case SDLK_PAGEDOWN:
+		case SDLK_BACKSPACE:
+			vk |= NDS_R1;
+			break;
+		case SDLK_ESCAPE:
+			vk |= (NDS_L1 | NDS_R1 | NDS_START);
+			break;
+		default:
+			break;
+		}
+		break;
+	case SDL_CONTROLLERBUTTONDOWN:
+		switch (e->cbutton.button) {
+		case SDL_CONTROLLER_BUTTON_DPAD_UP:
+			vk &= ~NDS_UP;
+			break;
+		case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+			vk &= ~NDS_DOWN;
+			break;
+		case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+			vk &= ~NDS_LEFT;
+			break;
+		case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+			vk &= ~NDS_RIGHT;
+			break;
+		case SDL_CONTROLLER_BUTTON_A:
+			vk &= ~NDS_A;
+			break;
+		case SDL_CONTROLLER_BUTTON_B:
+			vk &= ~NDS_B;
+			break;
+		case SDL_CONTROLLER_BUTTON_X:
+			vk &= ~NDS_X;
+			break;
+		case SDL_CONTROLLER_BUTTON_Y:
+			vk &= ~NDS_Y;
+			break;
+		case SDL_CONTROLLER_BUTTON_BACK:
+			vk &= ~NDS_SELECT;
+			break;
+		case SDL_CONTROLLER_BUTTON_START:
+			if ((vk & NDS_SELECT) == 0) {
+				force_exit_lav = 1;
+			}
+			vk &= ~NDS_START;
+			break;
+		case SDL_CONTROLLER_BUTTON_LEFTSTICK:
+			break;
+		case SDL_CONTROLLER_BUTTON_RIGHTSTICK:
+			break;
+		case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+			vk &= ~NDS_L1;
+			break;
+		case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+			vk &= ~NDS_R1;
+			break;
+		default:
+			break;
+		}
+		break;
+	case SDL_CONTROLLERBUTTONUP:
+		switch (e->cbutton.button) {
+		case SDL_CONTROLLER_BUTTON_DPAD_UP:
+			vk |= NDS_UP;
+			break;
+		case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+			vk |= NDS_DOWN;
+			break;
+		case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+			vk |= NDS_LEFT;
+			break;
+		case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+			vk |= NDS_RIGHT;
+			break;
+		case SDL_CONTROLLER_BUTTON_A:
+			vk |= NDS_A;
+			break;
+		case SDL_CONTROLLER_BUTTON_B:
+			vk |= NDS_B;
+			break;
+		case SDL_CONTROLLER_BUTTON_X:
+			vk |= NDS_X;
+			break;
+		case SDL_CONTROLLER_BUTTON_Y:
+			vk |= NDS_Y;
+			break;
+		case SDL_CONTROLLER_BUTTON_BACK:
+			vk |= NDS_SELECT;
+			break;
+		case SDL_CONTROLLER_BUTTON_START:
+			vk |= NDS_START;
+			break;
+		case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+			vk |= NDS_L1;
+			break;
+		case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+			vk |= NDS_R1;
+			break;
+		default:
+			break;
+		}
+		break;
+	}
+}
+
+/* 硬件刷新函数（简化版本，基于lavaVM的HardwareRefresh） */
+static void HardwareRefresh() {
+	if (!sdlWindow || !lava_bridge_texture) {
+		return;
+	}
+
+	while (!SDL_AtomicGet(&can_refresh)) {
+		SDL_Delay(1);
+	}
+	SDL_AtomicSet(&can_refresh, 0);
+	need_refresh = 0;
+
+	LavaRuntime *rt = lrt_get_global();
+	if (!rt) {
+		SDL_AtomicSet(&can_refresh, 1);
+		return;
+	}
+
+	VDC *vdc = lrt_get_screen(rt);
+	int w = rt->screen_width;
+
+	//fprintf(stderr, "[HardwareRefresh] vdc->mem[0] = 0x%08x\n", vdc->mem[0]);
+	SDL_UpdateTexture(lava_bridge_texture, NULL, vdc->mem, w * sizeof(u32));
+	SDL_RenderClear(sdlRenderer);
+	SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
+	SDL_RenderPresent(sdlRenderer);
+
+	SDL_AtomicSet(&can_refresh, 1);
+}
+
+/* SDL事件循环（从lavaVM的sdlLoop移植） */
+static void sdlLoop() {
+	SDL_Event e;
+	int quit = 0;
+	int tick;
+	unsigned int restore_tick = 0xffffffff;
+
+	while (!quit && !force_exit_lav) {
+		tick = SDL_GetTicks();
+
+		if (fps_st == 0) {
+			fps_st = tick;
+		} else if (tick - fps_st >= 1000) {
+			fps_st = tick;
+		}
+
+		while (SDL_PollEvent(&e) != 0) {
+			switch (e.type) {
+			case SDL_QUIT:
+				quit = 1;
+				break;
+			case SDL_KEYDOWN:
+			case SDL_KEYUP:
+			case SDL_CONTROLLERBUTTONDOWN:
+			case SDL_CONTROLLERBUTTONUP:
+				checkKey(&e);
+				break;
+			case SDL_CONTROLLERDEVICEADDED:
+			case SDL_CONTROLLERDEVICEREMOVED:
+				set_controler();
+				break;
+			case SDL_WINDOWEVENT:
+				restore_tick = tick;
+				if (e.window.event == SDL_WINDOWEVENT_RESIZED) {
+					if (e.window.data1 >= windowWidth && e.window.data2 >= windowHeight) {
+						windowWidth = e.window.data1;
+						windowHeight = e.window.data2;
+						if (windowWidth < windowHeight) {
+							int t = windowWidth;
+							windowWidth = windowHeight;
+							windowHeight = t;
+							need_rotate_270 = 1;
+						}
+					}
+				}
+				break;
+			}
+		}
+
+		if ((vk & (NDS_SELECT | NDS_START)) == 0) {
+			quit = 1;
+		}
+
+		SetGamePad(vk);
+
+		if (NEED_REFRESH_ASYN) {
+			if (SDL_AtomicGet(&can_refresh)) {
+				HardwareRefresh();
+			}
+		} else if ((unsigned int)tick > restore_tick) {
+			if ((unsigned int)(tick) < restore_tick + 3000) {
+				need_refresh = 1;
+			} else {
+				restore_tick = 0xffffffff;
+			}
+		}
+
+		tick = SDL_GetTicks() - tick;
+		if (refresh_mode == REFRESH_MODE_ASYN) {
+			if (tick >= 0 && tick < 10) {
+				SDL_Delay(10 - tick);
+			}
+		} else {
+			if (tick >= 0 && tick < 16) {
+				SDL_Delay(16 - tick);
+			}
+		}
+	}
+}
+
 /*
  * SDL 需要 SDL_main，而 SDL 已经声明了 int SDL_main(int argc, char *argv[])
  * 所以我们提供真正的main，用户main改名为user_main
@@ -828,7 +1216,8 @@ static int run_user_main(void *p) {
 /* 真正的main函数 - 按照lavaVM的机制 */
 int SDL_main(int argc, char *argv[]) {
     extern byte *lav_fonts;
-    void Color256Init(void);
+    void lrt_Color16Init(void);
+    void lrt_Color256Init(void);
     extern byte *VRam;
     extern void ReadConfig(char *path);
     
@@ -873,10 +1262,10 @@ int SDL_main(int argc, char *argv[]) {
     
     // 创建纹理并计算居中缩放矩形
     lava_bridge_texture = SDL_CreateTexture(
-        sdlRenderer,
-        SDL_PIXELFORMAT_BGRA8888,
-        SDL_TEXTUREACCESS_STREAMING,
-        width, height);
+            sdlRenderer,
+            SDL_PIXELFORMAT_ARGB8888,
+            SDL_TEXTUREACCESS_STREAMING,
+            width, height);
     
     int window_w, window_h;
     SDL_GetWindowSize(sdlWindow, &window_w, &window_h);
@@ -903,8 +1292,12 @@ int SDL_main(int argc, char *argv[]) {
     lrt_set_graph_mode(color);
     fprintf(stdout, "[Lava bridge] √ Graphics mode set: %d\n", color);
     
-    // 再初始化颜色（覆盖调色板为 256 色）
-    Color256Init();
+    // 再初始化颜色（根据图形模式选择调色板）
+    if (color == 4) {
+        lrt_Color16Init();
+    } else {
+        lrt_Color256Init();
+    }
     fprintf(stdout, "[Lava bridge] √ Color system ready\n");
     
     /* 设置默认日期时间已经完成（文件全局定义） */
@@ -917,33 +1310,16 @@ int SDL_main(int argc, char *argv[]) {
     VRam = (byte *)lavax_ram;     // LavaX 程序 RAM
     fprintf(stdout, "[Lava bridge] √ RAM pointers set\n");
     
-    
-    
-      
     /* ========== 启动用户代码线程（和lavaVM机制完全一致） ========== */
-    fwprintf(stdout, L"[Lava bridge] Starting user main thread...\n");
+    fprintf(stdout, "[Lava bridge] Starting user main thread...\n");
     SDL_CreateThread(run_user_main, NULL, NULL);
     
     /* ========== 主线程运行SDL事件循环（和lavaVM一致） ========== */
-    fwprintf(stdout, L"[Lava bridge] Entering main event loop...\n");
-    
-    int running = 1;
-    SDL_Event e;
-    while (running) {
-        while (SDL_PollEvent(&e)) {
-            if (e.type == SDL_QUIT) {
-                fwprintf(stdout, L"[Lava bridge] Window closed, exiting...\n");
-                running = 0;
-            } else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
-                fwprintf(stdout, L"[Lava bridge] ESC pressed, exiting...\n");
-                running = 0;
-            }
-        }
-        SDL_Delay(10); /* ~100 FPS，和lavaVM一致 */
-    }
+    fprintf(stdout, "[Lava bridge] Entering main event loop...\n");
+    sdlLoop();
 
     /* ========== 清理 ========== */
-    fwprintf(stdout, L"[Lava bridge] Cleaning up...\n");
+    fprintf(stdout, "[Lava bridge] Cleaning up...\n");
     
     if (gGameController) SDL_GameControllerClose(gGameController);
     if (gScreenSurface) SDL_FreeSurface(gScreenSurface);

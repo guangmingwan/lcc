@@ -540,7 +540,10 @@ static void vw_hline(VDC* dc, int x0, int x1, int y)
  */
 static void vw_clearline(VDC* dc, int x0, int x1, int y)
 {
-	wmemset(&dc->mem[y * dc->width + x0], dc->bgcolor, x1 - x0 + 1);
+	u32 *p = &dc->mem[y * dc->width + x0];
+	for (int i = 0; i <= x1 - x0; i++) {
+		*p++ = dc->bgcolor;
+	}
 }
 
 /**

@@ -88,8 +88,8 @@ enum {
 #undef RGB
 #endif
 
-#define RGB(r,g,b)   ((byte)(b) | ((byte)(g) << 8) | ((byte)(r) << 16) | 0xFF000000)
-#define RGBA(r,g,b,a) ((byte)(b) | ((byte)(g) << 8) | ((byte)(r) << 16) | ((byte)(a) << 24))
+#define RGB(r,g,b)   ((byte)(r) | ((byte)(g) << 8) | ((byte)(b) << 16) | 0xFF000000)
+#define RGBA(r,g,b,a) ((byte)(r) | ((byte)(g) << 8) | ((byte)(b) << 16) | ((byte)(a) << 24))
 
 /* 预定义颜色 */
 #define COLOR_BLACK   RGB(0,0,0)

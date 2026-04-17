@@ -174,7 +174,7 @@
         {
             "label": "Build Native (SDL2, Ubuntu)",
             "type": "shell",
-            "command": "gcc -Wall -g -O2 -D_LINUX -IlavaRuntime test/graphics_gui.c -o test/graphics_gui -L. -llava-rt `pkg-config --libs sdl2` -lm -lSDL2main",
+            "command": "gcc -Wall -g -O2 -D_LINUX -IlavaRuntime linux_main.c test/graphics_gui.c -o test/graphics_gui -L. -llava-rt `pkg-config --libs sdl2` -lm",
             "options": {
                 "cwd": "${workspaceFolder}"
             },

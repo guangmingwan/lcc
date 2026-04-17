@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file lava_rt.c
  * @brief Lava Runtime 核心实现
  * 
@@ -602,6 +602,27 @@ void lrt_set_graph_mode(int mode)
     if (dc) vw_SetDrawMode(dc, mode);
 }
 
+/* ========== 16色初始化 - 参照 lavaVM 实现 ========== */
+void lrt_Color16Init(void)
+{
+    if (!g_runtime) return;
+    
+    int i;
+    
+    /* 设置 16 色模式调色板：0是白色，15是黑色 */
+    for(i=0;i<16;i++) {
+        int c = (15-i)*0x11;
+        g_runtime->palette[i] = RGB(c, c, c);
+    }
+    
+    /* 设置默认颜色：背景色 0（白色），前景色 15（黑色） */
+    lrt_set_fgcolor_global(15);
+    lrt_set_bgcolor_global(0);
+    
+    /* 设置图形模式为 16 色 */
+    lrt_set_graph_mode(4);
+}
+
 /* ========== 256色初始化 - 参照 lavaVM 实现 ========== */
 void lrt_Color256Init(void)
 {
@@ -611,8 +632,8 @@ void lrt_Color256Init(void)
     
     /* 设置 256 色模式调色板 */
     /* 颜色 0: 黑色，255: 白色 */
-    g_runtime->palette[0] = 0x000000;
-    g_runtime->palette[255] = 0xFFFFFF;
+    g_runtime->palette[0] = RGB(0, 0, 0);
+    g_runtime->palette[255] = RGB(255, 255, 255);
     
     /* 225 色 (5红 x 9绿 x 5蓝) */
     unsigned char lv5[] = {0, 64, 128, 192, 255};
@@ -621,7 +642,7 @@ void lrt_Color256Init(void)
         int r = lv5[i%5];
         int g = lv9[i/25];
         int b = lv5[(i/5)%5];
-        g_runtime->palette[16 + i] = (r << 16) | (g << 8) | b;
+        g_runtime->palette[16 + i] = RGB(r, g, b);
     }
     
     /* 设置默认颜色：背景色 0，前景色 255 */

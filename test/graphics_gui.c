@@ -3,6 +3,7 @@
   #define LAVA_WIDTH 240
   #define LAVA_HEIGHT 160
   #define LAVA_COLOR 4
+  #define LAVA_ENCODING_UTF8 1
   #include "../lavaRuntime/lava_rt_bridge.h"
 #else
 #width  240
@@ -110,5 +111,6 @@ int main(int argc, char *argv[]) {
 
   // 事件循环和清理自动处理
   getchar();
+  printf("exiting main...\n");
   return 0;
 }
