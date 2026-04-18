@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <ctype.h>
 #include <time.h>
+#include <unistd.h>
+#include <fcntl.h>
 
 /* Include lava_rt.h - now it will use standard ctype */
 #include "lava_rt.h"
@@ -94,35 +96,7 @@ static int is_valid_utf8_string(const char *str)
  * 初始化与销毁
  *============================================================================*/
 
-/* 如果是原生编译且开启自动桥接，自动创建窗口 */
-#ifdef LAVA_NATIVE_COMPILED
-#include <SDL2/SDL.h>
-static SDL_Window   *lava_bridge_window = NULL;
-static SDL_Renderer *lava_bridge_renderer = NULL;
-static SDL_Texture  *lava_bridge_texture = NULL;
 
-/* 默认缩放倍数 */
-#ifndef LAVA_BRIDGE_SCALE
-#define LAVA_BRIDGE_SCALE 3
-#endif
-
-/* 覆盖 lrt_refresh - 自动刷新到 SDL 窗口 */
-__attribute__((weak)) void lrt_refresh(void)
-{
-    if (!lava_bridge_window || !lava_bridge_texture) return;
-    
-    LavaRuntime *rt = lrt_get_global();
-    if (!rt) return;
-    
-    VDC *vdc = lrt_get_screen(rt);
-    int w = rt->screen_width;
-    
-    SDL_UpdateTexture(lava_bridge_texture, NULL, vdc->mem, w * sizeof(u32));
-    SDL_RenderClear(lava_bridge_renderer);
-    SDL_RenderCopy(lava_bridge_renderer, lava_bridge_texture, NULL, &lava_bridge_dest);
-    SDL_RenderPresent(lava_bridge_renderer);
-}
-#endif
 
 LavaRuntime* lrt_create(int width, int height, const byte *font_data)
 {
@@ -171,28 +145,6 @@ LavaRuntime* lrt_create(int width, int height, const byte *font_data)
     
     /* 初始化图形库 */
     vw_Init();
-    
-// #ifdef LAVA_NATIVE_COMPILED
-//     /* 原生桥接模式：自动创建 SDL 窗口 */
-//     lava_bridge_window = SDL_CreateWindow(
-//         "LavaX Native",
-//         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-//         640, 480,
-//         0);
-//     if (!lava_bridge_window) {
-//         fprintf(stderr, "Lava bridge: Create window failed: %s\n", SDL_GetError());
-//         free(g_screen_vdc.mem);
-//         free(rt);
-//         return NULL;
-//     }
-//     lava_bridge_renderer = SDL_CreateRenderer(lava_bridge_window, -1, 0);
-//     lava_bridge_texture = SDL_CreateTexture(
-//         lava_bridge_renderer,
-//         SDL_PIXELFORMAT_BGRA8888,
-//         SDL_TEXTUREACCESS_STREAMING,
-//         width, height);
-//     SDL_RenderSetScale(lava_bridge_renderer, LAVA_BRIDGE_SCALE, LAVA_BRIDGE_SCALE);
-// #endif
     
     return rt;
 }
@@ -396,6 +348,7 @@ void lrt_textout(int x, int y, const char *str, int mode)
 {
     char *gb_buf = NULL;
     const char *draw_str = str;
+    int no_buf = mode & 0x40;
 
     if (!g_runtime || !str) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
@@ -417,6 +370,11 @@ void lrt_textout(int x, int y, const char *str, int mode)
     vw_TextOut(dc, x, y, draw_str, -1, mode);
 
     free(gb_buf);
+
+    /* If no_buf flag is set (0x40), trigger refresh (like lavaVM) */
+    if (no_buf) {
+        lrt_refresh();
+    }
 }
 
 void lrt_clear_screen(void)
@@ -556,14 +514,56 @@ void lrt_write_block(int x, int y, int w, int h, int mode, const byte *data)
     if (!g_runtime || !data || w <= 0 || h <= 0) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
-    for (int dy = 0; dy < h; dy++) {
-        for (int dx = 0; dx < w; dx++) {
-            int px = x + dx, py = y + dy;
-            if (px < dc->clip.x0 || px > dc->clip.x1 || py < dc->clip.y0 || py > dc->clip.y1) continue;
-            int idx = dy * w + dx;
-            byte pixel = (mode == 0) ? ((data[idx/8] >> (7 - idx%8)) & 1) : data[idx];
-            u32 color = (pixel < 256) ? g_runtime->palette[pixel] : dc->fgcolor;
-            dc->mem[py * dc->width + px] = color;
+
+    int row_stride;
+
+    // mode参数决定数据格式（不是graph_mode）
+    // mode=0: 1bpp位图（每个像素1位）
+    // mode=1: 4bpp位图（每字节2像素，高位在前）
+    // 其他: 1字节1像素（调色板索引）
+    if (mode == 0) {
+        // 1-bit per pixel (bitmap)
+        row_stride = (w + 7) >> 3;
+        for (int dy = 0; dy < h; dy++) {
+            for (int dx = 0; dx < w; dx++) {
+                int px = x + dx, py = y + dy;
+                if (px < dc->clip.x0 || px > dc->clip.x1 || py < dc->clip.y0 || py > dc->clip.y1) continue;
+
+                int byte_idx = dy * row_stride + (dx >> 3);
+                int bit_offset = 7 - (dx & 7);
+                byte pixel = (data[byte_idx] >> bit_offset) & 1;
+                u32 color = pixel ? dc->fgcolor : dc->bgcolor;
+                dc->mem[py * dc->width + px] = color;
+            }
+        }
+    } else if (mode == 1) {
+        // 4-bit per pixel: 2 pixels per byte (high nibble first)
+        row_stride = (w + 1) >> 1;
+        for (int dy = 0; dy < h; dy++) {
+            for (int dx = 0; dx < w; dx++) {
+                int px = x + dx, py = y + dy;
+                if (px < dc->clip.x0 || px > dc->clip.x1 || py < dc->clip.y0 || py > dc->clip.y1) continue;
+
+                int byte_idx = dy * row_stride + (dx >> 1);
+                int bit_offset = (dx & 1) ? 0 : 4;
+                byte pixel = (data[byte_idx] >> bit_offset) & 0x0F;
+                u32 color = (pixel < 16) ? g_runtime->palette[pixel] : dc->fgcolor;
+                dc->mem[py * dc->width + px] = color;
+            }
+        }
+    } else {
+        // 8-bit per pixel: 1 byte per pixel
+        row_stride = w;
+        for (int dy = 0; dy < h; dy++) {
+            for (int dx = 0; dx < w; dx++) {
+                int px = x + dx, py = y + dy;
+                if (px < dc->clip.x0 || px > dc->clip.x1 || py < dc->clip.y0 || py > dc->clip.y1) continue;
+
+                int byte_idx = dy * row_stride + dx;
+                byte pixel = data[byte_idx];
+                u32 color = (pixel < 256) ? g_runtime->palette[pixel] : dc->fgcolor;
+                dc->mem[py * dc->width + px] = color;
+            }
         }
     }
 }
@@ -598,6 +598,7 @@ u32 lrt_get_pixel(int x, int y)
 void lrt_set_graph_mode(int mode)
 {
     if (!g_runtime) return;
+    g_runtime->graph_mode = (word)mode; // Update the graph mode in runtime
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (dc) vw_SetDrawMode(dc, mode);
 }
@@ -764,6 +765,9 @@ static int lrt_key_buffer[128] = {0};
 static int lrt_key_head = 0;
 static int lrt_key_tail = 0;
 
+/* 外部声明 lav_key（由 bridge 代码定义） */
+extern volatile unsigned char lav_key;
+
 int lrt_putchar(int c)
 {
     /* 默认实现输出到 stdout，上层可覆盖 */
@@ -786,6 +790,15 @@ int lrt_inkey(void)
 {
     /* 非阻塞获取按键，返回 0 表示无按键 */
     lrt_poll_keys();
+    
+    /* 检查 lav_key（来自 SDL 事件循环） */
+    if (lav_key >= 128) {
+        int key = lav_key & 0x7F;
+        lav_key = 0; // 清除按键状态
+        return key;
+    }
+    
+    /* 检查键盘缓冲区 */
     if (lrt_key_head == lrt_key_tail) {
         return 0;
     }
@@ -836,18 +849,7 @@ __attribute__((weak)) void lrt_push_key(int key)
 /* 上层需要实现这个来从系统获取按键事件 */
 __attribute__((weak)) void lrt_poll_keys(void)
 {
-    /* 默认实现调用标准 getchar() 读取一个字符 */
-    /* 对于图形环境，上层需要覆盖此函数处理 SDL 事件 */
-    static int first = 1;
-    if (first) {
-        /* 禁用 stdio 缓冲 */
-        setvbuf(stdin, NULL, _IONBF, 0);
-        first = 0;
-    }
-    int c = getchar();
-    if (c != EOF) {
-        lrt_push_key(c);
-    }
+    /* 非阻塞实现，由 bridge 代码覆盖 */
 }
 
 /*============================================================================
@@ -1093,71 +1095,112 @@ static void free_fptr_slot(addr a)
 
 addr lrt_fopen(addr path, addr mode)
 {
-    FILE *fp = fopen(addr_to_ptr(path), addr_to_ptr(mode));
+    /* 处理路径和模式参数 - 支持两种情况：
+     * 1. 字节码模式：path和mode是32位地址（0x2000-0xFFFF）
+     * 2. 原生模式：path和mode是实际的char*指针（32位或64位）
+     */
+    char *path_str, *mode_str;
+    
+    /* 检查是否是有效的64位指针（通过检查地址范围） */
+    if (path > 0x10000) {
+        /* 原生模式：path是64位指针的低32位，直接转换为char* */
+        path_str = (char*)(uintptr_t)path;
+        mode_str = (char*)(uintptr_t)mode;
+    } else {
+        /* 字节码模式：path是32位地址，需要转换为指针 */
+        path_str = addr_to_ptr(path);
+        mode_str = addr_to_ptr(mode);
+    }
+    
+    FILE *fp = fopen(path_str, mode_str);
     if (!fp) return 0;
-    return fptr_to_addr(fp);
+    
+    /* 无论什么模式，都返回文件描述符（int），因为游戏代码期望int类型的文件句柄 */
+    return (addr)fileno(fp);
+}
+
+FILE* lrt_fopen_native(const char *path, const char *mode)
+{
+    FILE *fp = fopen(path, mode);
+    if (!fp) return 0;
+    return fp;
+}
+
+int lrt_fopen_native_int(const char *path, const char *mode)
+{
+    FILE *fp = fopen(path, mode);
+    if (!fp) return 0;
+    return fileno(fp);
 }
 
 int lrt_fclose(addr fp)
 {
-    FILE *f = addr_to_fptr(fp);
-    if (!f) return EOF;
-    int ret = fclose(f);
-    free_fptr_slot(fp);
-    return ret;
+    /* fp是文件描述符（int），直接使用close关闭 */
+    return close((int)fp);
 }
 
 lava_long lrt_fread(addr buf, lava_long size, lava_long nmemb, addr fp)
 {
-    FILE *f = addr_to_fptr(fp);
+    /* fp是文件描述符（int），使用fdopen转换为FILE*进行读取 */
+    FILE *f = fdopen((int)fp, "rb");
     if (!f) return 0;
-    return (lava_long)fread(addr_to_ptr(buf), (size_t)size, (size_t)nmemb, f);
+    lava_long result = (lava_long)fread(addr_to_ptr(buf), (size_t)size, (size_t)nmemb, f);
+    fclose(f);
+    return result;
 }
 
 lava_long lrt_fwrite(addr buf, lava_long size, lava_long nmemb, addr fp)
 {
-    FILE *f = addr_to_fptr(fp);
+    /* fp是文件描述符（int），使用fdopen转换为FILE*进行写入 */
+    FILE *f = fdopen((int)fp, "wb");
     if (!f) return 0;
-    return (lava_long)fwrite(addr_to_ptr(buf), (size_t)size, (size_t)nmemb, f);
+    lava_long result = (lava_long)fwrite(addr_to_ptr(buf), (size_t)size, (size_t)nmemb, f);
+    fclose(f);
+    return result;
 }
 
 int lrt_fseek(addr fp, lava_long offset, int whence)
 {
-    FILE *f = addr_to_fptr(fp);
-    if (!f) return -1;
-    return fseek(f, (long)offset, whence);
+    /* fp是文件描述符（int），使用lseek进行定位 */
+    return lseek((int)fp, (long)offset, whence);
 }
 
 lava_long lrt_ftell(addr fp)
 {
-    FILE *f = addr_to_fptr(fp);
-    if (!f) return 0;
-    return (lava_long)ftell(f);
+    /* fp是文件描述符（int），使用lseek获取当前位置 */
+    return (lava_long)lseek((int)fp, 0, SEEK_CUR);
 }
 
 int lrt_feof(addr fp)
 {
-    FILE *f = addr_to_fptr(fp);
-    if (!f) return 1;
-    return feof(f);
+    /* fp是文件描述符（int），使用read检查是否到达文件末尾 */
+    char buf[1];
+    int n = read((int)fp, buf, 1);
+    if (n == 0) return 1;
+    lseek((int)fp, -1, SEEK_CUR);
+    return 0;
 }
 
 void lrt_rewind(addr fp)
 {
-    FILE *f = addr_to_fptr(fp);
-    if (f) rewind(f);
+    /* fp是文件描述符（int），使用lseek重置到文件开头 */
+    lseek((int)fp, 0, SEEK_SET);
 }
 
 int lrt_fgetc(addr fp)
 {
-    FILE *f = addr_to_fptr(fp);
-    if (!f) return EOF;
-    return fgetc(f);
+    /* fp是文件描述符（int），使用read读取单个字符 */
+    char c;
+    int n = read((int)fp, &c, 1);
+    if (n == 1) return (unsigned char)c;
+    return EOF;
 }
 
 int lrt_fputc(int c, addr fp)
 {
-    FILE *f = addr_to_fptr(fp);
-    if (!f) return EOF;
-    return fputc(c, f);
+    /* fp是文件描述符（int），使用write写入单个字符 */
+    char ch = (char)c;
+    int n = write((int)fp, &ch, 1);
+    if (n == 1) return c;
+    return EOF;
 }

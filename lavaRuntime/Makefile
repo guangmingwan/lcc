@@ -23,7 +23,8 @@ ifeq ($(IS_WINDOWS),1)
     #CFLAGS ?= -Wall -O2 -D_WIN32
     CFLAGS ?= -Wall -g -D_WIN32
 else
-    CFLAGS ?= -Wall -O2 -fPIC -D_LINUX
+    #CFLAGS ?= -Wall -O2 -fPIC -D_LINUX
+    CFLAGS ?= -Wall -g -fPIC -D_LINUX
 endif
 
 # 目标库（输出到上级目录）

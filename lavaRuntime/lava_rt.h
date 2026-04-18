@@ -17,6 +17,7 @@
 #define LAVA_RT_H
 
 #include <stdint.h>
+#include <stdio.h>
 
 /* Undefine ctype macros to avoid conflicts */
 #undef isalnum
@@ -295,6 +296,8 @@ int lrt_toupper(int c);
 /* ==================== 文件 API ==================== */
 
 addr lrt_fopen(addr path, addr mode);
+FILE* lrt_fopen_native(const char *path, const char *mode);
+int lrt_fopen_native_int(const char *path, const char *mode);
 int lrt_fclose(addr fp);
 lava_long lrt_fread(addr buf, lava_long size, lava_long nmemb, addr fp);
 lava_long lrt_fwrite(addr buf, lava_long size, lava_long nmemb, addr fp);

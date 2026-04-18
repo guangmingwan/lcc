@@ -1,17 +1,16 @@
-/**
- * @file lava_rt_bridge.h
- * @brief LavaX 原生编译兼容头文件
- *
- * 提供与 LavaX 语法兼容的类型定义和函数声明，
- * 使 LavaX 代码可以直接用 gcc 编译为原生可执行文件。
- *
- * 用法：
- * #include "lava_rt_bridge.h"
- *
- * 然后使用 gcc 编译：
- * gcc test.c -o test -L. -llava-rt `pkg-config --libs sdl2`
- */
-
+// 
+//  @file lava_rt_native.h
+//  @brief LavaX 原生编译兼容头文件
+//  
+//  提供与 LavaX 语法兼容的类型定义和函数声明，
+//  使 LavaX 代码可以直接用 gcc 编译为原生可执行文件。
+//  
+//   用法：
+//   #include "lava_rt_native.h"
+//  
+//   然后使用 gcc 编译：
+//   gcc test.c -o test -L. -llava-rt `pkg-config --libs sdl2`
+//  
 #ifndef LAVA_RT_BRIDGE_H
 #define LAVA_RT_BRIDGE_H
 
@@ -46,12 +45,8 @@
 #define encoding(x)
 #endif
 
-/* 如果是原生编译，需要先包含 SDL 来避免宏冲突 */
-#ifdef LAVA_NATIVE_COMPILED
+/* 包含必要的头文件 */
 #include <SDL2/SDL.h>
-#endif
-
-/* 先包含标准头文件，避免宏冲突 */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,7 +61,7 @@ typedef int32_t lava_long; /* 32 位有符号整数 */
 typedef float lava_float;  /* 32 位 IEEE 浮点数 */
 typedef uint32_t addr;     /* 32 位内存地址 */
 
-#include "lava_rt.h"
+#include "../lavaRuntime/lava_rt.h"
 
 /* 指针操作宏（模拟 LavaX 语法） */
 #define PTR(type, addr) (*((type *)addr))
@@ -109,26 +104,43 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #define putchar(c) lrt_putchar(c)
 #define getchar() lrt_getchar()
 #define inkey() lrt_inkey()
+#define Inkey() lrt_inkey()
 #define checkkey(key) lrt_checkkey(key)
 #define releasekey(key) lrt_releasekey(key)
 
 /* ==================== 时间 API ==================== */
 #define delay(ms) lrt_delay(ms)
+#define Delay(ms) lrt_delay(ms)
 #define getms() lrt_getms()
 #define gettime(t) lrt_gettime(t)
 #define settime(y, m, d, h, mi, s) lrt_settime(y, m, d, h, mi, s)
+#define SetTime(y,m,d,h,mi,s) lrt_settime(y,m,d,h,mi,s)
+
+/* ==================== 额外 GUI API ==================== */
+#define Rectangle(x1, y1, x2, y2, color) lrt_box(x1, y1, x2, y2, 0, color)
 
 /* ==================== 随机数 API ==================== */
 #define random() lrt_random()
 #define srandom(seed) lrt_srandom(seed)
 
 /* ==================== 字符串 API ==================== */
+/* Native 模式下使用标准 C 库函数，避免指针截断 */
+#ifdef LAVA_NATIVE_COMPILED
+#undef strlen
+#undef strcmp
+#undef strcpy
+#undef strcat
+#undef strchr
+#undef strstr
+#else
+/* 字节码模式使用 lavaRuntime 函数 */
 #define strlen(str) lrt_strlen((addr)str)
 #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
 #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
 #define strcat(dst, src) lrt_strcat((addr)dst, (addr)src)
 #define strchr(str, c) lrt_strchr((addr)str, c)
 #define strstr(haystack, needle) lrt_strstr((addr)haystack, (addr)needle)
+#endif
 
 /* ==================== 字符判断 API ==================== */
 #undef isalnum
@@ -159,16 +171,31 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #define toupper(c) lrt_toupper(c)
 
 /* ==================== 文件 API ==================== */
-#define fopen(path, mode) ((FILE *)lrt_fopen((addr)path, (addr)mode))
-#define fclose(fp) lrt_fclose((addr)fp)
-#define fread(buf, size, nmemb, fp) lrt_fread((addr)buf, (lava_long)size, (lava_long)nmemb, (addr)fp)
-#define fwrite(buf, size, nmemb, fp) lrt_fwrite((addr)buf, (lava_long)size, (lava_long)nmemb, (addr)fp)
-#define fseek(fp, offset, whence) lrt_fseek((addr)fp, (lava_long)offset, whence)
-#define ftell(fp) lrt_ftell((addr)fp)
-#define feof(fp) lrt_feof((addr)fp)
-#define rewind(fp) lrt_rewind((addr)fp)
-#define fgetc(fp) lrt_fgetc((addr)fp)
-#define fputc(c, fp) lrt_fputc(c, (addr)fp)
+/* Native 模式：直接使用标准文件操作，避免指针截断 */
+#undef fopen
+#undef fclose
+#undef fread
+#undef fwrite
+#undef fseek
+#undef ftell
+#undef feof
+#undef rewind
+#undef fgetc
+#undef fputc
+static inline FILE* native_fopen(const char* path, const char* mode)
+{
+    return fopen(path, mode);
+}
+#define fopen(path, mode) native_fopen((const char*)(path), (const char*)(mode))
+#define fclose(fp) fclose((FILE*)(fp))
+#define fread(buf, size, nmemb, fp) fread((void*)(buf), (size_t)(size), (size_t)(nmemb), (FILE*)(fp))
+#define fwrite(buf, size, nmemb, fp) fwrite((const void*)(buf), (size_t)(size), (size_t)(nmemb), (FILE*)(fp))
+#define fseek(fp, offset, whence) fseek((FILE*)(fp), (long)(offset), (int)(whence))
+#define ftell(fp) ftell((FILE*)(fp))
+#define feof(fp) feof((FILE*)(fp))
+#define rewind(fp) rewind((FILE*)(fp))
+#define fgetc(fp) fgetc((FILE*)(fp))
+#define fputc(c, fp) fputc((int)(c), (FILE*)(fp))
 
 /* ==================== 内存操作 ==================== */
 #define malloc(size) malloc(size)
@@ -191,12 +218,7 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #define max(a, b) ((a) > (b) ? (a) : (b))
 #endif
 
-/* ==================== 编译开关 ==================== */
-
-/* 检测是否为原生编译 */
-#define LAVA_NATIVE 1
-
-/* 全局变量数据区 - 原生编译模式下的 gvar_data 定义 */
+/* 全局变量数据区 */
 extern byte gvar_data[0x10000];
 
 /* 兼容 LavaX 特殊指令 - 已经在前面定义 */
@@ -207,7 +229,7 @@ extern byte gvar_data[0x10000];
  * 用户只需要写应用代码，完全和字节码模式写法一致。
  *
  * 使用方法（完全透明，用户不需要定义任何宏）:
- *   #include "lava_rt_bridge.h"
+ *   #include "lava_rt_native.h"
  *   int main() {
  *       // 用户应用代码...
  *   }
@@ -216,7 +238,7 @@ extern byte gvar_data[0x10000];
  * - 当用 `lc` 编译 → 字节码，自动忽略初始化代码
  */
 
-#ifdef LAVA_NATIVE_COMPILED
+
 
 /**
  * @brief 禁用 SDL 的 stdout/stderr 重定向（仅 Windows）
@@ -324,8 +346,10 @@ static int num_configs = 0;
 static void set_config(char *name,char *val) {
     int i;
     /* 临时取消定义宏，使用标准库函数 */
+    #ifdef LAVA_NATIVE_COMPILED
     #undef strcmp
     #undef strcpy
+    #endif
     for(i=0; i<num_configs; i++) {
         if(strcmp(configs[i].name, name) == 0) {
             strcpy(configs[i].val, val);
@@ -338,16 +362,20 @@ static void set_config(char *name,char *val) {
         num_configs++;
     }
     /* 重新定义宏 */
+    #ifndef LAVA_NATIVE_COMPILED
     #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
     #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
+    #endif
 }
 
 /* 获取配置项 */
 int ConfigKey(char *name, char *val) {
     int i;
     /* 临时取消定义宏，使用标准库函数 */
+    #ifdef LAVA_NATIVE_COMPILED
     #undef strcmp
     #undef strcpy
+    #endif
     for(i=0; i<num_configs; i++) {
         if(strcmp(configs[i].name, name) == 0) {
             strcpy(val, configs[i].val);
@@ -355,8 +383,10 @@ int ConfigKey(char *name, char *val) {
         }
     }
     /* 重新定义宏 */
+    #ifndef LAVA_NATIVE_COMPILED
     #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
     #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
+    #endif
     return 0;
 }
 
@@ -402,10 +432,7 @@ void ReadConfig(char *fname)
         p = to_next_line(p);
     }
 }
-/* 重新定义宏 */
-#define fopen(path, mode) ((FILE *)lrt_fopen((addr)path, (addr)mode))
-#define fclose(fp) lrt_fclose((addr)fp)
-#define fread(buf, size, nmemb, fp) lrt_fread((addr)buf, (lava_long)size, (lava_long)nmemb, (addr)fp)
+/* 在 native 模式下使用 native_fopen，不需要重新定义 */
 
 /* Color256Init - 调用 lavaRuntime 实现 */
 void Color256Init(void) {
@@ -429,6 +456,34 @@ byte *ram_base = NULL;                /* RAM 基地址 */
 byte *VRam = NULL;                    /* LavaX 程序 RAM */
 byte *lav_fonts = NULL;               /* 字体数据指针 */
 int s_year = 2022, s_month = 7, s_day = 15, s_hour = 9, s_min = 0, s_sec = 0; /* 日期时间 */
+
+/* Global time variables for parameter-less GetTime() */
+int g_time_year = 2026;
+int g_time_month = 1;
+int g_time_day = 1;
+int g_time_hour = 0;
+int g_time_minute = 0;
+int g_time_second = 0;
+int g_time_week = 0;
+
+/* Helper function for GetTime */
+static void GetTimeHelper(int *t) {
+    if (t) {
+        lrt_gettime(t);
+    } else {
+        int t_buf[6];
+        lrt_gettime(t_buf);
+        g_time_year = t_buf[0];
+        g_time_month = t_buf[1];
+        g_time_day = t_buf[2];
+        g_time_hour = t_buf[3];
+        g_time_minute = t_buf[4];
+        g_time_second = t_buf[5];
+    }
+}
+
+/* GetTime macro that handles 0 or 1 arguments */
+#define GetTime(...) GetTimeHelper((sizeof(#__VA_ARGS__) == 1 ? NULL : (int *)__VA_ARGS__))
 
 /* 全局 SDL 对象 - 和lavaVM命名保持一致 */
 static SDL_Window   *sdlWindow = NULL;
@@ -540,8 +595,10 @@ static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
     struct dirent *ent;
 
     /* 临时取消定义宏，使用标准库函数 */
+    #ifdef LAVA_NATIVE_COMPILED
     #undef strcpy
     #undef sprintf
+    #endif
     sprintf(buf, "%s/%s", path, dir);
     if (!stat(buf, &st) && (st.st_mode & S_IFDIR)) {
         strcpy(out, path);
@@ -569,11 +626,12 @@ static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
         }
     }
     /* 重新定义宏 */
+    #ifndef LAVA_NATIVE_COMPILED
     #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
-    #define sprintf(...) lrt_sprintf(__VA_ARGS__)
+    #endif
     return 0;
 }
-#endif
+#endif /* _WIN32 */
 
 void GetExePath() {
 #ifdef _WIN32
@@ -592,7 +650,9 @@ void GetExePath() {
     /* Linux/POSIX: 按优先级搜索 LavaXOS 目录 */
     struct stat st;
     /* 临时取消定义宏，使用标准库函数 */
+    #ifdef LAVA_NATIVE_COMPILED
     #undef strcpy
+    #endif
     if (!stat("./LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
         strcpy(ExePath, ".");
     } else if (!stat("/mnt/SDCARD/LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
@@ -610,7 +670,9 @@ void GetExePath() {
         strcpy(ExePath, "/media/QEMU VVFAT"); // QEMU 默认路径
     }
     /* 重新定义宏 */
+    #ifndef LAVA_NATIVE_COMPILED
     #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
+    #endif
 #endif
 }
 
@@ -648,6 +710,18 @@ static void HardwareRefresh();
 void lrt_refresh(void)
 {
     HardwareRefresh();
+}
+
+/* GetKey 函数 - 参照lavaVM实现，返回当前按键状态 */
+unsigned char GetKey(void)
+{
+    return lav_key;
+}
+
+/* 重置按键状态 */
+void ResetKey(void)
+{
+    lav_key = 0;
 }
 
 /**
@@ -865,8 +939,8 @@ static void SetGamePad(int vk)
 	getKeyboardState(cur_keyb, vk);
 	if (lav_key < 128) {
 		for (i = 1; i < sizeof(key_code); i++) {
-			if (cur_keyb[i]) {
-				if (!old_keyb[i]) {
+			if (!cur_keyb[i]) {
+				if (old_keyb[i]) {
 					lav_key = key_code[i] | 0x80;
 					break;
 				}
@@ -1335,10 +1409,11 @@ int SDL_main(int argc, char *argv[]) {
     return 0;
 }
 
-#else
-
-/* 非原生编译，用户main就是main，不需要做任何事 */
-
-#endif /* LAVA_NATIVE_COMPILED */
+/* 非阻塞按键轮询实现 - 覆盖弱定义版本 */
+void lrt_poll_keys(void)
+{
+    /* 非阻塞实现，SDL事件已在sdlLoop中处理 */
+    /* lav_key 由 SetGamePad 在 SDL 事件循环中设置 */
+}
 
 #endif /* LAVA_RT_BRIDGE_H */

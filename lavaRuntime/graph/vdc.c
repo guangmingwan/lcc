@@ -31,6 +31,7 @@
  */
 
 #include "vdc.h"
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -1005,48 +1006,30 @@ void vw_DrawEllipse(VDC* dc, int x0, int y0, int r1, int r2)
  */
 static void showchar(int x, int y, unsigned int color, unsigned char* font_data, int size, int w, int h)
 {
-	int x1, y1, x2, i;
-	unsigned char pattern;
+	int row, col;
+	unsigned short pattern; // Changed to short to handle 2-byte rows
+	int x1, y1;
 
-	x1 = x;
-	y1 = y;
-	x2 = 0;
-
-	/* 逐字节处理位图数据 */
-	while (size--) {
-		pattern = *font_data++;
-		if (pattern) {
-			/* 非零字节：逐位处理 */
-			i = 8;
-			while (i--) {
-				if (pattern & 0x80)
-					FontMem[y1 * MAX_FONT_SIZE + x1] = color;
-				x2++;
-				/* 换行处理 */
-				if (x2 == w) {
-					x1 = x;
-					h--;
-					if (h == 0)
-						return;
-					y1++;
-					x2 = 0;
-				}
-				else {
-					x1++;
-				}
-				pattern <<= 1;
-			}
+	/* For each row */
+	for (row = 0; row < h; row++) {
+		/* Determine how many bytes per row based on width */
+		if (w <= 8) {
+			// 1 byte per row for 8 pixels or less
+			pattern = font_data[row];
+		} else {
+			// 2 bytes per row for more than 8 pixels (Chinese characters)
+			pattern = (font_data[row * 2] << 8) | font_data[row * 2 + 1];
 		}
-		else {
-			/* 零字节：跳过 8 个像素 */
-			x2 += 8;
-			while (x2 >= w) {
-				h--;
-				if (!h) return;
-				y1++;
-				x2 -= w;
+		y1 = y + row;
+		x1 = x;
+		/* For each column in this row */
+		for (col = 0; col < w; col++) {
+			/* Check the correct bit */
+			int bit_pos = (w <= 8) ? (7 - col) : (15 - col);
+			if (pattern & (1 << bit_pos)) {
+				FontMem[y1 * MAX_FONT_SIZE + x1] = color;
 			}
-			x1 = x + x2;
+			x1++;
 		}
 	}
 }
@@ -1111,6 +1094,9 @@ static const unsigned char tilt_table[32] = {
  */
 static int GetFontHeight_os(int font)
 {
+	if (font == FONT_SMALL) {
+		return 12;
+	}
 	return 16;
 }
 
@@ -1126,33 +1112,78 @@ static int GetFontHeight_os(int font)
  * @param height     输出：字符高度
  * @return 字体数据的字节数
  */
+static unsigned char small_font_buf[24];
 static int GetFontData_os(unsigned short c, int font, unsigned char** ppCharData, int* width, int* height)
 {
 	unsigned char* p;
+	unsigned char c1, c2;
+	int index, i;
+	// fprintf(stderr, "[GetFontData_os] c=0x%04X (%c), font=%d\n", c, (c < 128) ? (char)c : '?', font);
 
-	(void)font;
-	*height = 16;
-
-	if (c < 0x80) {
-		p = ascii8 + c * 16;
-		*width = 8;
-		*ppCharData = p;
-		return 16;
-	}
-	else {
-		unsigned char c1 = c >> 8;
-		unsigned char c2 = (unsigned char)c;
-		int index;
-
-		if (c1 < 0xb0)
-			index = (c1 - 0xa1) * 94 + (c2 - 0xa1);
-		else
-			index = (c1 - 0xa7) * 94 + (c2 - 0xa1);
-
-		p = gbfont16 + index * 32;
-		*width = 16;
-		*ppCharData = p;
-		return 32;
+	if (font == FONT_SMALL) {
+		*height = 12;
+		if (c < 0x80) {
+			p = ascii + c * 12;
+			*width = 6;
+			*ppCharData = p;
+			// fprintf(stderr, "[GetFontData_os] FONT_SMALL: ASCII c=%d (0x%02X), data: ", c, c);
+			// for (i = 0; i < 12; i++) fprintf(stderr, "%02X ", p[i]);
+			// fprintf(stderr, "\n");
+			return 12;
+		} else {
+			c1 = c >> 8;
+			c2 = (unsigned char)c;
+			if (c1 < 0xa1 || c1 > 0xfe || c2 < 0xa1 || c2 > 0xfe) {
+				*width = 6;
+				*ppCharData = ascii + '?' * 12;
+				// fprintf(stderr, "[GetFontData_os] FONT_SMALL: Invalid GB c1=0x%02X, c2=0x%02X\n", c1, c2);
+				return 12;
+			}
+			if (c1 < 0xb0) {
+				index = (c1 - 0xa1) * 94 + (c2 - 0xa1);
+			} else {
+				index = (c1 - 0xa7) * 94 + (c2 - 0xa1);
+			}
+			p = gbfont + index * 24;
+			*width = 12;
+			*ppCharData = p;
+			// fprintf(stderr, "[GetFontData_os] FONT_SMALL: GB c1=0x%02X, c2=0x%02X, index=%d, data: ", c1, c2, index);
+			//for (i = 0; i < 24; i++) fprintf(stderr, "%02X ", p[i]);
+			//fprintf(stderr, "\n");
+			return 24;
+		}
+	} else {
+		*height = 16;
+		if (c < 0x80) {
+			p = ascii8 + c * 16;
+			*width = 8;
+			*ppCharData = p;
+			// fprintf(stderr, "[GetFontData_os] FONT_MEDIUM: ASCII c=%d (0x%02X), p=%p, data: ", c, c, p);
+			// for (i = 0; i < 16; i++) fprintf(stderr, "%02X ", p[i]);
+			// fprintf(stderr, "\n");
+			return 16;
+		} else {
+			c1 = c >> 8;
+			c2 = (unsigned char)c;
+			if (c1 < 0xa1 || c1 > 0xfe || c2 < 0xa1 || c2 > 0xfe) {
+				*width = 8;
+				*ppCharData = ascii8 + '?' * 16;
+				// fprintf(stderr, "[GetFontData_os] FONT_MEDIUM: Invalid GB c1=0x%02X, c2=0x%02X\n", c1, c2);
+				return 16;
+			}
+			if (c1 < 0xb0) {
+				index = (c1 - 0xa1) * 94 + (c2 - 0xa1);
+			} else {
+				index = (c1 - 0xa7) * 94 + (c2 - 0xa1);
+			}
+			p = gbfont16 + index * 32;
+			*width = 16;
+			*ppCharData = p;
+			// fprintf(stderr, "[GetFontData_os] FONT_MEDIUM: GB c1=0x%02X, c2=0x%02X, index=%d, p=%p, data: ", c1, c2, index, p);
+			// for (i = 0; i < 32; i++) fprintf(stderr, "%02X ", p[i]);
+			// fprintf(stderr, "\n");
+			return 32;
+		}
 	}
 }
 
@@ -1291,8 +1322,22 @@ void vw_TextOut(VDC* dc, int font_x, int font_y, const char* p, int num, int mod
 {
 	const char* pe;
 	int w;
+	unsigned int original_font = dc->font; /* Save original font */
+	//fprintf(stderr, "[vw_TextOut] font_x=%d, font_y=%d, str=\"%s\", num=%d, mode=0x%02X\n", font_x, font_y, p, num, mode);
 
 	DC_ADDORG(font_x, font_y);
+
+	/* Select font size based on mode bit 0x80 (like lavaVM):
+	 * - (mode & 0x80) == 0 → FONT_SMALL (6x12/12x12)
+	 * - (mode & 0x80) != 0 → FONT_MEDIUM (8x16/16x16)
+	 */
+	if (mode & 0x80) {
+		dc->font = FONT_MEDIUM;
+		//fprintf(stderr, "[vw_TextOut] mode bit 0x80 set: using FONT_MEDIUM\n");
+	} else {
+		dc->font = FONT_SMALL;
+		//fprintf(stderr, "[vw_TextOut] mode bit 0x80 not set: using FONT_SMALL\n");
+	}
 
 	/* 确定字符串结束位置 */
 	if (num >= 0)
@@ -1302,10 +1347,19 @@ void vw_TextOut(VDC* dc, int font_x, int font_y, const char* p, int num, int mod
 
 	/* 逐字符输出 */
 	while (*p && p < pe) {
-		if (font_x > dc->clip.x1) break;  /* 超出剪切区域右边界 */
-		DispFont(dc, i_GetUniFromGbx(&p), font_x, font_y, mode, &w);
+		if (font_x >= dc->width) {
+			//fprintf(stderr, "[vw_TextOut] font_x (%d) >= dc->width (%d): breaking\n", font_x, dc->width);
+			break;
+		}
+		unsigned short ch = i_GetUniFromGbx(&p);
+		//fprintf(stderr, "[vw_TextOut] Drawing character 0x%04X at (%d, %d)\n", ch, font_x, font_y);
+		DispFont(dc, ch, font_x, font_y, mode, &w);
+		//fprintf(stderr, "[vw_TextOut] Character width: %d\n", w);
 		font_x += w;
 	}
+
+	dc->font = original_font; /* Restore original font */
+	//fprintf(stderr, "[vw_TextOut] Done\n");
 }
 
 /**

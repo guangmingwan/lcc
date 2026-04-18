@@ -4,7 +4,7 @@
   #define LAVA_HEIGHT 160
   #define LAVA_COLOR 4
   #define LAVA_ENCODING_UTF8 1
-  #include "../lavaRuntime/lava_rt_bridge.h"
+  #include "../common/lava_rt_native.h"
 #else
 #width  240
 #height 160
@@ -114,3 +114,12 @@ int main(int argc, char *argv[]) {
   printf("exiting main...\n");
   return 0;
 }
+
+/* On Linux, we need a regular main function that calls SDL_main */
+#if defined(__GNUC__) && defined(__linux__)
+  #undef main /* Don't rename this main function! */
+  extern int SDL_main(int argc, char *argv[]);
+  int main(int argc, char *argv[]) {
+      return SDL_main(argc, argv);
+  }
+#endif

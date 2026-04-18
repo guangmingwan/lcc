@@ -76,6 +76,21 @@
             "detail": "Build SDL1 version of the virtual machine on Ubuntu"
         },
         {
+            "label": "Build 中国象棋 LVM2 (SDL2, Ubuntu)",
+            "type": "shell",
+            "command": "lc",
+            "args": [
+                "${workspaceFolder}/games/中国象棋.app/中国象棋.c",
+                "-o",
+                "${workspaceFolder}/games/中国象棋.app/中国象棋.lav"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build SDL2 version of the virtual machine on Ubuntu"
+        },
+        {
             "label": "Build LVM2 (SDL2, Ubuntu)",
             "type": "shell",
             "command": "make",
@@ -88,6 +103,7 @@
             ],
             "detail": "Build SDL2 version of the virtual machine on Ubuntu"
         },
+        
         {
             "label": "Build Preprocessor (lpp, Ubuntu)",
             "type": "shell",
@@ -174,7 +190,7 @@
         {
             "label": "Build Native (SDL2, Ubuntu)",
             "type": "shell",
-            "command": "gcc -Wall -g -O2 -D_LINUX -IlavaRuntime linux_main.c test/graphics_gui.c -o test/graphics_gui -L. -llava-rt `pkg-config --libs sdl2` -lm",
+            "command": "gcc -w -g -O2 -D_LINUX -IlavaRuntime test/graphics_gui.c -o test/graphics_gui -L. -llava-rt `pkg-config --libs sdl2` -lm",
             "options": {
                 "cwd": "${workspaceFolder}"
             },
@@ -189,6 +205,20 @@
             "label": "编译 graphics_gui.c (Native, Windows)",
             "type": "shell",
             "command": "gcc -Wall -O2 -D_WIN32 -IlavaRuntime -ID:/msys64/mingw64/include/SDL2 test/graphics_gui.c -o test/graphics_gui.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -g",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Chinese Chess (Native, Ubuntu)",
+            "type": "shell",
+            "command": "gcc -w -g -O2 -D_LINUX -IlavaRuntime games/中国象棋.app/main_cchess.c -o games/中国象棋.app/中国象棋 -L. -llava-rt `pkg-config --libs sdl2` -lm",
             "options": {
                 "cwd": "${workspaceFolder}"
             },
