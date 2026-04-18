@@ -29,7 +29,7 @@
 /* ==================== 调试开关 ==================== */
 /* 定义 DEBUG_LOG 时输出 printf 日志，注释掉则关闭 */
 #define DEBUG_LOG
-
+int can_move_debug = 1; /* 是否输出 can_move 调试日志 */
 #ifdef DEBUG_LOG
 #define DPRINTF printf
 #else

@@ -31,8 +31,8 @@ struct TIME
 void log_debug(const char *message)
 {
     char time[8];
-    GetTime();
-    printf("[DEBUG %02d:%02d:%02d] %s\n", g_time_hour, g_time_minute, g_time_second, message);
+    GetTime(time);
+    printf("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], message);
 }
 
 /**
@@ -45,13 +45,13 @@ void log_debug_fmt(const char *format, ...)
     char time[8];
     char buffer[256];
 
-    GetTime();
+    GetTime(time);
 
     /* 使用 vsprintf 格式化输出 */
     /* 注意：LavaX 不支持 stdarg.h，使用简单替代方案 */
     /* 这里直接使用 sprintf 构造消息 */
-    sprintf(buffer, format, g_time_hour, g_time_minute, g_time_second);
-    printf("[DEBUG %02d:%02d:%02d] %s\n", g_time_hour, g_time_minute, g_time_second, buffer);
+    sprintf(buffer, format, time[4], time[5], time[6]);
+    printf("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], buffer);
 }
 
 /**
@@ -263,17 +263,17 @@ void log_move_console(int from_row, int from_col, int to_row, int to_col, int pl
 void log_can_move(int row1, int col1, int row2, int col2, const char *piece_name, int result)
 {
     char time[8];
-    GetTime();
+    GetTime(time);
 
     if (result)
     {
         printf("[DEBUG %02d:%02d:%02d] [can_move] (%d,%d)->(%d,%d) 棋子=%s 结果：VALID\n",
-               g_time_hour, g_time_minute, g_time_second, row1, col1, row2, col2, piece_name);
+               time[4], time[5], time[6], row1, col1, row2, col2, piece_name);
     }
     else
     {
         printf("[DEBUG %02d:%02d:%02d] [can_move] (%d,%d)->(%d,%d) 棋子=%s 结果：INVALID\n",
-               g_time_hour, g_time_minute, g_time_second, row1, col1, row2, col2, piece_name);
+               time[4], time[5], time[6], row1, col1, row2, col2, piece_name);
     }
 }
 

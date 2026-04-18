@@ -78,7 +78,7 @@ void bookResetState()
 #ifdef LAVA_NATIVE_COMPILED
 typedef FILE* book_file_t;
 #else
-typedef int book_file_t;
+#define book_file_t int
 #endif
 
 int bookReadRecordAt(book_file_t fp, int index)

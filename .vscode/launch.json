@@ -28,6 +28,7 @@
       "request": "launch",
       "program": "${workspaceFolder}/lvm2",
       "args": [
+        "-v",
         "${workspaceFolder}/games/中国象棋.app/中国象棋.lav"
       ],
       "stopAtEntry": false,

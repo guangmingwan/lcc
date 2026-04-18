@@ -57,6 +57,7 @@ char* piece_code_to_name(int pc)
 int g_hashMask;
 long g_mvResult;
 long g_allNodes;
+long g_hashHits;
 int g_stopFlag;
 
 // 时间控制全局变量
@@ -189,19 +190,23 @@ int probeHash(int vlAlpha, int vlBeta, int depth)
     if (g_hashDepth[slot] >= depth) {
         if (g_hashFlag[slot] == HASH_BETA) {
             if (vl >= vlBeta) {
+                g_hashHits++;
                 return vl;
             }
             return -MATE_VALUE;
         }
         if (g_hashFlag[slot] == HASH_ALPHA) {
             if (vl <= vlAlpha) {
+                g_hashHits++;
                 return vl;
             }
             return -MATE_VALUE;
         }
+        g_hashHits++;
         return vl;
     }
     if (mateFlag != 0) {
+        g_hashHits++;
         return vl;
     }
 
@@ -912,6 +917,7 @@ long searchMain(int maxDepth)
 
     g_mvResult = 0;
     g_allNodes = 0;
+    g_hashHits = 0;
     g_pos_distance = 0;
     g_stopFlag = 0;
     g_hashMask = HASH_ENTRIES;
@@ -938,9 +944,9 @@ long searchMain(int maxDepth)
         if (searchUnique(1 - WIN_VALUE, depth) != 0) break;
     }
 
-    DPRINTF("[AI-%s] searchMain: depth_reached=%d, nodes=%d, timeout=%s\n",
+    DPRINTF("[AI-%s] searchMain: depth_reached=%d, nodes=%ld, hash_hits=%ld, timeout=%s\n",
            g_pos_sdPlayer == 0 ? "红方" : "黑方",
-           depth_reached, g_allNodes, g_stopFlag!=0? "true" : "false");
+           depth_reached, g_allNodes, g_hashHits, g_stopFlag!=0? "true" : "false");
 
     return g_mvResult;
 }

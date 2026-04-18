@@ -17,7 +17,7 @@
 #include "xiangqi.h"
 
 // 追踪 game_over 变化的宏
-#define SET_GAME_OVER(val) (printf("[TRACE] game_over set to %d at %s:%d\n", val, __FILE__, __LINE__), game_over = (val))
+#define SET_GAME_OVER(val) printf("[TRACE] game_over set to %d at %s:%d\n", val, __FILE__, __LINE__); game_over = (val);
 
 // 如果需要完全替换 game_over = 1 的写法，可以这样用：
 // game_over = 1;  // 改为：
@@ -897,19 +897,19 @@ int can_move(int col1, int row1, int col2, int row2)
         sprintf(piece_name, "EMPTY");
 
     // 调试
-    DPRINTF("[can_move] Checking: (%d,%d)->(%d,%d), piece=%s\n", row1, col1, row2, col2, piece_name);
+    if(can_move_debug == 1)  DPRINTF("[can_move] Checking: (%d,%d)->(%d,%d), piece=%s\n", row1, col1, row2, col2, piece_name);
 
     // Check if target position is valid
     if (!is_valid_pos(col2, row2))
     {
-        DPRINTF("[can_move] Result: INVALID (target position out of bounds)");
+        if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (target position out of bounds)");
         return 0;
     }
 
     // Get the chess piece
     if (piece == 0)
     {
-        DPRINTF("[can_move] Result: INVALID (source position is empty)");
+        if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (source position is empty)");
         return 0;
     }
 
@@ -920,7 +920,7 @@ int can_move(int col1, int row1, int col2, int row2)
     // Cannot capture own pieces
     if (target_color == color)
     {
-        DPRINTF("[can_move] Result: INVALID (cannot capture own piece)");
+        if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (cannot capture own piece)");
         return 0;
     }
 
@@ -943,18 +943,18 @@ int can_move(int col1, int row1, int col2, int row2)
     /* 车 */
     if (piece == RED_CHE || piece == BLACK_CHE)
     {
-        DPRINTF("[can_move] Rook check: (%d,%d)->(%d,%d), dcol=%d, drow=%d\n", row1, col1, row2, col2, dcol, drow);
+        if(can_move_debug == 1)  DPRINTF("[can_move] Rook check: (%d,%d)->(%d,%d), dcol=%d, drow=%d\n", row1, col1, row2, col2, dcol, drow);
         if (dcol != 0 && drow != 0)
         {
-            DPRINTF("[can_move] Result: INVALID (rook must move in straight line)\n");
+            if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (rook must move in straight line)\n");
             return 0;
         }
         if (has_piece_between(col1, row1, col2, row2) == 0)
         {
-            DPRINTF("[can_move] Result: VALID (rook move)");
+            if(can_move_debug == 1)  DPRINTF("[can_move] Result: VALID (rook move)");
             return 1;
         }
-        DPRINTF("[can_move] Result: INVALID (rook path blocked)");
+        if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (rook path blocked)");
         return 0;
     }
 
@@ -1032,16 +1032,16 @@ int can_move(int col1, int row1, int col2, int row2)
     /* 红兵 */
     if (piece == RED_BING)
     {
-        DPRINTF("[can_move] Red Pawn check: (%d,%d)->(%d,%d), dcol=%d, drow=%d, row1=%d\n", row1, col1, row2, col2, dcol, drow, row1);
+        if(can_move_debug == 1)  DPRINTF("[can_move] Red Pawn check: (%d,%d)->(%d,%d), dcol=%d, drow=%d, row1=%d\n", row1, col1, row2, col2, dcol, drow, row1);
         /* 只能前进、左移或右移，不能后退 */
         if (drow > 0)
         {
-            DPRINTF("[can_move] Result: INVALID (cannot move down)\n");
+            if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (cannot move down)\n");
             return 0;
         }
         if (drow < 0 && abs_dcol > 0)
         {
-            DPRINTF("[can_move] Result: INVALID (cannot move diagonally)\n");
+            if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (cannot move diagonally)\n");
             return 0;
         }
         // Can only move forward before crossing river (row1 > 4), can move horizontally after crossing (row1 <= 4);
@@ -1050,10 +1050,10 @@ int can_move(int col1, int row1, int col2, int row2)
             // After crossing river
             if (abs_dcol + abs_drow == 1)
             {
-                DPRINTF("[can_move] Result: VALID (pawn move after river)\n");
+                if(can_move_debug == 1)  DPRINTF("[can_move] Result: VALID (pawn move after river)\n");
                 return 1;
             }
-            DPRINTF("[can_move] Result: INVALID (invalid pawn move after river)\n");
+            if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (invalid pawn move after river)\n");
             return 0;
         }
         else
@@ -1061,10 +1061,10 @@ int can_move(int col1, int row1, int col2, int row2)
             // Before crossing river, can only move forward
             if (drow == -1 && dcol == 0)
             {
-                DPRINTF("[can_move] Result: VALID (pawn forward move)\n");
+                if(can_move_debug == 1)  DPRINTF("[can_move] Result: VALID (pawn forward move)\n");
                 return 1;
             }
-            DPRINTF("[can_move] Result: INVALID (pawn can only move forward)\n");
+            if(can_move_debug == 1)  DPRINTF("[can_move] Result: INVALID (pawn can only move forward)\n");
             return 0;
         }
     }
@@ -2263,6 +2263,7 @@ int minimax(int depth, int is_maximizing, int is_red, int alpha, int beta)
     {
         ai_should_stop = 1;
         strcpy(debug_str, "*TO2");
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
         return 0; // Timeout, return neutral value
     }
@@ -2290,6 +2291,7 @@ int minimax(int depth, int is_maximizing, int is_red, int alpha, int beta)
     if (move_count == 0)
     {
         strcpy(debug_str, "*MC0");
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
         if (is_maximizing)
@@ -2380,6 +2382,7 @@ int minimax(int depth, int is_maximizing, int is_red, int alpha, int beta)
             if (is_capture || is_check)
             {
                 strcpy(debug_str, "C&C");
+                GetTime(time);
                 DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
                 score = minimax(actual_depth, 1, is_red, alpha, beta);
@@ -2513,6 +2516,7 @@ void ai_move_main(int is_red)
                 log_move(bx, by, btx, bty, 0, piece);
 
                 strcpy(debug_str, "OPN");
+                GetTime(time);
                 DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
                 return;
             }
@@ -2520,6 +2524,7 @@ void ai_move_main(int is_red)
     }
 
     strcpy(debug_str, "GEN");
+    GetTime(time);
     DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
     move_count = generate_moves_main(64, is_red);
@@ -2573,6 +2578,7 @@ void ai_move_main(int is_red)
                     log_move(from_col, from_row, to_col, to_row, 0, piece); /* 黑方走法 */
 
                     strcpy(debug_str, "GRD");
+                    GetTime(time);
                     DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
                     return;
                 }
@@ -2672,6 +2678,7 @@ void ai_move_main(int is_red)
             log_move(from_col, from_row, to_col, to_row, 0, piece);
 
             strcpy(debug_str, "DEF");
+            GetTime(time);
             DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
             return;
         }
@@ -2725,6 +2732,7 @@ void ai_move_main(int is_red)
             log_move(from_col, from_row, to_col, to_row, 0, piece);
 
             strcpy(debug_str, "DEF");
+            GetTime(time);
             DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
             return;
         }
@@ -2736,12 +2744,14 @@ void ai_move_main(int is_red)
     debug_str[2] = '0' + (move_count / 10);
     debug_str[3] = '0' + (move_count % 10);
     debug_str[4] = 0;
+    GetTime(time);
     DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
     if (move_count == 0)
     {
         // Record no moves available status
         strcpy(debug_str, "MOVE0");
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
         // Fallback: move General as last resort
@@ -2778,12 +2788,14 @@ void ai_move_main(int is_red)
                             debug_str[1] = 'M';
                             debug_str[2] = 'R';
                             debug_str[3] = 0;
+                            GetTime(time);
                             DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
                             return;
                         }
                     }
                     // No valid General moves found
                     strcpy(debug_str, "EMF");
+                    GetTime(time);
                     DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
                     return;
                 }
@@ -2794,6 +2806,7 @@ void ai_move_main(int is_red)
         debug_str[2] = 'N';
         debug_str[3] = 'F';
         debug_str[4] = 0;
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
         return;
     }
@@ -2813,6 +2826,7 @@ void ai_move_main(int is_red)
         debug_str[1] = 'M';
         debug_str[2] = 'R';
         debug_str[3] = 0;
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
         return;
     }
@@ -2835,6 +2849,7 @@ void ai_move_main(int is_red)
             debug_str[9] = '0' + (ai_elapsed_seconds % 10);
             debug_str[10] = 'S';
             debug_str[11] = 0;
+            GetTime(time);
             DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
             break;
         }
@@ -2864,6 +2879,7 @@ void ai_move_main(int is_red)
         debug_str[8] = ':';
         debug_str[9] = '2';
         debug_str[10] = 0;
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
         debug_str[0] = 'M';
@@ -2886,6 +2902,7 @@ void ai_move_main(int is_red)
         debug_str[17] = '0' + (to_row % 10);
         debug_str[18] = ')';
         debug_str[19] = 0;
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
         chess_map[to_row][to_col] = piece;
@@ -2905,6 +2922,7 @@ void ai_move_main(int is_red)
         debug_str[9] = '0' + ((score / 10) % 10);
         debug_str[10] = '0' + (score % 10);
         debug_str[11] = 0;
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
         chess_map[from_row][from_col] = piece;
@@ -2928,6 +2946,7 @@ void ai_move_main(int is_red)
                 debug_str[3] = 'h';
                 debug_str[4] = 'a';
                 debug_str[5] = '0';
+                GetTime(time);
                 DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
             }
             else
@@ -2937,6 +2956,7 @@ void ai_move_main(int is_red)
                 debug_str[2] = 't';
                 debug_str[3] = 'a';
                 debug_str[4] = 0;
+                GetTime(time);
                 DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
             }
 
@@ -2962,6 +2982,7 @@ void ai_move_main(int is_red)
             debug_str[8] = 'O';
             debug_str[9] = 'P';
             debug_str[10] = 0;
+            GetTime(time);
             DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
             break;
         }
@@ -2986,6 +3007,7 @@ void ai_move_main(int is_red)
             debug_str[5] = '0' + (i / 10);
             debug_str[6] = '0' + (i % 10);
             debug_str[7] = 0;
+            GetTime(time);
             DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
         }
     }
@@ -2995,6 +3017,7 @@ void ai_move_main(int is_red)
         debug_str[0] = 'T';
         debug_str[1] = 'O';
         debug_str[2] = 0;
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
     }
 
@@ -3006,6 +3029,7 @@ void ai_move_main(int is_red)
     debug_str[5] = '0' + (move_to_col[best_index] % 10);
     debug_str[6] = '0' + (move_to_row[best_index] % 10);
     debug_str[7] = 0;
+    GetTime(time);
     DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
     from_col = move_from_col[best_index];
@@ -3026,6 +3050,7 @@ void ai_move_main(int is_red)
         debug_str[4] = '0' + (from_col % 10);
         debug_str[5] = '0' + (from_row % 10);
         debug_str[6] = 0;
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
         // Fallback: move General as last resort
@@ -3058,6 +3083,7 @@ void ai_move_main(int is_red)
                             debug_str[1] = 'M';
                             debug_str[2] = 'R';
                             debug_str[3] = 0;
+                            GetTime(time);
                             DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
                             return;
                         }
@@ -3073,6 +3099,7 @@ void ai_move_main(int is_red)
         debug_str[2] = 'N';
         debug_str[3] = 'F';
         debug_str[4] = 0;
+        GetTime(time);
         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
         return;
     }
@@ -3402,6 +3429,7 @@ void game_loop()
                         debug_str[1] = ':';
                         debug_str[2] = '0' + piece_color;
                         debug_str[3] = 0;
+                        GetTime(time);
                         DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
                         if (piece_color == 1)
                         {
@@ -3457,6 +3485,7 @@ void game_loop()
                                 strcpy(piece_name, "黑卒");
                             else
                                 strcpy(piece_name, "空位");
+                            GetTime(time);
                             DPRINTF("[%02d:%02d:%02d] [玩家] 尝试走棋：%s, 棋子=%s\n", time[4], time[5], time[6], player_move_notation, piece_name);
                         }
 
@@ -3483,9 +3512,13 @@ void game_loop()
                             chess_map[sel_row][sel_col] = 0;
 
                             /* 检查游戏结束状态 */
+                            can_move_debug = 0;
                             winner = check_game_over();
-                            if (winner != 0)
+                            can_move_debug = 1;
+                            if (winner != 0) {
+                                DEBUG_LOG("[DEBUG %02d:%02d:%02d] 玩家赢了\n", time[4], time[5], time[6]);
                                 SET_GAME_OVER(1);
+                            }
 
                             /* 切换到黑方回合 */
                             current_turn = 2;
@@ -3802,6 +3835,7 @@ void game_loop()
                     ai_move2.to_row = ai_to_row;
                     ai_move2.to_col = ai_to_col;
                     move_to_chinese_notation(&ai_move2, chess_map, ai_move_notation2);
+                    GetTime(time);
                     DPRINTF("[%02d:%02d:%02d] [AI] 验证走法：%s, 棋子=%s\n", time[4], time[5], time[6], ai_move_notation2, ai_piece_name);
                 }
 
@@ -3826,9 +3860,13 @@ void game_loop()
                     chess_map[ai_to_row][ai_to_col] = chess_map[ai_from_row][ai_from_col];
                     chess_map[ai_from_row][ai_from_col] = 0;
 
+                    can_move_debug = 0;
                     winner = check_game_over();
-                    if (winner != 0)
+                    can_move_debug = 1;
+                    if (winner != 0) {
+                        DEBUG_LOG("游戏结束：黑方获胜");
                         SET_GAME_OVER(1);
+                    }
 
                     /* 显示执行成功 */
                     debug_str[0] = 'O';
@@ -3837,6 +3875,7 @@ void game_loop()
                     TextOut(15, HEIGHT / 2 + 30, debug_str, 1);
 
                     // 记录成功
+                    GetTime(time);
                     DPRINTF("[%02d:%02d:%02d] [AI] 走法接受\n", time[4], time[5], time[6]);
 
                     // 保存黑方最后走棋位置
@@ -3897,9 +3936,13 @@ void game_loop()
             // Check game over status (仅在未判定时检查，避免覆盖已有结果)
             if (game_over == 0)
             {
+                can_move_debug = 0;
                 winner = check_game_over();
-                if (winner != 0)
+                can_move_debug = 1;
+                if (winner != 0) {
+                    DEBUG_LOG("游戏结束：红方获胜");
                     SET_GAME_OVER(1);
+                }
             }
             // Redraw board after AI move
             draw_qipan();
