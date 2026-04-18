@@ -26,7 +26,7 @@
       "name": "[Ubuntu] 🀄 中国象棋 Native 调试",
       "type": "cppdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/games/中国象棋.app/chinese_chess",
+      "program": "${workspaceFolder}/games/中国象棋.app/中国象棋",
       "args": [],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}/games/中国象棋.app",

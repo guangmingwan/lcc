@@ -812,7 +812,7 @@ int checkTimeout()
 {
     int current_second;
     int elapsed;
-    char countdown[8];
+    char countdown[36];
     char lv_text[10];
     
     GetTime(g_ai_time_buf);

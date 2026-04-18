@@ -15,6 +15,14 @@
 // Time structure (for logging);
 
 #include "xiangqi.h"
+
+// 追踪 game_over 变化的宏
+#define SET_GAME_OVER(val) (printf("[TRACE] game_over set to %d at %s:%d\n", val, __FILE__, __LINE__), game_over = (val))
+
+// 如果需要完全替换 game_over = 1 的写法，可以这样用：
+// game_over = 1;  // 改为：
+// SET_GAME_OVER(1);
+
 struct TIME
 {
     int year;
@@ -464,7 +472,7 @@ void log_move(int from_row, int from_col, int to_row, int to_col, int player, in
     char human_str[40];
     int is_red;
     int piece_type;
-    char direction[4];
+    char direction[10];
     int step_or_road;
     int road;
     int row_diff;
@@ -3301,21 +3309,6 @@ void game_loop()
             {
                 strcpy(debug_str, "GAMEOVER BLK WIN");
             }
-            /* 绘制对话框 */
-            // Block(14, 44, 114, 84, 1);
-            // Rectangle(14, 44, 114, 84, 0);
-            // TextOut(34, 48, "GAME OVER", 0);
-            // if (winner == 1)
-            // {
-            //     TextOut(39, 60, "RED WIN!", 0);
-            // }
-            // else
-            // {
-            //     TextOut(39, 60, "BLK WIN!", 0);
-            // }
-            // TextOut(19, 72, "A:Restart B:Exit", 0);
-            // Refresh();
-            // DPRINTF("[DEBUG %02d:%02d:%02d] %s\n", time[4], time[5], time[6], debug_str);
 
             /* 绘制游戏结束对话框 */
             draw_game_over_dialog(winner);
@@ -3492,7 +3485,7 @@ void game_loop()
                             /* 检查游戏结束状态 */
                             winner = check_game_over();
                             if (winner != 0)
-                                game_over = 1;
+                                SET_GAME_OVER(1);
 
                             /* 切换到黑方回合 */
                             current_turn = 2;
@@ -3586,7 +3579,7 @@ void game_loop()
                     ai_accept = should_ai_accept_draw();
                     if (ai_accept) {
                         winner = 0; /* 平局 */
-                        game_over = 1;
+                        SET_GAME_OVER(1);
                         DPRINTF("[暂停菜单] 玩家选择求和，AI 同意和棋\n");
                     } else {
                         DPRINTF("[暂停菜单] 玩家选择求和，AI 拒绝和棋\n");
@@ -3605,7 +3598,7 @@ void game_loop()
                 {
                     /* 认输 */
                     winner = 2; /* 黑方赢 */
-                    game_over = 1;
+                    SET_GAME_OVER(1);
                     DPRINTF("[暂停菜单] 玩家选择认输\n");
                 }
                 else if (pause_action == 3)
@@ -3835,7 +3828,7 @@ void game_loop()
 
                     winner = check_game_over();
                     if (winner != 0)
-                        game_over = 1;
+                        SET_GAME_OVER(1);
 
                     /* 显示执行成功 */
                     debug_str[0] = 'O';
@@ -3897,7 +3890,7 @@ void game_loop()
                 GetTime(time);
                 DPRINTF("[%02d:%02d:%02d] [AI] 无棋可走！黑方被判负\n", time[4], time[5], time[6]);
                 winner = 1;
-                game_over = 1;
+                SET_GAME_OVER(1);
             }
             Refresh();
 
@@ -3906,7 +3899,7 @@ void game_loop()
             {
                 winner = check_game_over();
                 if (winner != 0)
-                    game_over = 1;
+                    SET_GAME_OVER(1);
             }
             // Redraw board after AI move
             draw_qipan();

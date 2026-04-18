@@ -588,6 +588,13 @@ int ai_is_in_check(int color);
  */
 void draw_game_over_dialog(int winner);
 
+/**
+ * @brief 设置游戏结束标记（方便调试追踪）
+ * @param state 游戏状态指针
+ * @param value 设置的值
+ */
+void set_game_over(long state, int value);
+
 /* ==================== 走法解析器函数声明 ==================== */
 /**
  * @brief 解析并执行中文象棋走法字符串

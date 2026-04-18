@@ -108,6 +108,17 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #define checkkey(key) lrt_checkkey(key)
 #define releasekey(key) lrt_releasekey(key)
 
+/* Native 模式下使用标准 C 库函数，避免指针截断 */
+#ifdef LAVA_NATIVE_COMPILED
+#undef putchar
+#undef getchar
+/* Native 模式下 getchar 使用 SDL 事件循环 */
+#define getchar() __native_getchar()
+/* Inkey/inkey 在 native 下不需要特殊处理，保持宏定义 */
+#else
+/* 字节码模式下 Inkey 使用 lavaRuntime 函数 */
+#endif
+
 /* ==================== 时间 API ==================== */
 #define delay(ms) lrt_delay(ms)
 #define Delay(ms) lrt_delay(ms)
@@ -724,6 +735,20 @@ void ResetKey(void)
     lav_key = 0;
 }
 
+/* Native 模式下的 getchar - 参照 lavaVM 实现，从 lav_key 获取按键 */
+unsigned char __native_getchar(void)
+{
+    /* 等待按键按下（lav_key >= 128 表示有按键按下） */
+    while (lav_key < 128) {
+        SDL_Delay(10);
+    }
+    /* 返回按键码（去除按下标志位） */
+    unsigned char key = lav_key & 0x7f;
+    /* 清除按键状态 */
+    lav_key &= 0x7f;
+    return key;
+}
+
 /**
  * @brief 设置 SDL 纹理缩放质量
  */
@@ -956,31 +981,39 @@ static void checkKey(SDL_Event *e) {
 		switch (e->key.keysym.sym) {
 		case SDLK_UP:
 			vk &= ~NDS_UP;
+			need_refresh = 1;
 			break;
 		case SDLK_DOWN:
 			vk &= ~NDS_DOWN;
+			need_refresh = 1;
 			break;
 		case SDLK_LEFT:
 			vk &= ~NDS_LEFT;
+			need_refresh = 1;
 			break;
 		case SDLK_RIGHT:
 			vk &= ~NDS_RIGHT;
+			need_refresh = 1;
 			break;
 		case SDLK_l:
 		case SDLK_SPACE:
 			vk &= ~NDS_A;
+			need_refresh = 1;
 			break;
 		case SDLK_k:
 		case SDLK_LCTRL:
 			vk &= ~NDS_B;
+			need_refresh = 1;
 			break;
 		case SDLK_p:
 		case SDLK_LSHIFT:
 			vk &= ~NDS_X;
+			need_refresh = 1;
 			break;
 		case SDLK_o:
 		case SDLK_LALT:
 			vk &= ~NDS_Y;
+			need_refresh = 1;
 			break;
 		case SDLK_5:
 		case SDLK_RCTRL:
@@ -1241,6 +1274,14 @@ static void sdlLoop() {
 
 		SetGamePad(vk);
 
+		// 键盘事件后立即刷新，确保游戏逻辑处理后能看到变化
+		if (need_refresh) {
+			if (SDL_AtomicGet(&can_refresh)) {
+				HardwareRefresh();
+			}
+		}
+
+		// 自动刷新机制：即使没有键盘事件，也会定期刷新
 		if (NEED_REFRESH_ASYN) {
 			if (SDL_AtomicGet(&can_refresh)) {
 				HardwareRefresh();
@@ -1250,6 +1291,18 @@ static void sdlLoop() {
 				need_refresh = 1;
 			} else {
 				restore_tick = 0xffffffff;
+			}
+		}
+
+		// 定期刷新：即使没有键盘事件，也确保画面保持更新
+		static unsigned int last_auto_refresh = 0;
+		if (SDL_AtomicGet(&can_refresh)) {
+			unsigned int current_tick = SDL_GetTicks();
+			// 每100ms自动刷新一次，确保画面流畅
+			if (current_tick - last_auto_refresh >= 100) {
+				need_refresh = 1;
+				HardwareRefresh();
+				last_auto_refresh = current_tick;
 			}
 		}
 
