@@ -260,8 +260,8 @@ void lrt_releasekey(int key);
 
 void lrt_delay(unsigned int ms);
 unsigned int lrt_getms(void);
-void lrt_gettime(int *t);
-void lrt_settime(int y, int m, int d, int h, int mi, int s);
+void lrt_gettime(uint8_t *t);
+void lrt_settime(uint8_t y, uint8_t m, uint8_t d, uint8_t h, uint8_t mi, uint8_t s);
 
 /* ==================== 随机数 API ==================== */
 

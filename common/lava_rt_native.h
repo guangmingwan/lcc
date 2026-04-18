@@ -478,23 +478,24 @@ int g_time_second = 0;
 int g_time_week = 0;
 
 /* Helper function for GetTime */
-static void GetTimeHelper(int *t) {
+static void GetTimeHelper(uint8_t *t) {
     if (t) {
         lrt_gettime(t);
     } else {
-        int t_buf[6];
+        uint8_t t_buf[8];
         lrt_gettime(t_buf);
-        g_time_year = t_buf[0];
-        g_time_month = t_buf[1];
-        g_time_day = t_buf[2];
-        g_time_hour = t_buf[3];
-        g_time_minute = t_buf[4];
-        g_time_second = t_buf[5];
+        g_time_year = t_buf[0] + (t_buf[1] << 8);  /* 低8位 + 高8位 */
+        g_time_month = t_buf[2];                   /* 月 */
+        g_time_day = t_buf[3];                     /* 日 */
+        g_time_hour = t_buf[4];                    /* 时 */
+        g_time_minute = t_buf[5];                  /* 分 */
+        g_time_second = t_buf[6];                  /* 秒 */
+        g_time_week = t_buf[7];                    /* 星期 */
     }
 }
 
 /* GetTime macro that handles 0 or 1 arguments */
-#define GetTime(...) GetTimeHelper((sizeof(#__VA_ARGS__) == 1 ? NULL : (int *)__VA_ARGS__))
+#define GetTime(...) GetTimeHelper((sizeof(#__VA_ARGS__) == 1 ? NULL : (byte *)__VA_ARGS__))
 
 /* 全局 SDL 对象 - 和lavaVM命名保持一致 */
 static SDL_Window   *sdlWindow = NULL;

@@ -2,27 +2,6 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "[Ubuntu] 🔥 LavaX Native 调试",
-      "type": "cppdbg",
-      "request": "launch",
-      "program": "${workspaceFolder}/test/graphics_gui",
-      "args": [],
-      "stopAtEntry": false,
-      "cwd": "${workspaceFolder}",
-      "environment": [],
-      "externalConsole": false,
-      "MIMode": "gdb",
-      "miDebuggerPath": "/usr/bin/gdb",
-      "preLaunchTask": "Build Native (SDL2, Ubuntu)",
-      "setupCommands": [
-        {
-          "description": "为 gdb 启用整齐打印",
-          "text": "-enable-pretty-printing",
-          "ignoreFailures": true
-        }
-      ]
-    },
-    {
       "name": "[Ubuntu] 🀄 中国象棋 Native 调试",
       "type": "cppdbg",
       "request": "launch",
@@ -35,29 +14,6 @@
       "MIMode": "gdb",
       "miDebuggerPath": "/usr/bin/gdb",
       "preLaunchTask": "Build Chinese Chess (Native, Ubuntu)",
-      "setupCommands": [
-        {
-          "description": "为 gdb 启用整齐打印",
-          "text": "-enable-pretty-printing",
-          "ignoreFailures": true
-        }
-      ]
-    },
-    {
-      "name": "[Ubuntu] 🚀 lvm2 运行 .lav 字节码",
-      "type": "cppdbg",
-      "request": "launch",
-      "program": "${workspaceFolder}/lvm2",
-      "args": [
-        "${workspaceFolder}/test/graphics_gui.lav"
-      ],
-      "stopAtEntry": false,
-      "cwd": "${workspaceFolder}",
-      "environment": [],
-      "externalConsole": false,
-      "MIMode": "gdb",
-      "miDebuggerPath": "/usr/bin/gdb",
-      "preLaunchTask": "Build 中国象棋 LVM2 (SDL2, Ubuntu)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
@@ -81,6 +37,50 @@
       "MIMode": "gdb",
       "miDebuggerPath": "/usr/bin/gdb",
       "preLaunchTask": "Build LVM2 (SDL2, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Ubuntu] 🔥 LavaX Native 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/test/graphics_gui",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build Native (SDL2, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Ubuntu] 🚀 lvm2 运行 .lav 字节码",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/lvm2",
+      "args": [
+        "${workspaceFolder}/test/graphics_gui.lav"
+      ],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build 中国象棋 LVM2 (SDL2, Ubuntu)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",

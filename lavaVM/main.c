@@ -1369,13 +1369,13 @@ void initSDL() {
       // 高分辨率显示器：使用窗口模式
       windowWidth = 640;
       windowHeight = 480;
-      sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED,
+      sdlWindow = SDL_CreateWindow("LavaX VM", SDL_WINDOWPOS_UNDEFINED,
                                    SDL_WINDOWPOS_UNDEFINED, windowWidth,
                                    windowHeight, SDL_WINDOW_OPENGL);
       if (!sdlWindow) {
         mylog("Couldn't create SDL window: %s\n", SDL_GetError());
         mylog("Trying software rendering...\n");
-        sdlWindow = SDL_CreateWindow("LavaX SDL", SDL_WINDOWPOS_UNDEFINED,
+        sdlWindow = SDL_CreateWindow("LavaX VM", SDL_WINDOWPOS_UNDEFINED,
                                      SDL_WINDOWPOS_UNDEFINED, windowWidth,
                                      windowHeight, 0);
       }

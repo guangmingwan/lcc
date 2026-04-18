@@ -884,9 +884,9 @@ unsigned int lrt_getms(void)
 #endif
 }
 
-void lrt_gettime(int *t)
+void lrt_gettime(byte *t)
 {
-    /* t[0] = year, t[1] = month, t[2] = day, t[3] = hour, t[4] = minute, t[5] = second */
+    /* t[0] = year低8位, t[1] = year高8位, t[2] = month, t[3] = day, t[4] = hour, t[5] = minute, t[6] = second, t[7] = week */
     time_t now = time(NULL);
     struct tm *tm;
 #ifdef _WIN32
@@ -895,15 +895,18 @@ void lrt_gettime(int *t)
     struct tm tm_buf;
     tm = localtime_r(&now, &tm_buf);
 #endif
-    t[0] = tm->tm_year + 1900;
-    t[1] = tm->tm_mon + 1;
-    t[2] = tm->tm_mday;
-    t[3] = tm->tm_hour;
-    t[4] = tm->tm_min;
-    t[5] = tm->tm_sec;
+    int year = tm->tm_year + 1900;
+    t[0] = (byte)(year & 0xFF);      /* 年低8位 */
+    t[1] = (byte)(year >> 8);       /* 年高8位 */
+    t[2] = (byte)(tm->tm_mon + 1);  /* 月 */
+    t[3] = (byte)tm->tm_mday;       /* 日 */
+    t[4] = (byte)tm->tm_hour;        /* 时 */
+    t[5] = (byte)tm->tm_min;         /* 分 */
+    t[6] = (byte)tm->tm_sec;         /* 秒 */
+    t[7] = (byte)tm->tm_wday;         /* 星期 */
 }
 
-void lrt_settime(int y, int m, int d, int h, int mi, int s)
+void lrt_settime(uint8_t y, uint8_t m, uint8_t d, uint8_t h, uint8_t mi, uint8_t s)
 {
     /* 大多数系统不允许用户空间设置时间，仅保留接口 */
     (void)y; (void)m; (void)d; (void)h; (void)mi; (void)s;
