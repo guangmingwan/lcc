@@ -1,3 +1,5 @@
+![LavaX Language Collection](desc.png)
+
 # LC 的全称
 LavaX Language Collection（LavaX语言套件）
 目的是包含全功能的 LavaX 语言编译器，反编译器，虚拟机，以及 LPP 预处理器。
