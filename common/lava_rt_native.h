@@ -183,6 +183,10 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 
 /* ==================== 文件 API ==================== */
 /* Native 模式：直接使用标准文件操作，避免指针截断 */
+
+/* 可执行文件所在目录路径（全局变量） */
+char ExePath[260];
+
 #undef fopen
 #undef fclose
 #undef fread
@@ -195,18 +199,56 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #undef fputc
 static inline FILE* native_fopen(const char* path, const char* mode)
 {
-    return fopen(path, mode);
+    char full_path[512];
+    char* p;
+    char* q;
+
+    if (path[0] == '/') {
+        snprintf(full_path, sizeof(full_path), "%s%s", ExePath, path);
+    } else if (path[0] && path[1] == ':') {
+        if (path[2] == '/' || path[2] == '\\') {
+            snprintf(full_path, sizeof(full_path), "%s/%s", ExePath, path + 3);
+        } else {
+            snprintf(full_path, sizeof(full_path), "%s/%s", ExePath, path);
+        }
+    } else {
+        snprintf(full_path, sizeof(full_path), "%s/%s", ExePath, path);
+    }
+
+    p = full_path;
+    q = full_path;
+    while (*p) {
+        if (*p == '/' && *(p+1) == '.') {
+            if (*(p+2) == '.' && (*(p+3) == '/' || *(p+3) == '\0')) {
+                if (q > full_path) {
+                    q--;
+                    while (q > full_path && *q != '/') {
+                        q--;
+                    }
+                    if (q == full_path) {
+                        q++;
+                    }
+                }
+                p += 3;
+            } else if (*(p+2) == '/' || *(p+2) == '\0') {
+                p += 2;
+            } else {
+                *q++ = *p++;
+            }
+        } else {
+            *q++ = *p++;
+        }
+    }
+    *q = '\0';
+
+    if (strncmp(full_path, ExePath, strlen(ExePath)) != 0) {
+        fprintf(stderr, "[Lava bridge] Sandbox: Path traversal detected: %s -> %s\n", path, full_path);
+        return NULL;
+    }
+
+    return fopen(full_path, mode);
 }
-#define fopen(path, mode) native_fopen((const char*)(path), (const char*)(mode))
-#define fclose(fp) fclose((FILE*)(fp))
-#define fread(buf, size, nmemb, fp) fread((void*)(buf), (size_t)(size), (size_t)(nmemb), (FILE*)(fp))
-#define fwrite(buf, size, nmemb, fp) fwrite((const void*)(buf), (size_t)(size), (size_t)(nmemb), (FILE*)(fp))
-#define fseek(fp, offset, whence) fseek((FILE*)(fp), (long)(offset), (int)(whence))
-#define ftell(fp) ftell((FILE*)(fp))
-#define feof(fp) feof((FILE*)(fp))
-#define rewind(fp) rewind((FILE*)(fp))
-#define fgetc(fp) fgetc((FILE*)(fp))
-#define fputc(c, fp) fputc((int)(c), (FILE*)(fp))
+
 
 /* ==================== 内存操作 ==================== */
 #define malloc(size) malloc(size)
@@ -592,7 +634,7 @@ typedef unsigned int PIXEL_TYPE;
  *
  * 用于定位 LavaXOS 系统目录和资源文件。
  */
-char ExePath[260];
+/* ExePath 已在文件前面定义 */
 
 /* 可执行文件路径获取和工作目录初始化（参照lavaVM/main.c实现） */
 
@@ -646,10 +688,10 @@ static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
 #endif /* _WIN32 */
 
 void GetExePath() {
-#ifdef _WIN32
+
     /* Windows: 从 GetModuleFileName 获取并提取目录部分 */
     char *p, *p2 = NULL;
-
+    #ifdef _WIN32
     GetModuleFileName(NULL, ExePath, 260);
     p = ExePath;
     while (*p) {
@@ -658,35 +700,17 @@ void GetExePath() {
         p++;
     }
     *(p2 + 1) = 0; // 截断到目录名
-#else
-    /* Linux/POSIX: 按优先级搜索 LavaXOS 目录 */
-    struct stat st;
-    /* 临时取消定义宏，使用标准库函数 */
-    #ifdef LAVA_NATIVE_COMPILED
-    #undef strcpy
-    #endif
-    if (!stat("./LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
-        strcpy(ExePath, ".");
-    } else if (!stat("/mnt/SDCARD/LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
-        strcpy(ExePath, "/mnt/SDCARD");
-    } else if (!stat("/media/sdcard/LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
-        strcpy(ExePath, "/media/sdcard");
-    } else if (!stat("/mnt/LavaXOS", &st) && (st.st_mode & S_IFDIR)) {
-        strcpy(ExePath, "/mnt");
-    } else if (!stat("/storage/emulated/0/LavaXOS", &st) &&
-               (st.st_mode & S_IFDIR)) {
-        strcpy(ExePath, "/storage/emulated/0");
-    } else if (findDir(ExePath, "/media", "LavaXOS", 0, 2)) {
-    } else if (findDir(ExePath, "/", "LavaXOS", 0, 4)) {
+    return;
+    #elif defined(__linux__)
+    if (getcwd(ExePath, sizeof(ExePath)) != NULL) {
+        printf("Current working directory: %s\n", ExePath);
     } else {
-        strcpy(ExePath, "/media/QEMU VVFAT"); // QEMU 默认路径
+        perror("getcwd");
     }
-    /* 重新定义宏 */
-    #ifndef LAVA_NATIVE_COMPILED
-    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
     #endif
-#endif
+       
 }
+    
 
 #ifdef _WIN32
 /**
@@ -1469,5 +1493,17 @@ void lrt_poll_keys(void)
     /* 非阻塞实现，SDL事件已在sdlLoop中处理 */
     /* lav_key 由 SetGamePad 在 SDL 事件循环中设置 */
 }
+
+/* io相关函数 */
+#define fopen(path, mode) native_fopen((const char*)(path), (const char*)(mode))
+#define fclose(fp) fclose((FILE*)(fp))
+#define fread(buf, size, nmemb, fp) fread((void*)(buf), (size_t)(size), (size_t)(nmemb), (FILE*)(fp))
+#define fwrite(buf, size, nmemb, fp) fwrite((const void*)(buf), (size_t)(size), (size_t)(nmemb), (FILE*)(fp))
+#define fseek(fp, offset, whence) fseek((FILE*)(fp), (long)(offset), (int)(whence))
+#define ftell(fp) ftell((FILE*)(fp))
+#define feof(fp) feof((FILE*)(fp))
+#define rewind(fp) rewind((FILE*)(fp))
+#define fgetc(fp) fgetc((FILE*)(fp))
+#define fputc(c, fp) fputc((int)(c), (FILE*)(fp))
 
 #endif /* LAVA_RT_BRIDGE_H */

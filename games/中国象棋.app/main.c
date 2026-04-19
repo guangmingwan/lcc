@@ -3206,34 +3206,7 @@ void draw_qizi_all()
     int col, row;
     char c;
 
-    // Draw last red move marker (solid black rectangle on destination) - BEFORE pieces;
-    if (last_red_to_col >= 0 && last_red_to_col <= 8 && last_red_to_row >= 0 && last_red_to_row <= 9)
-    {
-        int rx1 = QIPAN_X - 6 + last_red_to_col * GE_SZ;
-        int ry1 = MAX(QIPAN_Y - 6 + last_red_to_row * GE_SZ, 0);
-        int rx2 = QIPAN_X + 6 + last_red_to_col * GE_SZ;
-        int ry2 = MAX(QIPAN_Y + 6 + last_red_to_row * GE_SZ, 0);
-        // Draw solid black rectangle
-        Rectangle(rx1, ry1, rx2, ry2, 1);
-    }
-
-    // Draw last black move marker (solid black block on destination) - BEFORE pieces;
-    if (last_black_to_col >= 0 && last_black_to_col <= 8 && last_black_to_row >= 0 && last_black_to_row <= 9)
-    {
-        int bx1 = QIPAN_X - 7 + last_black_to_col * GE_SZ;
-        int by1 = MAX(QIPAN_Y - 7 + last_black_to_row * GE_SZ, 0);
-        int bx2 = QIPAN_X + 7 + last_black_to_col * GE_SZ;
-        int by2 = MAX(QIPAN_Y + 7 + last_black_to_row * GE_SZ, 0);
-        // Draw solid black block
-        Block(bx1, by1, bx2, by2, 1);
-    }
-    // 来源位置: 小黑点
-    if (last_black_from_col >= 0 && last_black_from_col <= 8 && last_black_from_row >= 0 && last_black_from_row <= 9)
-    {
-        int dx = QIPAN_X + last_black_from_col * GE_SZ;
-        int dy = MAX(QIPAN_Y + last_black_from_row * GE_SZ, 0);
-        Block(dx - 2, dy - 2, dx + 2, dy + 2, 1);
-    }
+    
 
     // Draw all pieces on board
     for (row = 0; row <= 9; row++)
@@ -3246,6 +3219,79 @@ void draw_qizi_all()
                 WriteBlock(QIPAN_X - 6 + col * GE_SZ, QIPAN_Y - 6 + row * GE_SZ, 13, 13, 1, qizi_bmp[c - 1]);
             }
         }
+    }
+
+    // Draw last red move marker (solid black rectangle on destination) - BEFORE pieces;
+    if (last_red_to_col >= 0 && last_red_to_col <= 8 && last_red_to_row >= 0 && last_red_to_row <= 9)
+    {
+        int rx1 = QIPAN_X - 6 + last_red_to_col * GE_SZ;
+        int ry1 = MAX(QIPAN_Y - 6 + last_red_to_row * GE_SZ, 0);
+        int rx2 = QIPAN_X + 6 + last_red_to_col * GE_SZ;
+        int ry2 = MAX(QIPAN_Y + 6 + last_red_to_row * GE_SZ, 0);
+        int expand = 1;
+
+        int x1 = rx1 - expand;
+        int y1 = ry1 - expand;
+        int x2 = rx2 + expand;
+        int y2 = ry2 + expand;
+
+        int len = 2;
+
+        // 左上
+        Line(x1, y1, x1 + len, y1, 1);
+        Line(x1, y1, x1, y1 + len, 1);
+
+        // 右上
+        Line(x2, y1, x2 - len, y1, 1);
+        Line(x2, y1, x2, y1 + len, 1);
+
+        // 左下
+        Line(x1, y2, x1 + len, y2, 1);
+        Line(x1, y2, x1, y2 - len, 1);
+
+        // 右下
+        Line(x2, y2, x2 - len, y2, 1);
+        Line(x2, y2, x2, y2 - len, 1);
+    }
+
+    // Draw last black move marker (solid black block on destination) - BEFORE pieces;
+    if (last_black_to_col >= 0 && last_black_to_col <= 8 && last_black_to_row >= 0 && last_black_to_row <= 9)
+    {
+        int bx1 = QIPAN_X - 7 + last_black_to_col * GE_SZ;
+        int by1 = MAX(QIPAN_Y - 7 + last_black_to_row * GE_SZ, 0);
+        int bx2 = QIPAN_X + 7 + last_black_to_col * GE_SZ;
+        int by2 = MAX(QIPAN_Y + 7 + last_black_to_row * GE_SZ, 0);
+        int expand = 0;
+
+        int x1 = bx1 - expand;
+        int y1 = by1 - expand;
+        int x2 = bx2 + expand;
+        int y2 = by2 + expand;
+
+        int len = 2;
+
+        // 左上
+        Line(x1, y1, x1 + len, y1, 1);
+        Line(x1, y1, x1, y1 + len, 1);
+
+        // 右上
+        Line(x2, y1, x2 - len, y1, 1);
+        Line(x2, y1, x2, y1 + len, 1);
+
+        // 左下
+        Line(x1, y2, x1 + len, y2, 1);
+        Line(x1, y2, x1, y2 - len, 1);
+
+        // 右下
+        Line(x2, y2, x2 - len, y2, 1);
+        Line(x2, y2, x2, y2 - len, 1);
+    }
+    // 来源位置: 小黑点
+    if (last_black_from_col >= 0 && last_black_from_col <= 8 && last_black_from_row >= 0 && last_black_from_row <= 9)
+    {
+        int dx = QIPAN_X + last_black_from_col * GE_SZ;
+        int dy = MAX(QIPAN_Y + last_black_from_row * GE_SZ, 0);
+        Block(dx - 2, dy - 2, dx + 2, dy + 2, 1);
     }
 
     // Draw cursor frame (only during player's turn, not during AI turn);
