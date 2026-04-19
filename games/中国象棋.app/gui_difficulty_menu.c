@@ -206,9 +206,42 @@ void draw_difficulty_menu()
             strcpy(full_text, "鸣谢：LEE，诗诺比，By：大湾明仔");
 
             /* 逐字符计算宽度，跳过已滚出左侧的部分 */
-            /* LavaX char 是无符号的，用 >= 0x80 判断中文首字节 */
             while (full_text[i] != 0 && cx < skip_pixels)
             {
+                #ifdef LAVA_NATIVE_COMPILED
+                /* Native 模式：UTF-8 编码 */
+                if ((full_text[i] & 0x80) == 0)
+                {
+                    /* ASCII字符 (宽度6px) */
+                    cx = cx + 6;
+                    i = i + 1;
+                }
+                else if ((full_text[i] & 0xE0) == 0xC0)
+                {
+                    /* 双字节 UTF-8 字符 (宽度12px) */
+                    cx = cx + 12;
+                    i = i + 2;
+                }
+                else if ((full_text[i] & 0xF0) == 0xE0)
+                {
+                    /* 三字节 UTF-8 字符 (宽度12px) - 中文通常是这种 */
+                    cx = cx + 12;
+                    i = i + 3;
+                }
+                else if ((full_text[i] & 0xF8) == 0xF0)
+                {
+                    /* 四字节 UTF-8 字符 (宽度12px) */
+                    cx = cx + 12;
+                    i = i + 4;
+                }
+                else
+                {
+                    /* 无效 UTF-8 字符，按单字节处理 */
+                    cx = cx + 6;
+                    i = i + 1;
+                }
+                #else
+                /* VM 模式：GBK 编码 */
                 if (full_text[i] >= 0x80)
                 {
                     /* 中文字符 (GBK双字节，宽度12px) */
@@ -221,6 +254,7 @@ void draw_difficulty_menu()
                     cx = cx + 6;
                     i = i + 1;
                 }
+                #endif
             }
 
             /* 从剩余字符开始绘制 */
