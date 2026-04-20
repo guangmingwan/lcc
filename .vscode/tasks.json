@@ -80,9 +80,9 @@
             "type": "shell",
             "command": "lc",
             "args": [
-                "${workspaceFolder}/games/中国象棋.app/中国象棋.c",
+                "${workspaceFolder}/games/cchess.app/中国象棋.c",
                 "-o",
-                "${workspaceFolder}/games/中国象棋.app/中国象棋.lav"
+                "${workspaceFolder}/games/cchess.app/cchess.app"
             ],
             "group": "build",
             "problemMatcher": [
@@ -103,7 +103,6 @@
             ],
             "detail": "Build SDL2 version of the virtual machine on Ubuntu"
         },
-        
         {
             "label": "Build Preprocessor (lpp, Ubuntu)",
             "type": "shell",
@@ -216,11 +215,17 @@
             "problemMatcher": []
         },
         {
-            "label": "Build Chinese Chess (Native, Ubuntu)",
+            "label": "Build Chinese Chess (Native, Windows)",
             "type": "shell",
-            "command": "gcc -w -g -O2 -D_LINUX -IlavaRuntime games/中国象棋.app/main_cchess.c -o games/中国象棋.app/中国象棋 -L. -llava-rt `pkg-config --libs sdl2` -lm",
+            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_cchess.c -o cchess.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g && mv cchess.exe games/cchess.app/cchess.exe",
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}",
+                "executable": "d:/msys64/usr/bin/bash.exe",
+                "shellArgs": [
+                    "-l",
+                    "-i",
+                    "-c"
+                ]
             },
             "group": "build",
             "presentation": {
@@ -228,6 +233,40 @@
                 "panel": "new"
             },
             "problemMatcher": []
+        },
+        {
+            "label": "Build Chinese Chess (Native, Windows)",
+            "type": "shell",
+            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_cchess.c -o cchess.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g && mv cchess.exe games/cchess.app/cchess.exe",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "executable": "d:/msys64/usr/bin/bash.exe",
+                "shellArgs": [
+                    "-l",
+                    "-i",
+                    "-c"
+                ]
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build 中国象棋 LVM2 (SDL2, Windows)",
+            "type": "shell",
+            "command": "./lc.exe -a \"${workspaceFolder}/games/cchess.app/main_cchess.c\" -o \"${workspaceFolder}/games/cchess.app/cchess.lav\" -v",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "executable": "d:/msys64/usr/bin/bash.exe"
+            },
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Compile 中国象棋 to .lav bytecode with lc compiler on Windows"
         }
     ]
 }

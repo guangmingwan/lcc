@@ -308,6 +308,29 @@ void lrt_rewind(addr fp);
 int lrt_fgetc(addr fp);
 int lrt_fputc(int c, addr fp);
 
+/* ==================== 配置文件读取 API ==================== */
+
+#define MAX_CONFIG_SIZE 4096
+
+typedef struct {
+    char name[64];
+    char val[260];
+} config_t;
+
+char *skip_space(char *p);
+char *get_string(char *p,char *buf,int blen);
+char *to_next_line(char *p);
+void set_config(char *name,char *val);
+int ConfigKey(char *name, char *val);
+void ReadConfig(char *fname);
+
+/* ==================== 路径处理 API ==================== */
+
+extern char ExePath[260];
+void GetExePath();
+
+FILE* native_fopen(const char* path, const char* mode);
+
 #ifdef __cplusplus
 }
 #endif

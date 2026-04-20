@@ -3261,30 +3261,30 @@ void draw_qizi_all()
         int by1 = MAX(QIPAN_Y - 7 + last_black_to_row * GE_SZ, 0);
         int bx2 = QIPAN_X + 7 + last_black_to_col * GE_SZ;
         int by2 = MAX(QIPAN_Y + 7 + last_black_to_row * GE_SZ, 0);
-        int expand = 0;
+        int expand2 = 0;
 
-        int x1 = bx1 - expand;
-        int y1 = by1 - expand;
-        int x2 = bx2 + expand;
-        int y2 = by2 + expand;
+        int xx1 = bx1 - expand2;
+        int xy1 = by1 - expand2;
+        int xx2 = bx2 + expand2;
+        int xy2 = by2 + expand2;
 
-        int len = 2;
+        int len2 = 2;
 
         // 左上
-        Line(x1, y1, x1 + len, y1, 1);
-        Line(x1, y1, x1, y1 + len, 1);
+        Line(xx1, xy1, xx1 + len2, xy1, 1);
+        Line(xx1, xy1, xx1, xy1 + len2, 1);
 
         // 右上
-        Line(x2, y1, x2 - len, y1, 1);
-        Line(x2, y1, x2, y1 + len, 1);
+        Line(xx2, xy1, xx2 - len2, xy1, 1);
+        Line(xx2, xy1, xx2, xy1 + len2, 1);
 
         // 左下
-        Line(x1, y2, x1 + len, y2, 1);
-        Line(x1, y2, x1, y2 - len, 1);
+        Line(xx1, xy2, xx1 + len2, xy2, 1);
+        Line(xx1, xy2, xx1, xy2 - len2, 1);
 
         // 右下
-        Line(x2, y2, x2 - len, y2, 1);
-        Line(x2, y2, x2, y2 - len, 1);
+        Line(xx2, xy2, xx2 - len2, xy2, 1);
+        Line(xx2, xy2, xx2, xy2 - len2, 1);
     }
     // 来源位置: 小黑点
     if (last_black_from_col >= 0 && last_black_from_col <= 8 && last_black_from_row >= 0 && last_black_from_row <= 9)
@@ -4055,7 +4055,7 @@ int main(int argc, char *argv[])
         fclose(fp);
     }
 
-    // 解析测试函数名（格式: lvm2 -v main_cchess.lav test_func）
+    // 解析测试函数名（格式: lvm2 -v cchess.lav test_func）
     // 查找最后一个空格后的内容
     i = 0;
     j = 0;

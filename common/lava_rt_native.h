@@ -128,7 +128,10 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #define SetTime(y,m,d,h,mi,s) lrt_settime(y,m,d,h,mi,s)
 
 /* ==================== 额外 GUI API ==================== */
+/* Rectangle 会和 windows.h 中定义冲突，需要之后重新undef再define */
+#ifndef _WIN32
 #define Rectangle(x1, y1, x2, y2, color) lrt_box(x1, y1, x2, y2, 0, color)
+#endif
 
 /* ==================== 随机数 API ==================== */
 #define random() lrt_random()
@@ -185,70 +188,20 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 /* Native 模式：直接使用标准文件操作，避免指针截断 */
 
 /* 可执行文件所在目录路径（全局变量） */
-char ExePath[260];
+extern char ExePath[260];
 
-#undef fopen
-#undef fclose
-#undef fread
-#undef fwrite
-#undef fseek
-#undef ftell
-#undef feof
-#undef rewind
-#undef fgetc
-#undef fputc
-static inline FILE* native_fopen(const char* path, const char* mode)
-{
-    char full_path[512];
-    char* p;
-    char* q;
+/* 沙箱安全模式打开文件，限制只能打开可执行文件目录下的文件 */
+FILE* native_fopen(const char* path, const char* mode);
 
-    if (path[0] == '/') {
-        snprintf(full_path, sizeof(full_path), "%s%s", ExePath, path);
-    } else if (path[0] && path[1] == ':') {
-        if (path[2] == '/' || path[2] == '\\') {
-            snprintf(full_path, sizeof(full_path), "%s/%s", ExePath, path + 3);
-        } else {
-            snprintf(full_path, sizeof(full_path), "%s/%s", ExePath, path);
-        }
-    } else {
-        snprintf(full_path, sizeof(full_path), "%s/%s", ExePath, path);
-    }
+/* ==================== 配置文件读取 API ==================== */
 
-    p = full_path;
-    q = full_path;
-    while (*p) {
-        if (*p == '/' && *(p+1) == '.') {
-            if (*(p+2) == '.' && (*(p+3) == '/' || *(p+3) == '\0')) {
-                if (q > full_path) {
-                    q--;
-                    while (q > full_path && *q != '/') {
-                        q--;
-                    }
-                    if (q == full_path) {
-                        q++;
-                    }
-                }
-                p += 3;
-            } else if (*(p+2) == '/' || *(p+2) == '\0') {
-                p += 2;
-            } else {
-                *q++ = *p++;
-            }
-        } else {
-            *q++ = *p++;
-        }
-    }
-    *q = '\0';
-
-    if (strncmp(full_path, ExePath, strlen(ExePath)) != 0) {
-        fprintf(stderr, "[Lava bridge] Sandbox: Path traversal detected: %s -> %s\n", path, full_path);
-        return NULL;
-    }
-
-    return fopen(full_path, mode);
-}
-
+char *skip_space(char *p);
+char *get_string(char *p,char *buf,int blen);
+char *to_next_line(char *p);
+void set_config(char *name,char *val);
+int ConfigKey(char *name, char *val);
+void ReadConfig(char *fname);
+void GetExePath();
 
 /* ==================== 内存操作 ==================== */
 #define malloc(size) malloc(size)
@@ -358,134 +311,11 @@ __attribute__((constructor)) static void allocate_console(void) {
 /* 重新定义 LavaX API 宏，Ellipse 和 TextOut 需要在 undef Windows 冲突之后 */
 #define Ellipse(x, y, a, b, fill, type) lrt_ellipse(x, y, a, b, fill, type)
 #define TextOut(x, y, str, mode) lrt_textout(x, y, (const char *)str, mode)
-
-/* ========== ReadConfig 配置读取 - 完整复刻 lavaVM ========== */
-#define MAX_CONFIG_SIZE 4096
-
-/* 跳过空格 */
-static char *skip_space(char *p) {
-    while(*p == ' ' || *p == '\t') p++;
-    return p;
-}
-
-/* 获取字符串 */
-static char *get_string(char *p,char *buf,int blen) {
-    int len = 0;
-    while(*p && *p != ' ' && *p != '\t' && *p != '=' && *p != '\n' && *p != '\r') {
-        if(len < blen-1) buf[len++] = *p;
-        p++;
-    }
-    buf[len] = 0;
-    return p;
-}
-
-/* 跳到下一行 */
-static char *to_next_line(char *p) {
-    while(*p && *p != '\n') p++;
-    if(*p == '\n') p++;
-    return p;
-}
-
-/* 配置项结构 */
-typedef struct {
-    char name[64];
-    char val[260];
-} config_t;
-
-static config_t configs[64];
-static int num_configs = 0;
-
-/* 设置配置项 */
-static void set_config(char *name,char *val) {
-    int i;
-    /* 临时取消定义宏，使用标准库函数 */
-    #ifdef LAVA_NATIVE_COMPILED
-    #undef strcmp
-    #undef strcpy
-    #endif
-    for(i=0; i<num_configs; i++) {
-        if(strcmp(configs[i].name, name) == 0) {
-            strcpy(configs[i].val, val);
-            return;
-        }
-    }
-    if(num_configs < 64) {
-        strcpy(configs[num_configs].name, name);
-        strcpy(configs[num_configs].val, val);
-        num_configs++;
-    }
-    /* 重新定义宏 */
-    #ifndef LAVA_NATIVE_COMPILED
-    #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
-    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
-    #endif
-}
-
-/* 获取配置项 */
-int ConfigKey(char *name, char *val) {
-    int i;
-    /* 临时取消定义宏，使用标准库函数 */
-    #ifdef LAVA_NATIVE_COMPILED
-    #undef strcmp
-    #undef strcpy
-    #endif
-    for(i=0; i<num_configs; i++) {
-        if(strcmp(configs[i].name, name) == 0) {
-            strcpy(val, configs[i].val);
-            return 1;
-        }
-    }
-    /* 重新定义宏 */
-    #ifndef LAVA_NATIVE_COMPILED
-    #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
-    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
-    #endif
-    return 0;
-}
-
-/* 读取配置文件 - 1:1 复刻 lavaVM */
-/* 使用 #undef 取消我们的宏，用真实的标准库函数 */
-#undef fopen
-#undef fread
-#undef fclose
-void ReadConfig(char *fname)
-{
-    FILE *fp;
-    int len;
-    char buf[MAX_CONFIG_SIZE];
-    char name[64];
-    char val[260];
-    char *p;
-
-    fp = fopen(fname, "rb");
-    if (!fp) {
-        return;
-    }
-    len = fread(buf, 1, MAX_CONFIG_SIZE-1, fp);
-    fclose(fp);
-    buf[len] = 0;
-
-    p = buf;
-    for(;;) {
-        if (!p[0]) {
-            break;
-        }
-        p = skip_space(p);
-        p = get_string(p, name, sizeof(name));
-        if (name[0]) {
-            p = skip_space(p);
-            if (*p == '=') {
-                p = skip_space(p+1);
-                p = get_string(p, val, sizeof(val));
-                if (val[0]) {
-                    set_config(name, val);
-                }
-            }
-        }
-        p = to_next_line(p);
-    }
-}
-/* 在 native 模式下使用 native_fopen，不需要重新定义 */
+/* Rectangle 也需要在这里重新定义，因为 windows.h 中已经定义了 Rectangle */
+#ifdef _WIN32
+#undef Rectangle
+#define Rectangle(x1, y1, x2, y2, color) lrt_box(x1, y1, x2, y2, 0, color)
+#endif
 
 /* Color256Init - 调用 lavaRuntime 实现 */
 void Color256Init(void) {
@@ -634,82 +464,7 @@ typedef unsigned int PIXEL_TYPE;
  *
  * 用于定位 LavaXOS 系统目录和资源文件。
  */
-/* ExePath 已在文件前面定义 */
-
-/* 可执行文件路径获取和工作目录初始化（参照lavaVM/main.c实现） */
-
-#ifndef _WIN32
-#include <dirent.h>
-#include <linux/limits.h>
-
-static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
-    struct stat st;
-    char buf[PATH_MAX];
-    DIR *d;
-    struct dirent *ent;
-
-    /* 临时取消定义宏，使用标准库函数 */
-    #ifdef LAVA_NATIVE_COMPILED
-    #undef strcpy
-    #undef sprintf
-    #endif
-    sprintf(buf, "%s/%s", path, dir);
-    if (!stat(buf, &st) && (st.st_mode & S_IFDIR)) {
-        strcpy(out, path);
-        return 1;
-    }
-    if (lev < max_lev) {
-        d = opendir(path);
-        if (d) {
-            for (;;) {
-                ent = readdir(d);
-                if (!ent) {
-                    break;
-                }
-                if (ent->d_name[0] == '.') {
-                    continue;
-                }
-                sprintf(buf, "%s/%s", path, ent->d_name);
-                if (!stat(buf, &st) && (st.st_mode & S_IFDIR) &&
-                    findDir(out, buf, "LavaXOS", lev + 1, max_lev)) {
-                    closedir(d);
-                    return 1;
-                }
-            }
-            closedir(d);
-        }
-    }
-    /* 重新定义宏 */
-    #ifndef LAVA_NATIVE_COMPILED
-    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
-    #endif
-    return 0;
-}
-#endif /* _WIN32 */
-
-void GetExePath() {
-
-    /* Windows: 从 GetModuleFileName 获取并提取目录部分 */
-    char *p, *p2 = NULL;
-    #ifdef _WIN32
-    GetModuleFileName(NULL, ExePath, 260);
-    p = ExePath;
-    while (*p) {
-        if (*p == '\\')
-            p2 = p; // 记录最后一个反斜杠位置
-        p++;
-    }
-    *(p2 + 1) = 0; // 截断到目录名
-    return;
-    #elif defined(__linux__)
-    if (getcwd(ExePath, sizeof(ExePath)) != NULL) {
-        printf("Current working directory: %s\n", ExePath);
-    } else {
-        perror("getcwd");
-    }
-    #endif
-       
-}
+/* ExePath 在 lava_runtime 中定义 */
     
 
 #ifdef _WIN32

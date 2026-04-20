@@ -5,10 +5,10 @@
       "name": "[Ubuntu] 🀄 中国象棋 Native 调试",
       "type": "cppdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/games/中国象棋.app/中国象棋",
+      "program": "${workspaceFolder}/games/cchess.app/中国象棋",
       "args": [],
       "stopAtEntry": false,
-      "cwd": "${workspaceFolder}/games/中国象棋.app",
+      "cwd": "${workspaceFolder}/games/cchess.app",
       "environment": [],
       "externalConsole": false,
       "MIMode": "gdb",
@@ -29,15 +29,119 @@
       "program": "${workspaceFolder}/lvm2",
       "args": [
         "-v",
-        "${workspaceFolder}/games/中国象棋.app/中国象棋.lav"
+        "${workspaceFolder}/games/cchess.app/cchess.app"
       ],
       "stopAtEntry": false,
-      "cwd": "${workspaceFolder}/games/中国象棋.app",
+      "cwd": "${workspaceFolder}/games/cchess.app",
       "environment": [],
       "externalConsole": false,
       "MIMode": "gdb",
       "miDebuggerPath": "/usr/bin/gdb",
       "preLaunchTask": "Build LVM2 (SDL2, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Windows] 中国象棋 Native 调试（UCRT64稳定版）",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "d:/myprojects/Lc-linux/games/cchess.app/cchess.exe",
+      "cwd": "d:/myprojects/Lc-linux",
+      "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
+      "environment": [
+        {
+          "name": "PATH",
+          "value": "d:/msys64/ucrt64/bin;d:/msys64/usr/bin"
+        },
+        {
+          "name": "LANG",
+          "value": "zh_CN.UTF-8"
+        },
+        {
+          "name": "LC_ALL",
+          "value": "zh_CN.UTF-8"
+        },
+        {
+          "name": "PYTHONHOME",
+          "value": ""
+        },
+        {
+          "name": "PYTHONPATH",
+          "value": ""
+        }
+      ],
+      "externalConsole": true,
+      "sourceFileMap": {
+        "/d/myprojects/Lc-linux": "D:/myprojects/Lc-linux"
+      },
+      "setupCommands": [
+        {
+          "text": "-enable-pretty-printing"
+        },
+        {
+          "text": "set charset UTF-8"
+        },
+        {
+          "text": "set target-charset UTF-8"
+        },
+        {
+          "text": "set host-charset UTF-8"
+        }
+      ],
+      "preLaunchTask": "Build Chinese Chess (Native, Windows)"
+    },
+    {
+      "name": "[Windows] 🀄 中国象棋 Native 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "D:/myprojects/Lc-linux/games/cchess.app/cchess.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "D:/myprojects/Lc-linux",
+      "environment": [
+        {
+          "name": "PATH",
+          "value": "d:/msys64/mingw64/bin:d:/msys64/usr/bin:${env:PATH}"
+        }
+      ],
+      "externalConsole": true,
+      "MIMode": "gdb",
+      "miDebuggerPath": "d:/msys64/mingw64/bin/gdb.exe",
+      "preLaunchTask": "Build Chinese Chess (Native, Windows)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Windows] 🀄 中国象棋 Lvm2 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/lvm2.exe",
+      "args": [
+        "-v",
+        "${workspaceFolder}\\games\\cchess.app\\cchess.lav"
+      ],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [
+        {
+          "name": "PATH",
+          "value": "d:/msys64/mingw64/bin:d:/msys64/usr/bin:${env:PATH}"
+        }
+      ],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "d:/msys64/mingw64/bin/gdb.exe",
+      "preLaunchTask": "Build 中国象棋 LVM2 (SDL2, Windows)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
@@ -245,6 +349,25 @@
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "C/C++ Runner: Debug Session",
+      "type": "cppdbg",
+      "request": "launch",
+      "args": [],
+      "stopAtEntry": false,
+      "externalConsole": true,
+      "cwd": "d:/myprojects/Lc-linux",
+      "program": "d:/myprojects/Lc-linux/build/Debug/outDebug",
+      "MIMode": "gdb",
+      "miDebuggerPath": "gdb",
+      "setupCommands": [
+        {
+          "description": "Enable pretty-printing for gdb",
           "text": "-enable-pretty-printing",
           "ignoreFailures": true
         }

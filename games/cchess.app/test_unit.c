@@ -1,6 +1,6 @@
 // ==================== test_unit.c ====================
 // 中国象棋 AI 单元测试
-// 用法: lvm2 -v main_cchess.lav test_func_name
+// 用法: lvm2 -v cchess.lav test_func_name
 //       这会调用 runtest("test_func_name") 分派到对应测试函数
 // 测试结果输出到 /LavaData/test_result.log
 
