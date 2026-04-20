@@ -235,7 +235,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Build Chinese Chess (Native, Windows)",
+            "label": "Build Chinese Chess (Native, Ubuntu)",
             "type": "shell",
             "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_cchess.c -o cchess.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g && mv cchess.exe games/cchess.app/cchess.exe",
             "options": {
