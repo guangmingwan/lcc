@@ -240,11 +240,20 @@ void lrt_set_palette_block(int start, int count, unsigned char *data)
  * LAVA 兼容 API
  *============================================================================*/
 
+__attribute__((weak)) void lrt_begin_draw(void)
+{
+}
+
+__attribute__((weak)) void lrt_end_draw(void)
+{
+}
+
 void lrt_point(int x, int y, int type)
 {
     if (!g_runtime) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
+    lrt_begin_draw();
     
     /* type: 0=背景色 1=前景色 2=XOR */
     switch (type) {
@@ -267,6 +276,7 @@ void lrt_point(int x, int y, int type)
         default:
             vw_DrawPixel(dc, x, y);
     }
+    lrt_end_draw();
 }
 
 void lrt_line(int x0, int y0, int x1, int y1, int type)
@@ -274,6 +284,7 @@ void lrt_line(int x0, int y0, int x1, int y1, int type)
     if (!g_runtime) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
+    lrt_begin_draw();
     
     switch (type) {
         case 0:
@@ -295,6 +306,7 @@ void lrt_line(int x0, int y0, int x1, int y1, int type)
         default:
             vw_DrawLine(dc, x0, y0, x1, y1);
     }
+    lrt_end_draw();
 }
 
 void lrt_box(int x0, int y0, int x1, int y1, int fill, int type)
@@ -302,11 +314,15 @@ void lrt_box(int x0, int y0, int x1, int y1, int fill, int type)
     if (!g_runtime) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
+    lrt_begin_draw();
     
     u32 old = dc->fgcolor;
+    int old_mode = dc->draw_mode;
     
     if (type == 0) {
         dc->fgcolor = dc->bgcolor;
+    } else if (type == 2) {
+        dc->draw_mode = DRAW_XOR;
     }
     
     if (fill) {
@@ -315,7 +331,9 @@ void lrt_box(int x0, int y0, int x1, int y1, int fill, int type)
         vw_DrawRect(dc, x0, y0, x1, y1);
     }
     
+    dc->draw_mode = old_mode;
     dc->fgcolor = old;
+    lrt_end_draw();
 }
 
 void lrt_circle(int x, int y, int r, int fill, int type)
@@ -323,9 +341,12 @@ void lrt_circle(int x, int y, int r, int fill, int type)
     if (!g_runtime) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
+    lrt_begin_draw();
     
     u32 old = dc->fgcolor;
+    int old_mode = dc->draw_mode;
     if (type == 0) dc->fgcolor = dc->bgcolor;
+    else if (type == 2) dc->draw_mode = DRAW_XOR;
     
     if (fill) {
         vw_FillCircle(dc, x, y, r);
@@ -333,7 +354,9 @@ void lrt_circle(int x, int y, int r, int fill, int type)
         vw_DrawCircle(dc, x, y, r);
     }
     
+    dc->draw_mode = old_mode;
     dc->fgcolor = old;
+    lrt_end_draw();
 }
 
 void lrt_ellipse(int x, int y, int a, int b, int fill, int type)
@@ -341,9 +364,12 @@ void lrt_ellipse(int x, int y, int a, int b, int fill, int type)
     if (!g_runtime) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
+    lrt_begin_draw();
     
     u32 old = dc->fgcolor;
+    int old_mode = dc->draw_mode;
     if (type == 0) dc->fgcolor = dc->bgcolor;
+    else if (type == 2) dc->draw_mode = DRAW_XOR;
     
     if (fill) {
         vw_FillEllipse(dc, x, y, a, b);
@@ -351,7 +377,9 @@ void lrt_ellipse(int x, int y, int a, int b, int fill, int type)
         vw_DrawEllipse(dc, x, y, a, b);
     }
     
+    dc->draw_mode = old_mode;
     dc->fgcolor = old;
+    lrt_end_draw();
 }
 
 void lrt_textout(int x, int y, const char *str, int mode)
@@ -377,7 +405,9 @@ void lrt_textout(int x, int y, const char *str, int mode)
         }
     }
 
+    lrt_begin_draw();
     vw_TextOut(dc, x, y, draw_str, -1, mode);
+    lrt_end_draw();
 
     free(gb_buf);
 
@@ -393,7 +423,9 @@ void lrt_clear_screen(void)
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc) return;
     
+    lrt_begin_draw();
     vw_ClearArea(dc);
+    lrt_end_draw();
 }
 
 /* 默认空实现，使用弱符号允许用户空间覆盖 */
@@ -526,6 +558,7 @@ void lrt_write_block(int x, int y, int w, int h, int mode, const byte *data)
     if (!dc) return;
 
     int row_stride;
+    lrt_begin_draw();
 
     // mode参数决定数据格式（不是graph_mode）
     // mode=0: 1bpp位图（每个像素1位）
@@ -576,6 +609,7 @@ void lrt_write_block(int x, int y, int w, int h, int mode, const byte *data)
             }
         }
     }
+    lrt_end_draw();
 }
 
 void lrt_get_block(int x, int y, int w, int h, int mode, byte *data)
@@ -608,9 +642,11 @@ u32 lrt_get_pixel(int x, int y)
 void lrt_set_graph_mode(int mode)
 {
     if (!g_runtime) return;
+    lrt_begin_draw();
     g_runtime->graph_mode = (word)mode; // Update the graph mode in runtime
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (dc) vw_SetDrawMode(dc, mode);
+    lrt_end_draw();
 }
 
 /* ========== 16色初始化 - 参照 lavaVM 实现 ========== */
@@ -669,6 +705,7 @@ void lrt_fade(int bright)
     if (!g_runtime) return;
     VDC *dc = (VDC*)g_runtime->screen_vdc;
     if (!dc || !dc->mem) return;
+    lrt_begin_draw();
     if (bright < 0) bright = 0;
     if (bright > 100) bright = 100;
     int factor = bright * 256 / 100;
@@ -676,6 +713,7 @@ void lrt_fade(int bright)
         u32 p = dc->mem[i];
         dc->mem[i] = RGBA((((p>>16)&0xFF)*factor)>>8, (((p>>8)&0xFF)*factor)>>8, ((p&0xFF)*factor)>>8, (p>>24)&0xFF);
     }
+    lrt_end_draw();
 }
 
 /**

@@ -67,7 +67,7 @@ typedef uint8_t lava_char; /* 8 位无符号整数 (0-255) */
 typedef int16_t lava_int;  /* 16 位有符号整数 (-32768~32767) */
 typedef int32_t lava_long; /* 32 位有符号整数 */
 typedef float lava_float;  /* 32 位 IEEE 浮点数 */
-//typedef uint32_t addr;     /* 32 位内存地址 */ 这个垃圾进来，会导致native崩溃
+/* addr 已在 lava_rt.h 中定义，这里不要重复定义。 */
 
 #include "../lavaRuntime/lava_rt.h"
 
@@ -588,6 +588,9 @@ static void GetTimeHelper(uint8_t *t) {
 static SDL_Window   *sdlWindow = NULL;
 static SDL_Renderer *sdlRenderer = NULL;
 static SDL_Texture  *lava_bridge_texture = NULL;
+static SDL_mutex    *lava_bridge_frame_mutex = NULL;
+static u32          *lava_bridge_present_buffer = NULL;
+static int           lava_bridge_present_pitch = 0;
 SDL_Surface *gScreenSurface = NULL;
 SDL_Surface *gScreenSurfaceFull = NULL;
 
@@ -711,11 +714,55 @@ static void initWorkDir() {
 
 /* 硬件刷新函数声明 */
 static void HardwareRefresh();
+void lrt_begin_draw(void);
+void lrt_end_draw(void);
 
-/* 覆盖 lrt_refresh - 实际刷新到 SDL 窗口，和lavaVM机制保持一致 */
+/* 和 lavaVM 一样，Refresh 只设置刷新请求，真正渲染交给 SDL 主线程。 */
+static void LavaNeedRefresh(void)
+{
+    need_refresh = 1;
+}
+
+/* 覆盖 lrt_refresh - 发布一帧稳定快照，再由 SDL 主线程显示。 */
 void lrt_refresh(void)
 {
-    HardwareRefresh();
+    LavaRuntime *rt = lrt_get_global();
+    VDC *vdc;
+    int pitch;
+
+    if (!rt || !lava_bridge_present_buffer) {
+        LavaNeedRefresh();
+        return;
+    }
+
+    vdc = lrt_get_screen(rt);
+    if (!vdc || !vdc->mem || rt->screen_width <= 0 || rt->screen_height <= 0) {
+        LavaNeedRefresh();
+        return;
+    }
+
+    pitch = rt->screen_width * (int)sizeof(u32);
+
+    lrt_begin_draw();
+    memcpy(lava_bridge_present_buffer, vdc->mem, (size_t)pitch * (size_t)rt->screen_height);
+    lava_bridge_present_pitch = pitch;
+    lrt_end_draw();
+
+    LavaNeedRefresh();
+}
+
+void lrt_begin_draw(void)
+{
+    if (lava_bridge_frame_mutex) {
+        SDL_LockMutex(lava_bridge_frame_mutex);
+    }
+}
+
+void lrt_end_draw(void)
+{
+    if (lava_bridge_frame_mutex) {
+        SDL_UnlockMutex(lava_bridge_frame_mutex);
+    }
 }
 
 /* GetKey 函数 - 参照lavaVM实现，返回当前按键状态 */
@@ -816,6 +863,14 @@ static void initSDL() {
 
     /* 注册退出时清理 SDL */
     atexit(SDL_Quit);
+
+    if (!lava_bridge_frame_mutex) {
+        lava_bridge_frame_mutex = SDL_CreateMutex();
+        if (!lava_bridge_frame_mutex) {
+            printf("[Lava bridge] Couldn't create frame mutex: %s\n", SDL_GetError());
+            exit(1);
+        }
+    }
 
 #ifdef _WIN32
     {
@@ -1207,12 +1262,14 @@ static void HardwareRefresh(void) {
         goto UNLOCK; // 统一出口，保证解锁
     }
 
-    VDC *vdc = lrt_get_screen(rt);
     int w = rt->screen_width;
+    int h = rt->screen_height;
 
-    if (!vdc || !vdc->mem || w <= 0) {
+    if (!lava_bridge_present_buffer || lava_bridge_present_pitch <= 0 || w <= 0 || h <= 0) {
         goto UNLOCK;
     }
+
+    lrt_begin_draw();
 
     // ==========================
     // 渲染优化：只更新纹理 + 渲染
@@ -1220,11 +1277,12 @@ static void HardwareRefresh(void) {
     SDL_UpdateTexture(
         lava_bridge_texture,
         NULL,
-        vdc->mem,
-        w * (int)sizeof(u32)
+        lava_bridge_present_buffer,
+        lava_bridge_present_pitch
     );
+    lrt_end_draw();
 
-    // 优化：如果纹理覆盖整个窗口，可以省略 RenderClear
+    SDL_RenderClear(sdlRenderer);
     SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
     SDL_RenderPresent(sdlRenderer);
 
@@ -1287,14 +1345,7 @@ static void sdlLoop() {
 
 		SetGamePad(vk);
 
-		// 键盘事件后立即刷新，确保游戏逻辑处理后能看到变化
-		if (need_refresh) {
-			if (SDL_AtomicGet(&can_refresh)) {
-				HardwareRefresh();
-			}
-		}
-
-		// 自动刷新机制：即使没有键盘事件，也会定期刷新
+		// 刷新逻辑和 lavaVM 保持一致：只在主线程消费刷新请求
 		if (NEED_REFRESH_ASYN) {
 			if (SDL_AtomicGet(&can_refresh)) {
 				HardwareRefresh();
@@ -1304,18 +1355,6 @@ static void sdlLoop() {
 				need_refresh = 1;
 			} else {
 				restore_tick = 0xffffffff;
-			}
-		}
-
-		// 定期刷新：即使没有键盘事件，也确保画面保持更新
-		static unsigned int last_auto_refresh = 0;
-		if (SDL_AtomicGet(&can_refresh)) {
-			unsigned int current_tick = SDL_GetTicks();
-			// 每100ms自动刷新一次，确保画面流畅
-			if (current_tick - last_auto_refresh >= 100) {
-				need_refresh = 1;
-				HardwareRefresh();
-				last_auto_refresh = current_tick;
 			}
 		}
 
@@ -1344,9 +1383,6 @@ static void sdlLoop() {
 #ifdef main
 #undef main
 #endif
-
-/* 用户定义的 main 自动变成 user_main，这步宏替换是关键 */
-#define main user_main
 
 /* 用户定义的 main 自动变成 user_main，这步宏替换是关键 */
 #define main user_main
@@ -1441,6 +1477,12 @@ int SDL_main(int argc, char *argv[]) {
             SDL_PIXELFORMAT_ARGB8888,
             SDL_TEXTUREACCESS_STREAMING,
             width, height);
+    lava_bridge_present_buffer = (u32*)calloc((size_t)width * (size_t)height, sizeof(u32));
+    lava_bridge_present_pitch = width * (int)sizeof(u32);
+    if (!lava_bridge_texture || !lava_bridge_present_buffer) {
+        fprintf(stdout, "[Lava bridge] Fatal: couldn't create native present buffer: %s\n", SDL_GetError());
+        return 1;
+    }
     
     int window_w, window_h;
     SDL_GetWindowSize(sdlWindow, &window_w, &window_h);
@@ -1473,6 +1515,7 @@ int SDL_main(int argc, char *argv[]) {
     } else {
         lrt_Color256Init();
     }
+    lrt_refresh();
     fprintf(stdout, "[Lava bridge] √ Color system ready\n");
     
     /* 设置默认日期时间已经完成（文件全局定义） */
@@ -1501,6 +1544,8 @@ int SDL_main(int argc, char *argv[]) {
     if (gScreenSurface) SDL_FreeSurface(gScreenSurface);
     if (gScreenSurfaceFull) SDL_FreeSurface(gScreenSurfaceFull);
     if (lava_bridge_texture) SDL_DestroyTexture(lava_bridge_texture);
+    if (lava_bridge_present_buffer) free(lava_bridge_present_buffer);
+    if (lava_bridge_frame_mutex) SDL_DestroyMutex(lava_bridge_frame_mutex);
     if (sdlRenderer) SDL_DestroyRenderer(sdlRenderer);
     if (sdlWindow) SDL_DestroyWindow(sdlWindow);
     LavaRuntime *rt = lrt_get_global();
@@ -1529,8 +1574,5 @@ void lrt_poll_keys(void)
 #define rewind(fp) rewind((FILE*)(fp))
 #define fgetc(fp) fgetc((FILE*)(fp))
 #define fputc(c, fp) fputc((int)(c), (FILE*)(fp))
-
-/* fopen 返回 FILE*，但 LavaX 存储在 char 中，所以需要正确处理类型 */
-typedef FILE* lava_file_t;
 
 #endif /* LAVA_RT_BRIDGE_H */

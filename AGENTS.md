@@ -349,6 +349,15 @@ platform_posix.c    // POSIX 实现
 - `LVM_DEBUG_GUIDE.md` - 虚拟机调试指南
 
 
+## 原生编译支持
+
+LavaX 支持使用标准 GCC 将源码编译为原生可执行文件。这通过包含 `common/lava_rt_native.h` 实现，该头文件提供了与 LavaX 语法兼容的宏定义和运行时桥接。
+
+```bash
+# 原生编译示例
+gcc source.c -o output -I./common -L. -llava-rt `pkg-config --libs sdl2`
+```
+
 ## Windows/MSYS2 开发注意事项
 
 ### 使用 PowerShell Get-Content 注意的地方

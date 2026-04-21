@@ -166,27 +166,14 @@ arr[1][2] = 6;
 - **LPP 预处理器**：基于 tinycc 预处理器移植，替代 GNU cpp
 - 支持 LavaX 特殊指令：`#width`, `#height`, `#color`, `#pen`, `#autoscreen`, `#watch`, `#secret`, `#loadall`, `#bigram`, `#encoding`
 
-### 原生编译与 GDB 调试
+### 原生编译支持
 
-LavaX 支持把 `.lav` 字节码编译为原生汇编代码，再通过 GCC 链接为可执行文件：
+LavaX 支持通过包含 `common/lava_rt_native.h` 头文件，使用标准 GCC 直接将源码编译为原生可执行文件。这种方式完全兼容 LavaX 语法，并提供完整的图形和系统 API 支持。
 
 ```bash
-# 编译为原生可执行文件（带调试信息）
-./lc source.c -native --emit-asm -o /tmp/output -g
-
-# 使用 GDB 调试
-gdb /tmp/output
+# 原生编译示例
+gcc source.c -o output -I./common -L. -llava-rt `pkg-config --libs sdl2`
 ```
-
-**GDB 调试功能：**
-- ✅ 断点设置（函数级、指令级）
-- ✅ 单步执行（`stepi`, `nexti`）
-- ✅ 查看寄存器（`info registers`）
-- ✅ 查看内存（`x/s`, `x/20bx`）
-- ✅ 查看调用栈（`backtrace`, `where`）
-- ✅ 查看栈帧（`info frame`）
-
-详见 [docs/GDB_调试联调指南.md](docs/GDB_调试联调指南.md)
 
 ## 图形系统
 

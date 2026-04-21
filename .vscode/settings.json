@@ -1,4 +1,19 @@
 {
+  "terminal.integrated.defaultProfile.windows": "MSYS2 UCRT64",
+  "terminal.integrated.automationProfile.windows": {
+    "path": "C:\\Windows\\System32\\cmd.exe"
+  },
+  "terminal.integrated.profiles.windows": {
+    "MSYS2 UCRT64": {
+      "path": "D:\\msys64\\msys2_shell.cmd",
+      "args": [
+        "-defterm",
+        "-no-start",
+        "-ucrt64",
+        "-here"
+      ]
+    }
+  },
   "C_Cpp.default.intelliSenseMode": "linux-gcc-x64",
   "C_Cpp.default.cStandard": "c89",
   "C_Cpp.default.includePath": [

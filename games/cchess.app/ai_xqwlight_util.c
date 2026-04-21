@@ -106,22 +106,22 @@ void rc4Init(char key[], int keyLen)
 
     j = 0;
     for (i = 0; i < 256; i++) {
-        k = key[i % keyLen];
+        k = key[i % keyLen] & 0xff;
         j = (j + g_rc4State[i] + k) & 0xff;
         rc4Swap(i, j);
     }
 }
 
-char rc4NextByte()
+int rc4NextByte()
 {
     int t;
-    char result;
+    int result;
 
     g_rc4X = (g_rc4X + 1) & 0xff;
     g_rc4Y = (g_rc4Y + g_rc4State[g_rc4X]) & 0xff;
     rc4Swap(g_rc4X, g_rc4Y);
     t = (g_rc4State[g_rc4X] + g_rc4State[g_rc4Y]) & 0xff;
-    result = g_rc4State[t];
+    result = g_rc4State[t] & 0xff;
     return result;
 }
 
@@ -130,10 +130,10 @@ long rc4NextLong()
     int n0, n1, n2, n3;
     long result;
 
-    n0 = rc4NextByte();
-    n1 = rc4NextByte();
-    n2 = rc4NextByte();
-    n3 = rc4NextByte();
+    n0 = rc4NextByte() & 0xff;
+    n1 = rc4NextByte() & 0xff;
+    n2 = rc4NextByte() & 0xff;
+    n3 = rc4NextByte() & 0xff;
     result = n0 + ((long)n1 << 8) + ((long)n2 << 16) + ((long)n3 << 24);
     return result;
 }

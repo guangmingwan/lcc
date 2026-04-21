@@ -203,15 +203,18 @@
         {
             "label": "Build 电子书阅读器 (Native, Windows)",
             "type": "shell",
-            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime test/ebook.c -o test/ebook.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g",
+            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime test/ebook.c -o test/ebook.exe -L. -llava-rt -LD:/msys64/ucrt64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g",
             "options": {
                 "cwd": "${workspaceFolder}",
-                "executable": "d:/msys64/usr/bin/bash.exe",
-                "shellArgs": [
-                    "-l",
-                    "-i",
-                    "-c"
-                ]
+                "env": {
+                    "PATH": "D:/msys64/ucrt64/bin;D:/msys64/usr/bin;${env:PATH}"
+                },
+                "shell": {
+                    "executable": "d:/msys64/usr/bin/bash.exe",
+                    "args": [
+                        "-c"
+                    ]
+                }
             },
             "group": "build",
             "presentation": {
@@ -223,15 +226,18 @@
         {
             "label": "Build Chinese Chess (Native, Windows)",
             "type": "shell",
-            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_cchess.c -o cchess.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g && mv cchess.exe games/cchess.app/cchess.exe",
+            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_cchess.c -o games/cchess.app/cchess.exe -L. -llava-rt -LD:/msys64/ucrt64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g",
             "options": {
                 "cwd": "${workspaceFolder}",
-                "executable": "d:/msys64/usr/bin/bash.exe",
-                "shellArgs": [
-                    "-l",
-                    "-i",
-                    "-c"
-                ]
+                "env": {
+                    "PATH": "D:/msys64/ucrt64/bin;D:/msys64/usr/bin;${env:PATH}"
+                },
+                "shell": {
+                    "executable": "d:/msys64/usr/bin/bash.exe",
+                    "args": [
+                        "-c"
+                    ]
+                }
             },
             "group": "build",
             "presentation": {
@@ -243,15 +249,18 @@
         {
             "label": "Build Chinese Chess (Native, Ubuntu)",
             "type": "shell",
-            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_cchess.c -o cchess.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g && mv cchess.exe games/cchess.app/cchess.exe",
+            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_cchess.c -o games/cchess.app/cchess.exe -L. -llava-rt -LD:/msys64/ucrt64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g",
             "options": {
                 "cwd": "${workspaceFolder}",
-                "executable": "d:/msys64/usr/bin/bash.exe",
-                "shellArgs": [
-                    "-l",
-                    "-i",
-                    "-c"
-                ]
+                "env": {
+                    "PATH": "D:/msys64/ucrt64/bin;D:/msys64/usr/bin;${env:PATH}"
+                },
+                "shell": {
+                    "executable": "d:/msys64/usr/bin/bash.exe",
+                    "args": [
+                        "-c"
+                    ]
+                }
             },
             "group": "build",
             "presentation": {
@@ -266,7 +275,15 @@
             "command": "./lc.exe -a \"${workspaceFolder}/games/cchess.app/main_cchess.c\" -o \"${workspaceFolder}/games/cchess.app/cchess.lav\" -v",
             "options": {
                 "cwd": "${workspaceFolder}",
-                "executable": "d:/msys64/usr/bin/bash.exe"
+                "env": {
+                    "PATH": "D:/msys64/ucrt64/bin;D:/msys64/usr/bin;${env:PATH}"
+                },
+                "shell": {
+                    "executable": "d:/msys64/usr/bin/bash.exe",
+                    "args": [
+                        "-c"
+                    ]
+                }
             },
             "group": "build",
             "problemMatcher": [

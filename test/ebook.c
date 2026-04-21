@@ -295,7 +295,11 @@ void read_file(char* path) {
     char check_byte;
     int cnt;
     int i, j, len, cnt1, cnt2;
-
+    if(sizeof(void*) == 8) {
+        printf("64位程序\n");
+    } else {
+        printf("32位程序\n");
+    }
     printf("[DEBUG] read_file: opening %s\n", path);
     //fflush(stdout);
     fp = fopen(path, "r");

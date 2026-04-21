@@ -92,7 +92,11 @@ void ai_cchess_think_and_move(int is_red)
 
     // 3. 根据栈空间限制设置最大搜索深度
     // 时间控制由 g_ai_timeout_seconds 控制
+    #ifdef LAVA_NATIVE_COMPILED
+    max_depth = 100; // 原生编译环境，栈空间较大，可以搜索更深
+    #else
     max_depth = 6;
+    #endif
 
     // 4. 搜索
     mv = searchMain(max_depth);

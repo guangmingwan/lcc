@@ -140,7 +140,12 @@ void bookInit()
     book_file_t fp;
     long fileSize;
     int recordCount;
-
+    if(sizeof(void*) == 8) {
+        printf("64位程序\n");
+        printf("sizeof(book_file_t)=%d\n", sizeof(book_file_t));
+    } else {
+        printf("32位程序\n");
+    }
     if (bookStateLooksValid() == 0) {
         DPRINTF("[BOOK] state reset: init=%d records=%d\n", g_bookInitialized, g_bookRecordCount);
         bookResetState();

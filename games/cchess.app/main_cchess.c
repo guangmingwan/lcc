@@ -5,6 +5,7 @@
   #define LAVA_COLOR 4
   #define LAVA_ENCODING_UTF8 1
   #include "../../common/lava_rt_native.h"
+  #include "../../common/lavax_native_begin.h"
 #else
 
 #width 128
@@ -14,10 +15,10 @@
 #encoding utf8
 
 #endif
-
-
-
-#include "main.c"
+#include "main.c" //纯lavax的游戏逻辑
+#if defined(__GNUC__)
+  #include "../../common/lavax_native_end.h"
+#endif
 
 /* On Linux, we need a regular main function that calls SDL_main */
 #if defined(__GNUC__) && defined(__linux__)

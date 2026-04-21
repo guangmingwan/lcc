@@ -8,7 +8,7 @@
       "program": "${workspaceFolder}/games/cchess.app/中国象棋",
       "args": [],
       "stopAtEntry": false,
-      "cwd": "${workspaceFolder}/games/cchess.app",
+      "cwd": "${workspaceFolder}",
       "environment": [],
       "externalConsole": false,
       "MIMode": "gdb",
@@ -32,7 +32,7 @@
         "${workspaceFolder}/games/cchess.app/cchess.app"
       ],
       "stopAtEntry": false,
-      "cwd": "${workspaceFolder}/games/cchess.app",
+      "cwd": "${workspaceFolder}",
       "environment": [],
       "externalConsole": false,
       "MIMode": "gdb",
@@ -53,16 +53,16 @@
       "program": "D:/myprojects/Lc-linux/games/cchess.app/cchess.exe",
       "args": [],
       "stopAtEntry": false,
-      "cwd": "D:/myprojects/Lc-linux",
+      "cwd": "${workspaceFolder}",
       "environment": [
         {
           "name": "PATH",
-          "value": "d:/msys64/mingw64/bin:d:/msys64/usr/bin:${env:PATH}"
+          "value": "d:/msys64/ucrt64/bin;d:/msys64/usr/bin;${env:PATH}"
         }
       ],
       "externalConsole": false,
       "MIMode": "gdb",
-      "miDebuggerPath": "d:/msys64/mingw64/bin/gdb.exe",
+      "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
       "preLaunchTask": "Build Chinese Chess (Native, Windows)",
       "setupCommands": [
         {
@@ -79,16 +79,16 @@
       "program": "D:/myprojects/Lc-linux/test/ebook.exe",
       "args": [],
       "stopAtEntry": false,
-      "cwd": "D:/myprojects/Lc-linux",
+      "cwd": "${workspaceFolder}",
       "environment": [
         {
           "name": "PATH",
-          "value": "d:/msys64/mingw64/bin:d:/msys64/usr/bin:${env:PATH}"
+          "value": "d:/msys64/ucrt64/bin;d:/msys64/usr/bin;${env:PATH}"
         }
       ],
       "externalConsole": false,
       "MIMode": "gdb",
-      "miDebuggerPath": "d:/msys64/mingw64/bin/gdb.exe",
+      "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
       "preLaunchTask": "Build 电子书阅读器 (Native, Windows)",
       "setupCommands": [
         {
@@ -112,12 +112,12 @@
       "environment": [
         {
           "name": "PATH",
-          "value": "d:/msys64/mingw64/bin:d:/msys64/usr/bin:${env:PATH}"
+          "value": "d:/msys64/ucrt64/bin;d:/msys64/usr/bin;${env:PATH}"
         }
       ],
       "externalConsole": false,
       "MIMode": "gdb",
-      "miDebuggerPath": "d:/msys64/mingw64/bin/gdb.exe",
+      "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
       "preLaunchTask": "Build 中国象棋 LVM2 (SDL2, Windows)",
       "setupCommands": [
         {
@@ -338,7 +338,7 @@
       "args": [],
       "stopAtEntry": false,
       "externalConsole": true,
-      "cwd": "d:/myprojects/Lc-linux",
+      "cwd": "${workspaceFolder}",
       "program": "d:/myprojects/Lc-linux/build/Debug/outDebug",
       "MIMode": "gdb",
       "miDebuggerPath": "gdb",
