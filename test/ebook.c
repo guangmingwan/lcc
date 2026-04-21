@@ -61,12 +61,12 @@ int  g_file_count = 0;
 // ==============================================
 // 辅助函数: 安全拷贝并截断
 // ==============================================
-void safe_name_copy(addr dest, addr src, int n) {
+void safe_name_copy(char *dest, const char *src, int n) {
     int len;
     len = strlen(src);
     if(len >= n) len = n - 1;
-    memcpy((char*)dest, (char*)src, len);
-    *(char*)((addr)dest + len) = 0;
+    memcpy(dest, src, len);
+    dest[len] = 0;
 }
 
 // ==============================================
@@ -79,7 +79,7 @@ void scan_txt_files() {
     char name[16];
     g_file_count = 0;
     
-     if(ChDir("/LavaData") == 0) {
+      if(ChDir("/LavaData") == 0) {
          SetScreen(0);
          ClearScreen();
          TextOut(0, 0, "无法进入 /LavaData", 1);
@@ -164,7 +164,7 @@ void draw_progress(long pos, long total) {
 // ==============================================
 // 保存书签
 // ==============================================
-void save_bookmark(addr file, long pos, long total) {
+void save_bookmark(char* file, long pos, long total) {
     int i;
 
     for(i=0; i<g_bm_count; i++) {
@@ -181,7 +181,7 @@ void save_bookmark(addr file, long pos, long total) {
     g_bm[g_bm_count].offset = pos;
     g_bm[g_bm_count].total = total;
     // 取文件名的一部分作为简短显示名
-             safe_name_copy((addr)g_bm[g_bm_count].name_short, (addr)file, 8);
+    safe_name_copy(g_bm[g_bm_count].name_short, file, 8);
     g_bm_count++;
 }
 
@@ -263,7 +263,7 @@ void display_page(addr str) {
         TextOut(0, y, line, 1);
     }
 }
-void read_file(addr path) {
+void read_file(char* path) {
 #ifdef LAVA_NATIVE_COMPILED
     FILE *fp;
 #else
@@ -440,7 +440,7 @@ void bookmark_ui() {
         key = getchar();
         if(key == KEY_ESC) return;
         if(key == KEY_ENTER) {
-             read_file((addr)g_bm[sel].filename);
+             read_file(g_bm[sel].filename);
             return;
         }
         if(key == KEY_UP && sel>0) sel--;
@@ -506,11 +506,11 @@ void bookmark_ui() {
                 if(key >= 0) {
                     strcpy(full, "/LavaData/");
                     strcat(full, g_file_list[key]);
-                     read_file((addr)full);
+                     read_file(full);
                 }
             }
             if(sel == 1) {
-                 if(g_last_file[0] != 0) read_file((addr)g_last_file);
+                 if(g_last_file[0] != 0) read_file(g_last_file);
                 else {
                     SetScreen(0);
                     printf("无记录");

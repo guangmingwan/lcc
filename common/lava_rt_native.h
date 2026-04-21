@@ -327,58 +327,201 @@ __attribute__((constructor)) static void allocate_console(void) {
 #endif
 
 /* ==================== 目录操作 API 实现（放在Windows头文件之后） ==================== */
-/* LavaX ChDir - 切换当前工作目录 (addr 是 char*) */
-static int ChDir(char* path) {
+/* LavaX ChDir - 切换当前工作目录 
+ * Sandbox: only allow changing to directories under ExePath, prevent path traversal
+ */
+static int ChDir(char *path) {
+    char full_path[512];
+    char* p;
+    char* q;
+    
+    /* Build full path inside sandbox 
+     * Handle trailing slash in ExePath to avoid double slashes
+     */
+    int exe_len = strlen(ExePath);
+    if (exe_len > 0) {
+        /* Remove trailing slash if present */
+        char last = ExePath[exe_len - 1];
+        if (last == '/' || last == '\\') {
+            exe_len--;
+        }
+    }
+    
+    if (path[0] == '/' || path[0] == '\\') {
+        snprintf(full_path, sizeof(full_path), "%.*s%s", exe_len, ExePath, path);
+    } else if (path[0] && path[1] == ':') {
+        if (path[2] == '/' || path[2] == '\\') {
+            snprintf(full_path, sizeof(full_path), "%.*s/%s", exe_len, ExePath, path + 3);
+        } else {
+            snprintf(full_path, sizeof(full_path), "%.*s/%s", exe_len, ExePath, path);
+        }
+    } else {
+        snprintf(full_path, sizeof(full_path), "%.*s/%s", exe_len, ExePath, path);
+    }
+    
+    /* Convert / to \ on Windows */
     #ifdef _WIN32
-    return _chdir((char*)path);
-    #else
-    return chdir((char*)path);
+    p = full_path;
+    while (*p) {
+        if (*p == '/') {
+            *p = '\\';
+        }
+        p++;
+    }
     #endif
+    
+    /* Clean path: remove ../ to prevent path traversal */
+    p = full_path;
+    q = full_path;
+    while (*p) {
+        #ifdef _WIN32
+        if ((*p == '/' || *p == '\\') && *(p+1) == '.') {
+        #else
+        if (*p == '/' && *(p+1) == '.') {
+        #endif
+            if (*(p+2) == '.' &&
+        #ifdef _WIN32
+                (*(p+3) == '/' || *(p+3) == '\\' || *(p+3) == '\0')) {
+        #else
+                (*(p+3) == '/' || *(p+3) == '\0')) {
+        #endif
+                if (q > full_path) {
+                    q--;
+        #ifdef _WIN32
+                    while (q > full_path && *q != '/' && *q != '\\') {
+        #else
+                    while (q > full_path && *q != '/') {
+        #endif
+                        q--;
+                    }
+                    if (q == full_path) {
+                        q++;
+                    }
+                }
+                p += 3;
+        #ifdef _WIN32
+            } else if ((*(p+2) == '/' || *(p+2) == '\\') || *(p+2) == '\0') {
+        #else
+            } else if (*(p+2) == '/' || *(p+2) == '\0') {
+        #endif
+                p += 2;
+            } else {
+                *q++ = *p++;
+            }
+        } else {
+            *q++ = *p++;
+        }
+    }
+    *q = '\0';
+    
+    /* Verify we are still inside ExePath */
+    if (strncmp(full_path, ExePath, strlen(ExePath)) != 0) {
+        fprintf(stderr, "[Lava bridge] Sandbox: Path traversal detected: %s\n", path);
+        return -1;
+    }
+    
+    int ret;
+    #ifdef _WIN32
+    /* Mingw64 uses chdir, not _chdir */
+    ret = chdir(full_path);
+    #else
+    ret = chdir(full_path);
+    #endif
+    
+    /* LavaX convention: success return non-zero, failure return zero */
+    /* POSIX: success return 0, failure return -1 */
+    /* So we invert the return value to match LavaX convention */
+    return (ret == 0) ? 1 : 0;
 }
 
-/* LavaX FindFile - 列出目录中指定数量的文件 */
-static int FindFile(int unused, int max_files, char* file_names) {
+/* LavaX FindFile - 查找文件，完全兼容LavaVM字节码实现
+ * Parameters: start_index, max_files, buffer
+ * Each filename takes exactly 16 bytes in buffer
+ * Return: number of files found
+ * Sandbox: only list files under current directory which is already sandboxed
+ */
+static int FindFile(int start_index, int max_files, char *buffer) {
     int count = 0;
-    char** names = (char**)file_names;
+    char *buf = buffer;
     #ifdef _WIN32
     WIN32_FIND_DATAA find_data;
     HANDLE hFind;
     char search_path[MAX_PATH];
-    strcpy(search_path, "*.*");
+    strcpy(search_path, "./*.*");
     hFind = FindFirstFileA(search_path, &find_data);
     if (hFind == INVALID_HANDLE_VALUE) {
         return 0;
     }
-    do {
-        if (count >= max_files) {
+    
+    int id = 1;
+    /* from=0 时，首先返回 ".." */
+    if (start_index == 0) {
+        strcpy(buf, "..");
+        buf += 16;
+        count++;
+    }
+    
+    int end = start_index + max_files;
+    while (id < end) {
+        if (strcmp(find_data.cFileName, ".") == 0) {
+            /* skip . */
+        } else if (strcmp(find_data.cFileName, "..") == 0) {
+            /* skip .. (already handled when start_index=0) */
+        } else if (strlen(find_data.cFileName) > 14) {
+            /* filename longer than 14 chars - skip */
+        } else {
+            if (id >= start_index) {
+                strcpy(buf, find_data.cFileName);
+                buf += 16;
+                count++;
+            }
+            id++;
+        }
+        if (FindNextFileA(hFind, &find_data) == 0) {
             break;
         }
-        /* 跳过目录 */
-        if (!(find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-            strncpy((char*)names[count], find_data.cFileName, 15);
-            ((char*)names[count])[15] = '\0';
-            count++;
-        }
-    } while (FindNextFileA(hFind, &find_data));
+    }
     FindClose(hFind);
+    return count;
     #else
-    DIR* dir;
-    struct dirent* entry;
-    dir = opendir(".");
-    if (dir == NULL) {
+    DIR* dp;
+    struct dirent* pent;
+    dp = opendir(".");
+    if (!dp) {
         return 0;
     }
-    while ((entry = readdir(dir)) != NULL && count < max_files) {
-        /* 跳过目录 */
-        if (entry->d_type != DT_DIR) {
-            strncpy((char*)names[count], entry->d_name, 15);
-            ((char*)names[count])[15] = '\0';
-            count++;
+    
+    int id = 1;
+    /* from=0 时，首先返回 ".." */
+    if (start_index == 0) {
+        strcpy(buf, "..");
+        buf += 16;
+        count++;
+    }
+    
+    int end = start_index + max_files;
+    while (id < end) {
+        if ((pent = readdir(dp)) == NULL) {
+            break;
+        }
+        if (strcmp(pent->d_name, ".") == 0) {
+            /* skip . */
+        } else if (strcmp(pent->d_name, "..") == 0) {
+            /* skip .. */
+        } else if (strlen(pent->d_name) > 14) {
+            /* filename longer than 14 chars - skip */
+        } else {
+            if (id >= start_index) {
+                strcpy(buf, pent->d_name);
+                buf += 16;
+                count++;
+            }
+            id++;
         }
     }
-    closedir(dir);
-    #endif
-    return count;
+     closedir(dp);
+     return count;
+     #endif
 }
 
 /* Color256Init - 调用 lavaRuntime 实现 */
@@ -1286,6 +1429,7 @@ int SDL_main(int argc, char *argv[]) {
      /* ========== 主线程运行SDL事件循环（和lavaVM一致） ========== */
     fprintf(stdout, "[Lava bridge] Entering main event loop...\n");
     sdlLoop();
+    fprintf(stdout, "[Lava bridge] Exiting main event loop...\n");
 
     /* ========== 清理 ========== */
     fprintf(stdout, "[Lava bridge] Cleaning up...\n");
