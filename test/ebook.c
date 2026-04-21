@@ -1,4 +1,19 @@
+#if defined(__GNUC__)
+  #define LAVA_NATIVE_COMPILED 1
+  #define LAVA_WIDTH 160
+  #define LAVA_HEIGHT 80
+  #define LAVA_COLOR 4
+  #define LAVA_ENCODING_UTF8 1
+  #include "../common/lava_rt_native.h"
+#else
+
+#width 160
+#height 80
+#color 4
+#bigram
 #encoding utf8
+
+#endif
 // 文曲星 LavaX 电子书阅读器（修复优化版）
 #define MAX_BOOKMARK      10
 #define PAGE_SIZE         130
@@ -50,8 +65,8 @@ void safe_name_copy(addr dest, addr src, int n) {
     int len;
     len = strlen(src);
     if(len >= n) len = n - 1;
-    memcpy(dest, src, len);
-    *(char*)(dest + len) = 0;
+    memcpy((char*)dest, (char*)src, len);
+    *(char*)((addr)dest + len) = 0;
 }
 
 // ==============================================
@@ -64,14 +79,16 @@ void scan_txt_files() {
     char name[16];
     g_file_count = 0;
     
-    if(ChDir("/LavaData") == 0) {
-        SetScreen(0);
-        printf("无法进入 /LavaData");
-        getchar();
-        return;
-    }
+     if(ChDir("/LavaData") == 0) {
+         SetScreen(0);
+         ClearScreen();
+         TextOut(0, 0, "无法进入 /LavaData", 1);
+         Refresh();
+         getchar();
+         return;
+     }
     
-    n = FindFile(0, 32, buf);
+    n = FindFile(0, 32, (char*)buf);
     for(i=0; i<n && g_file_count<32; i++) {
         strcpy(name, buf[i]);
         j = strlen(name)-4;
@@ -95,26 +112,32 @@ int select_file_ui() {
     int sel, key, i, idx, start;
 
     sel = 0;
-    if(g_file_count == 0) {
-        SetScreen(0);
-        printf("无TXT文件");
-        getchar();
-        return -1;
-    }
+     if(g_file_count == 0) {
+         SetScreen(0);
+         ClearScreen();
+         TextOut(0, 0, "无TXT文件", 1);
+         Refresh();
+         getchar();
+         return -1;
+     }
 
-    while(1) {
-        SetScreen(0);
-        ClearScreen();
-        Locate(0,0);
-        printf("选择电子书:");
+     while(1) {
+         SetScreen(0);
+         ClearScreen();
+         TextOut(0, 0, "选择电子书:", 1);
 
         start = (sel / 4) * 4;
-        for(i=0; i<4 && (start + i) < g_file_count; i++) {
-            idx = start + i;
-            Locate(i+1, 0);
-            if(idx == sel) printf(">%s", g_file_list[idx]);
-            else           printf(" %s", g_file_list[idx]);
-        }
+         char line[32];
+         for(i=0; i<4 && (start + i) < g_file_count; i++) {
+             idx = start + i;
+             if(idx == sel) {
+                 sprintf(line, ">%s", g_file_list[idx]);
+                 TextOut(0, (i+1)*16, (addr)line, 1);
+             } else {
+                 sprintf(line, " %s", g_file_list[idx]);
+                 TextOut(0, (i+1)*16, (addr)line, 1);
+             }
+         }
 
         key = getchar();
         if(key == KEY_ESC) return -1;
@@ -158,7 +181,7 @@ void save_bookmark(addr file, long pos, long total) {
     g_bm[g_bm_count].offset = pos;
     g_bm[g_bm_count].total = total;
     // 取文件名的一部分作为简短显示名
-    safe_name_copy(g_bm[g_bm_count].name_short, file, 8);
+             safe_name_copy((addr)g_bm[g_bm_count].name_short, (addr)file, 8);
     g_bm_count++;
 }
 
@@ -241,7 +264,11 @@ void display_page(addr str) {
     }
 }
 void read_file(addr path) {
+#ifdef LAVA_NATIVE_COMPILED
+    FILE *fp;
+#else
     char fp;
+#endif
     long pos;
     char buf[PAGE_SIZE]; // 多留4字节，防止GBK半个汉字
     int key;
@@ -327,17 +354,18 @@ void read_file(addr path) {
         SetScreen(0);
         ClearScreen();  // 清空屏幕
 
-        display_page(buf);
+         display_page((addr)buf);
         draw_progress(pos, g_file_total);
         Refresh();
 
          key = Inkey(); // 使用非阻塞输入
          if(key != 0) {
-             if(key == KEY_ESC) {
-                 SetScreen(0);
-                 Locate(4,0);
-                 printf("保存并退出? (Y/N)");
-                 key = getchar();
+              if(key == KEY_ESC) {
+                  SetScreen(0);
+                  ClearScreen();
+                  TextOut(0, 4*16, "保存并退出? (Y/N)", 1);
+                  Refresh();
+                  key = getchar();
                  if(key=='y' || key=='Y' || key==KEY_ENTER) {
                      strcpy(g_last_file, path);
                      g_last_offset = pos;
@@ -379,34 +407,40 @@ void read_file(addr path) {
 void bookmark_ui() {
     int sel, key, i, pct;
 
-    sel = 0;
-    if(g_bm_count == 0) {
-        SetScreen(0);
-        printf("无书签");
-        getchar();
-        return;
-    }
+     sel = 0;
+     if(g_bm_count == 0) {
+         SetScreen(0);
+         ClearScreen();
+         TextOut(0, 0, "无书签", 1);
+         Refresh();
+         getchar();
+         return;
+     }
 
-    while(1) {
-        SetScreen(0);
-        ClearScreen();
-        Locate(0,0);
-        printf("书签列表:");
+     while(1) {
+         SetScreen(0);
+         ClearScreen();
+         TextOut(0, 0, "书签列表:", 1);
 
-        for(i=0; i<4 && i<g_bm_count; i++) {
-            Locate(i+1, 0);
-            pct = 0;
-            if(g_bm[i].total > 0)
-                pct = (g_bm[i].offset * 100) / g_bm[i].total;
+         char line[40];
+         for(i=0; i<4 && i<g_bm_count; i++) {
+             pct = 0;
+             if(g_bm[i].total > 0)
+                 pct = (g_bm[i].offset * 100) / g_bm[i].total;
 
-            if(i == sel) printf(">%d.%s %d%%", i+1, g_bm[i].name_short, pct);
-            else         printf(" %d.%s %d%%", i+1, g_bm[i].name_short, pct);
-        }
+             if(i == sel) {
+                 sprintf(line, ">%d.%s %d%%", i+1, g_bm[i].name_short, pct);
+                 TextOut(0, (i+1)*16, (addr)line, 1);
+             } else {
+                 sprintf(line, " %d.%s %d%%", i+1, g_bm[i].name_short, pct);
+                 TextOut(0, (i+1)*16, (addr)line, 1);
+             }
+         }
 
         key = getchar();
         if(key == KEY_ESC) return;
         if(key == KEY_ENTER) {
-            read_file(g_bm[sel].filename);
+             read_file((addr)g_bm[sel].filename);
             return;
         }
         if(key == KEY_UP && sel>0) sel--;
@@ -417,19 +451,19 @@ void bookmark_ui() {
 // ==============================================
 // 自动翻页设置
 // ==============================================
-void auto_flip_ui() {
-    int key;
-    while(1) {
-        SetScreen(0);
-        ClearScreen();
-        Locate(0,0);
-        printf("设置自动翻页");
-        Locate(1,0);
-        printf("当前: %d 秒", g_auto_flip);
-        Locate(2,0);
-        printf("上/下修改, ENTER确定");
-        
-        key = getchar();
+ void auto_flip_ui() {
+     int key;
+     char line[32];
+     while(1) {
+         SetScreen(0);
+         ClearScreen();
+         TextOut(0, 0*16, "设置自动翻页", 1);
+         sprintf(line, "当前: %d 秒", g_auto_flip);
+         TextOut(0, 1*16, line, 1);
+         TextOut(0, 2*16, "上/下修改, ENTER确定", 1);
+         
+         Refresh();
+         key = getchar();
         if(key == KEY_UP) g_auto_flip++;
         if(key == KEY_DOWN && g_auto_flip > 0) g_auto_flip--;
         if(key == KEY_ENTER || key == KEY_ESC) break;
@@ -441,22 +475,22 @@ void auto_flip_ui() {
 // ==============================================
 // 主菜单
 // ==============================================
-void main_ui() {
-    int sel, key;
-    char full[FILE_PATH_MAX];
+ void main_ui() {
+     int sel, key;
+     char full[FILE_PATH_MAX];
 
-    sel = 0;
-    while(1) {
-        SetScreen(0);
-        ClearScreen();
-        Locate(0,0); printf("===== 电子书 =====");
-        Locate(1,0); printf("1.文件夹打开");
-        Locate(2,0); printf("2.继续上次");
-        Locate(3,0); printf("3.书签");
-        Locate(4,0); printf("4.自动翻页");
-        Locate(5,0); printf("5.退出");
+     sel = 0;
+     while(1) {
+         SetScreen(0);
+         ClearScreen();
+         TextOut(0, 0*16, "===== 电子书 =====", 1);
+         TextOut(0, 1*16, "1.文件夹打开", 1);
+         TextOut(0, 2*16, "2.继续上次", 1);
+         TextOut(0, 3*16, "3.书签", 1);
+         TextOut(0, 4*16, "4.自动翻页", 1);
+         TextOut(0, 5*16, "5.退出", 1);
 
-        Locate(sel+1, 13); printf("<");
+         TextOut((sel+1)*16*8, (sel+1)*16, "<", 1);
 
         key = getchar();
         if(key == KEY_UP) {
@@ -472,11 +506,11 @@ void main_ui() {
                 if(key >= 0) {
                     strcpy(full, "/LavaData/");
                     strcat(full, g_file_list[key]);
-                    read_file(full);
+                     read_file((addr)full);
                 }
             }
             if(sel == 1) {
-                if(g_last_file[0] != 0) read_file(g_last_file);
+                 if(g_last_file[0] != 0) read_file((addr)g_last_file);
                 else {
                     SetScreen(0);
                     printf("无记录");
@@ -493,9 +527,19 @@ void main_ui() {
 // ==============================================
 // 主函数
 // ==============================================
-void main() {
+int main() {
     SetGraphMode(1);
     SetScreen(0);
     g_last_file[0] = 0; // 正确初始化
     main_ui();
+    return 0;
 }
+
+/* On Linux, we need a regular main function that calls SDL_main */
+#if defined(__GNUC__) && defined(__linux__)
+  #undef main /* Don't rename this main function! */
+  extern int SDL_main(int argc, char *argv[]);
+  int main(int argc, char *argv[]) {
+      return SDL_main(argc, argv);
+  }
+#endif

@@ -201,11 +201,17 @@
             "problemMatcher": []
         },
         {
-            "label": "编译 graphics_gui.c (Native, Windows)",
+            "label": "Build 电子书阅读器 (Native, Windows)",
             "type": "shell",
-            "command": "gcc -Wall -O2 -D_WIN32 -IlavaRuntime -ID:/msys64/mingw64/include/SDL2 test/graphics_gui.c -o test/graphics_gui.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -g",
+            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime test/ebook.c -o test/ebook.exe -L. -llava-rt -LD:/msys64/mingw64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g",
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}",
+                "executable": "d:/msys64/usr/bin/bash.exe",
+                "shellArgs": [
+                    "-l",
+                    "-i",
+                    "-c"
+                ]
             },
             "group": "build",
             "presentation": {

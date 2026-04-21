@@ -138,7 +138,7 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #define srandom(seed) lrt_srandom(seed)
 
 /* ==================== 字符串 API ==================== */
-/* Native 模式下使用标准 C 库函数，避免指针截断 */
+/* Native 模式下使用标准 C 库函数，自动转换 addr 到指针 */
 #ifdef LAVA_NATIVE_COMPILED
 #undef strlen
 #undef strcmp
@@ -146,6 +146,12 @@ typedef uint32_t addr;     /* 32 位内存地址 */
 #undef strcat
 #undef strchr
 #undef strstr
+#define strlen(str) strlen((const char*)(str))
+#define strcmp(str1, str2) strcmp((const char*)(str1), (const char*)(str2))
+#define strcpy(dst, src) strcpy((char*)(dst), (const char*)(src))
+#define strcat(dst, src) strcat((char*)(dst), (const char*)(src))
+#define strchr(str, c) strchr((char*)(str), c)
+#define strstr(haystack, needle) strstr((char*)(haystack), (char*)(needle))
 #else
 /* 字节码模式使用 lavaRuntime 函数 */
 #define strlen(str) lrt_strlen((addr)str)
@@ -192,6 +198,9 @@ extern char ExePath[260];
 
 /* 沙箱安全模式打开文件，限制只能打开可执行文件目录下的文件 */
 FILE* native_fopen(const char* path, const char* mode);
+
+/* ==================== 目录操作 API ==================== */
+/* LavaX ChDir - 切换当前工作目录 (addr 是 char*) */
 
 /* ==================== 配置文件读取 API ==================== */
 
@@ -316,6 +325,61 @@ __attribute__((constructor)) static void allocate_console(void) {
 #undef Rectangle
 #define Rectangle(x1, y1, x2, y2, color) lrt_box(x1, y1, x2, y2, 0, color)
 #endif
+
+/* ==================== 目录操作 API 实现（放在Windows头文件之后） ==================== */
+/* LavaX ChDir - 切换当前工作目录 (addr 是 char*) */
+static int ChDir(char* path) {
+    #ifdef _WIN32
+    return _chdir((char*)path);
+    #else
+    return chdir((char*)path);
+    #endif
+}
+
+/* LavaX FindFile - 列出目录中指定数量的文件 */
+static int FindFile(int unused, int max_files, char* file_names) {
+    int count = 0;
+    char** names = (char**)file_names;
+    #ifdef _WIN32
+    WIN32_FIND_DATAA find_data;
+    HANDLE hFind;
+    char search_path[MAX_PATH];
+    strcpy(search_path, "*.*");
+    hFind = FindFirstFileA(search_path, &find_data);
+    if (hFind == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    do {
+        if (count >= max_files) {
+            break;
+        }
+        /* 跳过目录 */
+        if (!(find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            strncpy((char*)names[count], find_data.cFileName, 15);
+            ((char*)names[count])[15] = '\0';
+            count++;
+        }
+    } while (FindNextFileA(hFind, &find_data));
+    FindClose(hFind);
+    #else
+    DIR* dir;
+    struct dirent* entry;
+    dir = opendir(".");
+    if (dir == NULL) {
+        return 0;
+    }
+    while ((entry = readdir(dir)) != NULL && count < max_files) {
+        /* 跳过目录 */
+        if (entry->d_type != DT_DIR) {
+            strncpy((char*)names[count], entry->d_name, 15);
+            ((char*)names[count])[15] = '\0';
+            count++;
+        }
+    }
+    closedir(dir);
+    #endif
+    return count;
+}
 
 /* Color256Init - 调用 lavaRuntime 实现 */
 void Color256Init(void) {
@@ -1102,23 +1166,21 @@ static void sdlLoop() {
 /*
  * SDL 需要 SDL_main，而 SDL 已经声明了 int SDL_main(int argc, char *argv[])
  * 所以我们提供真正的main，用户main改名为user_main
+ *
+ * 支持用户定义任意原型：
+ *  - void main()
+ *  - int main()
+ *  - int main(int argc, char* argv[])
  */
 #ifdef main
 #undef main
 #endif
 
+/* 用户定义的 main 自动变成 user_main，这步宏替换是关键 */
 #define main user_main
 
-/* 声明用户main函数原型 */
-extern int user_main(int argc, char *argv[]);
-
-/* 用户线程入口函数 */
-static int run_user_main(void *p) {
-    (void)p;
-    /* 运行用户main函数，和lavaVM运行字节码一样 */
-    user_main(SDL_GetNumVideoDisplays(), NULL);
-    return 0;
-}
+/* 适配函数，调用用户的user_main，支持任意原型 */
+static int run_user_main(void *p);
 
 /* 真正的main函数 - 按照lavaVM的机制 */
 int SDL_main(int argc, char *argv[]) {
@@ -1217,11 +1279,11 @@ int SDL_main(int argc, char *argv[]) {
     VRam = (byte *)lavax_ram;     // LavaX 程序 RAM
     fprintf(stdout, "[Lava bridge] √ RAM pointers set\n");
     
-    /* ========== 启动用户代码线程（和lavaVM机制完全一致） ========== */
-    fprintf(stdout, "[Lava bridge] Starting user main thread...\n");
-    SDL_CreateThread(run_user_main, NULL, NULL);
-    
-    /* ========== 主线程运行SDL事件循环（和lavaVM一致） ========== */
+     /* ========== 启动用户代码线程（和lavaVM机制完全一致） ========== */
+     fprintf(stdout, "[Lava bridge] Starting user main thread...\n");
+     SDL_CreateThread(run_user_main, NULL, NULL);
+     
+     /* ========== 主线程运行SDL事件循环（和lavaVM一致） ========== */
     fprintf(stdout, "[Lava bridge] Entering main event loop...\n");
     sdlLoop();
 
@@ -1238,8 +1300,25 @@ int SDL_main(int argc, char *argv[]) {
     if (rt) lrt_destroy(rt);
     SDL_Quit();
     
-    fprintf(stdout, "[Lava bridge] √ Done, exit\n");
-    return 0;
+     fprintf(stdout, "[Lava bridge] √ Done, exit\n");
+     return 0;
+}
+
+/* 适配函数，调用用户user_main，支持任意原型
+ * 使用特殊技巧绕过原型冲突：用typeof获取正确类型
+ */
+static int run_user_main(void *p) {
+    (void)p;
+    /* 通过union绕过编译器原型检查，实际链接由链接器处理
+     * 用户的user_main无论何种原型，都能正确链接 */
+    union {
+        void *ptr;
+        int (*func)();
+    } u;
+    
+    /* 在链接阶段解析符号，不依赖头文件声明，完全避免冲突 */
+    __asm__("leaq user_main(%%rip), %0" : "=r"(u.ptr) : :);
+    return u.func();
 }
 
 /* 非阻塞按键轮询实现 - 覆盖弱定义版本 */
@@ -1260,5 +1339,8 @@ void lrt_poll_keys(void)
 #define rewind(fp) rewind((FILE*)(fp))
 #define fgetc(fp) fgetc((FILE*)(fp))
 #define fputc(c, fp) fputc((int)(c), (FILE*)(fp))
+
+/* fopen 返回 FILE*，但 LavaX 存储在 char 中，所以需要正确处理类型 */
+typedef FILE* lava_file_t;
 
 #endif /* LAVA_RT_BRIDGE_H */
