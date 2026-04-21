@@ -61,7 +61,7 @@ int  g_file_count = 0;
 // ==============================================
 // 辅助函数: 安全拷贝并截断
 // ==============================================
-void safe_name_copy(char *dest, const char *src, int n) {
+void safe_name_copy(char *dest, char *src, int n) {
     int len;
     len = strlen(src);
     if(len >= n) len = n - 1;
@@ -79,18 +79,26 @@ void scan_txt_files() {
     char name[16];
     g_file_count = 0;
     
+    printf("[DEBUG] scan_txt_files: starting\n");
       if(ChDir("/LavaData") == 0) {
          SetScreen(0);
          ClearScreen();
+
+         printf("Cannot chdir /LavaData");
          TextOut(0, 0, "无法进入 /LavaData", 1);
+         
          Refresh();
          getchar();
          return;
      }
+    printf("[DEBUG] scan_txt_files: chdir /LavaData OK\n");
     
     n = FindFile(0, 32, (char*)buf);
+    printf("Found %d files in /LavaData\n", n);
+    printf("[DEBUG] scan_txt_files: Start processing %d files\n", n);
     for(i=0; i<n && g_file_count<32; i++) {
         strcpy(name, buf[i]);
+        printf("[DEBUG] File %d: %s\n", i, name);
         j = strlen(name)-4;
         if(j>=0) {
             strcpy(ext, name+j);
@@ -99,10 +107,12 @@ void scan_txt_files() {
                && (ext[3]=='t'||ext[3]=='T'))
             {
                 strcpy(g_file_list[g_file_count], name);
+                printf("[DEBUG] Added txt file: %s -> index %d\n", name, g_file_count);
                 g_file_count++;
             }
         }
     }
+    printf("[DEBUG] scan_txt_files: done, total txt files: %d\n", g_file_count);
 }
 
 // ==============================================
@@ -115,28 +125,35 @@ int select_file_ui() {
      if(g_file_count == 0) {
          SetScreen(0);
          ClearScreen();
+         
+         printf("No txt files found in /LavaData");
          TextOut(0, 0, "无TXT文件", 1);
+
          Refresh();
          getchar();
          return -1;
      }
-
+     printf("Entering file selection UI\n");
      while(1) {
          SetScreen(0);
          ClearScreen();
+
+         printf("File selection UI: sel=%d\n", sel);
          TextOut(0, 0, "选择电子书:", 1);
 
         start = (sel / 4) * 4;
          char line[32];
          for(i=0; i<4 && (start + i) < g_file_count; i++) {
+            printf("[DEBUG] Displaying file index %d: %s\n", start + i, g_file_list[start + i]);
              idx = start + i;
              if(idx == sel) {
                  sprintf(line, ">%s", g_file_list[idx]);
-                 TextOut(0, (i+1)*16, (addr)line, 1);
+                 TextOut(0, (i+1)*16, line, 1);
              } else {
                  sprintf(line, " %s", g_file_list[idx]);
-                 TextOut(0, (i+1)*16, (addr)line, 1);
+                 TextOut(0, (i+1)*16, line, 1);
              }
+             printf("[DEBUG] Displayed file index %d: %s\n", idx, line);
          }
 
         key = getchar();
@@ -185,7 +202,7 @@ void save_bookmark(char* file, long pos, long total) {
     g_bm_count++;
 }
 
-void display_page(addr str) {
+void display_page(char* str) {
     int i, line_ptr, len;
     int x, y;
     char line[32];  // 每行最多26字节（13个汉字）
@@ -279,6 +296,8 @@ void read_file(char* path) {
     int cnt;
     int i, j, len, cnt1, cnt2;
 
+    printf("[DEBUG] read_file: opening %s\n", path);
+    //fflush(stdout);
     fp = fopen(path, "r");
     if(fp == 0) {
         SetScreen(0);
@@ -354,7 +373,7 @@ void read_file(char* path) {
         SetScreen(0);
         ClearScreen();  // 清空屏幕
 
-         display_page((addr)buf);
+         display_page(buf);
         draw_progress(pos, g_file_total);
         Refresh();
 
@@ -430,10 +449,10 @@ void bookmark_ui() {
 
              if(i == sel) {
                  sprintf(line, ">%d.%s %d%%", i+1, g_bm[i].name_short, pct);
-                 TextOut(0, (i+1)*16, (addr)line, 1);
+                 TextOut(0, (i+1)*16, line, 1);
              } else {
                  sprintf(line, " %d.%s %d%%", i+1, g_bm[i].name_short, pct);
-                 TextOut(0, (i+1)*16, (addr)line, 1);
+                 TextOut(0, (i+1)*16, line, 1);
              }
          }
 
@@ -500,15 +519,23 @@ void bookmark_ui() {
             if(sel < 4) sel++;
         }
         if(key == KEY_ENTER) {
-            if(sel == 0) {
-                scan_txt_files();
-                key = select_file_ui();
-                if(key >= 0) {
-                    strcpy(full, "/LavaData/");
-                    strcat(full, g_file_list[key]);
+             if(sel == 0) {
+                 printf("Scanning /LavaData for .txt files...\n");
+                 //fflush(stdout);
+                 scan_txt_files();
+                 printf("[DEBUG] main_ui: scan_txt_files done, calling select_file_ui (%d txt files)\n", g_file_count);
+                 //fflush(stdout);
+                 key = select_file_ui();
+                 printf("[DEBUG] main_ui: select_file_ui returned %d\n", key);
+                 //fflush(stdout);
+                 if(key >= 0) {
+                     strcpy(full, "/LavaData/");
+                     strcat(full, g_file_list[key]);
+                     printf("opening file: %s\n", full);
+                     //fflush(stdout);
                      read_file(full);
-                }
-            }
+                 }
+             }
             if(sel == 1) {
                  if(g_last_file[0] != 0) read_file(g_last_file);
                 else {
@@ -528,10 +555,20 @@ void bookmark_ui() {
 // 主函数
 // ==============================================
 int main() {
+    printf("[DEBUG] ebook: main starting\n");
+//    fflush(stdout);
     SetGraphMode(1);
+    printf("[DEBUG] ebook: SetGraphMode done\n");
+    //fflush(stdout);
     SetScreen(0);
+    printf("[DEBUG] ebook: SetScreen done\n");
+    //fflush(stdout);
     g_last_file[0] = 0; // 正确初始化
+    printf("[DEBUG] ebook: initialization done, entering main_ui\n");
+    //fflush(stdout);
     main_ui();
+    printf("[DEBUG] ebook: main_ui returned, exiting\n");
+    //fflush(stdout);
     return 0;
 }
 

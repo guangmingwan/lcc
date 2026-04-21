@@ -67,7 +67,7 @@ typedef uint8_t lava_char; /* 8 位无符号整数 (0-255) */
 typedef int16_t lava_int;  /* 16 位有符号整数 (-32768~32767) */
 typedef int32_t lava_long; /* 32 位有符号整数 */
 typedef float lava_float;  /* 32 位 IEEE 浮点数 */
-typedef uint32_t addr;     /* 32 位内存地址 */
+//typedef uint32_t addr;     /* 32 位内存地址 */ 这个垃圾进来，会导致native崩溃
 
 #include "../lavaRuntime/lava_rt.h"
 
@@ -1184,36 +1184,54 @@ static void checkKey(SDL_Event *e) {
 	}
 }
 
-/* 硬件刷新函数（简化版本，基于lavaVM的HardwareRefresh） */
-static void HardwareRefresh() {
-	if (!sdlWindow || !lava_bridge_texture) {
-		return;
-	}
+// 优化版：无忙等、原子安全、渲染高效
+static void HardwareRefresh(void) {
+    // 快速失败：最外层判断，减少开销
+    if (!sdlWindow || !lava_bridge_texture) {
+        return;
+    }
 
-	while (!SDL_AtomicGet(&can_refresh)) {
-		SDL_Delay(1);
-	}
-	SDL_AtomicSet(&can_refresh, 0);
-	need_refresh = 0;
+    // ==========================
+    // 原子自旋锁（标准、安全、高效）
+    // ==========================
+    if (SDL_AtomicCAS(&can_refresh, 1, 0) == 0) {
+        // 未获取到锁 → 直接返回，不阻塞、不浪费CPU
+        return;
+    }
 
-	LavaRuntime *rt = lrt_get_global();
-	if (!rt) {
-		SDL_AtomicSet(&can_refresh, 1);
-		return;
-	}
+    // 现在已持有锁
+    need_refresh = 0;
 
-	VDC *vdc = lrt_get_screen(rt);
-	int w = rt->screen_width;
+    LavaRuntime *rt = lrt_get_global();
+    if (!rt) {
+        goto UNLOCK; // 统一出口，保证解锁
+    }
 
-	//fprintf(stderr, "[HardwareRefresh] vdc->mem[0] = 0x%08x\n", vdc->mem[0]);
-	SDL_UpdateTexture(lava_bridge_texture, NULL, vdc->mem, w * sizeof(u32));
-	SDL_RenderClear(sdlRenderer);
-	SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
-	SDL_RenderPresent(sdlRenderer);
+    VDC *vdc = lrt_get_screen(rt);
+    int w = rt->screen_width;
 
-	SDL_AtomicSet(&can_refresh, 1);
+    if (!vdc || !vdc->mem || w <= 0) {
+        goto UNLOCK;
+    }
+
+    // ==========================
+    // 渲染优化：只更新纹理 + 渲染
+    // ==========================
+    SDL_UpdateTexture(
+        lava_bridge_texture,
+        NULL,
+        vdc->mem,
+        w * (int)sizeof(u32)
+    );
+
+    // 优化：如果纹理覆盖整个窗口，可以省略 RenderClear
+    SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
+    SDL_RenderPresent(sdlRenderer);
+
+UNLOCK:
+    // 统一解锁（无论如何都会执行）
+    SDL_AtomicSet(&can_refresh, 1);
 }
-
 /* SDL事件循环（从lavaVM的sdlLoop移植） */
 static void sdlLoop() {
 	SDL_Event e;

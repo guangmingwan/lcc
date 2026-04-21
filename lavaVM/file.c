@@ -1015,10 +1015,15 @@ static int findfile(char *dir,int from,int num,char *buf)
 	char full_name[MAX_PATH];
 	int id, end;
 
+	if (verbose_mode)
+		mylog("[SCAN] Scanning directory: %s, from=%d, num=%d\n", dir, from, num);
+
 	strcpy(full_name, dir);
 	strcat(full_name, "/*.*");
 	find_handle = FindFirstFile(full_name, &file_info);
 	if (find_handle == INVALID_HANDLE_VALUE) {
+		if (verbose_mode)
+			mylog("[SCAN] FAILED: cannot open dir %s\n", full_name);
 		return -1;
 	}
 	id = 1;
@@ -1031,9 +1036,15 @@ static int findfile(char *dir,int from,int num,char *buf)
 	while (id < end) {
 		if (strcmp(file_info.cFileName, ".") == 0);
 		else if (strcmp(file_info.cFileName, "..") == 0);
-		else if (strlen(file_info.cFileName) > 14) ; // 文件名超过14字符，跳过
+		else if (strlen(file_info.cFileName) > 14) {
+			if (verbose_mode)
+				mylog("[SCAN] Skipping long filename: %s (%d chars > 14)\n", 
+					file_info.cFileName, (int)strlen(file_info.cFileName));
+		}
 		else {
 			if (id >= from) {
+				if (verbose_mode)
+					mylog("[SCAN] Adding file: %s (id=%d)\n", file_info.cFileName, id);
 				strcpy(buf, file_info.cFileName);
 				buf += 16;
 			}
@@ -1044,12 +1055,17 @@ static int findfile(char *dir,int from,int num,char *buf)
 		}
 	}
 	FindClose(find_handle);
+	if (verbose_mode)
+		mylog("[SCAN] Done, found %d files\n", id - from);
 	return id - from;
 #else
 	DIR *dp;
 	struct dirent *pent;
 	int i,end;
 	char gb_name[1024];
+
+	if (verbose_mode)
+		mylog("[SCAN] Scanning directory: %s, from=%d, num=%d\n", dir, from, num);
 
 	gb_to_utf8(dir, gb_name);
 	dp=opendir(gb_name);
@@ -1070,13 +1086,21 @@ static int findfile(char *dir,int from,int num,char *buf)
 		}
 		// 将 UTF-8 文件名转换为 GBK
 		if (!utf8_to_gb(pent->d_name, gb_name)) {
+			if (verbose_mode)
+				mylog("[SCAN] UTF8->GBK conversion failed for: %s, skipping\n", pent->d_name);
 			continue;
 		}
 		if (strcmp(gb_name,".")==0) ;
 		else if (strcmp(gb_name,"..")==0) ;
-		else if (strlen(gb_name)>14) ;
+		else if (strlen(gb_name)>14) {
+			if (verbose_mode)
+				mylog("[SCAN] Skipping long filename: %s (%d chars > 14)\n",
+					gb_name, (int)strlen(gb_name));
+		}
 		else {
 			if (i>=from) {
+				if (verbose_mode)
+					mylog("[SCAN] Adding file: %s (id=%d)\n", gb_name, i);
 				strcpy(buf, gb_name);
 				buf+=16;
 			}
@@ -1084,6 +1108,8 @@ static int findfile(char *dir,int from,int num,char *buf)
 		}
 	}
 	closedir(dp);
+	if (verbose_mode)
+		mylog("[SCAN] Done, found %d files\n", i - from);
 	return i-from;
 #endif
 }
