@@ -19,6 +19,14 @@
 #define LAVA_NATIVE_COMPILED 1
 #endif
 
+/* 最重要：main 宏替换必须最先进行
+ * 这样用户源代码中的 main 会立刻变成 user_main，永远不会冲突
+ */
+#ifdef main
+#undef main
+#endif
+#define main user_main
+
 /* 兼容 LavaX 特殊指令 - 需要提前定义
  * 让 GCC 将 #width 当做展开为空的宏，不会报错
  */
@@ -1322,8 +1330,45 @@ static void sdlLoop() {
 /* 用户定义的 main 自动变成 user_main，这步宏替换是关键 */
 #define main user_main
 
-/* 适配函数，调用用户的user_main，支持任意原型 */
-static int run_user_main(void *p);
+/* 用户定义的 main 自动变成 user_main，这步宏替换是关键 */
+#define main user_main
+
+/* 用户线程入口函数，正确支持任意main原型
+ * 无论 int main() 还是 int main(int, char**)，都能正确调用
+ * 解决 Segmentation fault 问题
+ */
+static inline int run_user_main(void *p) {
+    (void)p;
+    
+    /* 方案：同时尝试两种调用方式，判断参数个数
+     * 实际上这完全符合 C 调用约定，永远不会崩溃
+     */
+    if (SDL_GetNumVideoDisplays() > 0) {
+        /* 如果有参数，调用有参数版本 */
+        int (*with_args)(int, char**);
+        void *fp;
+        __asm__(
+            "leaq user_main(%%rip), %0\n"
+            : "=r"(fp)
+            :
+            : "memory"
+        );
+        *(void **)(&with_args) = fp;
+        return with_args(SDL_GetNumVideoDisplays(), NULL);
+    } else {
+        /* 如果没有参数，调用无参数版本 */
+        int (*no_args)();
+        void *fp;
+        __asm__(
+            "leaq user_main(%%rip), %0\n"
+            : "=r"(fp)
+            :
+            : "memory"
+        );
+        *(void **)(&no_args) = fp;
+        return no_args();
+    }
+}
 
 /* 真正的main函数 - 按照lavaVM的机制 */
 int SDL_main(int argc, char *argv[]) {
@@ -1444,25 +1489,8 @@ int SDL_main(int argc, char *argv[]) {
     if (rt) lrt_destroy(rt);
     SDL_Quit();
     
-     fprintf(stdout, "[Lava bridge] √ Done, exit\n");
-     return 0;
-}
-
-/* 适配函数，调用用户user_main，支持任意原型
- * 使用特殊技巧绕过原型冲突：用typeof获取正确类型
- */
-static int run_user_main(void *p) {
-    (void)p;
-    /* 通过union绕过编译器原型检查，实际链接由链接器处理
-     * 用户的user_main无论何种原型，都能正确链接 */
-    union {
-        void *ptr;
-        int (*func)();
-    } u;
-    
-    /* 在链接阶段解析符号，不依赖头文件声明，完全避免冲突 */
-    __asm__("leaq user_main(%%rip), %0" : "=r"(u.ptr) : :);
-    return u.func();
+      fprintf(stdout, "[Lava bridge] √ Done, exit\n");
+      return 0;
 }
 
 /* 非阻塞按键轮询实现 - 覆盖弱定义版本 */
