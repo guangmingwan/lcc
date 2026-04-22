@@ -6,6 +6,18 @@
 
 #include "test_log.c"
 
+void clear_gui_board_for_test()
+{
+    int row;
+    int col;
+
+    for (row = 0; row <= 11; row++) {
+        for (col = 0; col <= 10; col++) {
+            chess_map[row][col] = 0;
+        }
+    }
+}
+
 // ==================== xqwlight 核心测试 ====================
 
 // 测试1: 棋子编码和SIDE_TAG
@@ -140,6 +152,38 @@ void test_make_move()
     mv = MOVE(56, 71);
     result = positionMakeMove(mv);
     test_assert_int_eq("黑士移开-红炮将军-非法", 0, result);
+}
+
+// 测试5b: GUI层飞将检测
+void test_gui_flying_general_check()
+{
+    test_log_section("GUI层飞将检测测试");
+
+    clear_gui_board_for_test();
+    chess_map[9][4] = RED_SHUAI;
+    chess_map[0][4] = BLACK_JIANG;
+
+    test_assert_int_eq("GUI飞将-红方被将军", 1, is_red_in_check());
+    test_assert_int_eq("GUI飞将-黑方被将军", 1, is_black_in_check());
+}
+
+// 测试5c: GUI层完整合法性检查 - 被将军时必须解将
+void test_gui_must_resolve_check()
+{
+    test_log_section("GUI层解将合法性测试");
+
+    clear_gui_board_for_test();
+
+    /* 红车在同一路将军黑将 */
+    chess_map[9][4] = RED_SHUAI;
+    chess_map[3][4] = RED_CHE;
+    chess_map[0][4] = BLACK_JIANG;
+    chess_map[0][0] = BLACK_CHE;
+
+    test_assert_int_eq("黑方当前被将军", 1, is_black_in_check());
+    test_assert_int_eq("黑车横移-基本走法成立", 1, can_move(0, 0, 1, 0));
+    test_assert_int_eq("黑车横移-不解将必须拒绝", 0, is_move_legal_with_self_check(0, 0, 1, 0));
+    test_assert_int_eq("黑将平移-可以解将", 1, is_move_legal_with_self_check(4, 0, 3, 0));
 }
 
 // 测试6: 走法生成 - 黑车吃红炮
@@ -681,6 +725,18 @@ void runtest(char name[])
         test_log_summary();
         found = 1;
     }
+    if (str_equals(name, "test_gui_flying_general_check")) {
+        test_log_init();
+        test_gui_flying_general_check();
+        test_log_summary();
+        found = 1;
+    }
+    if (str_equals(name, "test_gui_must_resolve_check")) {
+        test_log_init();
+        test_gui_must_resolve_check();
+        test_log_summary();
+        found = 1;
+    }
     if (str_equals(name, "test_rook_capture")) {
         test_log_init();
         test_rook_capture();
@@ -742,6 +798,8 @@ void runtest(char name[])
         test_checked_rook();
         test_checked_cannon();
         test_make_move();
+        test_gui_flying_general_check();
+        test_gui_must_resolve_check();
         test_rook_capture();
         test_history_index();
         test_rook_recapture();
@@ -762,6 +820,8 @@ void runtest(char name[])
         DPRINTF("  test_checked_rook\n");
         DPRINTF("  test_checked_cannon\n");
         DPRINTF("  test_make_move\n");
+        DPRINTF("  test_gui_flying_general_check\n");
+        DPRINTF("  test_gui_must_resolve_check\n");
         DPRINTF("  test_rook_capture\n");
         DPRINTF("  test_history_index\n");
         DPRINTF("  test_rook_recapture\n");

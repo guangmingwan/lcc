@@ -850,6 +850,11 @@ int is_in_own_territory(int row, int is_red)
     return row <= 4;     // Black is at top, row<=4 is own territory
 }
 
+int are_kings_facing();
+int is_red_in_check();
+int is_black_in_check();
+int is_move_legal_with_self_check(int col1, int row1, int col2, int row2);
+
 // Determine if piece can move to target position
 int can_move(int col1, int row1, int col2, int row2)
 {
@@ -1093,6 +1098,102 @@ int can_move(int col1, int row1, int col2, int row2)
     }
 
     return 0;
+}
+
+// Check whether the two kings face each other directly on the same file
+int are_kings_facing()
+{
+    int red_row;
+    int red_col;
+    int black_row;
+    int black_col;
+    int found_red;
+    int found_black;
+    int row;
+
+    found_red = 0;
+    found_black = 0;
+    red_row = -1;
+    red_col = -1;
+    black_row = -1;
+    black_col = -1;
+
+    for (row = 0; row <= 9; row++)
+    {
+        int col;
+        for (col = 0; col <= 8; col++)
+        {
+            if (chess_map[row][col] == RED_SHUAI)
+            {
+                red_row = row;
+                red_col = col;
+                found_red = 1;
+            }
+            else if (chess_map[row][col] == BLACK_JIANG)
+            {
+                black_row = row;
+                black_col = col;
+                found_black = 1;
+            }
+        }
+    }
+
+    if (found_red == 0 || found_black == 0)
+        return 0;
+    if (red_col != black_col)
+        return 0;
+
+    for (row = black_row + 1; row < red_row; row++)
+    {
+        if (chess_map[row][red_col] != 0)
+            return 0;
+    }
+
+    return 1;
+}
+
+// Full legality check: basic move rules + own king safety after the move
+int is_move_legal_with_self_check(int col1, int row1, int col2, int row2)
+{
+    int piece;
+    int color;
+    int captured_piece;
+    int legal;
+
+    if (!is_valid_pos(col1, row1) || !is_valid_pos(col2, row2))
+        return 0;
+    if (can_move(col1, row1, col2, row2) == 0)
+        return 0;
+
+    piece = chess_map[row1][col1];
+    if (piece == 0)
+        return 0;
+
+    color = get_piece_color(piece);
+    captured_piece = chess_map[row2][col2];
+
+    chess_map[row2][col2] = piece;
+    chess_map[row1][col1] = 0;
+
+    legal = 1;
+    if (color == 1)
+    {
+        if (is_red_in_check() != 0)
+            legal = 0;
+    }
+    else if (color == 2)
+    {
+        if (is_black_in_check() != 0)
+            legal = 0;
+    }
+    else
+    {
+        legal = 0;
+    }
+
+    chess_map[row1][col1] = piece;
+    chess_map[row2][col2] = captured_piece;
+    return legal;
 }
 
 // Get base value of chess piece
@@ -1382,6 +1483,9 @@ int is_red_in_check()
 {
     int col, row;
 
+    if (are_kings_facing() != 0)
+        return 1;
+
     // Find position of Red General
     for (row = 0; row <= 9; row++)
     {
@@ -1401,6 +1505,9 @@ int is_red_in_check()
 int is_black_in_check()
 {
     int col, row;
+
+    if (are_kings_facing() != 0)
+        return 1;
 
     // Find position of Black General
     for (row = 0; row <= 9; row++)
@@ -3536,7 +3643,7 @@ void game_loop()
                         }
 
                         /* 检查走法是否合法（参数顺序：col1, row1, col2, row2） */
-                        if (can_move(sel_col, sel_row, cur_x, cur_y))
+                        if (is_move_legal_with_self_check(sel_col, sel_row, cur_x, cur_y))
                         {
                             char final_move_notation[32];
                             struct Move final_move;
@@ -3886,7 +3993,7 @@ void game_loop()
                 }
 
                 /* 验证 AI 走法是否合法（参数顺序：col1, row1, col2, row2） */
-                if (can_move(ai_from_col, ai_from_row, ai_to_col, ai_to_row) != 0)
+                if (is_move_legal_with_self_check(ai_from_col, ai_from_row, ai_to_col, ai_to_row) != 0)
                 {
                     char final_ai_move_notation[32];
                     struct Move final_ai_move;

@@ -18,6 +18,7 @@ int g_xq_result_from_col;
 int g_xq_result_from_row;
 int g_xq_result_to_col;
 int g_xq_result_to_row;
+long g_xq_fallback_mvs[MAX_MOVE_NUM];
 
 // ==================== 初始化 ====================
 
@@ -52,6 +53,8 @@ void ai_cchess_think_and_move(int is_red)
     int row, col, sq, piece;
     int xq_pc;
     int piece_count;
+    int fallback_count;
+    int fallback_i;
 
     /* 在函数内部初始化映射表（避免 LavaX 全局数组初始化问题） */
     int xq_map[15];
@@ -100,6 +103,28 @@ void ai_cchess_think_and_move(int is_red)
 
     // 4. 搜索
     mv = searchMain(max_depth);
+
+    // 4.1 最终合法性兜底：搜索/开局库都不允许返回未解将的非法着法
+    if (mv != 0) {
+        if (positionMakeMove(mv) != 0) {
+            positionUndoMakeMove();
+        } else {
+            DPRINTF("[AI] 搜索结果非法，尝试回退到第一个合法走法\n");
+            mv = 0;
+        }
+    }
+
+    if (mv == 0) {
+        fallback_count = positionGenerateAllMoves(g_xq_fallback_mvs);
+        for (fallback_i = 0; fallback_i < fallback_count; fallback_i++) {
+            if (positionMakeMove(g_xq_fallback_mvs[fallback_i]) != 0) {
+                positionUndoMakeMove();
+                mv = g_xq_fallback_mvs[fallback_i];
+                DPRINTF("[AI] 使用回退合法走法=%ld\n", mv);
+                break;
+            }
+        }
+    }
 
     // 验证
     if (mv != 0) {

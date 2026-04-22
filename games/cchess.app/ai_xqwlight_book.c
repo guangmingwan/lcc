@@ -140,12 +140,16 @@ void bookInit()
     book_file_t fp;
     long fileSize;
     int recordCount;
+
+#ifdef LAVA_NATIVE_COMPILED
     if(sizeof(void*) == 8) {
         printf("64位程序\n");
-        printf("sizeof(book_file_t)=%d\n", sizeof(book_file_t));
     } else {
         printf("32位程序\n");
     }
+    printf("sizeof(book_file_t)=%d\n", (int)sizeof(book_file_t));
+#endif
+
     if (bookStateLooksValid() == 0) {
         DPRINTF("[BOOK] state reset: init=%d records=%d\n", g_bookInitialized, g_bookRecordCount);
         bookResetState();
@@ -379,7 +383,11 @@ long positionBookMoveSimple()
 
     mv = bookProbeCurrentPosition(0);
     if (mv != 0) {
-        legalFlag = positionLegalMove(mv);
+        legalFlag = 0;
+        if (positionMakeMove(mv) != 0) {
+            positionUndoMakeMove();
+            legalFlag = 1;
+        }
         if (g_bookDebugEnabled != 0) {
             if (legalFlag != 0) {
                 DPRINTF("[开局库] 找到匹配走法 (合法)\n");
@@ -398,7 +406,11 @@ long positionBookMoveSimple()
     bookRestorePosition();
 
     if (mv != 0) {
-        legalFlag = positionLegalMove(mv);
+        legalFlag = 0;
+        if (positionMakeMove(mv) != 0) {
+            positionUndoMakeMove();
+            legalFlag = 1;
+        }
         if (g_bookDebugEnabled != 0) {
             DPRINTF("[BOOK] legal mirror move=%d legal=%d\n", (int)mv, legalFlag);
         }

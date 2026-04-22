@@ -5,10 +5,10 @@
       "name": "[Ubuntu] 🀄 中国象棋 Native 调试",
       "type": "cppdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/games/cchess.app/中国象棋",
+      "program": "${workspaceFolder}/games/cchess.app/cchess",
       "args": [],
       "stopAtEntry": false,
-      "cwd": "${workspaceFolder}",
+      "cwd": "${workspaceFolder}/games/cchess.app",
       "environment": [],
       "externalConsole": false,
       "MIMode": "gdb",
@@ -29,7 +29,7 @@
       "program": "${workspaceFolder}/lvm2",
       "args": [
         "-v",
-        "${workspaceFolder}/games/cchess.app/cchess.app"
+        "${workspaceFolder}/games/cchess.app/main_cchess.lav"
       ],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
@@ -37,7 +37,7 @@
       "externalConsole": false,
       "MIMode": "gdb",
       "miDebuggerPath": "/usr/bin/gdb",
-      "preLaunchTask": "Build LVM2 (SDL2, Ubuntu)",
+      "preLaunchTask": "Prepare 中国象棋 LVM2 调试 (Ubuntu)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
@@ -162,7 +162,7 @@
       "externalConsole": false,
       "MIMode": "gdb",
       "miDebuggerPath": "/usr/bin/gdb",
-      "preLaunchTask": "Build 中国象棋 LVM2 (SDL2, Ubuntu)",
+      "preLaunchTask": "Prepare graphics_gui LVM2 调试 (Ubuntu)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
@@ -232,7 +232,7 @@
       "externalConsole": false,
       "MIMode": "gdb",
       "miDebuggerPath": "/usr/bin/gdb",
-      "preLaunchTask": "Build LVM1 (SDL1, Ubuntu)",
+      "preLaunchTask": "Prepare graphics_gui LVM1 调试 (Ubuntu)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
