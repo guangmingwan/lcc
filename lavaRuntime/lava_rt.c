@@ -380,6 +380,14 @@ LavaRuntime* lrt_create(int width, int height, const byte *font_data)
         free(rt);
         return NULL;
     }
+
+    rt->index_buf = (byte*)calloc((size_t)width * (size_t)height, sizeof(byte));
+    if (!rt->index_buf) {
+        free(g_screen_vdc.mem);
+        g_screen_vdc.mem = NULL;
+        free(rt);
+        return NULL;
+    }
     
     /* 设置裁剪区域 */
     g_screen_vdc.clip.x0 = 0;
@@ -400,16 +408,14 @@ LavaRuntime* lrt_create(int width, int height, const byte *font_data)
     rt->font_data = font_data;
     vw_SetFontData(font_data);
     
-    /* 默认调色板（灰度） */
-    for (int i = 0; i < 256; i++) {
-        rt->palette[i] = RGB(i, i, i);
-    }
-    
     g_runtime = rt;
     g_keymap_overlay_visible = 0;
     
     /* 初始化图形库 */
     vw_Init();
+
+    lrt_set_screen(0);
+    lrt_set_graph_mode(1);
     
     return rt;
 }
@@ -427,6 +433,11 @@ void lrt_destroy(LavaRuntime *rt)
         free(g_screen_vdc.mem);
         g_screen_vdc.mem = NULL;
     }
+
+    if (rt->index_buf) {
+        free(rt->index_buf);
+        rt->index_buf = NULL;
+    }
     
     free(rt);
     g_runtime = NULL;
@@ -443,30 +454,476 @@ VDC* lrt_get_screen(LavaRuntime *rt)
     return (VDC*)rt->screen_vdc;
 }
 
+static int lrt_mode_mask(const LavaRuntime *rt)
+{
+    if (!rt) return 0xFF;
+    if (rt->graph_mode == 1) return 0x01;
+    if (rt->graph_mode == 4) return 0x0F;
+    return 0xFF;
+}
+
+static int lrt_valid_graph_mode(int mode)
+{
+    return mode == 1 || mode == 4 || mode == 8;
+}
+
+static byte lrt_fg_index(const LavaRuntime *rt)
+{
+    if (!rt) return 0;
+    if (rt->graph_mode == 1) return 1;
+    return (byte)(rt->fgcolor & lrt_mode_mask(rt));
+}
+
+static byte lrt_bg_index(const LavaRuntime *rt)
+{
+    if (!rt) return 0;
+    if (rt->graph_mode == 1) return 0;
+    return (byte)(rt->bgcolor & lrt_mode_mask(rt));
+}
+
+static void lrt_update_dc_colors(LavaRuntime *rt)
+{
+    VDC *dc;
+
+    if (!rt) return;
+    dc = (VDC*)rt->screen_vdc;
+    if (!dc) return;
+
+    dc->fgcolor = rt->palette[lrt_fg_index(rt)];
+    dc->bgcolor = rt->palette[lrt_bg_index(rt)];
+    dc->draw_mode = DRAW_COPY;
+}
+
+static void lrt_present_pixel(LavaRuntime *rt, int x, int y)
+{
+    size_t pos;
+    VDC *dc;
+
+    if (!rt || !rt->index_buf) return;
+    dc = (VDC*)rt->screen_vdc;
+    if (!dc || !dc->mem) return;
+    if (x < 0 || y < 0 || x >= rt->screen_width || y >= rt->screen_height) return;
+
+    pos = (size_t)y * (size_t)rt->screen_width + (size_t)x;
+    dc->mem[pos] = rt->palette[rt->index_buf[pos]];
+}
+
+static void lrt_present_all(LavaRuntime *rt)
+{
+    int x;
+    int y;
+
+    if (!rt || !rt->index_buf) return;
+    for (y = 0; y < rt->screen_height; y++) {
+        for (x = 0; x < rt->screen_width; x++) {
+            lrt_present_pixel(rt, x, y);
+        }
+    }
+}
+
+static byte lrt_read_index(const LavaRuntime *rt, int x, int y)
+{
+    if (!rt || !rt->index_buf) return 0;
+    if (x < 0 || y < 0 || x >= rt->screen_width || y >= rt->screen_height) return 0;
+    return rt->index_buf[(size_t)y * (size_t)rt->screen_width + (size_t)x];
+}
+
+static void lrt_write_index(LavaRuntime *rt, int x, int y, byte value)
+{
+    size_t pos;
+
+    if (!rt || !rt->index_buf) return;
+    if (x < 0 || y < 0 || x >= rt->screen_width || y >= rt->screen_height) return;
+
+    pos = (size_t)y * (size_t)rt->screen_width + (size_t)x;
+    rt->index_buf[pos] = (byte)(value & lrt_mode_mask(rt));
+    lrt_present_pixel(rt, x, y);
+}
+
+static void lrt_fill_index(LavaRuntime *rt, byte value)
+{
+    size_t count;
+
+    if (!rt || !rt->index_buf) return;
+    count = (size_t)rt->screen_width * (size_t)rt->screen_height;
+    memset(rt->index_buf, value, count);
+    lrt_present_all(rt);
+}
+
+static byte lrt_apply_draw_type(LavaRuntime *rt, byte dst, int type)
+{
+    int mask;
+
+    if (!rt) return 0;
+    mask = lrt_mode_mask(rt);
+
+    switch (type) {
+    case 0:
+        return lrt_bg_index(rt);
+    case 2:
+        return (byte)((dst ^ mask) & mask);
+    default:
+        return lrt_fg_index(rt);
+    }
+}
+
+static byte lrt_apply_lcmd(LavaRuntime *rt, byte dst, byte src, int lcmd)
+{
+    int op;
+    int mask;
+
+    if (!rt) return 0;
+
+    op = lcmd & 7;
+    mask = lrt_mode_mask(rt);
+    src &= (byte)mask;
+
+    if ((lcmd & 8) || op == 2) {
+        src ^= (byte)mask;
+    }
+
+    if (rt->graph_mode == 8 && op == 6) {
+        return src ? src : dst;
+    }
+
+    switch (op) {
+    case 3:
+        return (byte)((dst | src) & mask);
+    case 4:
+        return (byte)((dst & src) & mask);
+    case 5:
+        return (byte)((dst ^ src) & mask);
+    default:
+        return (byte)(src & mask);
+    }
+}
+
+static void lrt_put_dot_xy(LavaRuntime *rt, int x, int y, int type)
+{
+    byte dst;
+
+    if (!rt) return;
+    if (x < 0 || y < 0 || x >= rt->screen_width || y >= rt->screen_height) return;
+
+    dst = lrt_read_index(rt, x, y);
+    lrt_write_index(rt, x, y, lrt_apply_draw_type(rt, dst, type));
+}
+
+static void lrt_hline_vm(LavaRuntime *rt, int x0, int x1, int y, int type)
+{
+    int x;
+    int t;
+
+    if (!rt) return;
+    if (y < 0 || y >= rt->screen_height) return;
+    if (x0 > x1) {
+        t = x0;
+        x0 = x1;
+        x1 = t;
+    }
+    if (x1 < 0 || x0 >= rt->screen_width) return;
+    if (x0 < 0) x0 = 0;
+    if (x1 >= rt->screen_width) x1 = rt->screen_width - 1;
+
+    for (x = x0; x <= x1; x++) {
+        lrt_put_dot_xy(rt, x, y, type);
+    }
+}
+
+static int lrt_block_prepare(LavaRuntime *rt, int *x0, int *y0, int *x1, int *y1)
+{
+    int t;
+
+    if (!rt || !x0 || !y0 || !x1 || !y1) return 0;
+
+    if (*y0 > *y1) {
+        t = *y0;
+        *y0 = *y1;
+        *y1 = t;
+    }
+    if (*x0 > *x1) {
+        t = *x0;
+        *x0 = *x1;
+        *x1 = t;
+    }
+
+    if (*x1 < 0 || *x0 >= rt->screen_width) return 0;
+    if (*y1 < 0 || *y0 >= rt->screen_height) return 0;
+
+    if (*x0 < 0) *x0 = 0;
+    if (*y0 < 0) *y0 = 0;
+    if (*x1 >= rt->screen_width) *x1 = rt->screen_width - 1;
+    if (*y1 >= rt->screen_height) *y1 = rt->screen_height - 1;
+    return 1;
+}
+
+static void lrt_draw_block_vm(LavaRuntime *rt, int x0, int y0, int x1, int y1, int type)
+{
+    int y;
+
+    if (!lrt_block_prepare(rt, &x0, &y0, &x1, &y1)) return;
+    for (y = y0; y <= y1; y++) {
+        lrt_hline_vm(rt, x0, x1, y, type);
+    }
+}
+
+static void lrt_draw_rect_vm(LavaRuntime *rt, int x0, int y0, int x1, int y1, int type)
+{
+    int y;
+
+    if (!lrt_block_prepare(rt, &x0, &y0, &x1, &y1)) return;
+
+    lrt_hline_vm(rt, x0, x1, y0, type);
+    lrt_hline_vm(rt, x0, x1, y1, type);
+    for (y = y0; y <= y1; y++) {
+        lrt_put_dot_xy(rt, x0, y, type);
+        lrt_put_dot_xy(rt, x1, y, type);
+    }
+}
+
+static void lrt_put_dot4(LavaRuntime *rt, int x0, int y0, int x, int y, int fill, int type, int *circle_buf)
+{
+    if (!rt) return;
+
+    if (fill) {
+        if (y0 - y >= 0 && y0 - y < rt->screen_height && x > circle_buf[y0 - y]) {
+            circle_buf[y0 - y] = x;
+        }
+        if (y0 + y >= 0 && y0 + y < rt->screen_height && x > circle_buf[y0 + y]) {
+            circle_buf[y0 + y] = x;
+        }
+        return;
+    }
+
+    if (x == 0) {
+        lrt_put_dot_xy(rt, x0, y0 + y, type);
+        lrt_put_dot_xy(rt, x0, y0 - y, type);
+    } else if (y == 0) {
+        lrt_put_dot_xy(rt, x0 + x, y0, type);
+        lrt_put_dot_xy(rt, x0 - x, y0, type);
+    } else {
+        lrt_put_dot_xy(rt, x0 + x, y0 + y, type);
+        lrt_put_dot_xy(rt, x0 - x, y0 + y, type);
+        lrt_put_dot_xy(rt, x0 + x, y0 - y, type);
+        lrt_put_dot_xy(rt, x0 - x, y0 - y, type);
+    }
+}
+
+static void lrt_draw_ellipse_vm(LavaRuntime *rt, int x0, int y0, int r1, int r2, int fill, int type)
+{
+    int *circle_buf = NULL;
+    int i;
+    int j;
+    int fxy;
+    int fx;
+    int fy;
+    int incx;
+    int incy;
+    int temp_x;
+    int temp_y;
+    int delta_x;
+    int delta_y;
+    int distant_a;
+    int distant_b;
+    int circle_r;
+    int dot_start;
+
+    if (!rt || r1 < 0 || r2 < 0) return;
+
+    if (fill) {
+        circle_buf = (int*)malloc((size_t)rt->screen_height * sizeof(int));
+        if (!circle_buf) return;
+        for (i = 0; i < rt->screen_height; i++) {
+            circle_buf[i] = -1;
+        }
+    }
+
+    distant_a = r1;
+    distant_b = r2;
+    dot_start = 0;
+
+    if (distant_a == 0 && distant_b == 0) {
+        lrt_put_dot_xy(rt, x0, y0, type);
+        free(circle_buf);
+        return;
+    }
+
+    circle_r = (distant_a > distant_b) ? distant_a : distant_b;
+    incx = -1;
+    incy = 1;
+    fy = 1;
+    fx = 1 - 2 * circle_r;
+    fxy = 0;
+    delta_x = 0;
+    delta_y = 0;
+    temp_x = distant_a;
+    temp_y = 0;
+
+    lrt_put_dot4(rt, x0, y0, temp_x, temp_y, fill, type, circle_buf);
+
+    do {
+        if (fxy >= 0) {
+            delta_x += distant_a;
+            if (delta_x >= circle_r) {
+                temp_x += incx;
+                delta_x -= circle_r;
+                if (temp_x + 1 != distant_a) {
+                    lrt_put_dot4(rt, x0, y0, temp_x, temp_y, fill, type, circle_buf);
+                }
+            }
+            fxy -= abs(fx);
+            fx += 2;
+            if (fx < 0 || fx >= 3) {
+                continue;
+            }
+            incy = -incy;
+            fy = -fy + 2;
+            fxy = -fxy;
+        } else {
+            delta_y += distant_b;
+            if (delta_y >= circle_r) {
+                delta_y -= circle_r;
+                temp_y += incy;
+                if ((temp_y == 1 || temp_y == 2) && dot_start == 0) {
+                    lrt_put_dot4(rt, x0, y0, distant_a, temp_y, fill, type, circle_buf);
+                } else {
+                    dot_start = 1;
+                    lrt_put_dot4(rt, x0, y0, temp_x, temp_y, fill, type, circle_buf);
+                }
+            }
+            fxy += abs(fy);
+            fy += 2;
+            if (fy < 0 || fy > 2) {
+                continue;
+            }
+            incx = -incx;
+            fx = -fx + 2;
+            fxy = -fxy;
+        }
+    } while (temp_x);
+
+    if (fill && circle_buf) {
+        for (i = 0; i < rt->screen_height; i++) {
+            if (circle_buf[i] >= 0) {
+                for (j = 0; j < circle_buf[i] * 2 + 1; j++) {
+                    lrt_put_dot_xy(rt, x0 - circle_buf[i] + j, i, type);
+                }
+            }
+        }
+    }
+
+    free(circle_buf);
+}
+
+static unsigned short lrt_next_gb_char(const char **ps)
+{
+    const unsigned char *p;
+    unsigned char c;
+    unsigned char c2;
+
+    if (!ps || !*ps) return 0;
+
+    p = (const unsigned char*)*ps;
+    c = *p++;
+    if (c == 0) return 0;
+
+    if (c < 0x80) {
+        (*ps)++;
+        return c;
+    }
+
+    c2 = *p;
+    if (c2 == 0) {
+        (*ps)++;
+        return '?';
+    }
+
+    *ps += 2;
+    return (unsigned short)((c << 8) | c2);
+}
+
+static int lrt_glyph_bit(const byte *buf, int width, int row, int col)
+{
+    if (!buf || row < 0 || col < 0 || col >= width) return 0;
+
+    if (width <= 8) {
+        return (buf[row] & (0x80 >> col)) != 0;
+    }
+
+    if (width == 12) {
+        if (col < 8) {
+            return (buf[row * 2] & (0x80 >> col)) != 0;
+        }
+        return (buf[row * 2 + 1] & (0x80 >> (col - 8))) != 0;
+    }
+
+    if (col < 8) {
+        return (buf[row * 2] & (0x80 >> col)) != 0;
+    }
+    return (buf[row * 2 + 1] & (0x80 >> (col - 8))) != 0;
+}
+
+static void lrt_draw_glyph(LavaRuntime *rt, int x, int y, const byte *buf, int width, int height, int mode)
+{
+    int row;
+    int col;
+    int lcmd;
+    int mirror;
+    byte fg;
+    byte bg;
+
+    if (!rt || !buf || width <= 0 || height <= 0) return;
+
+    lcmd = mode & 0x0F;
+    mirror = mode & 0x20;
+    fg = lrt_fg_index(rt);
+    bg = lrt_bg_index(rt);
+
+    for (row = 0; row < height; row++) {
+        for (col = 0; col < width; col++) {
+            int src_col = mirror ? (width - 1 - col) : col;
+            byte src;
+            byte dst;
+
+            if (rt->graph_mode == 1) {
+                src = lrt_glyph_bit(buf, width, row, src_col) ? 1 : 0;
+            } else {
+                src = lrt_glyph_bit(buf, width, row, src_col) ? fg : bg;
+            }
+
+            dst = lrt_read_index(rt, x + col, y + row);
+            lrt_write_index(rt, x + col, y + row, lrt_apply_lcmd(rt, dst, src, lcmd));
+        }
+    }
+}
+
 void lrt_set_palette(LavaRuntime *rt, int index, int r, int g, int b)
 {
     if (!rt || index < 0 || index >= 256) return;
     rt->palette[index] = RGB(r, g, b);
+    lrt_update_dc_colors(rt);
 }
 
 void lrt_set_fgcolor(LavaRuntime *rt, int color)
 {
+    int mask;
+
     if (!rt) return;
-    VDC *dc = (VDC*)rt->screen_vdc;
-    if (dc && color >= 0 && color < 256) {
-        dc->fgcolor = rt->palette[color];
-        rt->fgcolor = color;
-    }
+    mask = lrt_mode_mask(rt);
+    if (color < 0) color = 0;
+    rt->fgcolor = (word)(color & mask);
+    lrt_update_dc_colors(rt);
 }
 
 void lrt_set_bgcolor(LavaRuntime *rt, int color)
 {
+    int mask;
+
     if (!rt) return;
-    VDC *dc = (VDC*)rt->screen_vdc;
-    if (dc && color >= 0 && color < 256) {
-        dc->bgcolor = rt->palette[color];
-        rt->bgcolor = color;
-    }
+    mask = lrt_mode_mask(rt);
+    if (color < 0) color = 0;
+    rt->bgcolor = (word)(color & mask);
+    lrt_update_dc_colors(rt);
 }
 
 /* 全局版本（原生模式使用） */
@@ -482,14 +939,40 @@ void lrt_set_bgcolor_global(int color)
 
 void lrt_set_palette_block(int start, int count, unsigned char *data)
 {
-    if (!g_runtime) return;
-    for (int i = 0; i < count && start + i < 256; i++) {
-        int idx = start + i;
-        int r = data[i * 3];
-        int g = data[i * 3 + 1];
-        int b = data[i * 3 + 2];
-        g_runtime->palette[idx] = RGB(r, g, b);
+    int i;
+
+    if (!g_runtime || !data || count <= 0) return;
+    if (start < 0) start = 0;
+    if (start >= 256) return;
+    if (start + count > 256) count = 256 - start;
+
+    for (i = 0; i < count; i++) {
+        g_runtime->palette[start + i] = RGB(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]);
     }
+
+    lrt_update_dc_colors(g_runtime);
+    lrt_present_all(g_runtime);
+}
+
+int lrt_set_palette_vm(int start, int count, const unsigned char *data)
+{
+    int i;
+
+    if (!g_runtime || !data || count <= 0) return 0;
+    if (start < 0) start = 0;
+    if (start >= 256) return 0;
+    if (start + count > 256) count = 256 - start;
+
+    for (i = 0; i < count; i++) {
+        const unsigned char *src = data + i * 4;
+        g_runtime->palette[start + i] = RGB(src[2], src[1], src[0]);
+    }
+
+    lrt_update_dc_colors(g_runtime);
+    lrt_begin_draw();
+    lrt_present_all(g_runtime);
+    lrt_end_draw();
+    return count;
 }
 
 /*============================================================================
@@ -507,134 +990,107 @@ __attribute__((weak)) void lrt_end_draw(void)
 void lrt_point(int x, int y, int type)
 {
     if (!g_runtime) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
     lrt_begin_draw();
-    
-    /* type: 0=背景色 1=前景色 2=XOR */
-    switch (type) {
-        case 0:
-            {
-                u32 old = dc->fgcolor;
-                dc->fgcolor = dc->bgcolor;
-                vw_DrawPixel(dc, x, y);
-                dc->fgcolor = old;
-            }
-            break;
-        case 2:
-            {
-                int old = dc->draw_mode;
-                dc->draw_mode = DRAW_XOR;
-                vw_DrawPixel(dc, x, y);
-                dc->draw_mode = old;
-            }
-            break;
-        default:
-            vw_DrawPixel(dc, x, y);
-    }
+    lrt_put_dot_xy(g_runtime, x, y, type);
     lrt_end_draw();
 }
 
 void lrt_line(int x0, int y0, int x1, int y1, int type)
 {
+    int delta_x;
+    int delta_y;
+    int distance;
+    int tt;
+    int xerr;
+    int yerr;
+    int incy;
+    int t;
+    int x;
+    int y;
+
     if (!g_runtime) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
+
     lrt_begin_draw();
-    
-    switch (type) {
-        case 0:
-            {
-                u32 old = dc->fgcolor;
-                dc->fgcolor = dc->bgcolor;
-                vw_DrawLine(dc, x0, y0, x1, y1);
-                dc->fgcolor = old;
-            }
-            break;
-        case 2:
-            {
-                int old = dc->draw_mode;
-                dc->draw_mode = DRAW_XOR;
-                vw_DrawLine(dc, x0, y0, x1, y1);
-                dc->draw_mode = old;
-            }
-            break;
-        default:
-            vw_DrawLine(dc, x0, y0, x1, y1);
+
+    if (x0 == x1) {
+        if (y0 > y1) {
+            t = y0;
+            y0 = y1;
+            y1 = t;
+        }
+        for (y = y0; y <= y1; y++) {
+            lrt_put_dot_xy(g_runtime, x0, y, type);
+        }
+        lrt_end_draw();
+        return;
     }
+
+    if (y0 == y1) {
+        lrt_hline_vm(g_runtime, x0, x1, y0, type);
+        lrt_end_draw();
+        return;
+    }
+
+    if (x1 < x0) {
+        t = x0;
+        x0 = x1;
+        x1 = t;
+        t = y0;
+        y0 = y1;
+        y1 = t;
+    }
+
+    delta_x = x1 - x0;
+    delta_y = abs(y1 - y0);
+    incy = (y1 > y0) ? 1 : -1;
+    distance = (delta_x > delta_y) ? delta_x : delta_y;
+    tt = 0;
+    xerr = 0;
+    yerr = 0;
+    x = x0;
+    y = y0;
+
+    for (;;) {
+        lrt_put_dot_xy(g_runtime, x, y, type);
+        xerr += delta_x;
+        yerr += delta_y;
+        if (xerr >= distance) {
+            xerr -= distance;
+            x++;
+        }
+        if (yerr >= distance) {
+            yerr -= distance;
+            y += incy;
+        }
+        tt++;
+        if (distance < tt) break;
+    }
+
     lrt_end_draw();
 }
 
 void lrt_box(int x0, int y0, int x1, int y1, int fill, int type)
 {
     if (!g_runtime) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
     lrt_begin_draw();
-    
-    u32 old = dc->fgcolor;
-    int old_mode = dc->draw_mode;
-    
-    if (type == 0) {
-        dc->fgcolor = dc->bgcolor;
-    } else if (type == 2) {
-        dc->draw_mode = DRAW_XOR;
-    }
-    
-    if (fill) {
-        vw_FillRect(dc, x0, y0, x1, y1);
-    } else {
-        vw_DrawRect(dc, x0, y0, x1, y1);
-    }
-    
-    dc->draw_mode = old_mode;
-    dc->fgcolor = old;
+    if (fill) lrt_draw_block_vm(g_runtime, x0, y0, x1, y1, type);
+    else lrt_draw_rect_vm(g_runtime, x0, y0, x1, y1, type);
     lrt_end_draw();
 }
 
 void lrt_circle(int x, int y, int r, int fill, int type)
 {
     if (!g_runtime) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
     lrt_begin_draw();
-    
-    u32 old = dc->fgcolor;
-    int old_mode = dc->draw_mode;
-    if (type == 0) dc->fgcolor = dc->bgcolor;
-    else if (type == 2) dc->draw_mode = DRAW_XOR;
-    
-    if (fill) {
-        vw_FillCircle(dc, x, y, r);
-    } else {
-        vw_DrawCircle(dc, x, y, r);
-    }
-    
-    dc->draw_mode = old_mode;
-    dc->fgcolor = old;
+    lrt_draw_ellipse_vm(g_runtime, x, y, r, r, fill, type);
     lrt_end_draw();
 }
 
 void lrt_ellipse(int x, int y, int a, int b, int fill, int type)
 {
     if (!g_runtime) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
     lrt_begin_draw();
-    
-    u32 old = dc->fgcolor;
-    int old_mode = dc->draw_mode;
-    if (type == 0) dc->fgcolor = dc->bgcolor;
-    else if (type == 2) dc->draw_mode = DRAW_XOR;
-    
-    if (fill) {
-        vw_FillEllipse(dc, x, y, a, b);
-    } else {
-        vw_DrawEllipse(dc, x, y, a, b);
-    }
-    
-    dc->draw_mode = old_mode;
-    dc->fgcolor = old;
+    lrt_draw_ellipse_vm(g_runtime, x, y, a, b, fill, type);
     lrt_end_draw();
 }
 
@@ -642,14 +1098,12 @@ void lrt_textout(int x, int y, const char *str, int mode)
 {
     char *gb_buf = NULL;
     const char *draw_str = str;
+    int font = (mode & 0x80) ? FONT_MEDIUM : FONT_SMALL;
+    int height = (font == FONT_SMALL) ? 12 : 16;
     int no_buf = mode & 0x40;
 
     if (!g_runtime || !str) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
 
-    /* The renderer consumes ASCII + GB2312/GBK bytes.
-     * Accept UTF-8 literals from modern source files by converting first. */
     if (has_high_bit_bytes(str) && is_valid_utf8_string(str)) {
         size_t len = strlen(str);
         gb_buf = (char*)malloc(len + 1);
@@ -662,12 +1116,21 @@ void lrt_textout(int x, int y, const char *str, int mode)
     }
 
     lrt_begin_draw();
-    vw_TextOut(dc, x, y, draw_str, -1, mode);
+    while (*draw_str) {
+        byte glyph[32];
+        unsigned short ch = lrt_next_gb_char(&draw_str);
+        int width = lrt_get_font_bitmap_ex(g_runtime, ch, font, glyph, (int)sizeof(glyph));
+
+        if (width <= 0) continue;
+        if (x >= g_runtime->screen_width) break;
+
+        lrt_draw_glyph(g_runtime, x, y, glyph, width, height, mode);
+        x += width;
+    }
     lrt_end_draw();
 
     free(gb_buf);
 
-    /* If no_buf flag is set (0x40), trigger refresh (like lavaVM) */
     if (no_buf) {
         lrt_refresh();
     }
@@ -675,13 +1138,60 @@ void lrt_textout(int x, int y, const char *str, int mode)
 
 void lrt_clear_screen(void)
 {
+    byte fill;
+
     if (!g_runtime) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
-    
+    fill = (g_runtime->graph_mode == 1) ? 0 : lrt_bg_index(g_runtime);
     lrt_begin_draw();
-    vw_ClearArea(dc);
+    lrt_fill_index(g_runtime, fill);
     lrt_end_draw();
+}
+
+void lrt_set_screen(int mode)
+{
+    int width;
+    int height;
+
+    if (!g_runtime) return;
+
+    g_runtime->screen_mode = (mode != 0);
+    width = g_runtime->screen_width;
+    height = g_runtime->screen_height;
+
+    if (g_runtime->screen_mode) {
+        g_runtime->text_cols = (byte)(((width - 2) / 6) & 0xFE);
+        g_runtime->text_rows = (byte)((height - 1) / 13);
+    } else {
+        g_runtime->text_cols = (byte)(width / 8);
+        g_runtime->text_rows = (byte)(height / 16);
+    }
+    g_runtime->cursor_x = 0;
+    g_runtime->cursor_y = 0;
+}
+
+void lrt_locate(int y, int x)
+{
+    if (!g_runtime) return;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x >= g_runtime->text_cols) x = g_runtime->text_cols ? g_runtime->text_cols - 1 : 0;
+    if (y >= g_runtime->text_rows) y = g_runtime->text_rows ? g_runtime->text_rows - 1 : 0;
+    g_runtime->cursor_x = (byte)x;
+    g_runtime->cursor_y = (byte)y;
+}
+
+u32 lrt_get_pixel(int x, int y)
+{
+    if (!g_runtime) return 0;
+    if (x < 0 || y < 0 || x >= g_runtime->screen_width || y >= g_runtime->screen_height) return 0;
+    return g_runtime->palette[lrt_read_index(g_runtime, x, y)];
+}
+
+int lrt_get_point(int x, int y)
+{
+    if (!g_runtime) return 0;
+    if (x < 0 || y < 0 || x >= g_runtime->screen_width || y >= g_runtime->screen_height) return 0;
+    return lrt_read_index(g_runtime, x, y);
 }
 
 /* 默认空实现，使用弱符号允许用户空间覆盖 */
@@ -759,217 +1269,210 @@ int lrt_get_font_bitmap(LavaRuntime *rt, int ch, byte *buf, int buf_size)
  * 扩展图形 API（新增）
  *============================================================================*/
 
- void lrt_set_screen(int mode)
+static byte lrt_block_src_pixel(const LavaRuntime *rt, const byte *data, int w, int x, int y)
 {
-    if (!g_runtime) return;
-    g_runtime->graph_mode = (word)mode;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
-    switch (mode) {
-        case 0:
-            g_runtime->palette[0] = COLOR_BLACK;
-            g_runtime->palette[1] = COLOR_WHITE;
-            dc->fgcolor = COLOR_WHITE;
-            dc->bgcolor = COLOR_BLACK;
-            g_runtime->fgcolor = 1;
-            g_runtime->bgcolor = 0;
-            break;
-        case 1:
-            for (int i = 0; i < 16; i++) {
-                int gray = i * 17;
-                g_runtime->palette[i] = RGB(gray, gray, gray);
-            }
-            dc->fgcolor = g_runtime->palette[15];
-            dc->bgcolor = g_runtime->palette[0];
-            g_runtime->fgcolor = 15;
-            g_runtime->bgcolor = 0;
-            break;
-        case 4:
-            /* 16 color grayscale mode - same as lvm2: black background(0), white foreground(15) */
-            for (int i = 0; i < 16; i++) {
-                int gray = i * 17;
-                g_runtime->palette[i] = RGB(gray, gray, gray);
-            }
-            dc->fgcolor = g_runtime->palette[15];
-            dc->bgcolor = g_runtime->palette[0];
-            g_runtime->fgcolor = 15;
-            g_runtime->bgcolor = 0;
-            break;
-        default:
-            for (int i = 0; i < 256; i++) {
-                g_runtime->palette[i] = RGB(i, i, i);
-            }
-            dc->fgcolor = g_runtime->palette[255];
-            dc->bgcolor = g_runtime->palette[0];
-            g_runtime->fgcolor = 255;
-            g_runtime->bgcolor = 0;
-            break;
+    int row_stride;
+
+    if (!rt || !data || x < 0 || y < 0 || x >= w) return 0;
+
+    if (rt->graph_mode == 1) {
+        row_stride = (w + 7) >> 3;
+        return (byte)((data[y * row_stride + (x >> 3)] >> (7 - (x & 7))) & 1);
     }
+
+    if (rt->graph_mode == 4) {
+        row_stride = (w + 1) >> 1;
+        if (x & 1) {
+            return (byte)(data[y * row_stride + (x >> 1)] & 0x0F);
+        }
+        return (byte)(data[y * row_stride + (x >> 1)] >> 4);
+    }
+
+    return data[y * w + x];
+}
+
+int lrt_set_graph_mode(int mode)
+{
+    static const byte lv5[] = {0, 64, 128, 192, 255};
+    static const byte lv9[] = {0, 32, 64, 96, 128, 160, 192, 224, 255};
+    int old_mode;
+    int i;
+
+    if (!g_runtime) return 0;
+
+    old_mode = g_runtime->graph_mode;
+
+    if (mode == 0) {
+        return old_mode;
+    }
+    if (!lrt_valid_graph_mode(mode)) {
+        return 0;
+    }
+    if (mode == old_mode) {
+        return old_mode;
+    }
+
+    lrt_begin_draw();
+
+    for (i = 0; i < 256; i++) {
+        g_runtime->palette[i] = COLOR_BLACK;
+    }
+
+    if (mode == 1) {
+        g_runtime->palette[0] = RGB(255, 255, 255);
+        g_runtime->palette[1] = RGB(0, 0, 0);
+        g_runtime->palette[2] = RGB(127, 127, 127);
+        g_runtime->palette[254] = COLOR_BLACK;
+        g_runtime->palette[255] = COLOR_BLACK;
+        g_runtime->fgcolor = 1;
+        g_runtime->bgcolor = 0;
+    } else if (mode == 4) {
+        g_runtime->palette[254] = COLOR_BLACK;
+        g_runtime->palette[255] = COLOR_BLACK;
+        for (i = 0; i < 16; i++) {
+            int c = (15 - i) * 0x11;
+            g_runtime->palette[i] = RGB(c, c, c);
+        }
+        g_runtime->fgcolor = 15;
+        g_runtime->bgcolor = 0;
+    } else {
+        g_runtime->palette[0] = RGB(0, 0, 0);
+        g_runtime->palette[254] = RGB(0, 0, 0);
+        g_runtime->palette[255] = RGB(255, 255, 255);
+        for (i = 0; i < 225; i++) {
+            g_runtime->palette[16 + i] = RGB(lv5[i % 5], lv9[i / 25], lv5[(i / 5) % 5]);
+        }
+        g_runtime->fgcolor = 255;
+        g_runtime->bgcolor = 0;
+    }
+
+    g_runtime->graph_mode = (word)mode;
+    lrt_update_dc_colors(g_runtime);
+    lrt_fill_index(g_runtime, (mode == 1) ? 0 : lrt_bg_index(g_runtime));
+
+    lrt_end_draw();
+    return old_mode;
 }
 
 void lrt_write_block(int x, int y, int w, int h, int mode, const byte *data)
 {
+    int dx;
+    int dy;
+    int lcmd;
+    int mirror;
+    int no_buf;
+
     if (!g_runtime || !data || w <= 0 || h <= 0) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
 
-    int row_stride;
+    lcmd = mode & 0x0F;
+    mirror = mode & 0x20;
+    no_buf = mode & 0x40;
+
+    if (g_runtime->graph_mode == 1 && (w & 7) != 0) mirror = 0;
+    if (g_runtime->graph_mode == 4 && (w & 1) != 0) mirror = 0;
+
     lrt_begin_draw();
-
-    // mode参数决定数据格式（不是graph_mode）
-    // mode=0: 1bpp位图（每个像素1位）
-    // mode=1: 4bpp位图（每字节2像素，高位在前）
-    // 其他: 1字节1像素（调色板索引）
-    if (mode == 0) {
-        // 1-bit per pixel (bitmap)
-        row_stride = (w + 7) >> 3;
-        for (int dy = 0; dy < h; dy++) {
-            for (int dx = 0; dx < w; dx++) {
-                int px = x + dx, py = y + dy;
-                if (px < dc->clip.x0 || px > dc->clip.x1 || py < dc->clip.y0 || py > dc->clip.y1) continue;
-
-                int byte_idx = dy * row_stride + (dx >> 3);
-                int bit_offset = 7 - (dx & 7);
-                byte pixel = (data[byte_idx] >> bit_offset) & 1;
-                u32 color = pixel ? dc->fgcolor : dc->bgcolor;
-                dc->mem[py * dc->width + px] = color;
-            }
-        }
-    } else if (mode == 1) {
-        // 4-bit per pixel: 2 pixels per byte (high nibble first)
-        row_stride = (w + 1) >> 1;
-        for (int dy = 0; dy < h; dy++) {
-            for (int dx = 0; dx < w; dx++) {
-                int px = x + dx, py = y + dy;
-                if (px < dc->clip.x0 || px > dc->clip.x1 || py < dc->clip.y0 || py > dc->clip.y1) continue;
-
-                int byte_idx = dy * row_stride + (dx >> 1);
-                int bit_offset = (dx & 1) ? 0 : 4;
-                byte pixel = (data[byte_idx] >> bit_offset) & 0x0F;
-                u32 color = (pixel < 16) ? g_runtime->palette[pixel] : dc->fgcolor;
-                dc->mem[py * dc->width + px] = color;
-            }
-        }
-    } else {
-        // 8-bit per pixel: 1 byte per pixel
-        row_stride = w;
-        for (int dy = 0; dy < h; dy++) {
-            for (int dx = 0; dx < w; dx++) {
-                int px = x + dx, py = y + dy;
-                if (px < dc->clip.x0 || px > dc->clip.x1 || py < dc->clip.y0 || py > dc->clip.y1) continue;
-
-                int byte_idx = dy * row_stride + dx;
-                byte pixel = data[byte_idx];
-                u32 color = (pixel < 256) ? g_runtime->palette[pixel] : dc->fgcolor;
-                dc->mem[py * dc->width + px] = color;
-            }
+    for (dy = 0; dy < h; dy++) {
+        for (dx = 0; dx < w; dx++) {
+            int src_x = mirror ? (w - 1 - dx) : dx;
+            byte src = lrt_block_src_pixel(g_runtime, data, w, src_x, dy);
+            byte dst = lrt_read_index(g_runtime, x + dx, y + dy);
+            lrt_write_index(g_runtime, x + dx, y + dy, lrt_apply_lcmd(g_runtime, dst, src, lcmd));
         }
     }
     lrt_end_draw();
+
+    if (no_buf) {
+        lrt_refresh();
+    }
 }
 
 void lrt_get_block(int x, int y, int w, int h, int mode, byte *data)
 {
+    int dx;
+    int dy;
+    int row_bytes;
+    int start_x;
+
+    (void)mode;
+
     if (!g_runtime || !data || w <= 0 || h <= 0) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return;
-    for (int dy = 0; dy < h; dy++) {
-        for (int dx = 0; dx < w; dx++) {
-            int px = x + dx, py = y + dy, idx = dy * w + dx;
-            if (px < 0 || px >= dc->width || py < 0 || py >= dc->height) { data[idx] = 0; continue; }
-            u32 pixel = dc->mem[py * dc->width + px];
-            if (mode == 0) {
-                if (pixel != dc->bgcolor) data[idx/8] |= (1 << (7 - idx%8));
-            } else {
-                data[idx] = (((pixel >> 16) & 0xFF) + ((pixel >> 8) & 0xFF) + (pixel & 0xFF)) / 3;
+
+    if (g_runtime->graph_mode == 1) {
+        row_bytes = w >> 3;
+        start_x = x & ~7;
+    } else if (g_runtime->graph_mode == 4) {
+        row_bytes = (w & ~7) >> 1;
+        start_x = x & ~7;
+    } else {
+        row_bytes = w;
+        start_x = x;
+    }
+
+    if (row_bytes <= 0) return;
+    memset(data, 0, (size_t)row_bytes * (size_t)h);
+
+    if (g_runtime->graph_mode == 1) {
+        for (dy = 0; dy < h; dy++) {
+            for (dx = 0; dx < row_bytes; dx++) {
+                byte t = 0;
+                int bit;
+                for (bit = 0; bit < 8; bit++) {
+                    if (lrt_read_index(g_runtime, start_x + dx * 8 + bit, y + dy)) {
+                        t |= (byte)(0x80 >> bit);
+                    }
+                }
+                data[dy * row_bytes + dx] = t;
+            }
+        }
+    } else if (g_runtime->graph_mode == 4) {
+        for (dy = 0; dy < h; dy++) {
+            for (dx = 0; dx < row_bytes; dx++) {
+                byte hi = lrt_read_index(g_runtime, start_x + dx * 2, y + dy) & 0x0F;
+                byte lo = lrt_read_index(g_runtime, start_x + dx * 2 + 1, y + dy) & 0x0F;
+                data[dy * row_bytes + dx] = (byte)((hi << 4) | lo);
+            }
+        }
+    } else {
+        for (dy = 0; dy < h; dy++) {
+            for (dx = 0; dx < row_bytes; dx++) {
+                data[dy * row_bytes + dx] = lrt_read_index(g_runtime, start_x + dx, y + dy);
             }
         }
     }
 }
 
-u32 lrt_get_pixel(int x, int y)
-{
-    if (!g_runtime) return 0;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc) return 0;
-    return vw_GetPixel(dc, x, y);
-}
-
-void lrt_set_graph_mode(int mode)
-{
-    if (!g_runtime) return;
-    lrt_begin_draw();
-    g_runtime->graph_mode = (word)mode; // Update the graph mode in runtime
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (dc) vw_SetDrawMode(dc, mode);
-    lrt_end_draw();
-}
-
-/* ========== 16色初始化 - 参照 lavaVM 实现 ========== */
 void lrt_Color16Init(void)
 {
-    if (!g_runtime) return;
-    
-    int i;
-    
-    /* 设置 16 色模式调色板：0是白色，15是黑色 */
-    for(i=0;i<16;i++) {
-        int c = (15-i)*0x11;
-        g_runtime->palette[i] = RGB(c, c, c);
-    }
-    
-    /* 设置默认颜色：背景色 0（白色），前景色 15（黑色） */
-    lrt_set_fgcolor_global(15);
-    lrt_set_bgcolor_global(0);
-    
-    /* 设置图形模式为 16 色 */
-    lrt_set_graph_mode(4);
+    (void)lrt_set_graph_mode(4);
 }
 
-/* ========== 256色初始化 - 参照 lavaVM 实现 ========== */
 void lrt_Color256Init(void)
 {
-    if (!g_runtime) return;
-    
-    int i;
-    
-    /* 设置 256 色模式调色板 */
-    /* 颜色 0: 黑色，255: 白色 */
-    g_runtime->palette[0] = RGB(0, 0, 0);
-    g_runtime->palette[255] = RGB(255, 255, 255);
-    
-    /* 225 色 (5红 x 9绿 x 5蓝) */
-    unsigned char lv5[] = {0, 64, 128, 192, 255};
-    unsigned char lv9[] = {0, 32, 64, 96, 128, 160, 192, 224, 255};
-    for(i=0;i<225;i++) {
-        int r = lv5[i%5];
-        int g = lv9[i/25];
-        int b = lv5[(i/5)%5];
-        g_runtime->palette[16 + i] = RGB(r, g, b);
-    }
-    
-    /* 设置默认颜色：背景色 0，前景色 255 */
-    lrt_set_fgcolor_global(255);
-    lrt_set_bgcolor_global(0);
-    
-    /* 设置图形模式为 256 色 */
-    lrt_set_graph_mode(8);
+    (void)lrt_set_graph_mode(8);
 }
 
 void lrt_fade(int bright)
 {
-    if (!g_runtime) return;
-    VDC *dc = (VDC*)g_runtime->screen_vdc;
-    if (!dc || !dc->mem) return;
+    size_t count;
+    size_t i;
+    byte fade_level;
+
+    if (!g_runtime || !g_runtime->index_buf) return;
+    if (g_runtime->graph_mode == 1) return;
+
+    fade_level = (byte)((bright & 0x0F) ^ 0x0F);
+    count = (size_t)g_runtime->screen_width * (size_t)g_runtime->screen_height;
+
     lrt_begin_draw();
-    if (bright < 0) bright = 0;
-    if (bright > 100) bright = 100;
-    int factor = bright * 256 / 100;
-    for (int i = 0; i < dc->width * dc->height; i++) {
-        u32 p = dc->mem[i];
-        dc->mem[i] = RGBA((((p>>16)&0xFF)*factor)>>8, (((p>>8)&0xFF)*factor)>>8, ((p&0xFF)*factor)>>8, (p>>24)&0xFF);
+    for (i = 0; i < count; i++) {
+        if (g_runtime->index_buf[i] < fade_level) {
+            g_runtime->index_buf[i] = fade_level;
+        }
     }
+    lrt_present_all(g_runtime);
     lrt_end_draw();
+    lrt_refresh();
 }
 
 void lrt_set_keymap_overlay_visible(int visible)
@@ -1693,11 +2196,6 @@ static int num_configs = 0;
 /* 设置配置项 */
 void set_config(char *name,char *val) {
     int i;
-    /* 临时取消定义宏，使用标准库函数 */
-    #ifdef LAVA_NATIVE_COMPILED
-    #undef strcmp
-    #undef strcpy
-    #endif
     for(i=0; i<num_configs; i++) {
         if(strcmp(configs[i].name, name) == 0) {
             strcpy(configs[i].val, val);
@@ -1709,32 +2207,17 @@ void set_config(char *name,char *val) {
         strcpy(configs[num_configs].val, val);
         num_configs++;
     }
-    /* 重新定义宏 */
-    #ifndef LAVA_NATIVE_COMPILED
-    #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
-    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
-    #endif
 }
 
 /* 获取配置项 */
 int ConfigKey(char *name, char *val) {
     int i;
-    /* 临时取消定义宏，使用标准库函数 */
-    #ifdef LAVA_NATIVE_COMPILED
-    #undef strcmp
-    #undef strcpy
-    #endif
     for(i=0; i<num_configs; i++) {
         if(strcmp(configs[i].name, name) == 0) {
             strcpy(val, configs[i].val);
             return 1;
         }
     }
-    /* 重新定义宏 */
-    #ifndef LAVA_NATIVE_COMPILED
-    #define strcmp(str1, str2) lrt_strcmp((addr)str1, (addr)str2)
-    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
-    #endif
     return 0;
 }
 
@@ -1788,11 +2271,6 @@ static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
     DIR *d;
     struct dirent *ent;
 
-    /* 临时取消定义宏，使用标准库函数 */
-    #ifdef LAVA_NATIVE_COMPILED
-    #undef strcpy
-    #undef sprintf
-    #endif
     sprintf(buf, "%s/%s", path, dir);
     if (!stat(buf, &st) && (st.st_mode & S_IFDIR)) {
         strcpy(out, path);
@@ -1819,10 +2297,6 @@ static int findDir(char *out, char *path, char *dir, int lev, int max_lev) {
             closedir(d);
         }
     }
-    /* 重新定义宏 */
-    #ifndef LAVA_NATIVE_COMPILED
-    #define strcpy(dst, src) lrt_strcpy((addr)dst, (addr)src)
-    #endif
     return 0;
 }
 #endif /* _WIN32 */

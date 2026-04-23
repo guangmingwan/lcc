@@ -59,6 +59,7 @@ typedef struct {
     /* 图形状态 */
     void *screen_vdc;       /* 屏幕 VDC 指针 */
     u32 palette[256];       /* 256色调色板（32位颜色） */
+    byte *index_buf;        /* lavaVM 兼容像素索引缓冲 */
     
     /* 屏幕配置 */
     int screen_width;
@@ -72,6 +73,13 @@ typedef struct {
     
     /* 字体 */
     const byte *font_data;  /* 字体数据指针 */
+
+    /* 文本模式状态 */
+    byte screen_mode;       /* 0=大字体, 1=小字体 */
+    byte text_cols;
+    byte text_rows;
+    byte cursor_x;
+    byte cursor_y;
     
     /* 用户数据（预留扩展） */
     void *user_data;
@@ -140,6 +148,7 @@ void lrt_set_bgcolor(LavaRuntime *rt, int color);
 void lrt_set_fgcolor_global(int color);
 void lrt_set_bgcolor_global(int color);
 void lrt_set_palette_block(int start, int count, unsigned char *data);
+int lrt_set_palette_vm(int start, int count, const unsigned char *data);
 
 /* ==================== LAVA 兼容 API ==================== */
 
@@ -147,6 +156,10 @@ void lrt_set_palette_block(int start, int count, unsigned char *data);
  * 以下函数保持与原 LAVA 虚拟机 API 兼容的签名
  * 便于字节码模式和原生模式共用
  */
+
+/* 绘图开始/结束钩子 */
+void lrt_begin_draw(void);
+void lrt_end_draw(void);
 
 /* 画点 */
 void lrt_point(int x, int y, int type);
@@ -189,9 +202,16 @@ void lrt_get_block(int x, int y, int w, int h, int mode, byte *data);
 
 /* 获取像素点 */
 u32 lrt_get_pixel(int x, int y);
+int lrt_get_point(int x, int y);
 
 /* 设置图形模式 */
-void lrt_set_graph_mode(int mode);
+int lrt_set_graph_mode(int mode);
+
+/* 设置文本屏模式 */
+void lrt_locate(int y, int x);
+
+/* 16色初始化 */
+void lrt_Color16Init(void);
 
 /* 256色初始化 */
 void lrt_Color256Init(void);

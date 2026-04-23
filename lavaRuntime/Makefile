@@ -17,6 +17,14 @@ endif
 
 # 编译器设置
 CC ?= gcc
+ifeq ($(notdir $(CC)),cc)
+    RESOLVED_CC := $(shell command -v $(CC) 2>/dev/null)
+    ifneq ($(RESOLVED_CC),)
+        CC := $(patsubst %/cc,%/gcc,$(RESOLVED_CC))
+    else
+        CC := gcc
+    endif
+endif
 AR ?= ar
 
 ifeq ($(IS_WINDOWS),1)

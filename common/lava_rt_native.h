@@ -94,19 +94,21 @@ typedef float lava_float;  /* 32 位 IEEE 浮点数 */
 
 /* 文本 */
 /* TextOut 和 Windows API 冲突，在 #include <windows.h> 之后重新定义 */
-#define Locate(y, x) /* 预留，暂未实现 */
+#define Locate(y, x) lrt_locate(y, x)
 
 /* 图形块操作 */
 #define WriteBlock(x, y, w, h, mode, data)                                     \
   lrt_write_block(x, y, w, h, mode, (const byte *)data)
 #define GetBlock(x, y, w, h, mode, data)                                       \
   lrt_get_block(x, y, w, h, mode, (byte *)data)
+#define GetPoint(x, y) lrt_get_point(x, y)
 
 /* 颜色控制 */
 #define SetGraphMode(mode) lrt_set_graph_mode(mode)
 #define SetFgColor(color) lrt_set_fgcolor_global(color)
 #define SetBgColor(color) lrt_set_bgcolor_global(color)
-#define SetPalette(index, r, g, b) lrt_set_palette(NULL, index, r, g, b)
+#define SetPalette(start, count, data)                                          \
+  lrt_set_palette_vm(start, count, (const unsigned char *)data)
 #define Fade(bright) lrt_fade(bright)
 
 /* ==================== 标准 I/O API ==================== */
@@ -1911,19 +1913,14 @@ int SDL_main(int argc, char *argv[]) {
         lrt_create(width, height, lav_fonts);
     }  
     
-    // 先设置图形颜色模式（初始化基础）
-    lrt_set_graph_mode(color);
-    fprintf(stdout, "[Lava bridge] √ Graphics mode set: %d\n", color);
-    
-    // 再初始化颜色（根据图形模式选择调色板）
-    // 与 lavaVM 保持一致：非 4/8 模式都视为单色模式。
-    if (color == 4) {
-        lrt_Color16Init();
-    } else if (color == 8) {
-        lrt_Color256Init();
-    } else {
-        lrt_set_screen(1);
+    // 按 lavaVM 语义初始化图形模式；非 4/8 一律视为单色模式。
+    if (color != 4 && color != 8) {
+        color = 1;
     }
+    lrt_set_screen(0);
+    (void)lrt_set_graph_mode(color);
+    fprintf(stdout, "[Lava bridge] √ Graphics mode set: %d\n", color);
+
     lrt_refresh();
     fprintf(stdout, "[Lava bridge] √ Color system ready\n");
     

@@ -21,6 +21,14 @@ ifdef UCRT64
 endif
 
 CC ?= gcc
+ifeq ($(notdir $(CC)),cc)
+    RESOLVED_CC := $(shell command -v $(CC) 2>/dev/null)
+    ifneq ($(RESOLVED_CC),)
+        CC := $(patsubst %/cc,%/gcc,$(RESOLVED_CC))
+    else
+        CC := gcc
+    endif
+endif
 
 WINDOWS_LIBS = -lws2_32
 

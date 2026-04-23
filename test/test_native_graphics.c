@@ -1,9 +1,9 @@
 /* Native 图形后端 smoke test：用于验证图形 opcode 能翻译成 lrt_* 调用 */
 
 char block_data[16 * 16];
-char palette[6] = {
-    255, 0, 0,
-    0, 255, 0
+char palette[8] = {
+    255, 0, 0, 0,
+    0, 255, 0, 0
 };
 
 int main()
