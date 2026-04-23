@@ -33,6 +33,7 @@
 #define OPT_H        16
 #define OPT_Y(i)     (MENU_Y + 26 + (i) * 20)
 #define OPT_TEXT_X   (MENU_X + 24)
+#define MARQUEE_STEP 6
 
 /* ==================== 全局变量（供 AI 模块使用） ==================== */
 int g_current_difficulty = 0;      /* 当前难度级别 */
@@ -49,6 +50,8 @@ char difficulty_text_1[64] = "";
 char difficulty_text_2[64] = "";
 char gui_title[64] = "";
 char gui_hint[64] = "";
+char g_marquee_text[128] = "鸣谢：LEE，诗诺比，fix-eua.dax，Isword，曾半仙，SAILOR-HB，狐の嫁入り，移植者：大湾明仔";
+int g_marquee_text_width = 0;
 
 /* ==================== 初始化难度文本 ==================== */
 void init_difficulty_texts()
@@ -76,6 +79,78 @@ char* get_difficulty_text(int index)
         return difficulty_text_2;
     }
     return difficulty_text_0;
+}
+
+int get_marquee_char_bytes(char* text, int* char_width)
+{
+    int ch;
+
+    ch = text[0] & 0xFF;
+    if (ch == 0)
+    {
+        *char_width = 0;
+        return 0;
+    }
+
+#ifdef LAVA_NATIVE_COMPILED
+    if ((ch & 0x80) == 0)
+    {
+        *char_width = 6;
+        return 1;
+    }
+    if ((ch & 0xE0) == 0xC0)
+    {
+        *char_width = 12;
+        return 2;
+    }
+    if ((ch & 0xF0) == 0xE0)
+    {
+        *char_width = 12;
+        return 3;
+    }
+    if ((ch & 0xF8) == 0xF0)
+    {
+        *char_width = 12;
+        return 4;
+    }
+    *char_width = 6;
+    return 1;
+#else
+    if (ch >= 0x80 && text[1] != 0)
+    {
+        *char_width = 12;
+        return 2;
+    }
+    if (ch >= 0x80)
+    {
+        *char_width = 12;
+        return 1;
+    }
+    *char_width = 6;
+    return 1;
+#endif
+}
+
+int calc_marquee_text_width()
+{
+    char* p;
+    int total_width;
+    int char_width;
+    int char_bytes;
+
+    p = g_marquee_text;
+    total_width = 0;
+    while (*p != 0)
+    {
+        char_bytes = get_marquee_char_bytes(p, &char_width);
+        if (char_bytes <= 0)
+        {
+            break;
+        }
+        total_width = total_width + char_width;
+        p = p + char_bytes;
+    }
+    return total_width;
 }
 
 /* ==================== 画三角箭头 ==================== */
@@ -127,12 +202,11 @@ void draw_difficulty_menu()
     int title_x;
     int line_left, line_right;
     char* text;
+    char* visible_text;
     int scroll_x;
     int text_width;
     int skip_pixels;
     int cx;
-    char full_text[64];
-    char partial[64];
 
     ClearScreen();
 
@@ -179,12 +253,14 @@ void draw_difficulty_menu()
     Block(MENU_X + 4, OPT_Y(2) + OPT_H + 3, MENU_X + MENU_W - 4, OPT_Y(2) + OPT_H + 3, 1);
 
     /* 7. 底部跑马灯文字 */
-    /* 小字体: ASCII 6px, 中文 12px, 估算总宽 */
-    /* "鸣谢：LEE，诗诺比，By：大湾明仔" = 5中文+3ASCII+2中文+3ASCII+1中文+3中文+2ASCII+4中文 */
-    text_width = 15 * 12 + 8 * 6;  /* 15个中文x12 + 8个ASCIIx6 = 180+48 = 228 */
+    text_width = g_marquee_text_width;
+    if (text_width <= 0)
+    {
+        text_width = calc_marquee_text_width();
+    }
 
     /* 从右侧进入，向左滚动，滚到文字全部离开左侧后从右侧重新进入 */
-    scroll_x = WINDOW_WIDTH - g_marquee_offset * 6;
+    scroll_x = WINDOW_WIDTH - g_marquee_offset * MARQUEE_STEP;
 
     /* 清除底部文字区域 (从外框下方开始，避免遮住框线) */
     Block(0, MENU_Y + MENU_H + 4, WINDOW_WIDTH, WINDOW_HEIGHT, 0);
@@ -194,74 +270,34 @@ void draw_difficulty_menu()
     {
         if (scroll_x >= 0)
         {
-            TextOut(scroll_x, WINDOW_HEIGHT - 13, "鸣谢：LEE，诗诺比，By：大湾明仔", 0x01);
+            TextOut(scroll_x, WINDOW_HEIGHT - 13, g_marquee_text, 0x01);
         }
         else
         {
             /* 负坐标: 跳过已滚出左侧的字符，从x=0开始绘制剩余部分 */
             skip_pixels = -scroll_x;
             cx = 0;
-            i = 0;
-
-            strcpy(full_text, "鸣谢：LEE，诗诺比，By：大湾明仔");
+            visible_text = g_marquee_text;
 
             /* 逐字符计算宽度，跳过已滚出左侧的部分 */
-            while (full_text[i] != 0 && cx < skip_pixels)
+            while (*visible_text != 0 && cx < skip_pixels)
             {
-                #ifdef LAVA_NATIVE_COMPILED
-                /* Native 模式：UTF-8 编码 */
-                if ((full_text[i] & 0x80) == 0)
+                int char_width;
+                int char_bytes;
+
+                char_bytes = get_marquee_char_bytes(visible_text, &char_width);
+                if (char_bytes <= 0)
                 {
-                    /* ASCII字符 (宽度6px) */
-                    cx = cx + 6;
-                    i = i + 1;
+                    break;
                 }
-                else if ((full_text[i] & 0xE0) == 0xC0)
-                {
-                    /* 双字节 UTF-8 字符 (宽度12px) */
-                    cx = cx + 12;
-                    i = i + 2;
-                }
-                else if ((full_text[i] & 0xF0) == 0xE0)
-                {
-                    /* 三字节 UTF-8 字符 (宽度12px) - 中文通常是这种 */
-                    cx = cx + 12;
-                    i = i + 3;
-                }
-                else if ((full_text[i] & 0xF8) == 0xF0)
-                {
-                    /* 四字节 UTF-8 字符 (宽度12px) */
-                    cx = cx + 12;
-                    i = i + 4;
-                }
-                else
-                {
-                    /* 无效 UTF-8 字符，按单字节处理 */
-                    cx = cx + 6;
-                    i = i + 1;
-                }
-                #else
-                /* VM 模式：GBK 编码 */
-                if (full_text[i] >= 0x80)
-                {
-                    /* 中文字符 (GBK双字节，宽度12px) */
-                    cx = cx + 12;
-                    i = i + 2;
-                }
-                else
-                {
-                    /* ASCII字符 (宽度6px) */
-                    cx = cx + 6;
-                    i = i + 1;
-                }
-                #endif
+                cx = cx + char_width;
+                visible_text = visible_text + char_bytes;
             }
 
             /* 从剩余字符开始绘制 */
-            if (full_text[i] != 0)
+            if (*visible_text != 0)
             {
-                strcpy(partial, full_text + i);
-                TextOut(0, WINDOW_HEIGHT - 13, partial, 0x01);
+                TextOut(0, WINDOW_HEIGHT - 13, visible_text, 0x01);
             }
         }
     }
@@ -329,6 +365,7 @@ int handle_difficulty_menu_key(char key)
 void init_difficulty_menu()
 {
     init_difficulty_texts();
+    g_marquee_text_width = calc_marquee_text_width();
     g_difficulty_selected = DIFFICULTY_MEDIUM;
     g_difficulty_hovered = 0;
     g_difficulty_confirmed = 0;
@@ -380,11 +417,13 @@ int show_difficulty_menu()
     int result;
     int depth;
     int timeout;
+    int marquee_cycle_width;
     char* name;
 
     /* 初始化菜单状态 */
     init_difficulty_menu();
     g_marquee_offset = 0;
+    marquee_cycle_width = WINDOW_WIDTH + g_marquee_text_width;
 
     /* 绘制初始菜单 */
     draw_difficulty_menu();
@@ -400,9 +439,9 @@ int show_difficulty_menu()
             handle_difficulty_menu_key(key);
         }
 
-        /* 更新跑马灯偏移 (文字总宽约228px + 屏幕宽128px = 356px, 每步6px = 约60步) */
+        /* 更新跑马灯偏移，完整滚出屏幕后再从右侧重新进入 */
         g_marquee_offset = g_marquee_offset + 1;
-        if (g_marquee_offset >= 61)
+        if (g_marquee_offset * MARQUEE_STEP >= marquee_cycle_width)
         {
             g_marquee_offset = 0;
         }

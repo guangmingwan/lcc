@@ -33,12 +33,63 @@
 extern const unsigned char lav_font[];
 extern int utf8_to_gb(char* utf8, char* gb);
 
+static const byte lrt_mes_font[][8] = {
+    {0x38, 0x4c, 0xc6, 0xc6, 0xc6, 0x64, 0x38, 0x00},
+    {0x18, 0x38, 0x18, 0x18, 0x18, 0x18, 0x7e, 0x00},
+    {0x7c, 0xc6, 0x0e, 0x3c, 0x78, 0xe0, 0xfe, 0x00},
+    {0x7e, 0x0c, 0x18, 0x3c, 0x06, 0xc6, 0x7c, 0x00},
+    {0x1c, 0x3c, 0x6c, 0xcc, 0xfe, 0x0c, 0x0c, 0x00},
+    {0xfc, 0xc0, 0xfc, 0x06, 0x06, 0xc6, 0x7c, 0x00},
+    {0x3c, 0x60, 0xc0, 0xfc, 0xc6, 0xc6, 0x7c, 0x00},
+    {0xfe, 0xc6, 0x0c, 0x18, 0x30, 0x30, 0x30, 0x00},
+    {0x7c, 0xc6, 0xc6, 0x7c, 0xc6, 0xc6, 0x7c, 0x00},
+    {0x7c, 0xc6, 0xc6, 0x7e, 0x06, 0x0c, 0x78, 0x00},
+    {0x00, 0x30, 0x30, 0x00, 0x30, 0x30, 0x00, 0x00},
+    {0x00, 0x00, 0x00, 0x00, 0x30, 0x30, 0x00, 0x00},
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+    {0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00},
+    {0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x00},
+    {0x0c, 0x0c, 0x18, 0x10, 0x00, 0x60, 0x60, 0x00},
+    {0x3c, 0x42, 0x99, 0xa1, 0xa1, 0x99, 0x42, 0x3c},
+    {0x38, 0x6c, 0xc6, 0xc6, 0xfe, 0xc6, 0xc6, 0x00},
+    {0xfc, 0xc6, 0xc6, 0xfc, 0xc6, 0xc6, 0xfc, 0x00},
+    {0x3c, 0x66, 0xc0, 0xc0, 0xc0, 0x66, 0x3c, 0x00},
+    {0xf8, 0xcc, 0xc6, 0xc6, 0xc6, 0xcc, 0xf8, 0x00},
+    {0xfe, 0xc0, 0xc0, 0xfc, 0xc0, 0xc0, 0xfe, 0x00},
+    {0xfe, 0xc0, 0xc0, 0xfc, 0xc0, 0xc0, 0xc0, 0x00},
+    {0x3e, 0x60, 0xc0, 0xce, 0xc6, 0x66, 0x3e, 0x00},
+    {0xc6, 0xc6, 0xc6, 0xfe, 0xc6, 0xc6, 0xc6, 0x00},
+    {0x7e, 0x18, 0x18, 0x18, 0x18, 0x18, 0x7e, 0x00},
+    {0x1e, 0x06, 0x06, 0x06, 0xc6, 0xc6, 0x7c, 0x00},
+    {0xc6, 0xcc, 0xd8, 0xf0, 0xf8, 0xdc, 0xce, 0x00},
+    {0x60, 0x60, 0x60, 0x60, 0x60, 0x60, 0x7e, 0x00},
+    {0xc6, 0xee, 0xfe, 0xfe, 0xd6, 0xc6, 0xc6, 0x00},
+    {0xc6, 0xe6, 0xf6, 0xfe, 0xde, 0xce, 0xc6, 0x00},
+    {0x7c, 0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0x7c, 0x00},
+    {0xfc, 0xc6, 0xc6, 0xc6, 0xfc, 0xc0, 0xc0, 0x00},
+    {0x7c, 0xc6, 0xc6, 0xc6, 0xde, 0xcc, 0x7a, 0x00},
+    {0xfc, 0xc6, 0xc6, 0xce, 0xf8, 0xdc, 0xce, 0x00},
+    {0x78, 0xcc, 0xc0, 0x7c, 0x06, 0xc6, 0x7c, 0x00},
+    {0x7e, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00},
+    {0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0x7c, 0x00},
+    {0xc6, 0xc6, 0xc6, 0xee, 0x7c, 0x38, 0x10, 0x00},
+    {0xc6, 0xc6, 0xd6, 0xfe, 0xfe, 0xee, 0xc6, 0x00},
+    {0xc6, 0xee, 0x7c, 0x38, 0x7c, 0xee, 0xc6, 0x00},
+    {0x66, 0x66, 0x66, 0x3c, 0x18, 0x18, 0x18, 0x00},
+    {0xfe, 0x0e, 0x1c, 0x38, 0x70, 0xe0, 0xfe, 0x00},
+    {0x18, 0x18, 0x18, 0xff, 0xff, 0x18, 0x18, 0x18},
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff}
+};
+
 /*============================================================================
  * 内部全局变量
  *============================================================================*/
 
 /** 当前运行时上下文（单例模式） */
 static LavaRuntime *g_runtime = NULL;
+
+/** 帮助面板显示状态 */
+static int g_keymap_overlay_visible = 0;
 
 /** 屏幕 VDC */
 static VDC g_screen_vdc = {0};
@@ -102,6 +153,209 @@ static int is_valid_utf8_string(const char *str)
     return 1;
 }
 
+static int lrt_overlay_font_index(int c)
+{
+    if (c >= 'a' && c <= 'z') {
+        c = c - 'a' + 'A';
+    }
+
+    switch (c) {
+    case '.':
+        c = 0x3b;
+        break;
+    case ' ':
+        c = 0x3c;
+        break;
+    case '-':
+        c = 0x3d;
+        break;
+    case '/':
+        c = 0x3e;
+        break;
+    case '!':
+        c = 0x3f;
+        break;
+    case '+':
+        c = 0x5b;
+        break;
+    case '_':
+        c = 0x5c;
+        break;
+    default:
+        break;
+    }
+
+    if (c < '0' || c > 0x5c) {
+        return -1;
+    }
+    c -= '0';
+    if (c < 0 || c >= (int)(sizeof(lrt_mes_font) / sizeof(lrt_mes_font[0]))) {
+        return -1;
+    }
+    return c;
+}
+
+static u32 lrt_overlay_mix_half(u32 dst, u32 src)
+{
+    return 0xFF000000u | (((dst & 0x00FEFEFEu) >> 1) + ((src & 0x00FEFEFEu) >> 1));
+}
+
+static void lrt_overlay_fill_rect(u32 *pixels, int width, int height, int pitch_px,
+                                  int x, int y, int w, int h, u32 color)
+{
+    int ix;
+    int iy;
+    int x0 = x;
+    int y0 = y;
+    int x1 = x + w;
+    int y1 = y + h;
+
+    if (!pixels || w <= 0 || h <= 0) {
+        return;
+    }
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > width) x1 = width;
+    if (y1 > height) y1 = height;
+    if (x0 >= x1 || y0 >= y1) {
+        return;
+    }
+
+    for (iy = y0; iy < y1; iy++) {
+        u32 *row = pixels + iy * pitch_px;
+        for (ix = x0; ix < x1; ix++) {
+            row[ix] = color;
+        }
+    }
+}
+
+static void lrt_overlay_fill_rect_blend(u32 *pixels, int width, int height, int pitch_px,
+                                        int x, int y, int w, int h, u32 color)
+{
+    int ix;
+    int iy;
+    int x0 = x;
+    int y0 = y;
+    int x1 = x + w;
+    int y1 = y + h;
+
+    if (!pixels || w <= 0 || h <= 0) {
+        return;
+    }
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > width) x1 = width;
+    if (y1 > height) y1 = height;
+    if (x0 >= x1 || y0 >= y1) {
+        return;
+    }
+
+    for (iy = y0; iy < y1; iy++) {
+        u32 *row = pixels + iy * pitch_px;
+        for (ix = x0; ix < x1; ix++) {
+            row[ix] = lrt_overlay_mix_half(row[ix], color);
+        }
+    }
+}
+
+static void lrt_overlay_draw_hline(u32 *pixels, int width, int height, int pitch_px,
+                                   int x, int y, int w, u32 color)
+{
+    lrt_overlay_fill_rect(pixels, width, height, pitch_px, x, y, w, 1, color);
+}
+
+static void lrt_overlay_draw_vline(u32 *pixels, int width, int height, int pitch_px,
+                                   int x, int y, int h, u32 color)
+{
+    lrt_overlay_fill_rect(pixels, width, height, pitch_px, x, y, 1, h, color);
+}
+
+static void lrt_overlay_draw_char(u32 *pixels, int width, int height, int pitch_px,
+                                  int x, int y, int c, u32 color)
+{
+    int i;
+    int j;
+    int index = lrt_overlay_font_index(c);
+
+    if (index < 0) {
+        return;
+    }
+
+    for (i = 0; i < 8; i++) {
+        byte row_bits = lrt_mes_font[index][i];
+        int py = y + i;
+        if (py < 0 || py >= height) {
+            continue;
+        }
+        for (j = 0; j < 8; j++) {
+            int px = x + j;
+            if (px < 0 || px >= width) {
+                continue;
+            }
+            if (row_bits & (0x80 >> j)) {
+                pixels[py * pitch_px + px] = color;
+            }
+        }
+    }
+}
+
+static void lrt_overlay_draw_string(u32 *pixels, int width, int height, int pitch_px,
+                                    int x, int y, const char *text, u32 color)
+{
+    while (text && *text) {
+        lrt_overlay_draw_char(pixels, width, height, pitch_px, x, y, *text, color);
+        x += 8;
+        text++;
+    }
+}
+
+static void lrt_overlay_draw_char_scaled(u32 *pixels, int width, int height, int pitch_px,
+                                         int x, int y, int c, int scale, u32 color)
+{
+    int i;
+    int j;
+    int sy;
+    int sx;
+    int index = lrt_overlay_font_index(c);
+
+    if (index < 0 || scale <= 0) {
+        return;
+    }
+
+    for (i = 0; i < 8; i++) {
+        byte row_bits = lrt_mes_font[index][i];
+        for (j = 0; j < 8; j++) {
+            if (row_bits & (0x80 >> j)) {
+                int px = x + j * scale;
+                int py = y + i * scale;
+                for (sy = 0; sy < scale; sy++) {
+                    int dy = py + sy;
+                    if (dy < 0 || dy >= height) {
+                        continue;
+                    }
+                    for (sx = 0; sx < scale; sx++) {
+                        int dx = px + sx;
+                        if (dx < 0 || dx >= width) {
+                            continue;
+                        }
+                        pixels[dy * pitch_px + dx] = color;
+                    }
+                }
+            }
+        }
+    }
+}
+
+static void lrt_overlay_draw_string_scaled(u32 *pixels, int width, int height, int pitch_px,
+                                           int x, int y, const char *text, int scale, u32 color)
+{
+    while (text && *text) {
+        lrt_overlay_draw_char_scaled(pixels, width, height, pitch_px, x, y, *text, scale, color);
+        x += 8 * scale;
+        text++;
+    }
+}
+
 /*============================================================================
  * 初始化与销毁
  *============================================================================*/
@@ -152,6 +406,7 @@ LavaRuntime* lrt_create(int width, int height, const byte *font_data)
     }
     
     g_runtime = rt;
+    g_keymap_overlay_visible = 0;
     
     /* 初始化图形库 */
     vw_Init();
@@ -175,6 +430,7 @@ void lrt_destroy(LavaRuntime *rt)
     
     free(rt);
     g_runtime = NULL;
+    g_keymap_overlay_visible = 0;
 }
 
 /*============================================================================
@@ -714,6 +970,150 @@ void lrt_fade(int bright)
         dc->mem[i] = RGBA((((p>>16)&0xFF)*factor)>>8, (((p>>8)&0xFF)*factor)>>8, ((p&0xFF)*factor)>>8, (p>>24)&0xFF);
     }
     lrt_end_draw();
+}
+
+void lrt_set_keymap_overlay_visible(int visible)
+{
+    g_keymap_overlay_visible = visible ? 1 : 0;
+}
+
+int lrt_toggle_keymap_overlay(void)
+{
+    g_keymap_overlay_visible = !g_keymap_overlay_visible;
+    return g_keymap_overlay_visible;
+}
+
+int lrt_is_keymap_overlay_visible(void)
+{
+    return g_keymap_overlay_visible;
+}
+
+void lrt_draw_keymap_overlay_u32(u32 *pixels, int width, int height, int pitch)
+{
+    static const char *const keymap[][4] = {
+        {"Arrows", "D-Pad", "Tab/PgUp", "L1"},
+        {"L/Space", "A", "BS/PgDn", "R1"},
+        {"K/LCtrl", "B", "F1", "KeyMap"},
+        {"P/LShift", "X", "Select", "Menu"},
+        {"O/LAlt", "Y", "6/Enter", "Start"},
+        {"5/RCtrl", "SEL", "Alt+Ent", "Full"},
+        {"SEL+START", "Exit", "ESC", "Exit"},
+        {NULL, NULL, NULL, NULL}
+    };
+    static const char *title = "Key Mapping";
+    static const char *footer = "F1 to hide";
+    static const char *version = "LavaX Native";
+    int pitch_px;
+    int scale;
+    int scaled_w;
+    int scaled_h;
+    int origin_x;
+    int origin_y;
+    int box_w = 235;
+    int box_h = 140;
+    int box_x;
+    int box_y;
+    int x;
+    int y;
+    int i;
+    u32 bg_color = 0x90102020u;
+    u32 border_color = 0xFFFFFFFFu;
+    u32 key_color = 0xFFFFFF00u;
+    u32 action_color = 0xFFFFFFFFu;
+    u32 sep_color = 0xFF00FF00u;
+    u32 footer_color = 0xFF7FFFFFu;
+    u32 version_color = 0xFF7B7B7Bu;
+
+    if (!pixels || width <= 0 || height <= 0 || pitch <= 0) {
+        return;
+    }
+
+    pitch_px = pitch / (int)sizeof(u32);
+    if (pitch_px <= 0) {
+        return;
+    }
+
+    memset(pixels, 0, (size_t)pitch_px * (size_t)height * sizeof(u32));
+
+    scale = width / 320;
+    if (height / 240 < scale) {
+        scale = height / 240;
+    }
+    if (scale < 1) {
+        scale = 1;
+    }
+
+    scaled_w = 320 * scale;
+    scaled_h = 240 * scale;
+    origin_x = (width - scaled_w) / 2;
+    origin_y = (height - scaled_h) / 2;
+    box_x = origin_x + ((320 - box_w) / 2) * scale;
+    box_y = origin_y + ((240 - box_h) / 2) * scale;
+
+    lrt_overlay_fill_rect(pixels, width, height, pitch_px,
+                          box_x, box_y, box_w * scale, box_h * scale, bg_color);
+
+    for (x = 0; x < box_w; x++) {
+        lrt_overlay_fill_rect(pixels, width, height, pitch_px,
+                              box_x + x * scale, box_y, scale, scale, border_color);
+        lrt_overlay_fill_rect(pixels, width, height, pitch_px,
+                              box_x + x * scale, box_y + (box_h - 1) * scale, scale, scale, border_color);
+    }
+    for (y = 0; y < box_h; y++) {
+        lrt_overlay_fill_rect(pixels, width, height, pitch_px,
+                              box_x, box_y + y * scale, scale, scale, border_color);
+        lrt_overlay_fill_rect(pixels, width, height, pitch_px,
+                              box_x + (box_w - 1) * scale, box_y + y * scale, scale, scale, border_color);
+    }
+
+    lrt_overlay_draw_string_scaled(
+        pixels, width, height, pitch_px,
+        box_x + ((box_w - ((int)strlen(title) * 8)) / 2) * scale,
+        box_y + 8 * scale,
+        title, scale, border_color);
+
+    lrt_overlay_fill_rect(pixels, width, height, pitch_px,
+                          box_x + 2 * scale, box_y + 18 * scale,
+                          (box_w - 4) * scale, scale, sep_color);
+
+    lrt_overlay_fill_rect(pixels, width, height, pitch_px,
+                          box_x + (box_w / 2) * scale, box_y + 19 * scale,
+                          scale, (box_h - 46) * scale, sep_color);
+
+    y = box_y + 23 * scale;
+    for (i = 0; keymap[i][0]; i++) {
+        lrt_overlay_draw_string_scaled(pixels, width, height, pitch_px,
+                                       box_x + 6 * scale, y, keymap[i][0], scale, key_color);
+        if (keymap[i][1] && keymap[i][1][0]) {
+            lrt_overlay_draw_string_scaled(pixels, width, height, pitch_px,
+                                           box_x + 72 * scale, y, keymap[i][1], scale, action_color);
+        }
+        if (keymap[i][2] && keymap[i][2][0]) {
+            lrt_overlay_draw_string_scaled(pixels, width, height, pitch_px,
+                                           box_x + (box_w / 2 + 6) * scale, y, keymap[i][2], scale, key_color);
+        }
+        if (keymap[i][3] && keymap[i][3][0]) {
+            lrt_overlay_draw_string_scaled(pixels, width, height, pitch_px,
+                                           box_x + (box_w / 2 + 72) * scale, y, keymap[i][3], scale, action_color);
+        }
+        y += 12 * scale;
+    }
+
+    lrt_overlay_fill_rect(pixels, width, height, pitch_px,
+                          box_x + 2 * scale, box_y + (box_h - 28) * scale,
+                          (box_w - 4) * scale, scale, sep_color);
+
+    lrt_overlay_draw_string_scaled(
+        pixels, width, height, pitch_px,
+        box_x + ((box_w - ((int)strlen(footer) * 8)) / 2) * scale,
+        box_y + (box_h - 20) * scale,
+        footer, scale, footer_color);
+
+    lrt_overlay_draw_string_scaled(
+        pixels, width, height, pitch_px,
+        box_x + ((box_w - ((int)strlen(version) * 8)) / 2) * scale,
+        box_y + (box_h - 8) * scale,
+        version, scale, version_color);
 }
 
 /**

@@ -199,6 +199,35 @@ void lrt_Color256Init(void);
 /* 淡入淡出 */
 void lrt_fade(int bright);
 
+/* ==================== 帮助面板 API ==================== */
+
+/**
+ * @brief 设置按键映射帮助面板显示状态
+ * @param visible 0=隐藏, 非0=显示
+ */
+void lrt_set_keymap_overlay_visible(int visible);
+
+/**
+ * @brief 切换按键映射帮助面板显示状态
+ * @return 切换后的状态（0=隐藏, 1=显示）
+ */
+int lrt_toggle_keymap_overlay(void);
+
+/**
+ * @brief 获取按键映射帮助面板显示状态
+ * @return 0=隐藏, 1=显示
+ */
+int lrt_is_keymap_overlay_visible(void);
+
+/**
+ * @brief 在 ARGB8888 帧缓冲上绘制按键映射帮助面板
+ * @param pixels 目标像素缓冲区
+ * @param width 缓冲区宽度（像素）
+ * @param height 缓冲区高度（像素）
+ * @param pitch 每行字节数
+ */
+void lrt_draw_keymap_overlay_u32(u32 *pixels, int width, int height, int pitch);
+
 /* ==================== 字体 API ==================== */
 
 /**

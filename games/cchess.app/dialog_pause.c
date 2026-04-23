@@ -71,7 +71,7 @@ void draw_pause_menu()
 /**
  * @brief 处理暂停菜单键盘事件
  * @param key 按键值
- * @return 返回选择的操作: 0=无操作, 1=求和, 2=认输, 3=悔棋, 4=恢复
+ * @return 返回选择的操作: 0=无操作/取消, 1=求和, 2=认输, 3=悔棋, 4=恢复
  */
 int handle_pause_menu_key(char key)
 {
@@ -109,6 +109,10 @@ int handle_pause_menu_key(char key)
     { /* B 按钮 - 取消 */
         result = 0;
     }
+    else if (key == 0x19)
+    { /* Y 按钮 - 再次按下关闭暂停菜单 */
+        result = 0;
+    }
     else {
         DPRINTF("输入无效%d\n", key);
     }
@@ -137,7 +141,7 @@ int show_pause_menu()
         key = getchar();
         result = handle_pause_menu_key(key);
         
-        if (result != 0 || key == 0x1B)
+        if (result != 0 || key == 0x1B || key == 0x19)
         {
             break;
         }

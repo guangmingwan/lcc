@@ -35,6 +35,7 @@
 #include "base.h"
 #include "type.h"
 #include <SDL2/SDL.h>
+#include <SDL2/SDL_syswm.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -78,11 +79,73 @@ __attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
 #ifdef _WIN32
 #undef main /* 取消 SDL 的 main 宏重定义 */
 #include <direct.h>
+#include <imm.h>
 #include <windows.h>
 
 #define getcwd _getcwd /* Windows 使用 _getcwd */
 #else
 #include <unistd.h>
+#endif
+
+#ifdef _WIN32
+static void close_window_ime(SDL_Window *window) {
+  static HMODULE imm32 = NULL;
+  typedef HIMC(WINAPI *imm_get_context_t)(HWND);
+  typedef BOOL(WINAPI *imm_release_context_t)(HWND, HIMC);
+  typedef BOOL(WINAPI *imm_set_open_status_t)(HIMC, BOOL);
+  imm_get_context_t p_imm_get_context;
+  imm_release_context_t p_imm_release_context;
+  imm_set_open_status_t p_imm_set_open_status;
+  SDL_SysWMinfo wm_info;
+  HWND hwnd;
+  HIMC himc;
+
+  if (!window) {
+    return;
+  }
+
+  SDL_VERSION(&wm_info.version);
+  if (!SDL_GetWindowWMInfo(window, &wm_info)) {
+    return;
+  }
+
+  hwnd = wm_info.info.win.window;
+  if (!hwnd) {
+    return;
+  }
+
+  if (!imm32) {
+    imm32 = GetModuleHandleA("imm32.dll");
+    if (!imm32) {
+      imm32 = LoadLibraryA("imm32.dll");
+    }
+  }
+  if (!imm32) {
+    return;
+  }
+
+  p_imm_get_context =
+      (imm_get_context_t)GetProcAddress(imm32, "ImmGetContext");
+  p_imm_release_context =
+      (imm_release_context_t)GetProcAddress(imm32, "ImmReleaseContext");
+  p_imm_set_open_status =
+      (imm_set_open_status_t)GetProcAddress(imm32, "ImmSetOpenStatus");
+  if (!p_imm_get_context || !p_imm_release_context || !p_imm_set_open_status) {
+    return;
+  }
+
+  himc = p_imm_get_context(hwnd);
+  if (!himc) {
+    return;
+  }
+
+  p_imm_set_open_status(himc, FALSE);
+  p_imm_release_context(hwnd, himc);
+}
+#else
+static void close_window_ime(SDL_Window *window) {
+  (void)window;
+}
 #endif
 
 /**
@@ -1406,6 +1469,8 @@ void initSDL() {
   }
 #endif
 
+  close_window_ime(sdlWindow);
+
   /* 创建渲染器（启用垂直同步和硬件加速） */
   sdlRenderer = SDL_CreateRenderer(
       sdlWindow, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
@@ -2018,6 +2083,9 @@ void sdlLoop() {
       case SDL_WINDOWEVENT:
         // mylog("window event %d %d\n", e.window.event, e.window.windowID);
         restore_tick = tick;
+        if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+          close_window_ime(sdlWindow);
+        }
         if (e.window.event == SDL_WINDOWEVENT_RESIZED) {
           // mylog("window resized %d,%d",e.window.data1,e.window.data2);
           if (!gScreenSurfaceFull) {

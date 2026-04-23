@@ -55,6 +55,7 @@
 
 /* 包含必要的头文件 */
 #include <SDL2/SDL.h>
+#include <SDL2/SDL_syswm.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -278,6 +279,7 @@ __attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
 
 /* 需要在我们的宏定义之前包含 SDL */
 #include <SDL2/SDL.h>
+#include <SDL2/SDL_syswm.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -287,6 +289,7 @@ __attribute__((constructor)) static void disable_sdl_stdio_redirect(void) {
 #ifdef _WIN32
 #undef main /* 取消 SDL 的 main 宏重定义 */
 #include <direct.h>
+#include <imm.h>
 #include <windows.h>
 /* 解决 Windows API 宏冲突 */
 #undef Ellipse
@@ -317,12 +320,71 @@ __attribute__((constructor)) static void allocate_console(void) {
     fprintf(stdout, "[Lava bridge] √ Set font pointer\n");
   #endif
 }
+
+static void close_window_ime(SDL_Window *window) {
+  static HMODULE imm32 = NULL;
+  typedef HIMC(WINAPI *imm_get_context_t)(HWND);
+  typedef BOOL(WINAPI *imm_release_context_t)(HWND, HIMC);
+  typedef BOOL(WINAPI *imm_set_open_status_t)(HIMC, BOOL);
+  imm_get_context_t p_imm_get_context;
+  imm_release_context_t p_imm_release_context;
+  imm_set_open_status_t p_imm_set_open_status;
+  SDL_SysWMinfo wm_info;
+  HWND hwnd;
+  HIMC himc;
+
+  if (!window) {
+    return;
+  }
+
+  SDL_VERSION(&wm_info.version);
+  if (!SDL_GetWindowWMInfo(window, &wm_info)) {
+    return;
+  }
+
+  hwnd = wm_info.info.win.window;
+  if (!hwnd) {
+    return;
+  }
+
+  if (!imm32) {
+    imm32 = GetModuleHandleA("imm32.dll");
+    if (!imm32) {
+      imm32 = LoadLibraryA("imm32.dll");
+    }
+  }
+  if (!imm32) {
+    return;
+  }
+
+  p_imm_get_context =
+      (imm_get_context_t)GetProcAddress(imm32, "ImmGetContext");
+  p_imm_release_context =
+      (imm_release_context_t)GetProcAddress(imm32, "ImmReleaseContext");
+  p_imm_set_open_status =
+      (imm_set_open_status_t)GetProcAddress(imm32, "ImmSetOpenStatus");
+  if (!p_imm_get_context || !p_imm_release_context || !p_imm_set_open_status) {
+    return;
+  }
+
+  himc = p_imm_get_context(hwnd);
+  if (!himc) {
+    return;
+  }
+
+  p_imm_set_open_status(himc, FALSE);
+  p_imm_release_context(hwnd, himc);
+}
 #else
 #include <unistd.h>
 #ifndef _WIN32
 #include <dirent.h>
 #include <linux/limits.h>
 #endif
+
+static void close_window_ime(SDL_Window *window) {
+  (void)window;
+}
 #endif
 
 /* 重新定义 LavaX API 宏，Ellipse 和 TextOut 需要在 undef Windows 冲突之后 */
@@ -588,9 +650,14 @@ static void GetTimeHelper(uint8_t *t) {
 static SDL_Window   *sdlWindow = NULL;
 static SDL_Renderer *sdlRenderer = NULL;
 static SDL_Texture  *lava_bridge_texture = NULL;
+static SDL_Texture  *lava_bridge_overlay_texture = NULL;
 static SDL_mutex    *lava_bridge_frame_mutex = NULL;
 static u32          *lava_bridge_present_buffer = NULL;
+static u32          *lava_bridge_overlay_buffer = NULL;
 static int           lava_bridge_present_pitch = 0;
+static int           lava_bridge_overlay_pitch = 0;
+static int           lava_bridge_overlay_width = 0;
+static int           lava_bridge_overlay_height = 0;
 SDL_Surface *gScreenSurface = NULL;
 SDL_Surface *gScreenSurfaceFull = NULL;
 
@@ -604,6 +671,8 @@ static int need_rotate_270 = 0;
 
 /* 计算好的目标矩形（居中缩放） */
 static SDL_Rect lava_bridge_dest;
+
+static int is_fullscreen = 0;
 
 /* 默认缩放倍数 */
 #ifndef LAVA_BRIDGE_SCALE
@@ -639,7 +708,6 @@ static unsigned int vk = 0xffff;
 static int need_refresh = 1;
 static int refresh_mode = REFRESH_MODE_ASYN;
 static int force_exit_lav = 0;
-static int show_keymap = 0;
 static int fps_st = 0;
 static int show_fps = 0;
 
@@ -791,6 +859,13 @@ unsigned char __native_getchar(void)
     return key;
 }
 
+static void push_lava_key_event(unsigned char key)
+{
+    if (lav_key < 128) {
+        lav_key = key | 0x80;
+    }
+}
+
 /**
  * @brief 设置 SDL 纹理缩放质量
  */
@@ -799,6 +874,116 @@ static void setScaleQuality(int quality) {
     if (quality != old_quality) {
         old_quality = quality;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, quality ? "1" : "0");
+    }
+}
+
+static void update_lava_bridge_dest(int content_w, int content_h)
+{
+    int render_w;
+    int render_h;
+    int scale_w;
+    int scale_h;
+    int scale;
+
+    if (!sdlRenderer || content_w <= 0 || content_h <= 0) {
+        return;
+    }
+
+    if (SDL_GetRendererOutputSize(sdlRenderer, &render_w, &render_h) != 0) {
+        render_w = windowWidth;
+        render_h = windowHeight;
+    }
+    if (render_w <= 0 || render_h <= 0) {
+        return;
+    }
+
+    scale_w = render_w / content_w;
+    scale_h = render_h / content_h;
+    scale = scale_w < scale_h ? scale_w : scale_h;
+    if (scale < 1) {
+        scale = 1;
+    }
+
+    lava_bridge_dest.w = content_w * scale;
+    lava_bridge_dest.h = content_h * scale;
+    lava_bridge_dest.x = (render_w - lava_bridge_dest.w) / 2;
+    lava_bridge_dest.y = (render_h - lava_bridge_dest.h) / 2;
+}
+
+static int ensure_overlay_resources(int render_w, int render_h)
+{
+    if (!sdlRenderer || render_w <= 0 || render_h <= 0) {
+        return 0;
+    }
+
+    if (lava_bridge_overlay_texture &&
+        lava_bridge_overlay_buffer &&
+        lava_bridge_overlay_width == render_w &&
+        lava_bridge_overlay_height == render_h) {
+        return 1;
+    }
+
+    if (lava_bridge_overlay_texture) {
+        SDL_DestroyTexture(lava_bridge_overlay_texture);
+        lava_bridge_overlay_texture = NULL;
+    }
+    if (lava_bridge_overlay_buffer) {
+        free(lava_bridge_overlay_buffer);
+        lava_bridge_overlay_buffer = NULL;
+    }
+
+    lava_bridge_overlay_texture = SDL_CreateTexture(
+        sdlRenderer,
+        SDL_PIXELFORMAT_ARGB8888,
+        SDL_TEXTUREACCESS_STREAMING,
+        render_w, render_h);
+    if (!lava_bridge_overlay_texture) {
+        lava_bridge_overlay_width = 0;
+        lava_bridge_overlay_height = 0;
+        lava_bridge_overlay_pitch = 0;
+        return 0;
+    }
+
+    lava_bridge_overlay_buffer = (u32*)calloc((size_t)render_w * (size_t)render_h, sizeof(u32));
+    if (!lava_bridge_overlay_buffer) {
+        SDL_DestroyTexture(lava_bridge_overlay_texture);
+        lava_bridge_overlay_texture = NULL;
+        lava_bridge_overlay_width = 0;
+        lava_bridge_overlay_height = 0;
+        lava_bridge_overlay_pitch = 0;
+        return 0;
+    }
+
+    SDL_SetTextureBlendMode(lava_bridge_overlay_texture, SDL_BLENDMODE_BLEND);
+    lava_bridge_overlay_width = render_w;
+    lava_bridge_overlay_height = render_h;
+    lava_bridge_overlay_pitch = render_w * (int)sizeof(u32);
+    return 1;
+}
+
+static void toggleFullscreen(void)
+{
+    if (!sdlWindow) {
+        return;
+    }
+
+    if (is_fullscreen) {
+        SDL_SetWindowFullscreen(sdlWindow, 0);
+        SDL_SetWindowSize(sdlWindow, 640, 480);
+        is_fullscreen = 0;
+    } else {
+        SDL_SetWindowFullscreen(sdlWindow, SDL_WINDOW_FULLSCREEN_DESKTOP);
+        is_fullscreen = 1;
+    }
+
+    SDL_GetWindowSize(sdlWindow, &windowWidth, &windowHeight);
+    if (windowWidth < windowHeight) {
+        int t = windowWidth;
+        windowWidth = windowHeight;
+        windowHeight = t;
+        need_rotate_270 = 1;
+    } else {
+        need_rotate_270 = 0;
     }
 }
 
@@ -887,6 +1072,7 @@ static void initSDL() {
             // 高分辨率显示器：使用窗口模式
             windowWidth = 640;
             windowHeight = 480;
+            is_fullscreen = 0;
             sdlWindow = SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
                                    SDL_WINDOWPOS_UNDEFINED, windowWidth,
                                    windowHeight, SDL_WINDOW_OPENGL);
@@ -894,6 +1080,7 @@ static void initSDL() {
             // 低分辨率设备：使用全屏模式
             windowWidth = 0;
             windowHeight = 0;
+            is_fullscreen = 1;
             sdlWindow =
                 SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
                            SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight,
@@ -918,6 +1105,7 @@ static void initSDL() {
             // 高分辨率显示器：使用窗口模式
             windowWidth = 640;
             windowHeight = 480;
+            is_fullscreen = 0;
             sdlWindow = SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
                                    SDL_WINDOWPOS_UNDEFINED, windowWidth,
                                    windowHeight, SDL_WINDOW_OPENGL);
@@ -937,6 +1125,7 @@ static void initSDL() {
             // 低分辨率设备：使用全屏模式
             windowWidth = 0;
             windowHeight = 0;
+            is_fullscreen = 1;
             sdlWindow =
                 SDL_CreateWindow("LavaX Native", SDL_WINDOWPOS_UNDEFINED,
                            SDL_WINDOWPOS_UNDEFINED, windowWidth, windowHeight,
@@ -954,6 +1143,8 @@ static void initSDL() {
         }
     }
 #endif
+
+    close_window_ime(sdlWindow);
 
     /* 创建渲染器（启用垂直同步和硬件加速） */
     sdlRenderer = SDL_CreateRenderer(
@@ -1014,8 +1205,8 @@ static void SetGamePad(int vk)
 	getKeyboardState(cur_keyb, vk);
 	if (lav_key < 128) {
 		for (i = 1; i < sizeof(key_code); i++) {
-			if (!cur_keyb[i]) {
-				if (old_keyb[i]) {
+			if (cur_keyb[i]) {
+				if (!old_keyb[i]) {
 					lav_key = key_code[i] | 0x80;
 					break;
 				}
@@ -1031,62 +1222,84 @@ static void checkKey(SDL_Event *e) {
 		switch (e->key.keysym.sym) {
 		case SDLK_UP:
 			vk &= ~NDS_UP;
+			push_lava_key_event(key_code[1]);
 			need_refresh = 1;
 			break;
 		case SDLK_DOWN:
 			vk &= ~NDS_DOWN;
+			push_lava_key_event(key_code[2]);
 			need_refresh = 1;
 			break;
 		case SDLK_LEFT:
 			vk &= ~NDS_LEFT;
+			push_lava_key_event(key_code[3]);
 			need_refresh = 1;
 			break;
 		case SDLK_RIGHT:
 			vk &= ~NDS_RIGHT;
+			push_lava_key_event(key_code[4]);
 			need_refresh = 1;
 			break;
 		case SDLK_l:
 		case SDLK_SPACE:
 			vk &= ~NDS_A;
+			push_lava_key_event(key_code[5]);
 			need_refresh = 1;
 			break;
 		case SDLK_k:
 		case SDLK_LCTRL:
 			vk &= ~NDS_B;
+			push_lava_key_event(key_code[6]);
 			need_refresh = 1;
 			break;
 		case SDLK_p:
 		case SDLK_LSHIFT:
 			vk &= ~NDS_X;
+			push_lava_key_event(key_code[11]);
 			need_refresh = 1;
 			break;
 		case SDLK_o:
 		case SDLK_LALT:
 			vk &= ~NDS_Y;
+			push_lava_key_event(key_code[12]);
 			need_refresh = 1;
 			break;
 		case SDLK_5:
 		case SDLK_RCTRL:
 			vk &= ~NDS_SELECT;
+			push_lava_key_event(key_code[7]);
 			break;
 		case SDLK_6:
 		case SDLK_RETURN:
+			if ((e->key.keysym.mod & KMOD_ALT) && e->key.keysym.sym == SDLK_RETURN) {
+				toggleFullscreen();
+				break;
+			}
 			if ((vk & NDS_SELECT) == 0) {
 				force_exit_lav = 1;
 			}
 			vk &= ~NDS_START;
+			push_lava_key_event(key_code[8]);
 			break;
 		case SDLK_PAGEUP:
 		case SDLK_TAB:
 			vk &= ~NDS_L1;
+			push_lava_key_event(key_code[9]);
 			break;
 		case SDLK_PAGEDOWN:
 		case SDLK_BACKSPACE:
 			vk &= ~NDS_R1;
+			push_lava_key_event(key_code[10]);
 			break;
 		case SDLK_ESCAPE:
 			force_exit_lav = 1;
 			vk &= ~(NDS_L1 | NDS_R1 | NDS_START);
+			break;
+		case SDLK_F1:
+			lrt_toggle_keymap_overlay();
+			need_refresh = 1;
+			SDL_AtomicSet(&can_refresh, 1);
+			HardwareRefresh();
 			break;
 		default:
 			break;
@@ -1149,36 +1362,46 @@ static void checkKey(SDL_Event *e) {
 		switch (e->cbutton.button) {
 		case SDL_CONTROLLER_BUTTON_DPAD_UP:
 			vk &= ~NDS_UP;
+			push_lava_key_event(key_code[1]);
 			break;
 		case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
 			vk &= ~NDS_DOWN;
+			push_lava_key_event(key_code[2]);
 			break;
 		case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
 			vk &= ~NDS_LEFT;
+			push_lava_key_event(key_code[3]);
 			break;
 		case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
 			vk &= ~NDS_RIGHT;
+			push_lava_key_event(key_code[4]);
 			break;
 		case SDL_CONTROLLER_BUTTON_A:
 			vk &= ~NDS_A;
+			push_lava_key_event(key_code[5]);
 			break;
 		case SDL_CONTROLLER_BUTTON_B:
 			vk &= ~NDS_B;
+			push_lava_key_event(key_code[6]);
 			break;
 		case SDL_CONTROLLER_BUTTON_X:
 			vk &= ~NDS_X;
+			push_lava_key_event(key_code[11]);
 			break;
 		case SDL_CONTROLLER_BUTTON_Y:
 			vk &= ~NDS_Y;
+			push_lava_key_event(key_code[12]);
 			break;
 		case SDL_CONTROLLER_BUTTON_BACK:
 			vk &= ~NDS_SELECT;
+			push_lava_key_event(key_code[7]);
 			break;
 		case SDL_CONTROLLER_BUTTON_START:
 			if ((vk & NDS_SELECT) == 0) {
 				force_exit_lav = 1;
 			}
 			vk &= ~NDS_START;
+			push_lava_key_event(key_code[8]);
 			break;
 		case SDL_CONTROLLER_BUTTON_LEFTSTICK:
 			break;
@@ -1186,9 +1409,11 @@ static void checkKey(SDL_Event *e) {
 			break;
 		case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
 			vk &= ~NDS_L1;
+			push_lava_key_event(key_code[9]);
 			break;
 		case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
 			vk &= ~NDS_R1;
+			push_lava_key_event(key_code[10]);
 			break;
 		default:
 			break;
@@ -1241,6 +1466,9 @@ static void checkKey(SDL_Event *e) {
 
 // 优化版：无忙等、原子安全、渲染高效
 static void HardwareRefresh(void) {
+    int render_w;
+    int render_h;
+
     // 快速失败：最外层判断，减少开销
     if (!sdlWindow || !lava_bridge_texture) {
         return;
@@ -1269,8 +1497,14 @@ static void HardwareRefresh(void) {
         goto UNLOCK;
     }
 
-    lrt_begin_draw();
+    if (SDL_GetRendererOutputSize(sdlRenderer, &render_w, &render_h) != 0) {
+        render_w = windowWidth;
+        render_h = windowHeight;
+    }
+    update_lava_bridge_dest(w, h);
 
+    lrt_begin_draw();
+ 
     // ==========================
     // 渲染优化：只更新纹理 + 渲染
     // ==========================
@@ -1284,6 +1518,22 @@ static void HardwareRefresh(void) {
 
     SDL_RenderClear(sdlRenderer);
     SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
+
+    if (lrt_is_keymap_overlay_visible() &&
+        ensure_overlay_resources(render_w, render_h)) {
+        lrt_draw_keymap_overlay_u32(
+            lava_bridge_overlay_buffer,
+            lava_bridge_overlay_width,
+            lava_bridge_overlay_height,
+            lava_bridge_overlay_pitch);
+        SDL_UpdateTexture(
+            lava_bridge_overlay_texture,
+            NULL,
+            lava_bridge_overlay_buffer,
+            lava_bridge_overlay_pitch);
+        SDL_RenderCopy(sdlRenderer, lava_bridge_overlay_texture, NULL, NULL);
+    }
+
     SDL_RenderPresent(sdlRenderer);
 
 UNLOCK:
@@ -1323,6 +1573,9 @@ static void sdlLoop() {
 				break;
 			case SDL_WINDOWEVENT:
 				restore_tick = tick;
+				if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+					close_window_ime(sdlWindow);
+				}
 				if (e.window.event == SDL_WINDOWEVENT_RESIZED) {
 					if (e.window.data1 >= windowWidth && e.window.data2 >= windowHeight) {
 						windowWidth = e.window.data1;
@@ -1486,18 +1739,11 @@ int SDL_main(int argc, char *argv[]) {
     
     int window_w, window_h;
     SDL_GetWindowSize(sdlWindow, &window_w, &window_h);
-    int scale_w = window_w / width;
-    int scale_h = window_h / height;
-    int scale = scale_w < scale_h ? scale_w : scale_h;
-    
-    lava_bridge_dest.w = width * scale;
-    lava_bridge_dest.h = height * scale;
-    lava_bridge_dest.x = (window_w - lava_bridge_dest.w) / 2;
-    lava_bridge_dest.y = (window_h - lava_bridge_dest.h) / 2;
+    update_lava_bridge_dest(width, height);
     
     fprintf(stdout, "[Lava bridge] √ Texture created: %dx%d, content %dx%d centered at (%d,%d), scale %d\n",
             window_w, window_h, lava_bridge_dest.w, lava_bridge_dest.h,
-            lava_bridge_dest.x, lava_bridge_dest.y, scale);
+            lava_bridge_dest.x, lava_bridge_dest.y, lava_bridge_dest.w / width);
     
     // 创建 LavaRuntime（配合上面的 SDL 窗口/纹理）
     if (!lrt_get_global()) {
@@ -1543,7 +1789,9 @@ int SDL_main(int argc, char *argv[]) {
     if (gGameController) SDL_GameControllerClose(gGameController);
     if (gScreenSurface) SDL_FreeSurface(gScreenSurface);
     if (gScreenSurfaceFull) SDL_FreeSurface(gScreenSurfaceFull);
+    if (lava_bridge_overlay_texture) SDL_DestroyTexture(lava_bridge_overlay_texture);
     if (lava_bridge_texture) SDL_DestroyTexture(lava_bridge_texture);
+    if (lava_bridge_overlay_buffer) free(lava_bridge_overlay_buffer);
     if (lava_bridge_present_buffer) free(lava_bridge_present_buffer);
     if (lava_bridge_frame_mutex) SDL_DestroyMutex(lava_bridge_frame_mutex);
     if (sdlRenderer) SDL_DestroyRenderer(sdlRenderer);
