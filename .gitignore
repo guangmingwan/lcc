@@ -92,3 +92,4 @@ test/pointers_simple
 build-cross/
 lavaCC/config.h
 lavaCC/config.mk
+games/cchess.app/main_cchess.lav

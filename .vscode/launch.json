@@ -73,32 +73,6 @@
       ]
     },
     {
-      "name": "[Windows] 📖 电子书阅读器 Native 调试",
-      "type": "cppdbg",
-      "request": "launch",
-      "program": "D:/myprojects/Lc-linux/test/ebook.exe",
-      "args": [],
-      "stopAtEntry": false,
-      "cwd": "${workspaceFolder}",
-      "environment": [
-        {
-          "name": "PATH",
-          "value": "d:/msys64/ucrt64/bin;d:/msys64/usr/bin;${env:PATH}"
-        }
-      ],
-      "externalConsole": false,
-      "MIMode": "gdb",
-      "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
-      "preLaunchTask": "Build 电子书阅读器 (Native, Windows)",
-      "setupCommands": [
-        {
-          "description": "为 gdb 启用整齐打印",
-          "text": "-enable-pretty-printing",
-          "ignoreFailures": true
-        }
-      ]
-    },
-    {
       "name": "[Windows] 🀄 中国象棋 Lvm2 调试",
       "type": "cppdbg",
       "request": "launch",
@@ -119,6 +93,32 @@
       "MIMode": "gdb",
       "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
       "preLaunchTask": "Build 中国象棋 LVM2 (SDL2, Windows)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Windows] 📖 电子书阅读器 Native 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "D:/myprojects/Lc-linux/test/ebook.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [
+        {
+          "name": "PATH",
+          "value": "d:/msys64/ucrt64/bin;d:/msys64/usr/bin;${env:PATH}"
+        }
+      ],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
+      "preLaunchTask": "Build 电子书阅读器 (Native, Windows)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",

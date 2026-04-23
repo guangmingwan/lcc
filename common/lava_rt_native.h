@@ -650,11 +650,16 @@ static void GetTimeHelper(uint8_t *t) {
 static SDL_Window   *sdlWindow = NULL;
 static SDL_Renderer *sdlRenderer = NULL;
 static SDL_Texture  *lava_bridge_texture = NULL;
+static SDL_Texture  *lava_bridge_scaled_texture = NULL;
 static SDL_Texture  *lava_bridge_overlay_texture = NULL;
 static SDL_mutex    *lava_bridge_frame_mutex = NULL;
 static u32          *lava_bridge_present_buffer = NULL;
+static u32          *lava_bridge_scaled_buffer = NULL;
 static u32          *lava_bridge_overlay_buffer = NULL;
 static int           lava_bridge_present_pitch = 0;
+static int           lava_bridge_scaled_pitch = 0;
+static int           lava_bridge_scaled_width = 0;
+static int           lava_bridge_scaled_height = 0;
 static int           lava_bridge_overlay_pitch = 0;
 static int           lava_bridge_overlay_width = 0;
 static int           lava_bridge_overlay_height = 0;
@@ -668,6 +673,7 @@ static int windowWidth, windowHeight;
 static SDL_GameController *gGameController = NULL;
 static SDL_GameControllerType controllerType;
 static int need_rotate_270 = 0;
+byte use_grid = 1;
 
 /* 计算好的目标矩形（居中缩放） */
 static SDL_Rect lava_bridge_dest;
@@ -959,6 +965,129 @@ static int ensure_overlay_resources(int render_w, int render_h)
     lava_bridge_overlay_height = render_h;
     lava_bridge_overlay_pitch = render_w * (int)sizeof(u32);
     return 1;
+}
+
+static int ensure_scaled_resources(int scaled_w, int scaled_h)
+{
+    if (!sdlRenderer || scaled_w <= 0 || scaled_h <= 0) {
+        return 0;
+    }
+
+    if (lava_bridge_scaled_texture &&
+        lava_bridge_scaled_buffer &&
+        lava_bridge_scaled_width == scaled_w &&
+        lava_bridge_scaled_height == scaled_h) {
+        return 1;
+    }
+
+    if (lava_bridge_scaled_texture) {
+        SDL_DestroyTexture(lava_bridge_scaled_texture);
+        lava_bridge_scaled_texture = NULL;
+    }
+    if (lava_bridge_scaled_buffer) {
+        free(lava_bridge_scaled_buffer);
+        lava_bridge_scaled_buffer = NULL;
+    }
+
+    lava_bridge_scaled_texture = SDL_CreateTexture(
+        sdlRenderer,
+        SDL_PIXELFORMAT_ARGB8888,
+        SDL_TEXTUREACCESS_STREAMING,
+        scaled_w, scaled_h);
+    if (!lava_bridge_scaled_texture) {
+        lava_bridge_scaled_width = 0;
+        lava_bridge_scaled_height = 0;
+        lava_bridge_scaled_pitch = 0;
+        return 0;
+    }
+
+    lava_bridge_scaled_buffer = (u32*)calloc((size_t)scaled_w * (size_t)scaled_h, sizeof(u32));
+    if (!lava_bridge_scaled_buffer) {
+        SDL_DestroyTexture(lava_bridge_scaled_texture);
+        lava_bridge_scaled_texture = NULL;
+        lava_bridge_scaled_width = 0;
+        lava_bridge_scaled_height = 0;
+        lava_bridge_scaled_pitch = 0;
+        return 0;
+    }
+
+    lava_bridge_scaled_width = scaled_w;
+    lava_bridge_scaled_height = scaled_h;
+    lava_bridge_scaled_pitch = scaled_w * (int)sizeof(u32);
+    return 1;
+}
+
+static u32 lava_grid_mix_color(u32 bg, u32 fg, int scale)
+{
+    int br;
+    int bgc;
+    int bb;
+    int fr;
+    int fgc;
+    int fb;
+    int rr;
+    int rg;
+    int rb;
+
+    if (scale > 6) {
+        scale = 6;
+    }
+    if (scale < 1) {
+        scale = 1;
+    }
+
+    br = bg & 0xFF;
+    bgc = (bg >> 8) & 0xFF;
+    bb = (bg >> 16) & 0xFF;
+    fr = fg & 0xFF;
+    fgc = (fg >> 8) & 0xFF;
+    fb = (fg >> 16) & 0xFF;
+
+    rr = (fr * (8 - scale) + br * scale) >> 3;
+    rg = (fgc * (8 - scale) + bgc * scale) >> 3;
+    rb = (fb * (8 - scale) + bb * scale) >> 3;
+
+    return RGBA(rr, rg, rb, 255);
+}
+
+static void scale_grid_u32(const u32 *src, int src_w, int src_h, int src_pitch,
+                           u32 *dst, int dst_pitch, int scale, u32 fg, u32 bg)
+{
+    int y;
+    int x;
+    int yy;
+    int xx;
+    int src_pitch_px = src_pitch / (int)sizeof(u32);
+    int dst_pitch_px = dst_pitch / (int)sizeof(u32);
+    u32 grid_fg = lava_grid_mix_color(bg, fg, scale);
+
+    if (!src || !dst || scale <= 1) {
+        return;
+    }
+
+    for (y = 0; y < src_h; y++) {
+        const u32 *src_row = src + y * src_pitch_px;
+        for (x = 0; x < src_w; x++) {
+            u32 c = src_row[x];
+            u32 cg = (c == bg) ? bg : grid_fg;
+            int dst_x = x * scale;
+            int dst_y = y * scale;
+
+            for (yy = 0; yy < scale; yy++) {
+                u32 *dst_row = dst + (dst_y + yy) * dst_pitch_px + dst_x;
+                if (yy == scale - 1) {
+                    for (xx = 0; xx < scale; xx++) {
+                        dst_row[xx] = bg;
+                    }
+                } else {
+                    for (xx = 0; xx < scale - 1; xx++) {
+                        dst_row[xx] = c;
+                    }
+                    dst_row[scale - 1] = cg;
+                }
+            }
+        }
+    }
 }
 
 static void toggleFullscreen(void)
@@ -1468,6 +1597,8 @@ static void checkKey(SDL_Event *e) {
 static void HardwareRefresh(void) {
     int render_w;
     int render_h;
+    int scale;
+    int use_grid_scale = 0;
 
     // 快速失败：最外层判断，减少开销
     if (!sdlWindow || !lava_bridge_texture) {
@@ -1502,6 +1633,13 @@ static void HardwareRefresh(void) {
         render_h = windowHeight;
     }
     update_lava_bridge_dest(w, h);
+    scale = (w > 0) ? (lava_bridge_dest.w / w) : 1;
+    if (scale < 1) {
+        scale = 1;
+    }
+    if (rt->graph_mode == 1 && use_grid && scale >= 2) {
+        use_grid_scale = 1;
+    }
 
     lrt_begin_draw();
  
@@ -1517,7 +1655,29 @@ static void HardwareRefresh(void) {
     lrt_end_draw();
 
     SDL_RenderClear(sdlRenderer);
-    SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
+    if (use_grid_scale &&
+        ensure_scaled_resources(w * scale, h * scale)) {
+        VDC *dc = lrt_get_screen(rt);
+        u32 fg = dc ? dc->fgcolor : 0xFFFFFFFFu;
+        u32 bg = dc ? dc->bgcolor : 0xFF000000u;
+
+        scale_grid_u32(
+            lava_bridge_present_buffer,
+            w, h,
+            lava_bridge_present_pitch,
+            lava_bridge_scaled_buffer,
+            lava_bridge_scaled_pitch,
+            scale,
+            fg, bg);
+        SDL_UpdateTexture(
+            lava_bridge_scaled_texture,
+            NULL,
+            lava_bridge_scaled_buffer,
+            lava_bridge_scaled_pitch);
+        SDL_RenderCopy(sdlRenderer, lava_bridge_scaled_texture, NULL, &lava_bridge_dest);
+    } else {
+        SDL_RenderCopy(sdlRenderer, lava_bridge_texture, NULL, &lava_bridge_dest);
+    }
 
     if (lrt_is_keymap_overlay_visible() &&
         ensure_overlay_resources(render_w, render_h)) {
@@ -1756,10 +1916,13 @@ int SDL_main(int argc, char *argv[]) {
     fprintf(stdout, "[Lava bridge] √ Graphics mode set: %d\n", color);
     
     // 再初始化颜色（根据图形模式选择调色板）
+    // 与 lavaVM 保持一致：非 4/8 模式都视为单色模式。
     if (color == 4) {
         lrt_Color16Init();
-    } else {
+    } else if (color == 8) {
         lrt_Color256Init();
+    } else {
+        lrt_set_screen(1);
     }
     lrt_refresh();
     fprintf(stdout, "[Lava bridge] √ Color system ready\n");
@@ -1789,8 +1952,10 @@ int SDL_main(int argc, char *argv[]) {
     if (gGameController) SDL_GameControllerClose(gGameController);
     if (gScreenSurface) SDL_FreeSurface(gScreenSurface);
     if (gScreenSurfaceFull) SDL_FreeSurface(gScreenSurfaceFull);
+    if (lava_bridge_scaled_texture) SDL_DestroyTexture(lava_bridge_scaled_texture);
     if (lava_bridge_overlay_texture) SDL_DestroyTexture(lava_bridge_overlay_texture);
     if (lava_bridge_texture) SDL_DestroyTexture(lava_bridge_texture);
+    if (lava_bridge_scaled_buffer) free(lava_bridge_scaled_buffer);
     if (lava_bridge_overlay_buffer) free(lava_bridge_overlay_buffer);
     if (lava_bridge_present_buffer) free(lava_bridge_present_buffer);
     if (lava_bridge_frame_mutex) SDL_DestroyMutex(lava_bridge_frame_mutex);
