@@ -23,7 +23,7 @@ all: $(MAIN:.c=.lav)
 
 # 编译规则 .c -> .lav
 %.lav: %.c
-	@$(LC) -g $<
+	@$(LC) $<
 
 # 运行测试
 test: $(MAIN:.c=.lav)
@@ -90,4 +90,4 @@ help:
 main_cchess.lav: main.c gui.c gui_difficulty_menu.c dialog.c \
                   check.c \
                    test_unit.c
-	@$(LC) -g $<
+	@$(LC) $<
