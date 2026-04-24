@@ -22,18 +22,19 @@
 /* ==================== 编译参数控制 ==================== */
 /* 是否启用命令行参数解析（用于运行测试） */
 /* 改为 1 启用，0 禁用（默认） */
-#ifndef ENABLE_CMDLINE_PARSE
+
 #define ENABLE_CMDLINE_PARSE 0
-#endif
 
 /* ==================== 调试开关 ==================== */
-/* 定义 DEBUG_LOG 时输出 printf 日志，注释掉则关闭 */
-#define DEBUG_LOG
+/* 定义 ENABLE_DEBUG_LOG 时输出 printf 日志，注释掉则关闭 */
+//#define ENABLE_DEBUG_LOG
 int can_move_debug = 1; /* 是否输出 can_move 调试日志 */
-#ifdef DEBUG_LOG
-#define DPRINTF printf
+#ifdef ENABLE_DEBUG_LOG
+    #define DPRINTF printf
+    #define DEBUG_LOG printf
 #else
-#define DPRINTF
+    #define DPRINTF
+    #define DEBUG_LOG
 #endif
 
 /* ==================== 基础类型定义 ==================== */

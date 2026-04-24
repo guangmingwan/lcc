@@ -1016,24 +1016,21 @@ void pre_ctrl()
 		del_token();
 		//
 		new_line = coneval(&ff) - 1;
-		// fname - 主文件不更新 IncName[0]，但 include 文件需要更新
+		// 同步 #line 当前对应的源文件名
 		get_tokenv();
 		if (tok.type == STRING)
 		{
 			// 保存文件名到临时变量
 			strcpy(temp_fname, &tok.name[1]);
-			// 如果文件名与原始源文件不同，说明是 include 文件，需要更新 IncName
-			// 但对于主文件的中间文件名 (.lava_tmp 或 .tmp)，恢复为原始源文件名
 			if (tok.cur_inc > 0)
 			{
 				// LavaX 自己的 #include，正常更新
 				strcpy(getIncName(), temp_fname);
 			}
-			else if (strcmp(temp_fname, SrcName) != 0)
+			else
 			{
-				// cpp 的 #line 指令指定的文件名
-				// 检查是否是主文件的中间文件名（以 SrcName 开头，后面跟.lava_tmp 或.tmp）
-				// 如果是主文件的中间文件，恢复为原始源文件名
+				// 顶层预处理流也必须始终更新当前文件名，否则从 include
+				// 切回主文件后，后续错误仍会错误地显示为上一个 include 文件。
 				if (strstr(temp_fname, SrcName) == temp_fname &&
 					(strstr(temp_fname, ".lava_tmp") != NULL || strstr(temp_fname, ".tmp") != NULL))
 				{
