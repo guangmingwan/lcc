@@ -81,7 +81,7 @@
             "command": "./lc",
             "args": [
                 "-a",
-                "games/cchess.app/main_cchess.c",
+                "games/cchess.app/main.c",
                 "-o",
                 "games/cchess.app/main_cchess.lav",
                 "-v"
@@ -280,7 +280,7 @@
         {
             "label": "Build Chinese Chess (Native, Windows)",
             "type": "shell",
-            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_cchess.c -o games/cchess.app/cchess.exe -L. -llava-rt -LD:/msys64/ucrt64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g",
+            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/cchess.app/main_native.c -o games/cchess.app/cchess.exe -L. -llava-rt -LD:/msys64/ucrt64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g",
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {
@@ -310,7 +310,7 @@
                 "-O2",
                 "-D_LINUX",
                 "-IlavaRuntime",
-                "games/cchess.app/main_cchess.c",
+                "games/cchess.app/main_native.c",
                 "-o",
                 "games/cchess.app/cchess",
                 "-L.",
@@ -368,7 +368,7 @@
         {
             "label": "Build 中国象棋 LVM2 (SDL2, Windows)",
             "type": "shell",
-            "command": "./lc.exe -a \"${workspaceFolder}/games/cchess.app/main_cchess.c\" -o \"${workspaceFolder}/games/cchess.app/cchess.lav\" -v",
+            "command": "./lc.exe -a \"${workspaceFolder}/games/cchess.app/main.c\" -o \"${workspaceFolder}/games/cchess.app/cchess.lav\" -v",
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {

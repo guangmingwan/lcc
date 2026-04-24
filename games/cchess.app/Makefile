@@ -1,93 +1,93 @@
-# LavaX ±àÒë Makefile
-# Ä¬ÈÏ±àÒëÆ÷£ºlc
+# LavaX é¡¹ç›® Makefile
+# é»˜è®¤ç¼–è¯‘å™¨ä¸º lc
 
-# ±àÒëÆ÷ÉèÖÃ
+# ç¼–è¯‘å™¨å’Œè™šæ‹Ÿæœº
 LC = lc
 LVM = lvm2
 SDL2_DLL = D:/msys64/ucrt64/bin/SDL2.dll
 PACKAGE_EXE_DIR = .package_exe
 
-# Ö÷ÎÄ¼þ
-MAIN = main_cchess.c
-MAIN_OLD = ÖÐ¹úÏóÆå.c
-MAIN_CCHESS = ÖÐ¹úÏóÆå.c
+# ä¸»æ–‡ä»¶
+MAIN = main.c
+MAIN_OLD = ä¸­å›½è±¡æ£‹.c
+MAIN_CCHESS = ä¸­å›½è±¡æ£‹.c
 
-# AI Ä£¿éÎÄ¼þ
+# AI æ¨¡å—æ–‡ä»¶
 AI_MODULES = check.c ai.c
 
-# Ä¬ÈÏÄ¿±ê
+# é»˜è®¤ç›®æ ‡
 .PHONY: all clean test install old test_old cchess test_cchess package_lav package_exe help
 
-# Ä¬ÈÏ±àÒëÄ¿±ê
+# é»˜è®¤ç¼–è¯‘ç›®æ ‡
 all: $(MAIN:.c=.lav)
 
-# ±àÒë¹æÔò£º.c -> .lav
+# ç¼–è¯‘è§„åˆ™ .c -> .lav
 %.lav: %.c
 	@$(LC) -g $<
 
-# ÔËÐÐ²âÊÔ
+# è¿è¡Œæµ‹è¯•
 test: $(MAIN:.c=.lav)
 	@$(LVM) -v $(MAIN:.c=.lav)
 
-# ±àÒëÔ­°æÖÐ¹úÏóÆå
+# ç¼–è¯‘åŽŸå§‹ä¸­å›½è±¡æ£‹
 old: $(MAIN_OLD:.c=.lav)
 
-# ²âÊÔÔ­°æÖÐ¹úÏóÆå
+# æµ‹è¯•åŽŸå§‹ä¸­å›½è±¡æ£‹
 test_old: $(MAIN_OLD:.c=.lav)
 	@$(LVM) -v $(MAIN_OLD:.c=.lav)
 
-# ±àÒë cchess-fc AI °æ±¾
+# ç¼–è¯‘ cchess-fc AI ç‰ˆæœ¬
 cchess: $(MAIN_CCHESS:.c=.lav)
 
-# ²âÊÔ cchess-fc AI °æ±¾
+# æµ‹è¯• cchess-fc AI ç‰ˆæœ¬
 test_cchess: $(MAIN_CCHESS:.c=.lav)
-	@echo "ÔËÐÐ cchess-fc AI °æ±¾²âÊÔ..."
+	@echo "è¿è¡Œ cchess-fc AI ç‰ˆæœ¬æµ‹è¯•..."
 	@$(LVM) -v $(MAIN_CCHESS:.c=.lav)
 
-# °²×°µ½ Lvc ÐéÄâ»ú
+# å®‰è£…åˆ° Lvc å­˜å‚¨å¡
 install: $(MAIN:.c=.lav)
 	@./copy_to_lvc.sh
 
-# ´ò°ü lav ·¢²¼
+# æ‰“åŒ… lav ç‰ˆæœ¬
 package_lav: $(MAIN:.c=.lav)
-	@zip -r "ÖÐ¹úÏóÆå(lava).zip" *.lav LavaData/ icon.bmp
+	@zip -r "ä¸­å›½è±¡æ£‹(lava).zip" *.lav LavaData/ icon.bmp
 
-# ´ò°ü exe ·¢²¼
+# æ‰“åŒ… exe ç‰ˆæœ¬
 package_exe:
 	@rm -rf "$(PACKAGE_EXE_DIR)"
-	@rm -f "ÖÐ¹úÏóÆå(win32-x64).zip"
+	@rm -f "ä¸­å›½è±¡æ£‹(win32-x64).zip"
 	@mkdir -p "$(PACKAGE_EXE_DIR)/LavaData"
 	@cp "cchess.exe" "$(PACKAGE_EXE_DIR)/"
 	@cp "$(SDL2_DLL)" "$(PACKAGE_EXE_DIR)/SDL2.dll"
 	@cp -r LavaData/* "$(PACKAGE_EXE_DIR)/LavaData/"
-	@cd "$(PACKAGE_EXE_DIR)" && zip -r "../ÖÐ¹úÏóÆå(win32-x64).zip" cchess.exe SDL2.dll LavaData/
+	@cd "$(PACKAGE_EXE_DIR)" && zip -r "../ä¸­å›½è±¡æ£‹(win32-x64).zip" cchess.exe SDL2.dll LavaData/
 	@rm -rf "$(PACKAGE_EXE_DIR)"
 
-# ÇåÀíÉú³ÉµÄÎÄ¼þ
+# æ¸…ç†ç”Ÿæˆçš„æ–‡ä»¶
 clean:
 	@rm -f *.lav *.lvc *.lav~ *.bak
 
-# °ïÖúÐÅÏ¢
+# å¸®åŠ©ä¿¡æ¯
 help:
-	@echo "LavaX ±àÒë Makefile"
+	@echo "LavaX ä¸­å›½è±¡æ£‹ Makefile"
 	@echo "===================="
 	@echo ""
-	@echo "AI Ä£¿éÎÄ¼þ£º$(AI_MODULES)"
+	@echo "AI æ¨¡å—æ–‡ä»¶ï¼š$(AI_MODULES)"
 	@echo ""
-	@echo "make        - ±àÒë $(MAIN)"
-	@echo "make test   - ÔËÐÐ $(MAIN)"
-	@echo "make cchess - ±àÒë cchess-fc AI °æ±¾"
-	@echo "make test_cchess - ÔËÐÐ cchess-fc AI °æ±¾²âÊÔ"
-	@echo "make old    - ±àÒëÔ­°æÖÐ¹úÏóÆå"
-	@echo "make test_old - ÔËÐÐÔ­°æÖÐ¹úÏóÆå"
-	@echo "make install - °²×°µ½ Lvc ÐéÄâ»ú"
-	@echo "make package_lav - ´ò°ü lav °æ ÖÐ¹úÏóÆå(lava).zip"
-	@echo "make package_exe - ´ò°ü exe °æ ÖÐ¹úÏóÆå(win32-x64).zip"
-	@echo "make clean  - ÇåÀíÉú³ÉµÄÎÄ¼þ"
-	@echo "make help   - ÏÔÊ¾´Ë°ïÖúÐÅÏ¢"
+	@echo "make        - ç¼–è¯‘ $(MAIN)"
+	@echo "make test   - è¿è¡Œ $(MAIN)"
+	@echo "make cchess - ç¼–è¯‘ cchess-fc AI ç‰ˆæœ¬"
+	@echo "make test_cchess - è¿è¡Œ cchess-fc AI ç‰ˆæœ¬æµ‹è¯•"
+	@echo "make old    - ç¼–è¯‘åŽŸå§‹ä¸­å›½è±¡æ£‹"
+	@echo "make test_old - è¿è¡ŒåŽŸå§‹ä¸­å›½è±¡æ£‹"
+	@echo "make install - å®‰è£…åˆ° Lvc å­˜å‚¨å¡"
+	@echo "make package_lav - æ‰“åŒ… lav åˆ° ä¸­å›½è±¡æ£‹(lava).zip"
+	@echo "make package_exe - æ‰“åŒ… exe åˆ° ä¸­å›½è±¡æ£‹(win32-x64).zip"
+	@echo "make clean  - æ¸…ç†ç”Ÿæˆçš„æ–‡ä»¶"
+	@echo "make help   - æ˜¾ç¤ºå¸®åŠ©ä¿¡æ¯"
 
-# ÒÀÀµ¹ØÏµ£ºmain_cchess.lav ÒÀÀµÓÚ main.c ºÍÆäËû include µÄÎÄ¼þ
-main_cchess.lav: main_cchess.c main.c gui.c gui_difficulty_menu.c dialog.c \
+# è¿™é‡Œä¾èµ–main_cchess.lav å…¶å®žå°±æ˜¯ main.c å®ƒè¿˜ä¾èµ– include çš„æ–‡ä»¶
+main_cchess.lav: main.c gui.c gui_difficulty_menu.c dialog.c \
                   check.c \
                    test_unit.c
 	@$(LC) -g $<

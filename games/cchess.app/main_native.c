@@ -6,14 +6,6 @@
   #define LAVA_ENCODING_UTF8 1
   #include "../../common/lava_rt_native.h"
   #include "../../common/lavax_native_begin.h"
-#else
-
-#width 128
-#height 128
-#color 4
-#bigram
-#encoding utf8
-
 #endif
 #include "main.c" //纯lavax的游戏逻辑
 #if defined(__GNUC__)

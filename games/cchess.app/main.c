@@ -13,6 +13,13 @@
 //     A/B/X/Y: 0x0D/0x1B/0x1F/0x01 respectively
 // ==================================================
 // Time structure (for logging);
+#ifdef __LAVA__
+#width 128
+#height 128
+#color 4
+#bigram
+#encoding utf8
+#endif
 
 #include "xiangqi.h"
 
