@@ -27,7 +27,15 @@
 
 /* ==================== 调试开关 ==================== */
 /* 定义 ENABLE_DEBUG_LOG 时输出 printf 日志，注释掉则关闭 */
-//#define ENABLE_DEBUG_LOG
+
+#ifdef __LAVA__
+    /* LavaX 如果用printf，满屏信息乱飞，禁用调试日志 */
+    #undef ENABLE_DEBUG_LOG
+#else
+    /* 非 LavaX 环境，启用调试日志 */
+    #define ENABLE_DEBUG_LOG
+#endif
+
 int can_move_debug = 1; /* 是否输出 can_move 调试日志 */
 #ifdef ENABLE_DEBUG_LOG
     #define DPRINTF printf
