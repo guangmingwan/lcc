@@ -50,6 +50,32 @@
             "detail": "Build debug version of the compiler on Ubuntu"
         },
         {
+            "label": "make lc",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "lc"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build the LavaX compiler with make lc"
+        },
+        {
+            "label": "make debug",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "debug"
+            ],
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build the LavaX debug compiler with make debug"
+        },
+        {
             "label": "Build Compiler (lc, Ubuntu)",
             "type": "shell",
             "command": "make",

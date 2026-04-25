@@ -124,8 +124,8 @@ $(TARGET): $(OBJS)
 # 调试版本
 debug: $(TARGET_DEBUG)
 
-$(TARGET_DEBUG): $(SRCS) $(EXT_SRCS) $(HEADERS) $(COMMON_HEADERS)
-	$(CC) $(DEBUG_CFLAGS) -I. -I../common $(LDFLAGS) -o $@ $(SRCS) $(EXT_SRCS) -lm
+$(TARGET_DEBUG): $(OBJS_DEBUG)
+	$(CC) $(DEBUG_CFLAGS) -I. -I../common $(LDFLAGS) -o $@ $^ -lm
 
 # 编译源文件
 %.o: %.c $(HEADERS) $(COMMON_HEADERS)
