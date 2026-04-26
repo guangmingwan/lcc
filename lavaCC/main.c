@@ -26,7 +26,7 @@ int clabel[50 * 4][200 * 4];
 int blabel[50 * 4][200 * 4];
 int cur_label;
 int curr_line;
-int have_err = 1;
+int have_err = 0;
 int cur_for;
 char all_in_ram;
 char have_set_graph;
@@ -760,11 +760,13 @@ int main(int argc, char *argv[])
 	if ((opcode = (char *)malloc(MAX_CODE)) == NULL)
 	{
 		printf("内存分配错误!\n");
+		have_err++;
 		cexit();
 	}
 	if ((initvar = (char *)malloc(VAR_END_ADDR - VAR_START_ADDR)) == NULL)
 	{
 		printf("内存分配错误!\n");
+		have_err++;
 		cexit();
 	}
 	var_addr = VAR_START_ADDR;

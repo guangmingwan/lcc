@@ -1,0 +1,2386 @@
+#!/usr/bin/env python3
+
+from collections import deque
+from pathlib import Path
+import struct
+
+
+ROOT = Path(__file__).resolve().parent
+
+FBP_W = 320
+FBP_H = 200
+SCREEN_W = 160
+SCREEN_H = 128
+STORY_FACE_W = 48
+STORY_FACE_H = 52
+STORY_ACTOR_W = 12
+STORY_ACTOR_H = 32
+STORY_ACTOR_FRAMES = 12
+STORY_PLAYER_SPRITE_NUM = 2
+
+TITLE_W = 62
+TITLE_H = 187
+TITLE_DST_W = 37
+TITLE_DST_H = 112
+
+CRANE_W = 30
+CRANE_H = 32
+
+MENU_PALETTE_CHUNK = 0
+SPLASH_PALETTE_CHUNK = 1
+LOGO_PALETTE_CHUNK = 3
+MESSAGE_OFFSET_CHUNK = 3
+SCRIPT_CHUNK = 4
+LOGO_RNG_CHUNK = 6
+SCENE_CHUNK = 1
+SCENE_RECORD_BYTES = 8
+STORY_SCENE_NUM = 1
+STORY_NUDGE_SCRIPT = 4479
+STORY_SERVE_PROMPT_SCRIPT = 5002
+STORY_SERVE_LEADER_SCRIPT = 4858
+STORY_SERVE_ROOM_SCRIPT = 4887
+STORY_SERVE_OVERHEAR_SCRIPT = 4960
+STORY_POST_SHRIMP_AUNT_SCRIPT = 4981
+STORY_POST_SHRIMP_LEADER_SCRIPT = 4808
+STORY_POST_SHRIMP_LACKEY_SCRIPT = 4812
+STORY_POST_SHRIMP_FOOD_LACKEY_SCRIPT = 4815
+STORY_VIEW_X = 1152
+STORY_VIEW_Y = 176
+AUTOSCRIPT_REPORT_NAME = "scene1_autoscript_report.md"
+STORY_VISUAL_OPS = {
+    0x0013,
+    0x0014,
+    0x0015,
+    0x0016,
+    0x0046,
+    0x0049,
+    0x0059,
+    0x0065,
+    0x006C,
+    0x0070,
+}
+AUTOSCRIPT_TRACE_FRAMES = 8
+AUTOSCRIPT_DIR_NAMES = {
+    0: "south",
+    1: "west",
+    2: "north",
+    3: "east",
+}
+AUTOSCRIPT_OPCODE_NOTES = {
+    0x0002: {
+        "name": "帧级回跳 / 延时后落到下一条",
+        "semantics": "当前帧结束后把 autoscript entry 改成 a；若 b != 0，则每帧递增 wScriptIdleFrameCountAuto，达到 b 后清零并改走下一条。",
+        "impact": "最小调度器必须为每个对象保留独立脚本指针和 idle 计数，不能只做一次性 phase 跳转。",
+    },
+    0x000F: {
+        "name": "设置对象朝向 / 姿态",
+        "semantics": "若 a != 0xFFFF 则写入方向；若 b != 0xFFFF 则写入当前帧号；随后前进到下一条。",
+        "impact": "这是适合首批接入的纯对象状态写指令，但仍依赖逐帧 entry 推进。",
+    },
+    0x0010: {
+        "name": "直线走到指定瓦片",
+        "semantics": "调用 PAL_NPCWalkTo(a, b, c, speed=3)；未到达时留在当前 entry，走到目标后才进入下一条。",
+        "impact": "调度器至少要能在多帧内保留对象坐标、方向和当前 entry，不能把它收束成一次性状态切换。",
+    },
+}
+DREAM_FRAMES = [
+    (193, 0, 3),
+    (193, 2, 2),
+    (2, 0, 3),
+    (2, 9, 2),
+    (627, 0, 2),
+]
+
+SIMPLIFIED_CHAR_MAP = str.maketrans({
+    "亂": "乱",
+    "備": "备",
+    "別": "别",
+    "乾": "干",
+    "幹": "干",
+    "師": "师",
+    "開": "开",
+    "幫": "帮",
+    "幾": "几",
+    "應": "应",
+    "後": "后",
+    "會": "会",
+    "來": "来",
+    "個": "个",
+    "們": "们",
+    "爺": "爷",
+    "俠": "侠",
+    "侶": "侣",
+    "這": "这",
+    "還": "还",
+    "劍": "剑",
+    "動": "动",
+    "厲": "厉",
+    "場": "场",
+    "嗎": "吗",
+    "請": "请",
+    "託": "托",
+    "嚇": "吓",
+    "啟": "启",
+    "嘖": "啧",
+    "夢": "梦",
+    "媧": "娲",
+    "嬸": "婶",
+    "學": "学",
+    "實": "实",
+    "對": "对",
+    "頭": "头",
+    "將": "将",
+    "專": "专",
+    "幫": "帮",
+    "慘": "惨",
+    "慣": "惯",
+    "應": "应",
+    "扯": "扯",
+    "撥": "拨",
+    "摯": "挚",
+    "數": "数",
+    "敵": "敌",
+    "會": "会",
+    "術": "术",
+    "樣": "样",
+    "礙": "碍",
+    "經": "经",
+    "廚": "厨",
+    "樓": "楼",
+    "標": "标",
+    "樂": "乐",
+    "樁": "桩",
+    "機": "机",
+    "權": "权",
+    "歡": "欢",
+    "氣": "气",
+    "沒": "没",
+    "點": "点",
+    "為": "为",
+    "愛": "爱",
+    "爛": "烂",
+    "牆": "墙",
+    "獨": "独",
+    "現": "现",
+    "從": "从",
+    "當": "当",
+    "瘋": "疯",
+    "癢": "痒",
+    "癲": "癫",
+    "發": "发",
+    "著": "着",
+    "見": "见",
+    "稱": "称",
+    "記": "记",
+    "窩": "窝",
+    "窮": "穷",
+    "紅": "红",
+    "絕": "绝",
+    "結": "结",
+    "縱": "纵",
+    "線": "线",
+    "練": "练",
+    "繞": "绕",
+    "羅": "罗",
+    "聲": "声",
+    "羨": "羡",
+    "義": "义",
+    "聖": "圣",
+    "給": "给",
+    "帶": "带",
+    "聞": "闻",
+    "聽": "听",
+    "賓": "宾",
+    "臉": "脸",
+    "與": "与",
+    "興": "兴",
+    "藝": "艺",
+    "萬": "万",
+    "葉": "叶",
+    "號": "号",
+    "產": "产",
+    "處": "处",
+    "圓": "圆",
+    "說": "说",
+    "較": "较",
+    "誇": "夸",
+    "話": "话",
+    "該": "该",
+    "誰": "谁",
+    "讓": "让",
+    "譯": "译",
+    "讀": "读",
+    "變": "变",
+    "貓": "猫",
+    "貴": "贵",
+    "費": "费",
+    "賀": "贺",
+    "趕": "赶",
+    "這": "这",
+    "過": "过",
+    "還": "还",
+    "進": "进",
+    "運": "运",
+    "達": "达",
+    "遙": "遥",
+    "連": "连",
+    "邊": "边",
+    "鄉": "乡",
+    "鄰": "邻",
+    "醜": "丑",
+    "針": "针",
+    "錢": "钱",
+    "鍋": "锅",
+    "鏟": "铲",
+    "關": "关",
+    "際": "际",
+    "隻": "只",
+    "難": "难",
+    "雖": "虽",
+    "雙": "双",
+    "靈": "灵",
+    "顆": "颗",
+    "願": "愿",
+    "顯": "显",
+    "類": "类",
+    "風": "风",
+    "飄": "飘",
+    "飯": "饭",
+    "餘": "余",
+    "餓": "饿",
+    "馬": "马",
+    "養": "养",
+    "驚": "惊",
+    "體": "体",
+    "領": "领",
+    "髮": "发",
+    "鬥": "斗",
+    "鮮": "鲜",
+    "蝦": "虾",
+    "鳳": "凤",
+    "鳴": "鸣",
+    "鴛": "鸳",
+    "鴦": "鸯",
+    "麗": "丽",
+    "麼": "么",
+    "兒": "儿",
+    "無": "无",
+    "遊": "游",
+    "閒": "闲",
+    "間": "间",
+    "門": "门",
+    "禍": "祸",
+    "裡": "里",
+    "漢": "汉",
+    "儉": "俭",
+    "丟": "丢",
+    "懶": "懒",
+    "憐": "怜",
+    "闆": "板",
+    "棧": "栈",
+    "妳": "你",
+    "橫": "横",
+    "許": "许",
+    "賞": "赏",
+    "盤": "盘",
+    "財": "财",
+    "計": "计",
+    "銀": "银",
+    "歸": "归",
+    "準": "准",
+    "討": "讨",
+    "謝": "谢",
+    "貧": "贫",
+    "買": "买",
+    "壺": "壶",
+    "賠": "赔",
+    "賴": "赖",
+    "辦": "办",
+    "問": "问",
+    "罵": "骂",
+    "廟": "庙",
+    "漁": "渔",
+    "煙": "烟",
+    "雜": "杂",
+    "藥": "药",
+    "醫": "医",
+    "嘍": "喽",
+    "囉": "啰",
+    "懷": "怀",
+    "復": "复",
+})
+
+
+def read_mkf_chunk(path: Path, chunk_num: int) -> bytes:
+    data = path.read_bytes()
+    offset0 = struct.unpack_from("<I", data, chunk_num * 4)[0]
+    offset1 = struct.unpack_from("<I", data, (chunk_num + 1) * 4)[0]
+    return data[offset0:offset1]
+
+
+def read_rng_frame(path: Path, rng_num: int, frame_num: int) -> bytes | None:
+    data = path.read_bytes()
+    offset0 = struct.unpack_from("<I", data, rng_num * 4)[0]
+    offset1 = struct.unpack_from("<I", data, (rng_num + 1) * 4)[0]
+    if offset1 <= offset0:
+        return None
+    movie = data[offset0:offset1]
+    frame_count = (struct.unpack_from("<I", movie, 0)[0] - 4) // 4
+    if frame_num >= frame_count:
+        return None
+    sub0 = struct.unpack_from("<I", movie, frame_num * 4)[0]
+    sub1 = struct.unpack_from("<I", movie, (frame_num + 1) * 4)[0]
+    if sub1 <= sub0:
+        return None
+    return movie[sub0:sub1]
+
+
+def yj1_get_bits(src: bytes, bitpos: list[int], count: int) -> int:
+    temp = (bitpos[0] >> 4) << 1
+    bptr = bitpos[0] & 0x0F
+    bitpos[0] += count
+    word0 = src[temp] | (src[temp + 1] << 8)
+    word1 = src[temp + 2] | (src[temp + 3] << 8)
+    if count > 16 - bptr:
+        count = count + bptr - 16
+        mask = 0xFFFF >> bptr
+        return ((word0 & mask) << count) | (word1 >> (16 - count))
+    return ((word0 << bptr) & 0xFFFF) >> (16 - count)
+
+
+def yj1_get_loop(src: bytes, bitpos: list[int], header: bytes) -> int:
+    if yj1_get_bits(src, bitpos, 1):
+        return header[22]
+    temp = yj1_get_bits(src, bitpos, 2)
+    if temp:
+        return yj1_get_bits(src, bitpos, header[18 + temp])
+    return header[23]
+
+
+def yj1_get_count(src: bytes, bitpos: list[int], header: bytes) -> int:
+    temp = yj1_get_bits(src, bitpos, 2)
+    if temp:
+        if yj1_get_bits(src, bitpos, 1):
+            return yj1_get_bits(src, bitpos, header[15 + temp])
+        return struct.unpack_from("<H", header, temp * 2 + 4)[0]
+    return struct.unpack_from("<H", header, 4)[0]
+
+
+def yj1_decompress(src: bytes, max_size: int) -> bytes:
+    src = src + b"\0\0\0\0"
+    if src[:4] != b"YJ_1":
+        raise ValueError("bad YJ1 signature")
+    out_len = struct.unpack_from("<I", src, 4)[0]
+    if out_len > max_size:
+        raise ValueError("YJ1 output too large")
+
+    tree_len = src[15] * 2
+    flag = src[16 + tree_len:]
+    bitpos = [0]
+    leaf = [0] * (tree_len + 1)
+    value = [0] * (tree_len + 1)
+    left = [0] * (tree_len + 1)
+    right = [0] * (tree_len + 1)
+    left[0] = 1
+    right[0] = 2
+    for i in range(1, tree_len + 1):
+        leaf[i] = 0 if yj1_get_bits(flag, bitpos, 1) else 1
+        value[i] = src[15 + i]
+        if not leaf[i]:
+            left[i] = value[i] * 2 + 1
+            right[i] = left[i] + 1
+
+    src_pos = 16 + tree_len + (((tree_len >> 4) + (1 if tree_len & 0x0F else 0)) << 1)
+    out = bytearray()
+    block_count = struct.unpack_from("<H", src, 12)[0]
+    for _ in range(block_count):
+        header = src[src_pos:src_pos + 24]
+        src_pos += 4
+        uncomp = struct.unpack_from("<H", header, 0)[0]
+        comp = struct.unpack_from("<H", header, 2)[0]
+        if comp == 0:
+            out.extend(src[src_pos:src_pos + uncomp])
+            src_pos += uncomp
+            continue
+        header = src[src_pos - 4:src_pos + 20]
+        src_pos += 20
+        block_src = src[src_pos:]
+        bitpos = [0]
+        while True:
+            if len(out) >= out_len:
+                break
+            loop = yj1_get_loop(block_src, bitpos, header)
+            if loop == 0:
+                break
+            for _ in range(loop):
+                if len(out) >= out_len:
+                    break
+                node = 0
+                while not leaf[node]:
+                    node = right[node] if yj1_get_bits(block_src, bitpos, 1) else left[node]
+                out.append(value[node])
+
+            if len(out) >= out_len:
+                break
+            loop = yj1_get_loop(block_src, bitpos, header)
+            if loop == 0:
+                break
+            for _ in range(loop):
+                if len(out) >= out_len:
+                    break
+                count = yj1_get_count(block_src, bitpos, header)
+                pos_sel = yj1_get_bits(block_src, bitpos, 2)
+                pos = yj1_get_bits(block_src, bitpos, header[12 + pos_sel])
+                for _ in range(count):
+                    if len(out) >= out_len:
+                        break
+                    out.append(out[-pos])
+        src_pos += comp - 24
+
+    return bytes(out[:out_len])
+
+
+def rng_blit(surface: bytearray, rng: bytes) -> None:
+    ptr = 0
+    dst_ptr = 0
+    while ptr < len(rng):
+        data = rng[ptr]
+        ptr += 1
+        if data in (0x00, 0x13):
+            break
+        if data == 0x02:
+            dst_ptr += 2
+        elif data == 0x03:
+            dst_ptr += (rng[ptr] + 1) * 2
+            ptr += 1
+        elif data == 0x04:
+            wdata = rng[ptr] | (rng[ptr + 1] << 8)
+            ptr += 2
+            dst_ptr += (wdata + 1) * 2
+        elif 0x06 <= data <= 0x0A:
+            for _ in range(data - 5):
+                surface[dst_ptr] = rng[ptr]
+                surface[dst_ptr + 1] = rng[ptr + 1]
+                ptr += 2
+                dst_ptr += 2
+        elif data == 0x0B:
+            n = rng[ptr] + 1
+            ptr += 1
+            for _ in range(n):
+                surface[dst_ptr] = rng[ptr]
+                surface[dst_ptr + 1] = rng[ptr + 1]
+                ptr += 2
+                dst_ptr += 2
+        elif data == 0x0C:
+            n = (rng[ptr] | (rng[ptr + 1] << 8)) + 1
+            ptr += 2
+            for _ in range(n):
+                surface[dst_ptr] = rng[ptr]
+                surface[dst_ptr + 1] = rng[ptr + 1]
+                ptr += 2
+                dst_ptr += 2
+        elif 0x0D <= data <= 0x10:
+            n = data - 0x0B
+            for _ in range(n):
+                surface[dst_ptr] = rng[ptr]
+                surface[dst_ptr + 1] = rng[ptr + 1]
+                dst_ptr += 2
+            ptr += 2
+        elif data == 0x11:
+            n = rng[ptr] + 1
+            ptr += 1
+            for _ in range(n):
+                surface[dst_ptr] = rng[ptr]
+                surface[dst_ptr + 1] = rng[ptr + 1]
+                dst_ptr += 2
+            ptr += 2
+        elif data == 0x12:
+            n = (rng[ptr] | (rng[ptr + 1] << 8)) + 1
+            ptr += 2
+            for _ in range(n):
+                surface[dst_ptr] = rng[ptr]
+                surface[dst_ptr + 1] = rng[ptr + 1]
+                dst_ptr += 2
+            ptr += 2
+        else:
+            raise ValueError(f"unknown RNG opcode 0x{data:02x}")
+
+
+def build_gray_palette(chunk: bytes) -> list[int]:
+    out = [0] * 256
+    for i in range(256):
+        r = chunk[i * 3] << 2
+        g = chunk[i * 3 + 1] << 2
+        b = chunk[i * 3 + 2] << 2
+        gray = (r * 30 + g * 59 + b * 11) // 100
+        gray >>= 4
+        if gray > 15:
+            gray = 15
+        out[i] = 15 - gray
+    return out
+
+
+def scale_indexed(src: bytes, src_w: int, src_h: int, dst_w: int, dst_h: int) -> bytearray:
+    out = bytearray(dst_w * dst_h)
+    x_map = [x * src_w // dst_w for x in range(dst_w)]
+    y_map = [y * src_h // dst_h for y in range(dst_h)]
+    for y, sy in enumerate(y_map):
+        src_row = sy * src_w
+        dst_row = y * dst_w
+        for x, sx in enumerate(x_map):
+            out[dst_row + x] = src[src_row + sx]
+    return out
+
+
+def remap_pixels(src: bytes, palette: list[int], preserve_zero: bool) -> bytearray:
+    out = bytearray(len(src))
+    for i, px in enumerate(src):
+        if preserve_zero and px == 0:
+            out[i] = 0
+            continue
+        color = palette[px]
+        if preserve_zero and color == 0:
+            color = 1
+        out[i] = color & 0x0F
+    return out
+
+
+def pack_4bpp(src: bytes, width: int, height: int) -> bytearray:
+    stride = (width + 1) // 2
+    out = bytearray(stride * height)
+    for y in range(height):
+        row = y * width
+        dst = y * stride
+        for x in range(0, width, 2):
+            c0 = src[row + x] & 0x0F
+            c1 = src[row + x + 1] & 0x0F if x + 1 < width else 0
+            out[dst + (x >> 1)] = (c0 << 4) | c1
+    return out
+
+
+def seal_internal_transparency(src: bytes, width: int, height: int) -> bytearray:
+    out = bytearray(src)
+    exterior = [0] * (width * height)
+    queue: list[int] = []
+    head = 0
+
+    def push(x: int, y: int) -> None:
+        idx = y * width + x
+        if out[idx] == 0 and not exterior[idx]:
+            exterior[idx] = 1
+            queue.append(idx)
+
+    for x in range(width):
+        push(x, 0)
+        push(x, height - 1)
+    for y in range(height):
+        push(0, y)
+        push(width - 1, y)
+
+    while head < len(queue):
+        idx = queue[head]
+        head += 1
+        x = idx % width
+        y = idx // width
+        if x > 0:
+            push(x - 1, y)
+        if x + 1 < width:
+            push(x + 1, y)
+        if y > 0:
+            push(x, y - 1)
+        if y + 1 < height:
+            push(x, y + 1)
+
+    changed = True
+    while changed:
+        changed = False
+        for y in range(height):
+            for x in range(width):
+                idx = y * width + x
+                if out[idx] != 0 or exterior[idx]:
+                    continue
+                fill = 0
+                if x > 0 and out[idx - 1] != 0:
+                    fill = out[idx - 1]
+                elif x + 1 < width and out[idx + 1] != 0:
+                    fill = out[idx + 1]
+                elif y > 0 and out[idx - width] != 0:
+                    fill = out[idx - width]
+                elif y + 1 < height and out[idx + width] != 0:
+                    fill = out[idx + width]
+                if fill != 0:
+                    out[idx] = fill
+                    changed = True
+
+    return out
+
+
+def pack_2bpp(src: bytes, width: int, height: int) -> bytearray:
+    stride = (width + 3) // 4
+    out = bytearray(stride * height)
+    for y in range(height):
+        row = y * width
+        dst = y * stride
+        for x in range(0, width, 4):
+            byte = 0
+            for i in range(4):
+                if x + i >= width:
+                    break
+                color = src[row + x + i] & 0x0F
+                level = min(3, (color + 2) // 5)
+                byte |= level << (6 - i * 2)
+            out[dst + (x >> 2)] = byte
+    return out
+
+
+def read_scene_entry(scene_num: int) -> tuple[int, int, int, int]:
+    scene_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCENE_CHUNK)
+    base = (scene_num - 1) * SCENE_RECORD_BYTES
+    return struct.unpack_from("<4H", scene_chunk, base)
+
+
+def scene_map_num(scene_num: int) -> int:
+    return read_scene_entry(scene_num)[0]
+
+
+def scene_event_range(scene_num: int) -> tuple[int, int]:
+    start = read_scene_entry(scene_num)[3]
+    end = read_scene_entry(scene_num + 1)[3]
+    return start, end
+
+
+def normalize_story_text(text: str) -> str:
+    text = text.rstrip("\0\r\n")
+    text = text.replace("\u3000", "")
+    return text.translate(SIMPLIFIED_CHAR_MAP)
+
+
+def load_story_messages() -> list[str]:
+    offset_chunk = read_mkf_chunk(ROOT / "SSS.MKF", MESSAGE_OFFSET_CHUNK)
+    offsets = struct.unpack("<%dI" % (len(offset_chunk) // 4), offset_chunk)
+    raw = (ROOT / "M.MSG").read_bytes()
+    messages: list[str] = []
+    for i in range(len(offsets) - 1):
+        blob = raw[offsets[i]:offsets[i + 1]]
+        messages.append(normalize_story_text(blob.decode("cp950")))
+    return messages
+
+
+def signed16(value: int) -> int:
+    return value - 0x10000 if value & 0x8000 else value
+
+
+def sprite_frame_count(sprite: bytes) -> int:
+    if len(sprite) < 2:
+        return 0
+    return sprite[0] | (sprite[1] << 8)
+
+
+def sprite_frame_size(bitmap: bytes | None) -> tuple[int, int]:
+    if not bitmap:
+        return 0, 0
+    if bitmap[:4] == b"\x02\x00\x00\x00":
+        bitmap = bitmap[4:]
+    if len(bitmap) < 4:
+        return 0, 0
+    return bitmap[0] | (bitmap[1] << 8), bitmap[2] | (bitmap[3] << 8)
+
+
+def load_mgo_sprite(sprite_num: int, cache: dict[int, bytes]) -> bytes | None:
+    if sprite_num <= 0:
+        return None
+    if sprite_num not in cache:
+        cache[sprite_num] = yj1_decompress(read_mkf_chunk(ROOT / "MGO.MKF", sprite_num), 65000)
+    return cache[sprite_num]
+
+
+def read_event_objects(sprite_cache: dict[int, bytes]) -> list[dict]:
+    chunk = read_mkf_chunk(ROOT / "SSS.MKF", 0)
+    fmt = struct.Struct("<hHHhHHhHHHHHHHHH")
+    out: list[dict] = []
+    for offset in range(0, len(chunk), fmt.size):
+        vals = fmt.unpack_from(chunk, offset)
+        obj = {
+            "sVanishTime": vals[0],
+            "x": vals[1],
+            "y": vals[2],
+            "sLayer": vals[3],
+            "wTriggerScript": vals[4],
+            "wAutoScript": vals[5],
+            "sState": vals[6],
+            "wTriggerMode": vals[7],
+            "wSpriteNum": vals[8],
+            "nSpriteFrames": vals[9],
+            "wDirection": vals[10],
+            "wCurrentFrameNum": vals[11],
+            "nScriptIdleFrame": vals[12],
+            "wSpritePtrOffset": vals[13],
+            "nSpriteFramesAuto": vals[14],
+            "wScriptIdleFrameCountAuto": vals[15],
+        }
+        if obj["wSpriteNum"] != 0:
+            sprite = load_mgo_sprite(obj["wSpriteNum"], sprite_cache)
+            if sprite is not None:
+                obj["nSpriteFramesAuto"] = sprite_frame_count(sprite)
+        out.append(obj)
+    return out
+
+
+def clone_event_objects(event_objects: list[dict]) -> list[dict]:
+    return [dict(obj) for obj in event_objects]
+
+
+def create_story_initial_state(sprite_cache: dict[int, bytes]) -> dict:
+    scene_event_start, scene_event_end = scene_event_range(STORY_SCENE_NUM)
+    return {
+        "scene_num": STORY_SCENE_NUM,
+        "current_object_id": 0,
+        "view_x": 0,
+        "view_y": 0,
+        "party_direction": 0,
+        "party_frame": 0,
+        "player_sprite_num": 0,
+        "scene_event_start": scene_event_start,
+        "scene_event_end": scene_event_end,
+        "event_objects": read_event_objects(sprite_cache),
+    }
+
+
+def clone_story_state(state: dict) -> dict:
+    out = dict(state)
+    out["event_objects"] = clone_event_objects(state["event_objects"])
+    return out
+
+
+def npc_frame_index(obj: dict) -> int:
+    frame = obj["wCurrentFrameNum"]
+    if obj["nSpriteFrames"] == 3:
+        if frame == 2:
+            frame = 0
+        elif frame == 3:
+            frame = 2
+    if obj["nSpriteFrames"] > 0:
+        return obj["wDirection"] * obj["nSpriteFrames"] + frame
+    return frame
+
+
+def apply_npc_walk_step(obj: dict) -> None:
+    if obj["nSpriteFrames"] > 0:
+        mod = 4 if obj["nSpriteFrames"] == 3 else obj["nSpriteFrames"]
+        obj["wCurrentFrameNum"] = (obj["wCurrentFrameNum"] + 1) % mod
+    elif obj["nSpriteFramesAuto"] > 0:
+        obj["wCurrentFrameNum"] = (obj["wCurrentFrameNum"] + 1) % obj["nSpriteFramesAuto"]
+
+
+def render_story_state_surface(state: dict, sprite_cache: dict[int, bytes], view_x: int, view_y: int,
+                               surf_w: int, surf_h: int, include_player: bool = True) -> bytearray:
+    _, surface = render_scene_surface_size(state["scene_num"], view_x, view_y, surf_w, surf_h)
+    draw_list: list[tuple[int, bytes, int, int]] = []
+
+    if include_player and state["player_sprite_num"] > 0:
+        sprite = load_mgo_sprite(state["player_sprite_num"], sprite_cache)
+        frame = sprite_get_frame(sprite, state["party_frame"]) if sprite is not None else None
+        width, height = sprite_frame_size(frame)
+        if width > 0 and height > 0:
+            draw_list.append((view_y + 122, frame, 160 + view_x - width // 2, 122 + view_y - height))
+
+    for obj_idx in range(state["scene_event_start"], state["scene_event_end"]):
+        obj = state["event_objects"][obj_idx]
+        if obj["sState"] <= 0 or obj["sVanishTime"] > 0 or obj["wSpriteNum"] == 0:
+            continue
+        sprite = load_mgo_sprite(obj["wSpriteNum"], sprite_cache)
+        frame = sprite_get_frame(sprite, npc_frame_index(obj)) if sprite is not None else None
+        width, height = sprite_frame_size(frame)
+        if width <= 0 or height <= 0:
+            continue
+        bottom = obj["y"] - view_y + obj["sLayer"] * 8 + 9
+        dx = obj["x"] - view_x - width // 2
+        dy = bottom - height - obj["sLayer"] * 8 + 2
+        draw_list.append((bottom, frame, dx, dy))
+
+    draw_list.sort(key=lambda item: item[0])
+    for _, frame, dx, dy in draw_list:
+        rle_blit(surface, frame, dx, dy, surf_w, surf_h)
+
+    return surface
+
+
+def render_story_state_p2(state: dict, palette: list[int], sprite_cache: dict[int, bytes], include_player: bool = True) -> bytearray:
+    surface = render_story_state_surface(state, sprite_cache, state["view_x"], state["view_y"], FBP_W, FBP_H, include_player)
+
+    scaled = scale_indexed(surface, FBP_W, FBP_H, SCREEN_W, SCREEN_H)
+    mapped = remap_pixels(scaled, palette, preserve_zero=False)
+    return pack_2bpp(mapped, SCREEN_W, SCREEN_H)
+
+
+def snapshot_story_frame(state: dict, palette: list[int], sprite_cache: dict[int, bytes],
+                         frames: list[bytearray], include_player: bool = True) -> int:
+    packed = render_story_state_p2(state, palette, sprite_cache, include_player)
+    if frames and frames[-1] == packed:
+        return len(frames) - 1
+    frames.append(packed)
+    return len(frames) - 1
+
+
+def snapshot_story_staged_frame(state: dict, palette: list[int], sprite_cache: dict[int, bytes],
+                                frames: list[bytearray], center_x: int, center_y: int,
+                                object_updates: dict[int, dict[str, int]] | None = None,
+                                include_player: bool = True) -> int:
+    staged = clone_story_state(state)
+    staged["view_x"] = center_x - 160
+    staged["view_y"] = center_y - 112
+
+    if object_updates is not None:
+        for object_id, updates in object_updates.items():
+            obj = staged["event_objects"][object_id - 1]
+            for key, value in updates.items():
+                obj[key] = value
+
+    return snapshot_story_frame(staged, palette, sprite_cache, frames, include_player)
+
+
+def compact_story_frames(frames: list[bytearray], page_groups: list[list[dict]],
+                         frame_values: dict[str, int]) -> tuple[list[bytearray], dict[str, int]]:
+    used = set(frame_values.values())
+    for pages in page_groups:
+        for page in pages:
+            used.add(page["frame_idx"])
+
+    remap: dict[int, int] = {}
+    compacted: list[bytearray] = []
+    for old_idx, packed in enumerate(frames):
+        if old_idx not in used:
+            continue
+        remap[old_idx] = len(compacted)
+        compacted.append(packed)
+
+    for pages in page_groups:
+        for page in pages:
+            page["frame_idx"] = remap[page["frame_idx"]]
+
+    for key, old_idx in list(frame_values.items()):
+        frame_values[key] = remap[old_idx]
+
+    return compacted, frame_values
+
+
+def load_map_tiles(map_num: int) -> list[int]:
+    map_chunk = read_mkf_chunk(ROOT / "MAP.MKF", map_num)
+    map_bytes = yj1_decompress(map_chunk, 128 * 64 * 2 * 4)
+    return list(struct.unpack('<' + 'I' * (len(map_bytes) // 4), map_bytes))
+
+
+def tile_is_blocked(tiles: list[int], x: int, y: int, h: int) -> bool:
+    if x < 0 or x >= 64 or y < 0 or y >= 128 or h > 1:
+        return True
+    return ((tiles[(y * 64 + x) * 2 + h] & 0x2000) >> 13) != 0
+
+
+def scene_position_blocked(state: dict, tiles: list[int], world_x: int, world_y: int, include_blockers: bool) -> bool:
+    tile_x = world_x // 32
+    tile_y = world_y // 16
+    half = 0
+    xr = world_x % 32
+    yr = world_y % 16
+
+    if xr + yr * 2 >= 16:
+        if xr + yr * 2 >= 48:
+            tile_x += 1
+            tile_y += 1
+        elif 32 - xr + yr * 2 < 16:
+            tile_x += 1
+        elif 32 - xr + yr * 2 < 48:
+            half = 1
+        else:
+            tile_y += 1
+
+    if tile_is_blocked(tiles, tile_x, tile_y, half):
+        return True
+
+    if include_blockers:
+        for obj in state["event_objects"][state["scene_event_start"]:state["scene_event_end"]]:
+            if obj["sState"] >= 2 and abs(obj["x"] - world_x) + abs(obj["y"] - world_y) * 2 < 16:
+                return True
+
+    return False
+
+
+def pack_mask_bits(bits: bytearray) -> bytearray:
+    out = bytearray((len(bits) + 7) // 8)
+    for i, value in enumerate(bits):
+        if value:
+            out[i >> 3] |= 1 << (i & 7)
+    return out
+
+
+def build_room_walk_mask(state: dict) -> dict:
+    return build_scene_walk_mask([state], True)
+
+
+def build_scene_walk_mask(states: list[dict], include_blockers: bool) -> dict:
+    base = states[0]
+    tiles = load_map_tiles(scene_map_num(base["scene_num"]))
+    vectors = [(-2, -1), (2, -1), (-2, 1), (2, 1)]
+    seen: set[tuple[int, int]] = set()
+    queue = deque()
+
+    for state in states:
+        start = (state["view_x"] + 160, state["view_y"] + 112)
+        if start not in seen:
+            seen.add(start)
+            queue.append(start)
+
+    start_x, start_y = next(iter(seen))
+    min_x = max_x = start_x
+    min_y = max_y = start_y
+
+    while queue:
+        world_x, world_y = queue.popleft()
+        for dx, dy in vectors:
+            next_x = world_x + dx
+            next_y = world_y + dy
+            if next_x < base["view_x"] - 256 or next_x > base["view_x"] + 1024:
+                continue
+            if next_y < base["view_y"] - 256 or next_y > base["view_y"] + 1024:
+                continue
+            if (next_x, next_y) in seen:
+                continue
+            if scene_position_blocked(base, tiles, next_x, next_y, include_blockers):
+                continue
+            seen.add((next_x, next_y))
+            queue.append((next_x, next_y))
+            if next_x < min_x:
+                min_x = next_x
+            if next_x > max_x:
+                max_x = next_x
+            if next_y < min_y:
+                min_y = next_y
+            if next_y > max_y:
+                max_y = next_y
+
+    width = (max_x - min_x) // 2 + 1
+    height = max_y - min_y + 1
+    world_mask = bytearray(width * height)
+    overlay = bytearray(SCREEN_W * SCREEN_H)
+
+    for world_x, world_y in seen:
+        world_mask[(world_y - min_y) * width + (world_x - min_x) // 2] = 1
+        sx = (world_x - base["view_x"]) * SCREEN_W // FBP_W
+        sy = (world_y - base["view_y"] + 10) * SCREEN_H // FBP_H
+        if 0 <= sx < SCREEN_W and 0 <= sy < SCREEN_H:
+            overlay[sy * SCREEN_W + sx] = 1
+
+    return {
+        "min_x": min_x,
+        "min_y": min_y,
+        "width": width,
+        "height": height,
+        "world_mask": pack_mask_bits(world_mask),
+        "overlay_mask": pack_mask_bits(overlay),
+    }
+
+
+def emit_byte_array(lines: list[str], name: str, data: bytes) -> None:
+    lines.append(f"char {name}[{len(data)}] = {{")
+    for offset in range(0, len(data), 24):
+        chunk = ', '.join(str(b) for b in data[offset:offset + 24])
+        lines.append(f"    {chunk},")
+    lines.append("};")
+    lines.append("")
+
+
+def apply_object_updates(state: dict, object_updates: dict[int, dict[str, int]]) -> dict:
+    staged = clone_story_state(state)
+    for object_id, updates in object_updates.items():
+        obj = staged["event_objects"][object_id - 1]
+        for key, value in updates.items():
+            obj[key] = value
+    return staged
+
+
+def build_scene_pan_surface(state: dict, palette: list[int], sprite_cache: dict[int, bytes],
+                            mask: dict, dst_name: str) -> dict:
+    min_view_x = mask["min_x"] - 160
+    min_view_y = mask["min_y"] - 112
+    max_world_x = mask["min_x"] + (mask["width"] - 1) * 2
+    max_world_y = mask["min_y"] + (mask["height"] - 1)
+    max_view_x = max_world_x - 160
+    max_view_y = max_world_y - 112
+    surf_w = max_view_x - min_view_x + FBP_W
+    surf_h = max_view_y - min_view_y + FBP_H
+    scaled_w = surf_w * SCREEN_W // FBP_W
+    scaled_h = surf_h * SCREEN_H // FBP_H
+
+    surface = render_story_state_surface(state, sprite_cache, min_view_x, min_view_y, surf_w, surf_h, include_player=False)
+    scaled = scale_indexed(surface, surf_w, surf_h, scaled_w, scaled_h)
+    mapped = remap_pixels(scaled, palette, preserve_zero=False)
+    packed = pack_2bpp(mapped, scaled_w, scaled_h)
+    (ROOT / dst_name).write_bytes(packed)
+    print(f"wrote {dst_name} ({scaled_w}x{scaled_h}, {len(packed)} bytes)")
+
+    return {
+        "view_x": min_view_x,
+        "view_y": min_view_y,
+        "max_view_x": max_view_x,
+        "max_view_y": max_view_y,
+        "width": scaled_w,
+        "height": scaled_h,
+    }
+
+
+def build_room_pan_surface(state: dict, palette: list[int], sprite_cache: dict[int, bytes],
+                           mask: dict, dst_name: str) -> dict:
+    return build_scene_pan_surface(state, palette, sprite_cache, mask, dst_name)
+
+
+def snapshot_story_script_checkpoints(script_entry: int, palette: list[int], initial_state: dict,
+                                      sprite_cache: dict[int, bytes], frames: list[bytearray],
+                                      checkpoints: list[int], invoking_object_id: int = 0) -> dict[int, int]:
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    state = clone_story_state(initial_state)
+    state["current_object_id"] = invoking_object_id
+    remaining = set(checkpoints)
+    out: dict[int, int] = {}
+
+    while remaining:
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, script_entry * 8)
+        if op not in (0x003B, 0x003C, 0x003D, 0x003E, 0xFFFF, 0x0005, 0x008E, 0x0000, 0x0001):
+            apply_story_visual_op(state, op, a, b, c)
+        if script_entry in remaining:
+            out[script_entry] = snapshot_story_frame(state, palette, sprite_cache, frames)
+            remaining.remove(script_entry)
+        if op in (0x0000, 0x0001):
+            break
+        script_entry += 1
+
+    return out
+
+
+def center_from_view(view_x: int, view_y: int) -> tuple[int, int]:
+    return view_x + 160, view_y + 112
+
+
+def advance_story_state_until(script_entry: int, stop_entry: int, initial_state: dict,
+                              invoking_object_id: int = 0) -> dict:
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    state = clone_story_state(initial_state)
+    state["current_object_id"] = invoking_object_id
+
+    while script_entry <= stop_entry:
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, script_entry * 8)
+        if op not in (0x003B, 0x003C, 0x003D, 0x003E, 0xFFFF, 0x0005, 0x008E, 0x0000, 0x0001):
+            apply_story_visual_op(state, op, a, b, c)
+        if op in (0x0000, 0x0001):
+            break
+        script_entry += 1
+
+    return state
+
+
+def apply_story_visual_op(state: dict, op: int, a: int, b: int, c: int) -> bool:
+    event_objects = state["event_objects"]
+    current_object_id = state["current_object_id"]
+    target_id = a
+    if target_id in (0, 0xFFFF):
+        target_id = current_object_id
+
+    changed = False
+
+    if op == 0x0015 and c == 0:
+        state["party_direction"] = a
+        state["party_frame"] = a * 3 + b
+        changed = True
+    elif op == 0x0014 and current_object_id > 0:
+        obj = event_objects[current_object_id - 1]
+        obj["wCurrentFrameNum"] = a
+        obj["wDirection"] = 0
+        changed = True
+    elif op == 0x0016 and target_id > 0:
+        obj = event_objects[target_id - 1]
+        obj["wDirection"] = b
+        obj["wCurrentFrameNum"] = c
+        changed = True
+    elif op == 0x0046:
+        state["view_x"] = a * 32 + c * 16 - 160
+        state["view_y"] = b * 16 + c * 8 - 112
+        changed = True
+    elif op == 0x0013 and target_id > 0:
+        obj = event_objects[target_id - 1]
+        obj["x"] = b
+        obj["y"] = c
+        changed = True
+    elif op == 0x0049 and target_id > 0:
+        event_objects[target_id - 1]["sState"] = signed16(b)
+        changed = True
+    elif op == 0x0065 and a == 0:
+        state["player_sprite_num"] = b
+        changed = True
+    elif op == 0x0059 and a > 0:
+        state["scene_num"] = a
+        state["scene_event_start"], state["scene_event_end"] = scene_event_range(a)
+        changed = True
+    elif op == 0x006C and a > 0:
+        obj = event_objects[a - 1]
+        obj["x"] += signed16(b)
+        obj["y"] += signed16(c)
+        apply_npc_walk_step(obj)
+        changed = True
+    elif op == 0x0070:
+        target_x = a * 32 + c * 16
+        target_y = b * 16 + c * 8
+        x_offset = target_x - state["view_x"] - 160
+        y_offset = target_y - state["view_y"] - 112
+        if y_offset < 0:
+            state["party_direction"] = 1 if x_offset < 0 else 2
+        else:
+            state["party_direction"] = 0 if x_offset < 0 else 3
+        state["party_frame"] = state["party_direction"] * 3
+        state["view_x"] = target_x - 160
+        state["view_y"] = target_y - 112
+
+        changed = True
+
+    return changed
+
+
+def flush_story_page(pages: list[dict], page: dict | None) -> None:
+    if page is None:
+        return
+    if page["face"] == 0:
+        page["face"] = inferred_face_for_speaker(page["speaker"])
+    if page["speaker"] or page["lines"]:
+        pages.append(page)
+
+
+def inferred_face_for_speaker(speaker: str | None) -> int:
+    if speaker == "李大娘：":
+        return 55
+    if speaker == "苗人头领：":
+        return 59
+    if speaker == "苗人喽啰：":
+        return 60
+    if speaker == "醉道士：":
+        return 37
+    return 0
+
+
+def build_story_sequence_assets(script_entry: int, palette: list[int], initial_state: dict,
+                                sprite_cache: dict[int, bytes], frames: list[bytearray],
+                                invoking_object_id: int = 0,
+                                follow_next_on_stop: int = 0,
+                                flush_on_visual_change: int = 0) -> tuple[list[dict], int, dict]:
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    messages = load_story_messages()
+    state = clone_story_state(initial_state)
+    state["current_object_id"] = invoking_object_id
+    pages: list[dict] = []
+    page: dict | None = None
+    top = 1
+    face = 0
+
+    while True:
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, script_entry * 8)
+
+        if op == 0x003B:
+            flush_story_page(pages, page)
+            page = None
+            top = 2
+            face = 0
+        elif op == 0x003C:
+            flush_story_page(pages, page)
+            page = None
+            top = 1
+            face = a
+        elif op == 0x003D:
+            flush_story_page(pages, page)
+            page = None
+            top = 0
+            face = a
+        elif op == 0x003E:
+            flush_story_page(pages, page)
+            page = None
+            top = 2
+            face = 0
+        elif op == 0xFFFF:
+            text = messages[a]
+            if page is None:
+                page = {
+                    "top": top,
+                    "face": face,
+                    "speaker": None,
+                    "lines": [],
+                    "frame_idx": snapshot_story_frame(state, palette, sprite_cache, frames),
+                }
+            if page["speaker"] is None and not page["lines"] and text.endswith("："):
+                page["speaker"] = text
+            else:
+                if len(page["lines"]) >= 4:
+                    flush_story_page(pages, page)
+                    page = {
+                        "top": top,
+                        "face": face,
+                        "speaker": None,
+                        "lines": [],
+                        "frame_idx": snapshot_story_frame(state, palette, sprite_cache, frames),
+                    }
+                page["lines"].append(text)
+        elif op in (0x0005, 0x008E):
+            flush_story_page(pages, page)
+            page = None
+        elif op == 0x0001:
+            flush_story_page(pages, page)
+            if follow_next_on_stop:
+                page = None
+                script_entry += 1
+                continue
+            break
+        elif op == 0x0000:
+            flush_story_page(pages, page)
+            break
+        else:
+            visual_changed = apply_story_visual_op(state, op, a, b, c)
+            if flush_on_visual_change and visual_changed and page is not None and (page["speaker"] or page["lines"]):
+                flush_story_page(pages, page)
+                page = None
+
+        script_entry += 1
+
+    return pages, snapshot_story_frame(state, palette, sprite_cache, frames), state
+
+
+def build_story_transition_frame(script_entry: int, palette: list[int], initial_state: dict,
+                                 sprite_cache: dict[int, bytes], frames: list[bytearray],
+                                 invoking_object_id: int = 0) -> tuple[int, dict]:
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    state = clone_story_state(initial_state)
+    state["current_object_id"] = invoking_object_id
+
+    while True:
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, script_entry * 8)
+        if op in (0x0000, 0x0001):
+            break
+        apply_story_visual_op(state, op, a, b, c)
+        script_entry += 1
+
+    return snapshot_story_frame(state, palette, sprite_cache, frames), state
+
+
+def sample_script_instructions(script_chunk: bytes, script_entry: int, max_steps: int = 16) -> dict:
+    instructions: list[dict] = []
+    unique_ops: set[int] = set()
+    control_targets: set[int] = set()
+    stop_reason = f"max_steps({max_steps})"
+    current = script_entry
+
+    for _ in range(max_steps):
+        base = current * 8
+        if base + 8 > len(script_chunk):
+            stop_reason = f"out_of_range({current})"
+            break
+
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, base)
+        unique_ops.add(op)
+        if op == 0x0002:
+            control_targets.add(a)
+        instructions.append({
+            "entry": current,
+            "op": op,
+            "a": a,
+            "b": b,
+            "c": c,
+        })
+        if op in (0x0000, 0x0001):
+            stop_reason = f"stop(0x{op:04X})"
+            break
+        current += 1
+
+    return {
+        "instructions": instructions,
+        "unique_ops": sorted(unique_ops),
+        "control_targets": sorted(control_targets),
+        "stop_reason": stop_reason,
+    }
+
+
+def autoscript_direction_name(direction: int) -> str:
+    return AUTOSCRIPT_DIR_NAMES.get(direction, f"dir{direction}")
+
+
+def simulate_autoscript_walk_step(x: int, y: int, target_x: int, target_y: int, speed: int) -> tuple[int, int, int, bool]:
+    x_offset = target_x - x
+    y_offset = target_y - y
+
+    if y_offset < 0:
+        direction = 1 if x_offset < 0 else 2
+    else:
+        direction = 0 if x_offset < 0 else 3
+
+    if abs(x_offset) < speed * 2 or abs(y_offset) < speed * 2:
+        return target_x, target_y, direction, True
+
+    step_x = (-2 if direction in (0, 1) else 2) * speed
+    step_y = (-1 if direction in (1, 2) else 1) * speed
+    x += step_x
+    y += step_y
+    arrived = (x == target_x and y == target_y)
+    return x, y, direction, arrived
+
+
+def trace_autoscript_entry(script_chunk: bytes, entry: int, row: dict, max_frames: int = AUTOSCRIPT_TRACE_FRAMES) -> dict:
+    pc = entry
+    idle_auto = row["idle_count"]
+    x = row["x"]
+    y = row["y"]
+    direction = row["direction"]
+    current_frame = row["current_frame"]
+    state = row["state"]
+    frames: list[dict] = []
+    stop_reason = f"max_frames({max_frames})"
+
+    for frame_idx in range(max_frames):
+        base = pc * 8
+        if base + 8 > len(script_chunk):
+            stop_reason = f"out_of_range({pc})"
+            break
+
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, base)
+        next_pc = pc
+        effect = "未建模 opcode"
+
+        if op == 0x0000:
+            effect = "停止；entry 保持在当前行"
+            stop_reason = "stop(0x0000)"
+        elif op == 0x0001:
+            next_pc = pc + 1
+            effect = "停止；下次从下一条继续"
+            stop_reason = "stop(0x0001)"
+        elif op == 0x0002:
+            old_idle = idle_auto
+            if b == 0:
+                next_pc = a
+                effect = f"无等待回跳到 {a}；idle 维持 {idle_auto}"
+            else:
+                idle_auto += 1
+                if idle_auto < b:
+                    next_pc = a
+                    effect = f"idle {old_idle}->{idle_auto}，未达阈值 {b}，回跳到 {a}"
+                else:
+                    idle_auto = 0
+                    next_pc = pc + 1
+                    effect = f"idle 达到阈值 {b} 后清零，前进到 {next_pc}"
+        elif op == 0x000F:
+            changes: list[str] = []
+            if a != 0xFFFF:
+                direction = a
+                changes.append(f"dir={a}({autoscript_direction_name(a)})")
+            if b != 0xFFFF:
+                current_frame = b
+                changes.append(f"frame={b}")
+            next_pc = pc + 1
+            effect = ", ".join(changes) if changes else "方向和姿态都保持不变"
+        elif op == 0x0010:
+            target_x = a * 32 + c * 16
+            target_y = b * 16 + c * 8
+            prev_x = x
+            prev_y = y
+            x, y, direction, arrived = simulate_autoscript_walk_step(x, y, target_x, target_y, 3)
+            next_pc = pc + 1 if arrived else pc
+            effect = (
+                f"朝 ({target_x}, {target_y}) 直走：({prev_x}, {prev_y}) -> ({x}, {y})"
+                f"，dir={direction}({autoscript_direction_name(direction)})"
+            )
+            if arrived:
+                effect += f"，到达后前进到 {next_pc}"
+            else:
+                effect += "，未到达，下一帧继续执行当前 entry"
+        elif op == 0x0049:
+            if a != 0:
+                state = b
+                effect = f"对象 state 设为 {state}"
+            else:
+                effect = "目标对象为 0，本对象 state 不变"
+            next_pc = pc + 1
+
+        frames.append({
+            "frame": frame_idx,
+            "entry": pc,
+            "op": op,
+            "effect": effect,
+            "next_entry": next_pc,
+            "idle": idle_auto,
+            "x": x,
+            "y": y,
+            "direction": direction,
+            "current_frame": current_frame,
+            "state": state,
+        })
+
+        if op in (0x0000, 0x0001):
+            break
+
+        pc = next_pc
+
+    return {
+        "frames": frames,
+        "stop_reason": stop_reason,
+    }
+
+
+def bake_scene_autoscript_report(scene_num: int, event_objects: list[dict]) -> None:
+    start, end = scene_event_range(scene_num)
+    scene_object_ids = list(range(start + 1, end + 1))
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    autoscript_rows: list[dict] = []
+    entry_to_object_ids: dict[int, list[int]] = {}
+    object_rows: dict[int, dict] = {}
+
+    for object_id in scene_object_ids:
+        obj = event_objects[object_id - 1]
+        if obj["wAutoScript"] <= 0:
+            continue
+        row = {
+            "object_id": object_id,
+            "trigger_script": obj["wTriggerScript"],
+            "auto_script": obj["wAutoScript"],
+            "trigger_mode": obj["wTriggerMode"],
+            "state": obj["sState"],
+            "sprite_num": obj["wSpriteNum"],
+            "direction": obj["wDirection"],
+            "current_frame": obj["wCurrentFrameNum"],
+            "idle_frame": obj["nScriptIdleFrame"],
+            "idle_count": obj["wScriptIdleFrameCountAuto"],
+            "x": obj["x"],
+            "y": obj["y"],
+        }
+        autoscript_rows.append(row)
+        object_rows[object_id] = row
+        entry_to_object_ids.setdefault(obj["wAutoScript"], []).append(object_id)
+
+    sampled_entries: list[dict] = []
+    sampled_ops: set[int] = set()
+    unsupported_ops: set[int] = set()
+    for entry in sorted(entry_to_object_ids):
+        sample = sample_script_instructions(script_chunk, entry)
+        trace = trace_autoscript_entry(script_chunk, entry, object_rows[entry_to_object_ids[entry][0]])
+        sampled_entries.append({
+            "entry": entry,
+            "object_ids": entry_to_object_ids[entry],
+            "sample": sample,
+            "trace": trace,
+        })
+        for op in sample["unique_ops"]:
+            sampled_ops.add(op)
+            if op not in STORY_VISUAL_OPS and op not in (0x0000, 0x0001):
+                unsupported_ops.add(op)
+
+    lines = [
+        "# Scene 1 Autoscript Report",
+        "",
+        "由 `prebake_assets.py` 自动生成，用于客栈范围内是否值得试接 `autoscript` 的离线评估。",
+        "",
+        "## 范围概览",
+        "",
+        f"- scene 1 事件对象范围：`{start}-{end - 1}`（共 `32` 个对象，对象 id `1-{end}`）",
+        f"- scene 1 对象总数：`{len(scene_object_ids)}`",
+        f"- 带 `wAutoScript` 的对象数：`{len(autoscript_rows)}`",
+        f"- 带 `wAutoScript` 的对象 id：`{', '.join(str(row['object_id']) for row in autoscript_rows) if autoscript_rows else '无'}`",
+        f"- 采样到的 autoscript opcode：`{', '.join(f'0x{op:04X}' for op in sorted(sampled_ops)) if sampled_ops else '无'}`",
+        f"- 当前 `apply_story_visual_op()` 已支持且与本采样重叠的 opcode：`{', '.join(f'0x{op:04X}' for op in sorted(sampled_ops & STORY_VISUAL_OPS)) if sampled_ops & STORY_VISUAL_OPS else '无'}`",
+        f"- 当前采样里尚未被现有视觉提取层覆盖的非终止 opcode：`{', '.join(f'0x{op:04X}' for op in sorted(unsupported_ops)) if unsupported_ops else '无'}`",
+        "",
+        "## 对象覆盖清单",
+        "",
+        "| 对象 id | 坐标 | Trigger | Auto | TriggerMode | 初始 State | Sprite | Dir | IdleFrame | IdleCount |",
+        "| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+
+    for row in autoscript_rows:
+        lines.append(
+            f"| `{row['object_id']}` | `({row['x']}, {row['y']})` | `{row['trigger_script']}` | `{row['auto_script']}` | `{row['trigger_mode']}` | `{row['state']}` | `{row['sprite_num']}` | `{row['direction']}` | `{row['idle_frame']}` | `{row['idle_count']}` |"
+        )
+
+    lines.extend([
+        "",
+        "## Opcode 采样",
+        "",
+        "说明：这里只做线性静态采样，不执行条件判断，也不模拟逐帧调度；`0x0002` 仅记录脚本里出现的跳转目标。",
+        "",
+    ])
+
+    semantic_ops = [op for op in sorted(sampled_ops) if op in AUTOSCRIPT_OPCODE_NOTES]
+    if semantic_ops:
+        lines.extend([
+            "## 语义对照",
+            "",
+            "以下语义对照基于上游 `games/sdlpal.app/script.c` 的 `PAL_RunAutoScript()` / `PAL_InterpretInstruction()` 实现，用来判断客栈范围内是否值得补最小逐帧调度骨架。",
+            "",
+            "| opcode | 名称 | 当前样本语义 | 对最小调度器的影响 |",
+            "| ---: | --- | --- | --- |",
+        ])
+        for op in semantic_ops:
+            note = AUTOSCRIPT_OPCODE_NOTES[op]
+            lines.append(
+                f"| `0x{op:04X}` | {note['name']} | {note['semantics']} | {note['impact']} |"
+            )
+        lines.append("")
+
+    for entry_info in sampled_entries:
+        sample = entry_info["sample"]
+        trace = entry_info["trace"]
+        lines.extend([
+            f"### autoscript `{entry_info['entry']}`",
+            "",
+            f"- 关联对象：`{', '.join(str(object_id) for object_id in entry_info['object_ids'])}`",
+            f"- 线性采样终止原因：`{sample['stop_reason']}`",
+            f"- 唯一 opcode：`{', '.join(f'0x{op:04X}' for op in sample['unique_ops'])}`",
+            f"- 采样到的 `0x0002` 目标：`{', '.join(str(target) for target in sample['control_targets']) if sample['control_targets'] else '无'}`",
+            "",
+            "| entry | opcode | a | b | c |",
+            "| ---: | ---: | ---: | ---: | ---: |",
+        ])
+        for ins in sample["instructions"]:
+            lines.append(
+                f"| `{ins['entry']}` | `0x{ins['op']:04X}` | `{ins['a']}` | `{ins['b']}` | `{ins['c']}` |"
+            )
+        lines.extend([
+            "",
+            f"最小 trace：按 `PAL_RunAutoScript()` 的“每帧最多执行一条指令”规则，从对象初始状态推演 `最多 {AUTOSCRIPT_TRACE_FRAMES} 帧`。",
+            f"- trace 终止原因：`{trace['stop_reason']}`",
+            "",
+            "| frame | entry | opcode | effect | next entry | idleAuto | pos | dir | frameNum | state |",
+            "| ---: | ---: | ---: | --- | ---: | ---: | --- | --- | ---: | ---: |",
+        ])
+        for frame in trace["frames"]:
+            lines.append(
+                f"| `{frame['frame']}` | `{frame['entry']}` | `0x{frame['op']:04X}` | {frame['effect']} | `{frame['next_entry']}` | `{frame['idle']}` | `({frame['x']}, {frame['y']})` | `{frame['direction']} ({autoscript_direction_name(frame['direction'])})` | `{frame['current_frame']}` | `{frame['state']}` |"
+            )
+        lines.append("")
+
+    lines.extend([
+        "## 结论",
+        "",
+        f"- scene 1 当前只有 `3 / {len(scene_object_ids)}` 个对象带 autoscript，覆盖面很小，适合作为离线语义摸底样本，但还不足以支撑直接上完整逐帧调度层。",
+        "- 两个客栈苗人对象的 autoscript（`8`、`14`）都被证实是 `0x000F -> 0x0002(self)` 的两帧小循环：先把朝向/站姿钉住，再在后续每帧回跳到自身入口；这意味着最小调度器至少要保留“对象私有 pc + idle 计数 + 可重复执行的状态写”。",
+        "- 对象 `11` 的 autoscript `4455` 被证实是 `0x0010` 主导的多帧移动链：它会在未到达目标瓦片前持续停留在同一 entry，直到走完后才继续执行后续 `0x0049`；因此若没有逐帧位置推进与脚本挂起/恢复边界，就无法正确承载这类 autoscript。",
+        "- 基于这轮语义对照与最小 trace，结论继续收敛为：`暂不值得` 在当前客栈验收版本里直接启动 autoscript 逐帧调度骨架；若后续仍要试接，第一步应只在 `phase 5` 枢纽内补“每对象 pc / idleAuto / 位置推进”的最小执行器，而不是侵入 `phase 6-12` 的对白分页。",
+        "- 结合本项目现阶段边界，这份清单更适合作为 `autoscript` 兼容性附录，而不是当前就启动运行时接线的依据。",
+        "",
+    ])
+
+    (ROOT / AUTOSCRIPT_REPORT_NAME).write_text("\n".join(lines), encoding="utf-8")
+    print(f"wrote {AUTOSCRIPT_REPORT_NAME} ({len(autoscript_rows)} autoscript objects)")
+
+
+def c_string_literal(text: str | None) -> str:
+    if text is None:
+        return "0"
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def bake_story_intro_frames(frames: list[bytearray]) -> None:
+    data = bytearray()
+    for packed in frames:
+        data.extend(packed)
+    (ROOT / "story_seq.p2").write_bytes(data)
+    print(f"wrote story_seq.p2 ({len(frames)} frames, {len(data)} bytes)")
+
+
+def append_story_sequence(lines: list[str], function_name: str, pages: list[dict], step_var: str) -> None:
+    lines.extend([
+        f"void {function_name}()",
+        "{",
+        "",
+    ])
+
+    for idx, page in enumerate(pages):
+        body = list(page["lines"])
+        while len(body) < 4:
+            body.append(None)
+        keyword = "if" if idx == 0 else "else if"
+        lines.extend([
+            f"    {keyword} ({step_var} == {idx})",
+            "    {",
+            f"        set_story_branch_frame({page['frame_idx']});",
+            "        draw_story_branch_screen();",
+            "        draw_story_dialog_box(" 
+            f"{page['top']}, {page['face']}, {c_string_literal(page['speaker'])}, {c_string_literal(body[0])}, "
+            f"{c_string_literal(body[1])}, {c_string_literal(body[2])}, {c_string_literal(body[3])});",
+            "    }",
+        ])
+
+    if pages:
+        page = pages[-1]
+        body = list(page["lines"])
+        while len(body) < 4:
+            body.append(None)
+        lines.extend([
+            "    else",
+            "    {",
+            f"        set_story_branch_frame({page['frame_idx']});",
+            "        draw_story_branch_screen();",
+            "        draw_story_dialog_box(" 
+            f"{page['top']}, {page['face']}, {c_string_literal(page['speaker'])}, {c_string_literal(body[0])}, "
+            f"{c_string_literal(body[1])}, {c_string_literal(body[2])}, {c_string_literal(body[3])});",
+            "    }",
+        ])
+
+    lines.append("}")
+    lines.append("")
+
+
+def emit_story_data(intro_pages: list[dict], intro_final_frame: int,
+                    nudge_pages: list[dict], nudge_final_frame: int,
+                    hall_frame: int, hall_pages: list[dict], hall_final_frame: int,
+                    task_pages: list[dict], task_final_frame: int,
+                    serve_pages: list[dict], serve_final_frame: int,
+                    drunk_pages: list[dict], drunk_final_frame: int,
+                    shrimp_pages: list[dict], shrimp_final_frame: int,
+                    linger_pages: list[dict], linger_final_frame: int,
+                    hall_group_frame: int, hall_miao_frame: int, hall_reward_frame: int,
+                    drunk_door_frame: int, drunk_gone_frame: int,
+                    shrimp_aunt_frame: int, shrimp_money_frame: int, shrimp_sendoff_frame: int,
+                     linger_aunt_frame: int, linger_leader_frame: int,
+                     linger_lackey_frame: int, linger_food_frame: int,
+                     hub_intro_final_frame: int, hub_nudge_final_frame: int,
+                     hub_task_final_frame: int, hub_serve_final_frame: int,
+                     hub_hall_frame: int, hub_hall_reward_frame: int,
+                     hub_drunk_door_frame: int, hub_shrimp_aunt_frame: int,
+                     hub_linger_leader_frame: int, hub_linger_lackey_frame: int,
+                     hub_linger_food_frame: int,
+                     intro_walkout_frames: list[int],
+                     intro_aunt_walkout_frames: list[int],
+                     room_intro_mask: dict,
+                     room_nudge_mask: dict,
+                     room_intro_pan: dict,
+                     room_nudge_pan: dict,
+                     hall_mask: dict,
+                     hall_pan: dict) -> None:
+    face_ids = sorted({page["face"] for group in (intro_pages, nudge_pages, hall_pages, task_pages,
+                                                   serve_pages, drunk_pages, shrimp_pages, linger_pages)
+                       for page in group if page.get("face", 0) > 0})
+    lines = [
+        "/* Auto-generated by prebake_assets.py. Do not edit manually. */",
+        f"#define STORY_FACE_COUNT {len(face_ids)}",
+        f"#define STORY_INTRO_PAGES {len(intro_pages)}",
+        f"#define STORY_INTRO_FINAL_FRAME {intro_final_frame}",
+        f"#define STORY_NUDGE_PAGES {len(nudge_pages)}",
+        f"#define STORY_NUDGE_FINAL_FRAME {nudge_final_frame}",
+        f"#define STORY_HALL_FRAME {hall_frame}",
+        f"#define STORY_HALL_PAGES {len(hall_pages)}",
+        f"#define STORY_HALL_FINAL_FRAME {hall_final_frame}",
+        f"#define STORY_TASK_PAGES {len(task_pages)}",
+        f"#define STORY_TASK_FINAL_FRAME {task_final_frame}",
+        f"#define STORY_SERVE_PAGES {len(serve_pages)}",
+        f"#define STORY_SERVE_FINAL_FRAME {serve_final_frame}",
+        f"#define STORY_DRUNK_PAGES {len(drunk_pages)}",
+        f"#define STORY_DRUNK_FINAL_FRAME {drunk_final_frame}",
+        f"#define STORY_SHRIMP_PAGES {len(shrimp_pages)}",
+        f"#define STORY_SHRIMP_FINAL_FRAME {shrimp_final_frame}",
+        f"#define STORY_LINGER_PAGES {len(linger_pages)}",
+        f"#define STORY_LINGER_FINAL_FRAME {linger_final_frame}",
+        f"#define STORY_HUB_HALL_GROUP_FRAME {hall_group_frame}",
+        f"#define STORY_HUB_HALL_MIAO_FRAME {hall_miao_frame}",
+        f"#define STORY_HUB_HALL_REWARD_FRAME {hall_reward_frame}",
+        f"#define STORY_HUB_DRUNK_DOOR_FRAME {drunk_door_frame}",
+        f"#define STORY_HUB_DRUNK_GONE_FRAME {drunk_gone_frame}",
+        f"#define STORY_HUB_SHRIMP_AUNT_FRAME {shrimp_aunt_frame}",
+        f"#define STORY_HUB_SHRIMP_MONEY_FRAME {shrimp_money_frame}",
+        f"#define STORY_HUB_SHRIMP_SENDOFF_FRAME {shrimp_sendoff_frame}",
+        f"#define STORY_HUB_LINGER_AUNT_FRAME {linger_aunt_frame}",
+        f"#define STORY_HUB_LINGER_LEADER_FRAME {linger_leader_frame}",
+        f"#define STORY_HUB_LINGER_LACKEY_FRAME {linger_lackey_frame}",
+        f"#define STORY_HUB_LINGER_FOOD_FRAME {linger_food_frame}",
+        f"#define STORY_HUB_INTRO_FINAL_FRAME {hub_intro_final_frame}",
+        f"#define STORY_HUB_NUDGE_FINAL_FRAME {hub_nudge_final_frame}",
+        f"#define STORY_HUB_TASK_FINAL_FRAME {hub_task_final_frame}",
+        f"#define STORY_HUB_SERVE_FINAL_FRAME {hub_serve_final_frame}",
+        f"#define STORY_HUB_HALL_FRAME {hub_hall_frame}",
+        f"#define STORY_HUB_HALL_REWARD_CLEAN_FRAME {hub_hall_reward_frame}",
+        f"#define STORY_HUB_DRUNK_DOOR_CLEAN_FRAME {hub_drunk_door_frame}",
+        f"#define STORY_HUB_SHRIMP_AUNT_CLEAN_FRAME {hub_shrimp_aunt_frame}",
+        f"#define STORY_HUB_LINGER_LEADER_CLEAN_FRAME {hub_linger_leader_frame}",
+        f"#define STORY_HUB_LINGER_LACKEY_CLEAN_FRAME {hub_linger_lackey_frame}",
+        f"#define STORY_HUB_LINGER_FOOD_CLEAN_FRAME {hub_linger_food_frame}",
+        "",
+    ]
+
+    if face_ids:
+        lines.append(f"int g_story_face_ids[STORY_FACE_COUNT] = {{{', '.join(str(face_id) for face_id in face_ids)}}};")
+        lines.append("")
+
+    if intro_walkout_frames:
+        lines.append(f"#define STORY_INTRO_WALKOUT_FRAME_COUNT {len(intro_walkout_frames)}")
+        lines.append(f"int g_story_intro_walkout_frames[STORY_INTRO_WALKOUT_FRAME_COUNT] = {{{', '.join(str(frame) for frame in intro_walkout_frames)}}};")
+        lines.append("")
+
+    if intro_aunt_walkout_frames:
+        lines.append(f"#define STORY_INTRO_AUNT_WALKOUT_FRAME_COUNT {len(intro_aunt_walkout_frames)}")
+        lines.append(f"int g_story_intro_aunt_walkout_frames[STORY_INTRO_AUNT_WALKOUT_FRAME_COUNT] = {{{', '.join(str(frame) for frame in intro_aunt_walkout_frames)}}};")
+        lines.append("")
+
+    lines.extend([
+        f"#define ROOM_INTRO_MASK_MIN_X {room_intro_mask['min_x']}",
+        f"#define ROOM_INTRO_MASK_MIN_Y {room_intro_mask['min_y']}",
+        f"#define ROOM_INTRO_MASK_W {room_intro_mask['width']}",
+        f"#define ROOM_INTRO_MASK_H {room_intro_mask['height']}",
+        f"#define ROOM_NUDGE_MASK_MIN_X {room_nudge_mask['min_x']}",
+        f"#define ROOM_NUDGE_MASK_MIN_Y {room_nudge_mask['min_y']}",
+        f"#define ROOM_NUDGE_MASK_W {room_nudge_mask['width']}",
+        f"#define ROOM_NUDGE_MASK_H {room_nudge_mask['height']}",
+        f"#define ROOM_OVERLAY_BYTES {len(room_intro_mask['overlay_mask'])}",
+        f"#define ROOM_INTRO_PAN_VIEW_X {room_intro_pan['view_x']}",
+        f"#define ROOM_INTRO_PAN_VIEW_Y {room_intro_pan['view_y']}",
+        f"#define ROOM_INTRO_PAN_MAX_VIEW_X {room_intro_pan['max_view_x']}",
+        f"#define ROOM_INTRO_PAN_MAX_VIEW_Y {room_intro_pan['max_view_y']}",
+        f"#define ROOM_INTRO_PAN_W {room_intro_pan['width']}",
+        f"#define ROOM_INTRO_PAN_H {room_intro_pan['height']}",
+        f"#define ROOM_NUDGE_PAN_VIEW_X {room_nudge_pan['view_x']}",
+        f"#define ROOM_NUDGE_PAN_VIEW_Y {room_nudge_pan['view_y']}",
+        f"#define ROOM_NUDGE_PAN_MAX_VIEW_X {room_nudge_pan['max_view_x']}",
+        f"#define ROOM_NUDGE_PAN_MAX_VIEW_Y {room_nudge_pan['max_view_y']}",
+        f"#define ROOM_NUDGE_PAN_W {room_nudge_pan['width']}",
+        f"#define ROOM_NUDGE_PAN_H {room_nudge_pan['height']}",
+        f"#define HALL_MASK_MIN_X {hall_mask['min_x']}",
+        f"#define HALL_MASK_MIN_Y {hall_mask['min_y']}",
+        f"#define HALL_MASK_W {hall_mask['width']}",
+        f"#define HALL_MASK_H {hall_mask['height']}",
+        f"#define HALL_PAN_VIEW_X {hall_pan['view_x']}",
+        f"#define HALL_PAN_VIEW_Y {hall_pan['view_y']}",
+        f"#define HALL_PAN_MAX_VIEW_X {hall_pan['max_view_x']}",
+        f"#define HALL_PAN_MAX_VIEW_Y {hall_pan['max_view_y']}",
+        f"#define HALL_PAN_W {hall_pan['width']}",
+        f"#define HALL_PAN_H {hall_pan['height']}",
+        "",
+    ])
+    emit_byte_array(lines, "g_room_intro_walk_mask", room_intro_mask["world_mask"])
+    emit_byte_array(lines, "g_room_nudge_walk_mask", room_nudge_mask["world_mask"])
+    emit_byte_array(lines, "g_room_intro_overlay_mask", room_intro_mask["overlay_mask"])
+    emit_byte_array(lines, "g_room_nudge_overlay_mask", room_nudge_mask["overlay_mask"])
+    emit_byte_array(lines, "g_hall_walk_mask", hall_mask["world_mask"])
+
+    append_story_sequence(lines, "draw_story_intro_screen", intro_pages, "g_intro_step")
+    append_story_sequence(lines, "draw_story_nudge_screen", nudge_pages, "g_nudge_step")
+    append_story_sequence(lines, "draw_story_hall_screen", hall_pages, "g_hall_step")
+    append_story_sequence(lines, "draw_story_task_screen", task_pages, "g_task_step")
+    append_story_sequence(lines, "draw_story_serve_screen", serve_pages, "g_serve_step")
+    append_story_sequence(lines, "draw_story_drunk_screen", drunk_pages, "g_drunk_step")
+    append_story_sequence(lines, "draw_story_shrimp_screen", shrimp_pages, "g_shrimp_step")
+    append_story_sequence(lines, "draw_story_linger_screen", linger_pages, "g_linger_step")
+
+    (ROOT / "story_intro_data.inc").write_text("\n".join(lines), encoding="utf-8")
+    print(f"wrote story_intro_data.inc ({len(intro_pages)} intro pages, {len(nudge_pages)} nudge pages, {len(hall_pages)} hall pages, {len(task_pages)} task pages, {len(serve_pages)} serve pages, {len(drunk_pages)} drunk pages, {len(shrimp_pages)} shrimp pages, {len(linger_pages)} linger pages)")
+
+
+def bake_story_faces(face_ids: list[int], palette: list[int]) -> None:
+    data = bytearray()
+    for face_id in face_ids:
+        bitmap = read_mkf_chunk(ROOT / "RGM.MKF", face_id)
+        if bitmap[:4] == b"\x02\x00\x00\x00":
+            bitmap = bitmap[4:]
+        width = bitmap[0] | (bitmap[1] << 8)
+        height = bitmap[2] | (bitmap[3] << 8)
+        surface = bytearray(width * height)
+        rle_blit(surface, bitmap, 0, 0, width, height)
+        scaled = scale_indexed(surface, width, height, STORY_FACE_W, STORY_FACE_H)
+        mapped = remap_pixels(scaled, palette, preserve_zero=True)
+        mapped = seal_internal_transparency(mapped, STORY_FACE_W, STORY_FACE_H)
+        data.extend(pack_4bpp(mapped, STORY_FACE_W, STORY_FACE_H))
+
+    (ROOT / "story_faces.p4").write_bytes(data)
+    print(f"wrote story_faces.p4 ({len(face_ids)} faces, {len(data)} bytes)")
+
+
+def bake_story_actor_frames(palette: list[int], sprite_cache: dict[int, bytes]) -> None:
+    sprite = load_mgo_sprite(STORY_PLAYER_SPRITE_NUM, sprite_cache)
+    if sprite is None:
+        raise RuntimeError(f"missing player sprite {STORY_PLAYER_SPRITE_NUM}")
+
+    data = bytearray()
+    for frame_idx in range(STORY_ACTOR_FRAMES):
+        frame = sprite_get_frame(sprite, frame_idx)
+        width, height = sprite_frame_size(frame)
+        if width <= 0 or height <= 0:
+            raise RuntimeError(f"invalid player sprite frame {frame_idx}")
+        surface = bytearray(width * height)
+        rle_blit(surface, frame, 0, 0, width, height)
+        scaled = scale_indexed(surface, width, height, STORY_ACTOR_W, STORY_ACTOR_H)
+        mapped = remap_pixels(scaled, palette, preserve_zero=True)
+        data.extend(pack_4bpp(mapped, STORY_ACTOR_W, STORY_ACTOR_H))
+
+    (ROOT / "story_actor.p4").write_bytes(data)
+    print(f"wrote story_actor.p4 ({STORY_ACTOR_FRAMES} frames, {len(data)} bytes)")
+
+
+def bake_background(src_name: str, palette: list[int], dst_name: str) -> None:
+    src = (ROOT / src_name).read_bytes()
+    scaled = scale_indexed(src, FBP_W, FBP_H, SCREEN_W, SCREEN_H)
+    mapped = remap_pixels(scaled, palette, preserve_zero=False)
+    packed = pack_2bpp(mapped, SCREEN_W, SCREEN_H)
+    (ROOT / dst_name).write_bytes(packed)
+    print(f"wrote {dst_name} ({len(packed)} bytes)")
+
+
+def bake_sprite(src_name: str, src_w: int, src_h: int, dst_w: int, dst_h: int,
+                palette: list[int], dst_name: str) -> None:
+    src = (ROOT / src_name).read_bytes()
+    scaled = scale_indexed(src, src_w, src_h, dst_w, dst_h)
+    mapped = remap_pixels(scaled, palette, preserve_zero=True)
+    packed = pack_4bpp(mapped, dst_w, dst_h)
+    (ROOT / dst_name).write_bytes(packed)
+    print(f"wrote {dst_name} ({len(packed)} bytes)")
+
+
+def bake_logo_frames(palette: list[int]) -> int:
+    rng_path = ROOT / "RNG.MKF"
+    surface = bytearray(FBP_W * FBP_H)
+    frames = bytearray()
+    frame = 0
+    while True:
+        compressed = read_rng_frame(rng_path, LOGO_RNG_CHUNK, frame)
+        if compressed is None:
+            break
+        decoded = yj1_decompress(compressed, 65000)
+        rng_blit(surface, decoded)
+        scaled = scale_indexed(surface, FBP_W, FBP_H, SCREEN_W, SCREEN_H)
+        mapped = remap_pixels(scaled, palette, preserve_zero=False)
+        frames.extend(pack_2bpp(mapped, SCREEN_W, SCREEN_H))
+        frame += 1
+
+    (ROOT / "logo.p2").write_bytes(frames)
+    print(f"wrote logo.p2 ({frame} frames, {len(frames)} bytes)")
+    return frame
+
+
+def sprite_get_frame(sprite: bytes, frame_num: int) -> bytes | None:
+    if len(sprite) < 2:
+        return None
+    image_count = sprite[0] | (sprite[1] << 8)
+    if frame_num < 0 or frame_num >= image_count:
+        return None
+    off_idx = frame_num * 2
+    offset = (sprite[off_idx] | (sprite[off_idx + 1] << 8)) << 1
+    return sprite[offset:]
+
+
+def map_get_tile_frame(tiles: list[int], sprite: bytes, x: int, y: int, h: int, layer: int) -> bytes | None:
+    if x < 0 or x >= 64 or y < 0 or y >= 128 or h > 1:
+        return None
+    d = tiles[(y * 64 + x) * 2 + h]
+    if layer == 0:
+        frame = (d & 0xFF) | ((d >> 4) & 0x100)
+        return sprite_get_frame(sprite, frame)
+    d >>= 16
+    frame = ((d & 0xFF) | ((d >> 4) & 0x100)) - 1
+    if frame < 0:
+        return None
+    return sprite_get_frame(sprite, frame)
+
+
+def rle_blit(surface: bytearray, bitmap: bytes | None, dx: int, dy: int, surf_w: int, surf_h: int) -> None:
+    if not bitmap:
+        return
+    if bitmap[:4] == b"\x02\x00\x00\x00":
+        bitmap = bitmap[4:]
+    if len(bitmap) < 4:
+        return
+    width = bitmap[0] | (bitmap[1] << 8)
+    height = bitmap[2] | (bitmap[3] << 8)
+    if width + dx <= 0 or dx >= surf_w or height + dy <= 0 or dy >= surf_h:
+        return
+    total = width * height
+    src = bitmap[4:]
+    i = 0
+    ui_src_x = 0
+    pos = 0
+    while i < total and pos < len(src):
+        t = src[pos]
+        pos += 1
+        if (t & 0x80) and t <= 0x80 + width:
+            i += t - 0x80
+            ui_src_x += t - 0x80
+            if ui_src_x >= width:
+                ui_src_x -= width
+                dy += 1
+            continue
+
+        j = 0
+        sx = ui_src_x
+        x = dx + ui_src_x
+        y = dy
+        while j < t and pos + j < len(src):
+            if y < 0:
+                j += -y * width
+                y = 0
+            elif y >= surf_h:
+                return
+            if x < 0:
+                j += -x
+                if j >= t:
+                    break
+                sx += -x
+                x = 0
+            elif x >= surf_w:
+                j += width - sx
+                x -= sx
+                sx = 0
+                y += 1
+                if y >= surf_h:
+                    return
+                continue
+
+            k = t - j
+            if surf_w - x < k:
+                k = surf_w - x
+            if width - sx < k:
+                k = width - sx
+            for n in range(k):
+                surface[y * surf_w + x + n] = src[pos + j + n]
+            j += k
+            x += k
+            sx += k
+            if sx >= width:
+                sx -= width
+                x -= width
+                y += 1
+                if y >= surf_h:
+                    return
+        i += t
+        ui_src_x += t
+        while ui_src_x >= width:
+            ui_src_x -= width
+            dy += 1
+        pos += t
+
+
+def render_scene_surface_size(scene_num: int, view_x: int, view_y: int, surf_w: int, surf_h: int) -> tuple[int, bytearray]:
+    map_num = scene_map_num(scene_num)
+    map_chunk = read_mkf_chunk(ROOT / "MAP.MKF", map_num)
+    map_bytes = yj1_decompress(map_chunk, 128 * 64 * 2 * 4)
+    tiles = list(struct.unpack('<' + 'I' * (len(map_bytes) // 4), map_bytes))
+    tile_sprite = read_mkf_chunk(ROOT / "GOP.MKF", map_num)
+    surface = bytearray(surf_w * surf_h)
+
+    sx = view_x // 32 - 1
+    dx = (view_x + surf_w) // 32 + 2
+    sy = view_y // 16 - 1
+    dy = (view_y + surf_h) // 16 + 2
+    y_pos = sy * 16 - 8 - view_y
+    for y in range(sy, dy):
+        for h in range(2):
+            x_pos = sx * 32 + h * 16 - 16 - view_x
+            for x in range(sx, dx):
+                bmp = map_get_tile_frame(tiles, tile_sprite, x, y, h, 0)
+                if bmp is None:
+                    bmp = map_get_tile_frame(tiles, tile_sprite, 0, 0, 0, 0)
+                rle_blit(surface, bmp, x_pos, y_pos, surf_w, surf_h)
+                bmp = map_get_tile_frame(tiles, tile_sprite, x, y, h, 1)
+                if bmp is not None:
+                    rle_blit(surface, bmp, x_pos, y_pos, surf_w, surf_h)
+                x_pos += 32
+            y_pos += 8
+
+    return map_num, surface
+
+
+def render_scene_surface(scene_num: int, view_x: int, view_y: int) -> tuple[int, bytearray]:
+    return render_scene_surface_size(scene_num, view_x, view_y, FBP_W, FBP_H)
+
+
+def render_default_scene_surface(view_x: int, view_y: int) -> tuple[int, bytearray]:
+    return render_scene_surface(STORY_SCENE_NUM, view_x, view_y)
+
+
+def render_initial_scene(palette: list[int]) -> None:
+    map_num, surface = render_default_scene_surface(STORY_VIEW_X, STORY_VIEW_Y)
+
+    scaled = scale_indexed(surface, FBP_W, FBP_H, SCREEN_W, SCREEN_H)
+    mapped = remap_pixels(scaled, palette, preserve_zero=False)
+    packed = pack_2bpp(mapped, SCREEN_W, SCREEN_H)
+    (ROOT / "story_scene.p2").write_bytes(packed)
+    print(f"wrote story_scene.p2 (map {map_num}, {len(packed)} bytes)")
+
+
+def bake_dream_frames(palette: list[int]) -> None:
+    _, background = render_default_scene_surface(STORY_VIEW_X, STORY_VIEW_Y)
+    frames = bytearray()
+
+    for sprite_num, frame_num, repeat in DREAM_FRAMES:
+        sprite = yj1_decompress(read_mkf_chunk(ROOT / "MGO.MKF", sprite_num), 65000)
+        frame = sprite_get_frame(sprite, frame_num)
+        if frame is None:
+            continue
+        test = frame[4:] if frame[:4] == b"\x02\x00\x00\x00" else frame
+        width = test[0] | (test[1] << 8)
+        height = test[2] | (test[3] << 8)
+        dx = 160 - width // 2
+        dy = 122 - height
+        for _ in range(repeat):
+            surface = bytearray(background)
+            rle_blit(surface, frame, dx, dy, FBP_W, FBP_H)
+            scaled = scale_indexed(surface, FBP_W, FBP_H, SCREEN_W, SCREEN_H)
+            mapped = remap_pixels(scaled, palette, preserve_zero=False)
+            frames.extend(pack_2bpp(mapped, SCREEN_W, SCREEN_H))
+
+    (ROOT / "dream.p2").write_bytes(frames)
+    print(f"wrote dream.p2 ({len(frames) // ((SCREEN_W // 4) * SCREEN_H)} frames, {len(frames)} bytes)")
+
+
+def main() -> None:
+    pat_path = ROOT / "PAT.MKF"
+    menu_palette = build_gray_palette(read_mkf_chunk(pat_path, MENU_PALETTE_CHUNK))
+    splash_palette = build_gray_palette(read_mkf_chunk(pat_path, SPLASH_PALETTE_CHUNK))
+    logo_palette = build_gray_palette(read_mkf_chunk(pat_path, LOGO_PALETTE_CHUNK))
+
+    sprite_cache: dict[int, bytes] = {}
+    story_frames: list[bytearray] = []
+    intro_entry = read_scene_entry(STORY_SCENE_NUM)[1]
+    initial_state = create_story_initial_state(sprite_cache)
+    story_pages, intro_final_frame, intro_final_state = build_story_sequence_assets(
+        intro_entry, menu_palette, initial_state, sprite_cache, story_frames)
+    bake_scene_autoscript_report(STORY_SCENE_NUM, initial_state["event_objects"])
+    nudge_pages, nudge_final_frame, nudge_final_state = build_story_sequence_assets(
+        STORY_NUDGE_SCRIPT, menu_palette, intro_final_state, sprite_cache, story_frames)
+    hall_frame, hall_state = build_story_transition_frame(4475, menu_palette, nudge_final_state, sprite_cache, story_frames)
+    hall_pages, hall_final_frame, hall_final_state = build_story_sequence_assets(
+        4701, menu_palette, hall_state, sprite_cache, story_frames, 57, 1, 1)
+    task_pages, task_final_frame, task_final_state = build_story_sequence_assets(
+        4771, menu_palette, hall_final_state, sprite_cache, story_frames, 57, 1)
+    serve_prompt_pages, _, serve_prompt_state = build_story_sequence_assets(
+        STORY_SERVE_PROMPT_SCRIPT, menu_palette, task_final_state, sprite_cache, story_frames, 57)
+    serve_leader_pages, _, serve_leader_state = build_story_sequence_assets(
+        STORY_SERVE_LEADER_SCRIPT, menu_palette, serve_prompt_state, sprite_cache, story_frames, 25)
+    serve_room_pages, _, serve_room_state = build_story_sequence_assets(
+        STORY_SERVE_ROOM_SCRIPT, menu_palette, serve_leader_state, sprite_cache, story_frames, 27, 1, 1)
+    serve_overhear_pages, serve_final_frame, serve_final_state = build_story_sequence_assets(
+        STORY_SERVE_OVERHEAR_SCRIPT, menu_palette, serve_room_state, sprite_cache, story_frames, 26)
+    serve_pages = serve_prompt_pages + serve_leader_pages + serve_room_pages + serve_overhear_pages
+    drunk_pages0, _, drunk_state0 = build_story_sequence_assets(
+        5020, menu_palette, serve_final_state, sprite_cache, story_frames, 63, 1, 1)
+    drunk_pages1, _, drunk_state1 = build_story_sequence_assets(
+        5054, menu_palette, drunk_state0, sprite_cache, story_frames, 63, 1, 1)
+    drunk_pages2, drunk_final_frame, drunk_final_state = build_story_sequence_assets(
+        5070, menu_palette, drunk_state1, sprite_cache, story_frames, 63, 1, 1)
+    drunk_pages = drunk_pages0 + drunk_pages1 + drunk_pages2
+    shrimp_pages, shrimp_final_frame, _ = build_story_sequence_assets(
+        5157, menu_palette, drunk_final_state, sprite_cache, story_frames, 63, 1, 1)
+    linger_aunt_pages, _, linger_aunt_state = build_story_sequence_assets(
+        STORY_POST_SHRIMP_AUNT_SCRIPT, menu_palette, drunk_final_state, sprite_cache, story_frames, 57)
+    linger_leader_pages, _, linger_leader_state = build_story_sequence_assets(
+        STORY_POST_SHRIMP_LEADER_SCRIPT, menu_palette, linger_aunt_state, sprite_cache, story_frames, 60)
+    linger_lackey_pages, _, linger_lackey_state = build_story_sequence_assets(
+        STORY_POST_SHRIMP_LACKEY_SCRIPT, menu_palette, linger_leader_state, sprite_cache, story_frames, 61)
+    linger_food_pages, linger_final_frame, _ = build_story_sequence_assets(
+        STORY_POST_SHRIMP_FOOD_LACKEY_SCRIPT, menu_palette, linger_lackey_state, sprite_cache, story_frames, 62)
+    linger_pages = linger_aunt_pages + linger_leader_pages + linger_lackey_pages + linger_food_pages
+
+    hall_group_cx, hall_group_cy = center_from_view(1216, 1336)
+    hall_group_frame = snapshot_story_staged_frame(
+        hall_state, menu_palette, sprite_cache, story_frames, hall_group_cx, hall_group_cy)
+    hall_miao_cx, hall_miao_cy = center_from_view(1184, 1328)
+    hall_miao_frame = snapshot_story_staged_frame(
+        hall_state, menu_palette, sprite_cache, story_frames, hall_miao_cx, hall_miao_cy,
+        {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
+    hall_reward_cx, hall_reward_cy = center_from_view(1232, 1344)
+    hall_reward_frame = snapshot_story_staged_frame(
+        hall_final_state, menu_palette, sprite_cache, story_frames, hall_reward_cx, hall_reward_cy,
+        {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
+    drunk_door_cx, drunk_door_cy = center_from_view(1088, 1576)
+    drunk_door_frame = snapshot_story_staged_frame(
+        hall_final_state, menu_palette, sprite_cache, story_frames, drunk_door_cx, drunk_door_cy,
+        {63: {"sState": 2, "wDirection": 0, "wCurrentFrameNum": 0}})
+    drunk_drink_frame = snapshot_story_staged_frame(
+        hall_final_state, menu_palette, sprite_cache, story_frames, drunk_door_cx, drunk_door_cy,
+        {63: {"sState": 2, "wDirection": 0, "wCurrentFrameNum": 2}})
+    drunk_gone_frame = snapshot_story_staged_frame(
+        drunk_final_state, menu_palette, sprite_cache, story_frames, drunk_door_cx, drunk_door_cy)
+    shrimp_aunt_frame = snapshot_story_staged_frame(
+        drunk_final_state, menu_palette, sprite_cache, story_frames, hall_group_cx, hall_group_cy,
+        {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
+    shrimp_money_frame = snapshot_story_staged_frame(
+        drunk_final_state, menu_palette, sprite_cache, story_frames, hall_group_cx, hall_group_cy,
+        {57: {"wDirection": 1, "wCurrentFrameNum": 1}})
+    shrimp_sendoff_frame = snapshot_story_staged_frame(
+        drunk_final_state, menu_palette, sprite_cache, story_frames, hall_reward_cx, hall_reward_cy,
+        {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
+    linger_aunt_cx, linger_aunt_cy = center_from_view(1200, 1344)
+    linger_aunt_frame = snapshot_story_staged_frame(
+        hall_final_state, menu_palette, sprite_cache, story_frames, linger_aunt_cx, linger_aunt_cy,
+        {57: {"wDirection": 1, "wCurrentFrameNum": 1}})
+    linger_leader_frame = snapshot_story_staged_frame(
+        linger_aunt_state, menu_palette, sprite_cache, story_frames, hall_miao_cx, hall_miao_cy,
+        {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
+    linger_lackey_frame = snapshot_story_staged_frame(
+        linger_leader_state, menu_palette, sprite_cache, story_frames, hall_miao_cx, hall_miao_cy,
+        {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 0, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
+    linger_food_cx, linger_food_cy = center_from_view(1200, 1336)
+    linger_food_frame = snapshot_story_staged_frame(
+        linger_lackey_state, menu_palette, sprite_cache, story_frames, linger_food_cx, linger_food_cy,
+        {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 0, "wCurrentFrameNum": 0}})
+
+    intro_room_hub_state = advance_story_state_until(intro_entry, 8122, initial_state)
+    nudge_room_hub_state = advance_story_state_until(STORY_NUDGE_SCRIPT, 4506, intro_final_state)
+    room_intro_mask = build_room_walk_mask(intro_room_hub_state)
+    room_nudge_mask = build_room_walk_mask(nudge_room_hub_state)
+    room_intro_pan = build_room_pan_surface(intro_room_hub_state, menu_palette, sprite_cache, room_intro_mask, "room_intro_hub_big.p2")
+    room_nudge_pan = build_room_pan_surface(nudge_room_hub_state, menu_palette, sprite_cache, room_nudge_mask, "room_nudge_hub_big.p2")
+    hall_mask = build_scene_walk_mask([hall_final_state, serve_final_state], False)
+    hall_reward_state = apply_object_updates(hall_final_state, {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
+    hall_drunk_state = apply_object_updates(hall_final_state, {63: {"sState": 2, "wDirection": 0, "wCurrentFrameNum": 0}})
+    hall_shrimp_state = apply_object_updates(drunk_final_state, {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
+    hall_linger_leader_state = apply_object_updates(linger_aunt_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
+    hall_linger_lackey_state = apply_object_updates(linger_leader_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 0, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
+    hall_linger_food_state = apply_object_updates(linger_lackey_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 0, "wCurrentFrameNum": 0}})
+    hall_pan = build_scene_pan_surface(hall_reward_state, menu_palette, sprite_cache, hall_mask, "hall_reward_hub_big.p2")
+    build_scene_pan_surface(serve_prompt_state, menu_palette, sprite_cache, hall_mask, "hall_task_hub_big.p2")
+    build_scene_pan_surface(serve_final_state, menu_palette, sprite_cache, hall_mask, "hall_serve_hub_big.p2")
+    build_scene_pan_surface(hall_drunk_state, menu_palette, sprite_cache, hall_mask, "hall_drunk_hub_big.p2")
+    build_scene_pan_surface(hall_shrimp_state, menu_palette, sprite_cache, hall_mask, "hall_shrimp_hub_big.p2")
+    build_scene_pan_surface(hall_linger_leader_state, menu_palette, sprite_cache, hall_mask, "hall_linger_leader_hub_big.p2")
+    build_scene_pan_surface(hall_linger_lackey_state, menu_palette, sprite_cache, hall_mask, "hall_linger_lackey_hub_big.p2")
+    build_scene_pan_surface(hall_linger_food_state, menu_palette, sprite_cache, hall_mask, "hall_linger_food_hub_big.p2")
+    hub_intro_final_cx, hub_intro_final_cy = center_from_view(intro_room_hub_state["view_x"], intro_room_hub_state["view_y"])
+    hub_nudge_final_cx, hub_nudge_final_cy = center_from_view(nudge_room_hub_state["view_x"], nudge_room_hub_state["view_y"])
+    hub_intro_final_frame = snapshot_story_staged_frame(
+        intro_room_hub_state, menu_palette, sprite_cache, story_frames, hub_intro_final_cx, hub_intro_final_cy, include_player=False)
+    hub_nudge_final_frame = snapshot_story_staged_frame(
+        nudge_room_hub_state, menu_palette, sprite_cache, story_frames, hub_nudge_final_cx, hub_nudge_final_cy, include_player=False)
+    hub_task_final_frame = snapshot_story_staged_frame(
+        serve_prompt_state, menu_palette, sprite_cache, story_frames, hall_group_cx, hall_group_cy, include_player=False)
+    hub_serve_final_frame = snapshot_story_staged_frame(
+        serve_final_state, menu_palette, sprite_cache, story_frames, hall_group_cx, hall_group_cy, include_player=False)
+    hub_hall_frame = snapshot_story_staged_frame(
+        hall_state, menu_palette, sprite_cache, story_frames, hall_group_cx, hall_group_cy, include_player=False)
+    hub_hall_reward_frame = snapshot_story_staged_frame(
+        hall_final_state, menu_palette, sprite_cache, story_frames, hall_reward_cx, hall_reward_cy,
+        {57: {"wDirection": 1, "wCurrentFrameNum": 0}}, include_player=False)
+    hub_drunk_door_frame = snapshot_story_staged_frame(
+        hall_final_state, menu_palette, sprite_cache, story_frames, drunk_door_cx, drunk_door_cy,
+        {63: {"sState": 2, "wDirection": 0, "wCurrentFrameNum": 0}}, include_player=False)
+    hub_shrimp_aunt_frame = snapshot_story_staged_frame(
+        drunk_final_state, menu_palette, sprite_cache, story_frames, hall_group_cx, hall_group_cy,
+        {57: {"wDirection": 1, "wCurrentFrameNum": 0}}, include_player=False)
+    hub_linger_leader_frame = snapshot_story_staged_frame(
+        linger_aunt_state, menu_palette, sprite_cache, story_frames, hall_miao_cx, hall_miao_cy,
+        {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}}, include_player=False)
+    hub_linger_lackey_frame = snapshot_story_staged_frame(
+        linger_leader_state, menu_palette, sprite_cache, story_frames, hall_miao_cx, hall_miao_cy,
+        {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 0, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}}, include_player=False)
+    hub_linger_food_frame = snapshot_story_staged_frame(
+        linger_lackey_state, menu_palette, sprite_cache, story_frames, linger_food_cx, linger_food_cy,
+        {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 0, "wCurrentFrameNum": 0}}, include_player=False)
+
+    intro_walkout_checkpoints = snapshot_story_script_checkpoints(
+        intro_entry, menu_palette, initial_state, sprite_cache, story_frames,
+        [8088, 8090, 8092, 8094])
+    intro_walkout_frames = [intro_walkout_checkpoints[pc] for pc in (8088, 8090, 8092, 8094) if pc in intro_walkout_checkpoints]
+    intro_aunt_walk_state = advance_story_state_until(intro_entry, 8060, initial_state)
+    intro_aunt_walkout_frames = [story_pages[15]["frame_idx"]]
+    intro_aunt_walkout_frames.append(snapshot_story_staged_frame(
+        intro_aunt_walk_state, menu_palette, sprite_cache, story_frames, 1312, 288,
+        {11: {"x": 1292, "y": 306, "wDirection": 2, "wCurrentFrameNum": 0},
+         12: {"sState": 0}}))
+    intro_aunt_walkout_frames.append(snapshot_story_staged_frame(
+        intro_aunt_walk_state, menu_palette, sprite_cache, story_frames, 1312, 288,
+        {11: {"x": 1304, "y": 302, "wDirection": 2, "wCurrentFrameNum": 1},
+         12: {"sState": 0}}))
+    intro_aunt_walkout_frames.append(snapshot_story_staged_frame(
+        intro_aunt_walk_state, menu_palette, sprite_cache, story_frames, 1312, 288,
+        {11: {"x": 1316, "y": 299, "wDirection": 2, "wCurrentFrameNum": 3},
+         12: {"sState": 0}}))
+    intro_aunt_walkout_frames.append(story_pages[16]["frame_idx"])
+
+    story_face_ids = sorted({page["face"] for group in (story_pages, nudge_pages, hall_pages, task_pages,
+                                                         serve_pages, drunk_pages, shrimp_pages, linger_pages)
+                             for page in group if page.get("face", 0) > 0})
+
+    for idx in range(0, 3):
+        hall_pages[idx]["frame_idx"] = hall_group_frame
+    for idx in range(3, 8):
+        hall_pages[idx]["frame_idx"] = hall_miao_frame
+    for idx in range(8, len(hall_pages)):
+        hall_pages[idx]["frame_idx"] = hall_reward_frame
+    hall_final_frame = hall_reward_frame
+
+    task_final_frame = serve_pages[0]["frame_idx"]
+
+    for idx in range(0, 10):
+        drunk_pages[idx]["frame_idx"] = drunk_door_frame
+    for idx in range(10, 22):
+        drunk_pages[idx]["frame_idx"] = drunk_drink_frame
+    for idx in range(22, 23):
+        drunk_pages[idx]["frame_idx"] = drunk_gone_frame
+    for idx in range(23, len(drunk_pages)):
+        drunk_pages[idx]["frame_idx"] = shrimp_aunt_frame
+    drunk_final_frame = shrimp_aunt_frame
+
+    for idx in range(0, 1):
+        shrimp_pages[idx]["frame_idx"] = shrimp_aunt_frame
+    for idx in range(1, 2):
+        shrimp_pages[idx]["frame_idx"] = shrimp_money_frame
+    for idx in range(2, 5):
+        shrimp_pages[idx]["frame_idx"] = shrimp_sendoff_frame
+    for idx in range(5, len(shrimp_pages)):
+        shrimp_pages[idx]["frame_idx"] = shrimp_aunt_frame
+    shrimp_final_frame = shrimp_aunt_frame
+
+    for idx in range(len(linger_aunt_pages)):
+        linger_pages[idx]["frame_idx"] = linger_aunt_frame
+    for idx in range(len(linger_aunt_pages), len(linger_aunt_pages) + len(linger_leader_pages)):
+        linger_pages[idx]["frame_idx"] = linger_leader_frame
+    for idx in range(len(linger_aunt_pages) + len(linger_leader_pages), len(linger_aunt_pages) + len(linger_leader_pages) + len(linger_lackey_pages)):
+        linger_pages[idx]["frame_idx"] = linger_lackey_frame
+    for idx in range(len(linger_aunt_pages) + len(linger_leader_pages) + len(linger_lackey_pages), len(linger_pages)):
+        linger_pages[idx]["frame_idx"] = linger_food_frame
+    linger_final_frame = linger_food_frame
+
+    story_frames, frame_values = compact_story_frames(
+        story_frames,
+        [story_pages, nudge_pages, hall_pages, task_pages, serve_pages, drunk_pages, shrimp_pages, linger_pages],
+        {
+            "intro_final_frame": intro_final_frame,
+            "nudge_final_frame": nudge_final_frame,
+            "hall_frame": hall_frame,
+            "hall_final_frame": hall_final_frame,
+            "task_final_frame": task_final_frame,
+            "serve_final_frame": serve_final_frame,
+            "drunk_final_frame": drunk_final_frame,
+            "shrimp_final_frame": shrimp_final_frame,
+            "linger_final_frame": linger_final_frame,
+            "hall_group_frame": hall_group_frame,
+            "hall_miao_frame": hall_miao_frame,
+            "hall_reward_frame": hall_reward_frame,
+            "drunk_door_frame": drunk_door_frame,
+            "drunk_gone_frame": drunk_gone_frame,
+            "shrimp_aunt_frame": shrimp_aunt_frame,
+            "shrimp_money_frame": shrimp_money_frame,
+            "shrimp_sendoff_frame": shrimp_sendoff_frame,
+            "linger_aunt_frame": linger_aunt_frame,
+            "linger_leader_frame": linger_leader_frame,
+            "linger_lackey_frame": linger_lackey_frame,
+            "linger_food_frame": linger_food_frame,
+            "hub_intro_final_frame": hub_intro_final_frame,
+            "hub_nudge_final_frame": hub_nudge_final_frame,
+            "hub_task_final_frame": hub_task_final_frame,
+            "hub_serve_final_frame": hub_serve_final_frame,
+            "hub_hall_frame": hub_hall_frame,
+            "hub_hall_reward_frame": hub_hall_reward_frame,
+            "hub_drunk_door_frame": hub_drunk_door_frame,
+            "hub_shrimp_aunt_frame": hub_shrimp_aunt_frame,
+            "hub_linger_leader_frame": hub_linger_leader_frame,
+            "hub_linger_lackey_frame": hub_linger_lackey_frame,
+            "hub_linger_food_frame": hub_linger_food_frame,
+            **{f"intro_walkout_frame_{idx}": frame for idx, frame in enumerate(intro_walkout_frames)},
+            **{f"intro_aunt_walkout_frame_{idx}": frame for idx, frame in enumerate(intro_aunt_walkout_frames)},
+        },
+    )
+    intro_final_frame = frame_values["intro_final_frame"]
+    nudge_final_frame = frame_values["nudge_final_frame"]
+    hall_frame = frame_values["hall_frame"]
+    hall_final_frame = frame_values["hall_final_frame"]
+    task_final_frame = frame_values["task_final_frame"]
+    serve_final_frame = frame_values["serve_final_frame"]
+    drunk_final_frame = frame_values["drunk_final_frame"]
+    shrimp_final_frame = frame_values["shrimp_final_frame"]
+    linger_final_frame = frame_values["linger_final_frame"]
+    hall_group_frame = frame_values["hall_group_frame"]
+    hall_miao_frame = frame_values["hall_miao_frame"]
+    hall_reward_frame = frame_values["hall_reward_frame"]
+    drunk_door_frame = frame_values["drunk_door_frame"]
+    drunk_gone_frame = frame_values["drunk_gone_frame"]
+    shrimp_aunt_frame = frame_values["shrimp_aunt_frame"]
+    shrimp_money_frame = frame_values["shrimp_money_frame"]
+    shrimp_sendoff_frame = frame_values["shrimp_sendoff_frame"]
+    linger_aunt_frame = frame_values["linger_aunt_frame"]
+    linger_leader_frame = frame_values["linger_leader_frame"]
+    linger_lackey_frame = frame_values["linger_lackey_frame"]
+    linger_food_frame = frame_values["linger_food_frame"]
+    hub_intro_final_frame = frame_values["hub_intro_final_frame"]
+    hub_nudge_final_frame = frame_values["hub_nudge_final_frame"]
+    hub_task_final_frame = frame_values["hub_task_final_frame"]
+    hub_serve_final_frame = frame_values["hub_serve_final_frame"]
+    hub_hall_frame = frame_values["hub_hall_frame"]
+    hub_hall_reward_frame = frame_values["hub_hall_reward_frame"]
+    hub_drunk_door_frame = frame_values["hub_drunk_door_frame"]
+    hub_shrimp_aunt_frame = frame_values["hub_shrimp_aunt_frame"]
+    hub_linger_leader_frame = frame_values["hub_linger_leader_frame"]
+    hub_linger_lackey_frame = frame_values["hub_linger_lackey_frame"]
+    hub_linger_food_frame = frame_values["hub_linger_food_frame"]
+    intro_walkout_frames = [frame_values[f"intro_walkout_frame_{idx}"] for idx in range(len(intro_walkout_frames))]
+    intro_aunt_walkout_frames = [frame_values[f"intro_aunt_walkout_frame_{idx}"] for idx in range(len(intro_aunt_walkout_frames))]
+
+    emit_story_data(
+        story_pages,
+        intro_final_frame,
+        nudge_pages,
+        nudge_final_frame,
+        hall_frame,
+        hall_pages,
+        hall_final_frame,
+        task_pages,
+        task_final_frame,
+        serve_pages,
+        serve_final_frame,
+        drunk_pages,
+        drunk_final_frame,
+        shrimp_pages,
+        shrimp_final_frame,
+        linger_pages,
+        linger_final_frame,
+        hall_group_frame,
+        hall_miao_frame,
+        hall_reward_frame,
+        drunk_door_frame,
+        drunk_gone_frame,
+        shrimp_aunt_frame,
+        shrimp_money_frame,
+        shrimp_sendoff_frame,
+        linger_aunt_frame,
+        linger_leader_frame,
+        linger_lackey_frame,
+        linger_food_frame,
+        hub_intro_final_frame,
+        hub_nudge_final_frame,
+        hub_task_final_frame,
+        hub_serve_final_frame,
+        hub_hall_frame,
+        hub_hall_reward_frame,
+        hub_drunk_door_frame,
+        hub_shrimp_aunt_frame,
+        hub_linger_leader_frame,
+        hub_linger_lackey_frame,
+        hub_linger_food_frame,
+        intro_walkout_frames,
+        intro_aunt_walkout_frames,
+        room_intro_mask,
+        room_nudge_mask,
+        room_intro_pan,
+        room_nudge_pan,
+        hall_mask,
+        hall_pan,
+    )
+    bake_story_intro_frames(story_frames)
+    bake_story_faces(story_face_ids, menu_palette)
+    bake_story_actor_frames(menu_palette, sprite_cache)
+
+    logo_frames = bake_logo_frames(logo_palette)
+    (ROOT / "logo_count.txt").write_text(f"{logo_frames}\n")
+    render_initial_scene(menu_palette)
+    bake_dream_frames(menu_palette)
+
+    bake_background("splash_up.raw", splash_palette, "splash_up.p2")
+    bake_background("splash_down.raw", splash_palette, "splash_down.p2")
+    bake_background("menu_bg.raw", menu_palette, "menu_bg.p2")
+
+    bake_sprite("title_00_62x187.raw", TITLE_W, TITLE_H, TITLE_DST_W, TITLE_DST_H,
+                splash_palette, "title.p4")
+
+    for i in range(8):
+        src = f"crane_{i:02d}_30x32.raw"
+        bake_sprite(src, CRANE_W, CRANE_H, 10, 10, splash_palette, f"crane_s{i}.p4")
+        bake_sprite(src, CRANE_W, CRANE_H, 12, 12, splash_palette, f"crane_m{i}.p4")
+        bake_sprite(src, CRANE_W, CRANE_H, 15, 16, splash_palette, f"crane_l{i}.p4")
+
+
+if __name__ == "__main__":
+    main()

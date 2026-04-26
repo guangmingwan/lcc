@@ -1,0 +1,4746 @@
+#ifdef __LAVA__
+#width 160
+#height 128
+#color 4
+#bigram
+#encoding utf8
+#endif
+
+#define SCREEN_W 160
+#define SCREEN_H 128
+#define FBP_W 320
+#define FBP_H 200
+#define TITLE_W 62
+#define TITLE_H 187
+#define CRANE_W 30
+#define CRANE_H 32
+#define TITLE_SCALE_NUM 1
+#define TITLE_SCALE_DEN 3
+#define CRANE_SCALE_NUM 1
+#define CRANE_SCALE_DEN 2
+#define KEY_B 0x1B
+#define KEY_ENTER 0x0D
+#define KEY_UP 0x14
+#define KEY_DOWN 0x15
+#define KEY_RIGHT 0x16
+#define KEY_LEFT 0x17
+#define MENU_PALETTE_CHUNK 0
+#define SPLASH_PALETTE_CHUNK 1
+#define SPLASH_UP_CHUNK 0x26
+#define MENU_FONT_H 12
+#define MENU_NEW_W 48
+#define MENU_OLD_W 48
+#define MENU_ARROW_W 6
+#define MENU_TEXT_X (125 * SCREEN_W / FBP_W)
+#define MENU_TEXT_Y0 (95 * SCREEN_H / FBP_H)
+#define MENU_TEXT_Y1 ((112 * SCREEN_H / FBP_H) + 2)
+#define MENU_COLOR_SELECTED 3
+#define MENU_COLOR_NORMAL 12
+#define MENU_BLINK_STEPS 6
+#define MENU_BLINK_FRAME_HOLD 2
+#define STORY_HINT_BOX_Y 84
+#define SCREEN_BYTES (SCREEN_W * SCREEN_H / 2)
+#define SCREEN_BYTES_P2 (SCREEN_W * SCREEN_H / 4)
+#define SCREEN_STRIDE (SCREEN_W / 2)
+#define TITLE_P4_W 37
+#define TITLE_P4_H 112
+#define TITLE_P4_STRIDE 19
+#define TITLE_P4_BYTES (TITLE_P4_STRIDE * TITLE_P4_H)
+#define LOGO_FRAMES 54
+#define LOGO_FPS 12
+#define LOGO_HOLD_FRAMES 12
+#define LOGO_FRAME_DELAY_MS (1000 / LOGO_FPS)
+#define DREAM_FRAMES 12
+#define DREAM_FPS 10
+#define DREAM_FRAME_DELAY_MS (1000 / DREAM_FPS)
+#define SPLASH_FPS 12
+#define MENU_FPS 10
+#define SPLASH_FRAME_DELAY_MS (1000 / SPLASH_FPS)
+#define MENU_FRAME_DELAY_MS (1000 / MENU_FPS)
+#define STORY_NUDGE_IDLE_FRAMES 30
+#define CRANE_SMALL_W 10
+#define CRANE_SMALL_H 10
+#define CRANE_SMALL_STRIDE 5
+#define CRANE_SMALL_BYTES (CRANE_SMALL_STRIDE * CRANE_SMALL_H)
+#define CRANE_MID_W 12
+#define CRANE_MID_H 12
+#define CRANE_MID_STRIDE 6
+#define CRANE_MID_BYTES (CRANE_MID_STRIDE * CRANE_MID_H)
+#define CRANE_LARGE_W 15
+#define CRANE_LARGE_H 16
+#define CRANE_LARGE_STRIDE 8
+#define CRANE_LARGE_BYTES (CRANE_LARGE_STRIDE * CRANE_LARGE_H)
+#define STORY_FACE_W 48
+#define STORY_FACE_H 52
+#define STORY_FACE_STRIDE 24
+#define STORY_FACE_BYTES (STORY_FACE_STRIDE * STORY_FACE_H)
+#define STORY_FACE_MAX_COUNT 16
+#define STORY_ACTOR_W 12
+#define STORY_ACTOR_H 32
+#define STORY_ACTOR_STRIDE 6
+#define STORY_ACTOR_BYTES (STORY_ACTOR_STRIDE * STORY_ACTOR_H)
+#define STORY_ACTOR_FRAME_COUNT 12
+#define STORY_ACTOR_ANCHOR_X 0
+#define STORY_ACTOR_ANCHOR_Y 1
+#define ROOM_PAN_MAX_W 384
+#define ROOM_PAN_MAX_H 256
+#define ROOM_PAN_MAX_STRIDE ((ROOM_PAN_MAX_W + 1) / 2)
+#define ROOM_PAN_MAX_BYTES (ROOM_PAN_MAX_STRIDE * ROOM_PAN_MAX_H)
+#define HALL_PAN_MAX_W 640
+#define HALL_PAN_MAX_H 768
+#define HALL_PAN_MAX_STRIDE ((HALL_PAN_MAX_W + 1) / 2)
+#define HALL_PAN_MAX_BYTES (HALL_PAN_MAX_STRIDE * HALL_PAN_MAX_H)
+#define ENABLE_DEBUG_LOG 0
+#define INN_AREA_ROOM 0
+#define INN_AREA_STAIRS 1
+#define INN_AREA_HALL 2
+#define INN_OBJECT_COUNT 5
+#define INN_WALK_SPEED 4
+#define INN_WALK_RISE 2
+#define INN_ROOM_INTRO_VIEW_X 1184
+#define INN_ROOM_INTRO_VIEW_Y 176
+#define INN_ROOM_NUDGE_VIEW_X 1200
+#define INN_ROOM_NUDGE_VIEW_Y 168
+#define INN_ROOM_WORLD_X 1344
+#define INN_ROOM_WORLD_Y 288
+#define INN_ROOM_DOOR_WORLD_X 1152
+#define INN_ROOM_DOOR_WORLD_Y 384
+#define INN_HALL_WORLD_X 1568
+#define INN_HALL_WORLD_Y 1504
+#define INN_STAIRS_WORLD_X 1312
+#define INN_STAIRS_WORLD_Y 1072
+#define INN_AUNT_WORLD_X 1264
+#define INN_AUNT_WORLD_Y 1352
+#define INN_LEADER_WORLD_X 1216
+#define INN_LEADER_WORLD_Y 1344
+#define INN_LACKEY_WORLD_X 1184
+#define INN_LACKEY_WORLD_Y 1312
+#define INN_FOOD_LACKEY_WORLD_X 1152
+#define INN_FOOD_LACKEY_WORLD_Y 1344
+#define INN_DRUNK_WORLD_X 1024
+#define INN_DRUNK_WORLD_Y 1680
+#define INN_ROOM_POS_X 34
+#define INN_ROOM_POS_Y 64
+#define INN_STAIRS_POS_X 78
+#define INN_STAIRS_POS_Y 64
+#define INN_HALL_POS_X 120
+#define INN_HALL_POS_Y 72
+#define INN_INTERACT_RADIUS_X 10
+#define INN_INTERACT_RADIUS_Y 8
+#define INN_COLLIDE_RADIUS_X 7
+#define INN_COLLIDE_RADIUS_Y 7
+#define STORY_FLAG_NUDGE_DONE 0x0001
+#define STORY_FLAG_HALL_DONE 0x0002
+#define STORY_FLAG_TASK_DONE 0x0004
+#define STORY_FLAG_SERVE_PROMPT_DONE 0x0008
+#define STORY_FLAG_SERVE_LEADER_DONE 0x0010
+#define STORY_FLAG_SERVE_ROOM_DONE 0x0020
+#define STORY_FLAG_SERVE_DONE 0x0040
+#define STORY_FLAG_DRUNK_DONE 0x0080
+#define STORY_FLAG_SHRIMP_DONE 0x0100
+#define STORY_FLAG_LINGER_DONE 0x0200
+#define TASK_ITEM_WINE 0x01
+#define TASK_ITEM_SHRIMP 0x02
+#define INN_OBJECT_AUNT 0
+#define INN_OBJECT_LEADER 1
+#define INN_OBJECT_LACKEY 2
+#define INN_OBJECT_FOOD_LACKEY 3
+#define INN_OBJECT_DRUNK 4
+#define INN_SEGMENT_NUDGE 0
+#define INN_SEGMENT_HALL 1
+#define INN_SEGMENT_TASK 2
+#define INN_SEGMENT_SERVE 3
+#define INN_SEGMENT_DRUNK 4
+#define INN_SEGMENT_SHRIMP 5
+#define INN_SEGMENT_LINGER 6
+#define INN_SCRIPT_END 0
+#define INN_SCRIPT_IF_FLAG 1
+#define INN_SCRIPT_SET_FLAG 2
+#define INN_SCRIPT_SET_OBJECT_VISIBLE 3
+#define INN_SCRIPT_SET_OBJECT_DIR 4
+#define INN_SCRIPT_SET_AREA 5
+#define INN_SCRIPT_START_SEGMENT 6
+#define INN_SCRIPT_SET_TASK_ITEM 7
+#define INN_SCRIPT_SET_TASK_CASH 8
+#define INN_SCRIPT_ID_RESET 0
+#define INN_SCRIPT_ID_TRIGGER_ROOM 1
+#define INN_SCRIPT_ID_TRIGGER_HALL 2
+#define INN_SCRIPT_ID_FINISH_HALL 3
+#define INN_SCRIPT_ID_FINISH_TASK 4
+#define INN_SCRIPT_ID_FINISH_SERVE 5
+#define INN_SCRIPT_ID_FINISH_DRUNK 6
+#define INN_SCRIPT_ID_FINISH_SHRIMP 7
+#define INN_SCRIPT_ID_FINISH_LINGER 8
+#define INN_SCRIPT_WORDS 4
+#define INN_SCRIPT_COUNT_RESET 25
+#define INN_SCRIPT_COUNT_TRIGGER_ROOM 4
+#define INN_SCRIPT_COUNT_TRIGGER_HALL 23
+#define INN_SCRIPT_COUNT_FINISH_HALL 10
+#define INN_SCRIPT_COUNT_FINISH_TASK 3
+#define INN_SCRIPT_COUNT_FINISH_SERVE 16
+#define INN_SCRIPT_COUNT_FINISH_DRUNK 5
+#define INN_SCRIPT_COUNT_FINISH_SHRIMP 8
+#define INN_SCRIPT_COUNT_FINISH_LINGER 7
+#define INN_SEGMENT_DEF_COUNT 6
+#define INN_FINISH_SCRIPT_COUNT 6
+
+struct AppState
+{
+    int running;
+    int frame;
+    int image_ready;
+    int image_error;
+    int phase;
+    int img_pos;
+    int title_height;
+    int fade_level;
+    long decode_len;
+    int sample0;
+    int sample1;
+    int sample2;
+    char start_ms;
+    int debug_loop_once;
+    int debug_count_once;
+    int lit0;
+    int lit1;
+    int lit2;
+    int lit3;
+    int crane_x[9];
+    int crane_y[9];
+    int crane_f[9];
+    int crane_scale_num[9];
+    int crane_scale_den[9];
+    int crane_speed[9];
+    int menu_sel;
+    int logo_frame;
+    int logo_hold;
+    int branch_sel;
+    int branch_fade;
+    int dream_frame;
+    int story_frame;
+};
+
+struct AppState g_app;
+char g_palette_buf[1536];
+char g_gray_palette[256];
+char g_menu_gray_palette[256];
+char g_chunk_buf[36000];
+char g_fade_table[16 * 256];
+char g_fbp_up_buf[SCREEN_BYTES];
+char g_fbp_down_buf[SCREEN_BYTES];
+char g_menu_bg_buf[SCREEN_BYTES];
+char g_screen_buf[SCREEN_BYTES];
+char g_title_buf[TITLE_P4_BYTES];
+char g_crane_small_buf[8][CRANE_SMALL_BYTES];
+char g_crane_mid_buf[8][CRANE_MID_BYTES];
+char g_crane_large_buf[8][CRANE_LARGE_BYTES];
+char g_story_face_buf[STORY_FACE_MAX_COUNT * STORY_FACE_BYTES];
+char g_story_actor_buf[STORY_ACTOR_FRAME_COUNT * STORY_ACTOR_BYTES];
+char g_room_intro_pan_buf[ROOM_PAN_MAX_BYTES];
+char g_room_nudge_pan_buf[ROOM_PAN_MAX_BYTES];
+char g_hall_pan_buf[HALL_PAN_MAX_BYTES];
+char g_menu_new_mask[MENU_NEW_W * MENU_FONT_H];
+char g_menu_old_mask[MENU_OLD_W * MENU_FONT_H];
+char g_menu_arrow_mask[MENU_ARROW_W * MENU_FONT_H];
+int g_yj1_left[321];
+int g_yj1_right[321];
+char g_yj1_value[321];
+char g_yj1_leaf[321];
+int g_intro_step;
+int g_intro_key_lock;
+int g_nudge_step;
+int g_nudge_key_lock;
+int g_hall_step;
+int g_hall_key_lock;
+int g_task_step;
+int g_task_key_lock;
+int g_serve_step;
+int g_serve_key_lock;
+int g_drunk_step;
+int g_drunk_key_lock;
+int g_shrimp_step;
+int g_shrimp_key_lock;
+int g_linger_step;
+int g_linger_key_lock;
+int g_story_hub_key_lock;
+int g_intro_anim_key_lock;
+int g_inn_nav_key_lock;
+int g_story_anim_start_frame;
+int g_story_idle_frames;
+int g_inn_area;
+int g_inn_pos_x;
+int g_inn_pos_y;
+int g_inn_world_x;
+int g_inn_world_y;
+int g_inn_actor_dir;
+int g_inn_actor_frame;
+int g_inn_actor_moving;
+int g_story_flags;
+int g_task_items;
+int g_task_cash;
+int g_inn_object_visible[5];
+int g_inn_object_dir[5];
+int g_inn_object_x[5];
+int g_inn_object_y[5];
+int g_inn_object_motion_dir[5];
+int g_loaded_hall_pan_key;
+int g_inn_script_reset[] = {
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_NUDGE_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_HALL_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_TASK_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SERVE_PROMPT_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SERVE_LEADER_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SERVE_ROOM_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SERVE_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_DRUNK_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SHRIMP_DONE, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_LINGER_DONE, 0, 0,
+    INN_SCRIPT_SET_TASK_ITEM, TASK_ITEM_WINE, 0, 0,
+    INN_SCRIPT_SET_TASK_ITEM, TASK_ITEM_SHRIMP, 0, 0,
+    INN_SCRIPT_SET_TASK_CASH, 0, 0, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_AUNT, 0, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LEADER, 0, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LACKEY, 0, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_FOOD_LACKEY, 0, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_DRUNK, 0, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_AUNT, 1, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_LEADER, 2, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_LACKEY, 3, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_FOOD_LACKEY, 2, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_DRUNK, 0, 0,
+    INN_SCRIPT_SET_AREA, INN_AREA_ROOM, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_script_trigger_room[] = {
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_NUDGE_DONE, 1, 3,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_NUDGE_DONE, 1, 0,
+    INN_SCRIPT_START_SEGMENT, INN_SEGMENT_NUDGE, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_script_trigger_hall[] = {
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_HALL_DONE, 0, 4,
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_TASK_DONE, 0, 7,
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_SERVE_DONE, 1, 10,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_HALL_DONE, 1, 0,
+    INN_SCRIPT_START_SEGMENT, INN_SEGMENT_HALL, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_TASK_DONE, 1, 0,
+    INN_SCRIPT_START_SEGMENT, INN_SEGMENT_TASK, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_DRUNK_DONE, 1, 14,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_DRUNK_DONE, 1, 0,
+    INN_SCRIPT_START_SEGMENT, INN_SEGMENT_DRUNK, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_SHRIMP_DONE, 1, 18,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SHRIMP_DONE, 1, 0,
+    INN_SCRIPT_START_SEGMENT, INN_SEGMENT_SHRIMP, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_LINGER_DONE, 1, 22,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_LINGER_DONE, 1, 0,
+    INN_SCRIPT_START_SEGMENT, INN_SEGMENT_LINGER, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_script_finish_hall[] = {
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_AUNT, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LEADER, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LACKEY, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_FOOD_LACKEY, 1, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_AUNT, 1, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_LEADER, 2, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_LACKEY, 3, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_FOOD_LACKEY, 2, 0,
+    INN_SCRIPT_SET_AREA, INN_AREA_HALL, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_script_finish_task[] = {
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_AUNT, 1, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_AUNT, 1, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_script_finish_serve[] = {
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_SERVE_PROMPT_DONE, 0, 5,
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_SERVE_LEADER_DONE, 0, 8,
+    INN_SCRIPT_IF_FLAG, STORY_FLAG_SERVE_ROOM_DONE, 0, 11,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SERVE_DONE, 1, 0,
+    INN_SCRIPT_SET_TASK_ITEM, TASK_ITEM_WINE, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_DRUNK, 1, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SERVE_PROMPT_DONE, 1, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SERVE_LEADER_DONE, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LEADER, 1, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+    INN_SCRIPT_SET_FLAG, STORY_FLAG_SERVE_ROOM_DONE, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LACKEY, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_FOOD_LACKEY, 1, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_script_finish_drunk[] = {
+    INN_SCRIPT_SET_TASK_ITEM, TASK_ITEM_WINE, 0, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_DRUNK, 0, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_AUNT, 1, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_AUNT, 1, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_script_finish_shrimp[] = {
+    INN_SCRIPT_SET_TASK_CASH, 50, 0, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LEADER, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LACKEY, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_FOOD_LACKEY, 1, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_LEADER, 2, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_LACKEY, 3, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_FOOD_LACKEY, 2, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_script_finish_linger[] = {
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LEADER, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_LACKEY, 1, 0,
+    INN_SCRIPT_SET_OBJECT_VISIBLE, INN_OBJECT_FOOD_LACKEY, 1, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_LEADER, 2, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_LACKEY, 3, 0,
+    INN_SCRIPT_SET_OBJECT_DIR, INN_OBJECT_FOOD_LACKEY, 0, 0,
+    INN_SCRIPT_END, 0, 0, 0,
+};
+int g_inn_segment_ids[] = {
+    INN_SEGMENT_NUDGE,
+    INN_SEGMENT_HALL,
+    INN_SEGMENT_TASK,
+    INN_SEGMENT_DRUNK,
+    INN_SEGMENT_SHRIMP,
+    INN_SEGMENT_LINGER,
+};
+int g_inn_segment_phases[] = {
+    6,
+    7,
+    8,
+    10,
+    11,
+    12,
+};
+int g_inn_finish_phases[] = {
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+};
+int g_inn_finish_script_ids[] = {
+    INN_SCRIPT_ID_FINISH_HALL,
+    INN_SCRIPT_ID_FINISH_TASK,
+    INN_SCRIPT_ID_FINISH_SERVE,
+    INN_SCRIPT_ID_FINISH_DRUNK,
+    INN_SCRIPT_ID_FINISH_SHRIMP,
+    INN_SCRIPT_ID_FINISH_LINGER,
+};
+
+void put_screen_pixel(int x, int y, int color);
+void fill_screen_rect(int x0, int y0, int x1, int y1, int color);
+void clear_screen_buf(int color);
+void copy_packed_screen(char *srcbuf);
+void build_fade_byte_table();
+int load_prebaked_assets();
+int check_file_exists(char *filename);
+int load_raw_p2_exact(char *filename, char *dst);
+int load_raw_p2_surface(char *filename, char *dst, int width, int height);
+int load_logo_frame(int frame);
+void draw_logo_screen();
+int load_dream_frame(int frame);
+void draw_dream_screen();
+int intro_anim_skip_pressed();
+int load_story_branch_frame(int frame);
+int resolve_story_branch_frame(int frame);
+int current_intro_walkout_frame();
+int current_intro_aunt_walkout_frame();
+void set_story_branch_frame(int frame);
+void draw_story_branch_screen();
+void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, char *line1, char *line2, char *line3);
+void draw_story_intro_screen();
+void draw_story_nudge_screen();
+void draw_story_hall_screen();
+void draw_story_task_screen();
+void draw_story_serve_screen();
+void draw_story_drunk_screen();
+void draw_story_shrimp_screen();
+void draw_story_linger_screen();
+void draw_story_hint_box(char *line0, char *line1);
+void draw_inn_area_badge(char *name);
+void draw_task_state_box();
+void draw_inn_trigger_box();
+void draw_inn_actor();
+void draw_inn_walkable_overlay();
+void set_inn_actor_dir_from_delta(int move_x, int move_y);
+int get_packed_bit(char *buf, int bit_index);
+char *current_room_walk_mask();
+char *current_room_overlay_mask();
+char *current_room_pan_buf();
+int current_hall_pan_key();
+int ensure_hall_pan_loaded();
+int room_hub_mode();
+int current_room_view_x();
+int current_room_view_y();
+void room_world_to_tile(int world_x, int world_y, int *tile_x, int *tile_y, int *half);
+int room_door_trigger_hit();
+int room_world_to_screen_x(int world_x);
+int room_world_to_screen_y(int world_y);
+int room_walkable_world(int world_x, int world_y);
+void draw_room_pan_background();
+int current_hall_view_x();
+int current_hall_view_y();
+int hall_world_to_screen_x(int world_x);
+int hall_world_to_screen_y(int world_y);
+int hall_walkable_world(int world_x, int world_y);
+void draw_hall_pan_background();
+int text_width_dialog(char *text);
+int append_dialog_wrapped(char *dst, int dst_size, int *width, char *src, int max_width);
+int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line1, char *line2, char *line3, int max_width, int keep_source_breaks);
+void draw_inn_interact_screen();
+void reset_story_progress();
+void enter_inn_hub();
+void start_next_inn_story();
+void start_serve_flow();
+int serve_flow_last_page();
+int serve_flow_stage();
+int inn_nav_key_down();
+int inn_walkable_pos(int x, int y);
+void sync_inn_area_from_pos();
+void set_inn_anchor_for_area(int area);
+void move_inn_actor();
+int inn_near_pos(int x, int y, int target_x, int target_y, int radius_x, int radius_y);
+int inn_actor_blocked_by_object(int x, int y);
+int inn_object_base_x(int object_id);
+int inn_object_base_y(int object_id);
+int inn_object_patrol_min(int object_id);
+int inn_object_patrol_max(int object_id);
+int inn_object_patrol_step(int object_id);
+void sync_inn_object_state(int object_id);
+void sync_all_inn_objects();
+void update_inn_objects();
+int current_inn_trigger_x();
+int current_inn_trigger_y();
+char *current_inn_trigger_name();
+int player_can_trigger_story();
+int room_auto_transition_ready();
+int story_flag(int flag);
+void set_story_flag(int flag, int value);
+int has_task_item(int item);
+void set_task_item(int item, int value);
+void set_task_cash(int value);
+void set_inn_object_visible(int object_id, int visible);
+void set_inn_object_dir(int object_id, int direction);
+int inn_object_visible(int object_id);
+int inn_object_dir(int object_id);
+void run_inn_script(int script_id);
+int *inn_script_ops(int script_id);
+int inn_script_count(int script_id);
+void start_story_segment(int segment);
+void finish_current_story_phase();
+int current_inn_hall_frame();
+int get_packed_pixel(char *src, int stride, int x, int y);
+void blit_packed_sprite_fade(char *src, int src_w, int src_h, int stride, int dx, int dy);
+void blit_packed_sprite_clip_h_nofade(char *src, int src_w, int src_h, int stride, int draw_h, int dx, int dy);
+char *story_actor_ptr(int frame_idx);
+char *story_face_ptr(int face_id);
+void draw_story_face(int top, int face_id, int box_y);
+int text_width_small(char *text);
+void capture_text_small_mask(char *dst, int width, char *text, int color);
+void blit_text_small_mask(int dx, int dy, char *mask, int width, int color);
+void prepare_menu_masks();
+int frame_delay_ms();
+int menu_selected_color();
+
+#include "story_intro_data.inc"
+
+void log_line(char *s)
+{
+    if (ENABLE_DEBUG_LOG)
+    {
+        printf("%s\n", s);
+    }
+}
+
+void log_long(char *prefix, long value)
+{
+    char line0[64];
+    char line1[64];
+    sprintf(line0, "%s hi=%d", prefix, (int)(value / 10000));
+    sprintf(line1, "%s lo=%d", prefix, (int)(value % 10000));
+    log_line(line0);
+    log_line(line1);
+}
+
+long read_u32_le(char fp)
+{
+    long b0;
+    long b1;
+    long b2;
+    long b3;
+
+    b0 = getc(fp);
+    b1 = getc(fp);
+    b2 = getc(fp);
+    b3 = getc(fp);
+    if (b0 < 0 || b1 < 0 || b2 < 0 || b3 < 0)
+    {
+        return -1;
+    }
+
+    return (b0 & 255) |
+        ((b1 & 255) << 8) |
+        ((b2 & 255) << 16) |
+        ((b3 & 255) << 24);
+}
+
+int read_u16_le(char *p)
+{
+    return (p[0] & 255) | ((p[1] & 255) << 8);
+}
+
+long read_mem_u32_le(char *p)
+{
+    return (p[0] & 255) |
+        ((p[1] & 255) << 8) |
+        ((p[2] & 255) << 16) |
+        ((p[3] & 255) << 24);
+}
+
+int mkf_chunk_count(char fp)
+{
+    long offset0;
+
+    fseek(fp, 0, SEEK_SET);
+    offset0 = read_u32_le(fp);
+    if (offset0 < 4)
+    {
+        return 0;
+    }
+    return (int)(offset0 / 4 - 1);
+}
+
+long mkf_chunk_size(char fp, int chunk_num)
+{
+    int count;
+    long offset0;
+    long offset1;
+
+    count = mkf_chunk_count(fp);
+    if (chunk_num < 0 || chunk_num >= count)
+    {
+        return -1;
+    }
+
+    fseek(fp, chunk_num * 4, SEEK_SET);
+    offset0 = read_u32_le(fp);
+    offset1 = read_u32_le(fp);
+    if (offset0 < 0 || offset1 < 0 || offset1 < offset0)
+    {
+        return -1;
+    }
+
+    return offset1 - offset0;
+}
+
+long mkf_read_chunk(char fp, int chunk_num, char *buf, long buf_size)
+{
+    int count;
+    long offset0;
+    long offset1;
+    long chunk_len;
+    long i;
+    int c;
+
+    count = mkf_chunk_count(fp);
+    if (chunk_num < 0 || chunk_num >= count)
+    {
+        return -1;
+    }
+
+    fseek(fp, chunk_num * 4, SEEK_SET);
+    offset0 = read_u32_le(fp);
+    offset1 = read_u32_le(fp);
+    if (offset0 < 0 || offset1 < 0 || offset1 < offset0)
+    {
+        return -1;
+    }
+
+    chunk_len = offset1 - offset0;
+    if (chunk_len > buf_size)
+    {
+        return -2;
+    }
+
+    fseek(fp, offset0, SEEK_SET);
+    i = 0;
+    while (i < chunk_len)
+    {
+        c = getc(fp);
+        if (c < 0)
+        {
+            return -1;
+        }
+        buf[i] = c;
+        i = i + 1;
+    }
+
+    return chunk_len;
+}
+
+int yj1_get_bits_at(char *base, long base_idx, int *bitptr, int count)
+{
+    long temp_idx;
+    int bptr;
+    long mask;
+    long word0;
+    long word1;
+
+    temp_idx = base_idx + (((*bitptr >> 4) << 1));
+    bptr = *bitptr & 0xf;
+    *bitptr = *bitptr + count;
+    word0 = (base[temp_idx] & 255) | ((base[temp_idx + 1] & 255) << 8);
+    word1 = (base[temp_idx + 2] & 255) | ((base[temp_idx + 3] & 255) << 8);
+    if (count > 16 - bptr)
+    {
+        count = count + bptr - 16;
+        mask = 0xffff >> bptr;
+        return (int)(((word0 & mask) << count) |
+            (word1 >> (16 - count)));
+    }
+    return (int)((((word0 << bptr) & 0xffff) >> (16 - count)));
+}
+
+int yj1_get_loop_at(char *base, long base_idx, long header_idx, int *bitptr)
+{
+    int temp;
+    int first;
+    int len_bits;
+    int value;
+
+    first = yj1_get_bits_at(base, base_idx, bitptr, 1);
+    if (first)
+    {
+        value = base[header_idx + 0x13] & 255;
+        if (g_app.debug_loop_once == 0)
+        {
+            g_app.debug_loop_once = 1;
+            log_long("loop first", first);
+            log_long("loop temp", -1);
+            log_long("loop len", -1);
+            log_long("loop val", value);
+            log_long("loop bp", *bitptr);
+        }
+        return value;
+    }
+
+    temp = yj1_get_bits_at(base, base_idx, bitptr, 2);
+    if (temp)
+    {
+        len_bits = base[header_idx + 0x10 + temp] & 255;
+        value = yj1_get_bits_at(base, base_idx, bitptr, len_bits);
+        if (g_app.debug_loop_once == 0)
+        {
+            g_app.debug_loop_once = 1;
+            log_long("loop first", first);
+            log_long("loop temp", temp);
+            log_long("loop len", len_bits);
+            log_long("loop val", value);
+            log_long("loop bp", *bitptr);
+        }
+        return value;
+    }
+    value = base[header_idx + 0x14] & 255;
+    if (g_app.debug_loop_once == 0)
+    {
+        g_app.debug_loop_once = 1;
+        log_long("loop first", first);
+        log_long("loop temp", temp);
+        log_long("loop len", 0);
+        log_long("loop val", value);
+        log_long("loop bp", *bitptr);
+    }
+    return value;
+}
+
+int yj1_get_count_at(char *base, long base_idx, long header_idx, int *bitptr)
+{
+    int temp;
+    int first;
+    int len_bits;
+    int value;
+
+    temp = yj1_get_bits_at(base, base_idx, bitptr, 2);
+    if (temp != 0)
+    {
+        first = yj1_get_bits_at(base, base_idx, bitptr, 1);
+        if (first)
+        {
+            len_bits = base[header_idx + 0x0f + temp] & 255;
+            value = yj1_get_bits_at(base, base_idx, bitptr, len_bits);
+            if (g_app.debug_count_once == 0)
+            {
+                g_app.debug_count_once = 1;
+                log_long("cnt temp", temp);
+                log_long("cnt fst", first);
+                log_long("cnt len", len_bits);
+                log_long("cnt val", value);
+                log_long("cnt bp", *bitptr);
+            }
+            return value;
+        }
+        value = read_u16_le(base + header_idx + 4 + temp * 2);
+        if (g_app.debug_count_once == 0)
+        {
+            g_app.debug_count_once = 1;
+            log_long("cnt temp", temp);
+            log_long("cnt fst", first);
+            log_long("cnt len", -1);
+            log_long("cnt val", value);
+            log_long("cnt bp", *bitptr);
+        }
+        return value;
+    }
+    value = read_u16_le(base + header_idx + 4);
+    if (g_app.debug_count_once == 0)
+    {
+        g_app.debug_count_once = 1;
+        log_long("cnt temp", temp);
+        log_long("cnt fst", -1);
+        log_long("cnt len", 0);
+        log_long("cnt val", value);
+        log_long("cnt bp", *bitptr);
+    }
+    return value;
+}
+
+void yj1_build_tree(char *src, int tree_len)
+{
+    int i;
+    int bitptr;
+    char *flag;
+
+    bitptr = 0;
+    flag = src + 16 + tree_len;
+
+    g_yj1_leaf[0] = 0;
+    g_yj1_value[0] = 0;
+    g_yj1_left[0] = 1;
+    g_yj1_right[0] = 2;
+
+    for (i = 1; i <= tree_len; i++)
+    {
+        g_yj1_leaf[i] = yj1_get_bits_at(flag, 0, &bitptr, 1) ? 0 : 1;
+        g_yj1_value[i] = src[15 + i];
+        if (g_yj1_leaf[i])
+        {
+            g_yj1_left[i] = 0;
+            g_yj1_right[i] = 0;
+        }
+        else
+        {
+            g_yj1_left[i] = (g_yj1_value[i] & 255) * 2 + 1;
+            g_yj1_right[i] = g_yj1_left[i] + 1;
+        }
+    }
+
+    log_long("tree v1", g_yj1_value[1] & 255);
+    log_long("tree l1", g_yj1_leaf[1] & 255);
+    log_long("tree v2", g_yj1_value[2] & 255);
+    log_long("tree l2", g_yj1_leaf[2] & 255);
+}
+
+long yj1_decompress(char *src, char *dst, long dst_size)
+{
+    long unpack_len;
+    int block_count;
+    int tree_len;
+    int i;
+    long dst_ptr;
+    int src_advance;
+    int bitptr;
+    int loop;
+    int node;
+    int count;
+    int pos_sel;
+    int pos;
+    long src_idx;
+    long header_idx;
+    int dbg_bitptr;
+    int dbg_a;
+    int dbg_b;
+    int dbg_c;
+
+    if (read_mem_u32_le(src) != 0x315f4a59)
+    {
+        log_line("YJ1 bad signature");
+        return -1;
+    }
+
+    unpack_len = read_mem_u32_le(src + 4);
+    log_long("YJ1 unpack", unpack_len);
+    if (unpack_len > dst_size)
+    {
+        log_line("YJ1 unpack too large");
+        return -1;
+    }
+
+    block_count = read_u16_le(src + 12);
+    tree_len = (src[15] & 255) * 2;
+    log_long("YJ1 blocks", block_count);
+    log_long("YJ1 tree", tree_len);
+    yj1_build_tree(src, tree_len);
+
+    src_idx = 16 + tree_len + ((((tree_len & 0xf) ? (tree_len >> 4) + 1 : (tree_len >> 4)) << 1));
+    log_long("YJ1 data", src_idx);
+    dst_ptr = 0;
+
+    for (i = 0; i < block_count; i++)
+    {
+        if (i < 3)
+        {
+            log_long("YJ1 block", i);
+            log_long("hdr idx", src_idx);
+            log_long("hdr unc", read_u16_le(src + src_idx));
+            log_long("hdr cmp", read_u16_le(src + src_idx + 2));
+            log_long("rep0", read_u16_le(src + src_idx + 4));
+            log_long("rep1", read_u16_le(src + src_idx + 6));
+            log_long("rep2", read_u16_le(src + src_idx + 8));
+            log_long("rep3", read_u16_le(src + src_idx + 10));
+            log_long("off0", src[src_idx + 12] & 255);
+            log_long("off1", src[src_idx + 13] & 255);
+            log_long("off2", src[src_idx + 14] & 255);
+            log_long("off3", src[src_idx + 15] & 255);
+            log_long("rc0", src[src_idx + 16] & 255);
+            log_long("rc1", src[src_idx + 17] & 255);
+            log_long("rc2", src[src_idx + 18] & 255);
+            log_long("cc0", src[src_idx + 19] & 255);
+            log_long("cc1", src[src_idx + 20] & 255);
+            log_long("cc2", src[src_idx + 21] & 255);
+            log_long("ct0", src[src_idx + 22] & 255);
+            log_long("ct1", src[src_idx + 23] & 255);
+        }
+        header_idx = src_idx;
+        src_idx = src_idx + 4;
+        if (read_u16_le(src + header_idx + 2) == 0)
+        {
+            int hul;
+            hul = read_u16_le(src + header_idx + 0);
+            while (hul--)
+            {
+                dst[dst_ptr++] = src[src_idx++];
+            }
+            continue;
+        }
+
+        src_idx = src_idx + 20;
+        bitptr = 0;
+        for (;;)
+        {
+            if (i == 0 && dst_ptr == 0)
+            {
+                dbg_bitptr = 0;
+                dbg_a = yj1_get_bits_at(src, src_idx, &dbg_bitptr, 1);
+                dbg_b = yj1_get_bits_at(src, src_idx, &dbg_bitptr, 2);
+                dbg_c = yj1_get_bits_at(src, src_idx, &dbg_bitptr, 6);
+                log_long("dbg a", dbg_a);
+                log_long("dbg b", dbg_b);
+                log_long("dbg c", dbg_c);
+                log_long("dbg bp", dbg_bitptr);
+                log_long("loop h22", src[header_idx + 22] & 255);
+                log_long("loop h23", src[header_idx + 23] & 255);
+                log_long("loop h20", src[header_idx + 20] & 255);
+            }
+            loop = yj1_get_loop_at(src, src_idx, header_idx, &bitptr);
+            if (i == 0 && dst_ptr == 0)
+            {
+                log_long("lit loop", loop);
+                log_long("lit bit0", bitptr);
+            }
+            if (loop > 2048)
+            {
+                log_long("YJ1 bad loop1", loop);
+                return -1;
+            }
+            if (loop == 0)
+            {
+                break;
+            }
+
+            while (loop--)
+            {
+                node = 0;
+                while (!g_yj1_leaf[node])
+                {
+                    if (yj1_get_bits_at(src, src_idx, &bitptr, 1))
+                    {
+                        node = g_yj1_right[node];
+                    }
+                    else
+                    {
+                        node = g_yj1_left[node];
+                    }
+                }
+                if (i == 0 && dst_ptr == 0) g_app.lit0 = g_yj1_value[node] & 255;
+                if (i == 0 && dst_ptr == 1) g_app.lit1 = g_yj1_value[node] & 255;
+                if (i == 0 && dst_ptr == 2) g_app.lit2 = g_yj1_value[node] & 255;
+                if (i == 0 && dst_ptr == 3) g_app.lit3 = g_yj1_value[node] & 255;
+                dst[dst_ptr++] = g_yj1_value[node];
+            }
+
+            if (i == 0 && g_app.lit3 != 0)
+            {
+                log_long("lit1 bp", bitptr);
+                log_long("lit1 a", g_app.lit0);
+                log_long("lit1 b", g_app.lit1);
+                log_long("lit1 c", g_app.lit2);
+                log_long("lit1 d", g_app.lit3);
+            }
+
+            loop = yj1_get_loop_at(src, src_idx, header_idx, &bitptr);
+            if (loop > 2048)
+            {
+                log_long("YJ1 bad loop2", loop);
+                return -1;
+            }
+            if (loop == 0)
+            {
+                break;
+            }
+
+            while (loop--)
+            {
+                count = yj1_get_count_at(src, src_idx, header_idx, &bitptr);
+                pos_sel = yj1_get_bits_at(src, src_idx, &bitptr, 2);
+                if (i == 0 && dst_ptr < 128)
+                {
+                    log_long("lz olen", src[header_idx + 12 + pos_sel] & 255);
+                }
+                pos = yj1_get_bits_at(src, src_idx, &bitptr, src[header_idx + 12 + pos_sel] & 255);
+                if (i == 0 && dst_ptr < 128)
+                {
+                    log_long("lz bit", bitptr);
+                    log_long("lz count", count);
+                    log_long("lz psel", pos_sel);
+                    log_long("lz pos", pos);
+                }
+                if (count > 4096)
+                {
+                    log_long("YJ1 bad count", count);
+                    return -1;
+                }
+                if (pos <= 0 || pos > dst_ptr)
+                {
+                    log_long("YJ1 bad pos", pos);
+                    log_long("YJ1 dst", dst_ptr);
+                    return -1;
+                }
+                while (count--)
+                {
+                    dst[dst_ptr] = dst[dst_ptr - pos];
+                    dst_ptr = dst_ptr + 1;
+                    if (dst_ptr > dst_size)
+                    {
+                        log_line("YJ1 dst overflow");
+                        return -1;
+                    }
+                }
+            }
+        }
+
+        src_advance = read_u16_le(src + header_idx + 2);
+        src_idx = header_idx + src_advance;
+    }
+
+    return unpack_len;
+}
+
+void build_gray_palette(char *dst_gray_palette)
+{
+    int i;
+    int r;
+    int g;
+    int b;
+    int gray;
+
+    for (i = 0; i < 256; i++)
+    {
+        r = (g_palette_buf[i * 3] & 255) << 2;
+        g = (g_palette_buf[i * 3 + 1] & 255) << 2;
+        b = (g_palette_buf[i * 3 + 2] & 255) << 2;
+        gray = (r * 30 + g * 59 + b * 11) / 100;
+        gray = gray >> 4;
+        if (gray > 15)
+        {
+            gray = 15;
+        }
+        dst_gray_palette[i] = 15 - gray;
+    }
+}
+
+int load_palette_chunk(int chunk_num, char *dst_gray_palette)
+{
+    char fp;
+    long read_len;
+
+    fp = fopen("PAT.MKF", "rb");
+    if (fp == 0)
+    {
+        log_line("PAT.MKF open failed");
+        return -1;
+    }
+
+    read_len = mkf_read_chunk(fp, chunk_num, g_palette_buf, 1536);
+    fclose(fp);
+    log_long("PAT read", read_len);
+    if (read_len < 768)
+    {
+        log_line("PAT chunk read failed");
+        return -1;
+    }
+
+    build_gray_palette(dst_gray_palette);
+    return 0;
+}
+
+int load_palettes()
+{
+    if (load_palette_chunk(MENU_PALETTE_CHUNK, g_menu_gray_palette) != 0)
+    {
+        return -1;
+    }
+
+    if (load_palette_chunk(SPLASH_PALETTE_CHUNK, g_gray_palette) != 0)
+    {
+        return -1;
+    }
+
+    return 0;
+}
+
+int load_raw_fbp(char *filename, char *dst)
+{
+    char fp;
+    long read_len;
+    long i;
+    int c;
+
+    fp = fopen(filename, "rb");
+    if (fp == 0)
+    {
+        log_line(filename);
+        log_line("raw open failed");
+        return -1;
+    }
+
+    i = 0;
+    while (i < FBP_W * FBP_H)
+    {
+        c = getc(fp);
+        if (c < 0)
+        {
+            fclose(fp);
+            log_line(filename);
+            log_line("raw read failed");
+            return -1;
+        }
+        dst[i] = c;
+        i = i + 1;
+    }
+    fclose(fp);
+
+    read_len = FBP_W * FBP_H;
+    g_app.decode_len = read_len;
+    log_long("RAW read", read_len);
+
+    g_app.sample0 = dst[0] & 255;
+    g_app.sample1 = dst[(FBP_H / 2) * FBP_W + (FBP_W / 2)] & 255;
+    g_app.sample2 = dst[(FBP_H - 1) * FBP_W + (FBP_W - 1)] & 255;
+    log_long("FBP px0", g_app.sample0);
+    log_long("FBP px1", g_app.sample1);
+    log_long("FBP px2", g_app.sample2);
+
+    return 0;
+}
+
+void copy_packed_screen(char *srcbuf)
+{
+    int i;
+
+    for (i = 0; i < SCREEN_BYTES; i++)
+    {
+        g_screen_buf[i] = srcbuf[i];
+    }
+}
+
+void build_fade_byte_table()
+{
+    int fade;
+    int packed;
+    int hi;
+    int lo;
+
+    for (fade = 0; fade < 16; fade++)
+    {
+        for (packed = 0; packed < 256; packed++)
+        {
+            hi = (packed >> 4) & 15;
+            lo = packed & 15;
+            hi = hi + ((15 - hi) * fade) / 15;
+            lo = lo + ((15 - lo) * fade) / 15;
+            g_fade_table[fade * 256 + packed] = (hi << 4) | lo;
+        }
+    }
+}
+
+int load_raw_exact(char *filename, char *dst, int bytes)
+{
+    char fp;
+    int i;
+    int c;
+
+    fp = fopen(filename, "rb");
+    if (fp == 0)
+    {
+        log_line(filename);
+        log_line("raw open failed");
+        return -1;
+    }
+
+    for (i = 0; i < bytes; i++)
+    {
+        c = getc(fp);
+        if (c < 0)
+        {
+            fclose(fp);
+            log_line(filename);
+            log_line("raw read failed");
+            return -1;
+        }
+        dst[i] = c;
+    }
+    fclose(fp);
+    return 0;
+}
+
+int load_prebaked_assets()
+{
+    int i;
+    char filename[32];
+
+    if (check_file_exists("logo.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("dream.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("story_seq.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("story_faces.p4") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("story_actor.p4") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("room_intro_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("room_nudge_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("hall_reward_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("hall_task_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("hall_serve_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("hall_drunk_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("hall_shrimp_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("hall_linger_leader_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("hall_linger_lackey_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("hall_linger_food_hub_big.p2") != 0)
+    {
+        return -1;
+    }
+    g_app.story_frame = -1;
+    set_story_branch_frame(0);
+    if (g_app.story_frame < 0)
+    {
+        return -1;
+    }
+
+    if (load_raw_p2_exact("splash_up.p2", g_fbp_up_buf) != 0)
+    {
+        return -1;
+    }
+    if (load_raw_p2_exact("splash_down.p2", g_fbp_down_buf) != 0)
+    {
+        return -1;
+    }
+    if (load_raw_p2_exact("menu_bg.p2", g_menu_bg_buf) != 0)
+    {
+        return -1;
+    }
+    if (load_raw_exact("title.p4", g_title_buf, TITLE_P4_BYTES) != 0)
+    {
+        return -1;
+    }
+    if (STORY_FACE_COUNT > STORY_FACE_MAX_COUNT)
+    {
+        log_line("story face count overflow");
+        return -1;
+    }
+    if (load_raw_exact("story_faces.p4", g_story_face_buf, STORY_FACE_COUNT * STORY_FACE_BYTES) != 0)
+    {
+        return -1;
+    }
+    if (load_raw_exact("story_actor.p4", g_story_actor_buf, STORY_ACTOR_FRAME_COUNT * STORY_ACTOR_BYTES) != 0)
+    {
+        return -1;
+    }
+    if (ROOM_INTRO_PAN_W > ROOM_PAN_MAX_W || ROOM_INTRO_PAN_H > ROOM_PAN_MAX_H ||
+        ROOM_NUDGE_PAN_W > ROOM_PAN_MAX_W || ROOM_NUDGE_PAN_H > ROOM_PAN_MAX_H ||
+        HALL_PAN_W > HALL_PAN_MAX_W || HALL_PAN_H > HALL_PAN_MAX_H)
+    {
+        log_line("room pan surface overflow");
+        return -1;
+    }
+    if (load_raw_p2_surface("room_intro_hub_big.p2", g_room_intro_pan_buf, ROOM_INTRO_PAN_W, ROOM_INTRO_PAN_H) != 0)
+    {
+        return -1;
+    }
+    if (load_raw_p2_surface("room_nudge_hub_big.p2", g_room_nudge_pan_buf, ROOM_NUDGE_PAN_W, ROOM_NUDGE_PAN_H) != 0)
+    {
+        return -1;
+    }
+    g_loaded_hall_pan_key = -1;
+
+    for (i = 0; i < 8; i++)
+    {
+        sprintf(filename, "crane_s%d.p4", i);
+        if (load_raw_exact(filename, g_crane_small_buf[i], CRANE_SMALL_BYTES) != 0)
+        {
+            return -1;
+        }
+
+        sprintf(filename, "crane_m%d.p4", i);
+        if (load_raw_exact(filename, g_crane_mid_buf[i], CRANE_MID_BYTES) != 0)
+        {
+            return -1;
+        }
+
+        sprintf(filename, "crane_l%d.p4", i);
+        if (load_raw_exact(filename, g_crane_large_buf[i], CRANE_LARGE_BYTES) != 0)
+        {
+            return -1;
+        }
+    }
+
+    build_fade_byte_table();
+    return 0;
+}
+
+int check_file_exists(char *filename)
+{
+    char fp;
+
+    fp = fopen(filename, "rb");
+    if (fp == 0)
+    {
+        log_line(filename);
+        log_line("file missing");
+        return -1;
+    }
+    fclose(fp);
+    return 0;
+}
+
+int load_raw_p2_exact(char *filename, char *dst)
+{
+    char fp;
+    int i;
+    int c;
+    int p0;
+    int p1;
+    int p2;
+    int p3;
+
+    fp = fopen(filename, "rb");
+    if (fp == 0)
+    {
+        log_line(filename);
+        log_line("raw open failed");
+        return -1;
+    }
+
+    for (i = 0; i < SCREEN_BYTES_P2; i++)
+    {
+        c = getc(fp);
+        if (c < 0)
+        {
+            fclose(fp);
+            log_line(filename);
+            log_line("raw read failed");
+            return -1;
+        }
+        p0 = ((c >> 6) & 3) * 5;
+        p1 = ((c >> 4) & 3) * 5;
+        p2 = ((c >> 2) & 3) * 5;
+        p3 = (c & 3) * 5;
+        dst[i * 2] = (p0 << 4) | p1;
+        dst[i * 2 + 1] = (p2 << 4) | p3;
+    }
+    fclose(fp);
+    return 0;
+}
+
+int load_raw_p2_surface(char *filename, char *dst, int width, int height)
+{
+    char fp;
+    int i;
+    int c;
+    int p0;
+    int p1;
+    int p2;
+    int p3;
+    int stride_p2;
+    int stride;
+    int row;
+    int col;
+
+    fp = fopen(filename, "rb");
+    if (fp == 0)
+    {
+        log_line(filename);
+        log_line("raw open failed");
+        return -1;
+    }
+
+    stride_p2 = (width + 3) / 4;
+    stride = (width + 1) / 2;
+    for (row = 0; row < height; row++)
+    {
+        for (col = 0; col < stride_p2; col++)
+        {
+            c = getc(fp);
+            if (c < 0)
+            {
+                fclose(fp);
+                log_line(filename);
+                log_line("raw read failed");
+                return -1;
+            }
+            p0 = ((c >> 6) & 3) * 5;
+            p1 = ((c >> 4) & 3) * 5;
+            p2 = ((c >> 2) & 3) * 5;
+            p3 = (c & 3) * 5;
+            i = row * stride + col * 2;
+            if (col * 4 < width)
+            {
+                dst[i] = (p0 << 4) | p1;
+            }
+            if (col * 4 + 2 < width)
+            {
+                dst[i + 1] = (p2 << 4) | p3;
+            }
+        }
+    }
+    fclose(fp);
+    return 0;
+}
+
+int load_logo_frame(int frame)
+{
+    char fp;
+    int i;
+    int c;
+    long offset;
+
+    fp = fopen("logo.p2", "rb");
+    if (fp == 0)
+    {
+        return -1;
+    }
+
+    offset = (long)frame * SCREEN_BYTES_P2;
+    fseek(fp, offset, SEEK_SET);
+    for (i = 0; i < SCREEN_BYTES_P2; i++)
+    {
+        c = getc(fp);
+        if (c < 0)
+        {
+            fclose(fp);
+            return -1;
+        }
+        g_screen_buf[i * 2] = ((((c >> 6) & 3) * 5) << 4) | (((c >> 4) & 3) * 5);
+        g_screen_buf[i * 2 + 1] = ((((c >> 2) & 3) * 5) << 4) | ((c & 3) * 5);
+    }
+    fclose(fp);
+    return 0;
+}
+
+void draw_logo_screen()
+{
+    if (load_logo_frame(g_app.logo_frame) != 0)
+    {
+        clear_screen_buf(15);
+    }
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+}
+
+int load_dream_frame(int frame)
+{
+    char fp;
+    int i;
+    int c;
+    long offset;
+
+    fp = fopen("dream.p2", "rb");
+    if (fp == 0)
+    {
+        return -1;
+    }
+
+    offset = (long)frame * SCREEN_BYTES_P2;
+    fseek(fp, offset, SEEK_SET);
+    for (i = 0; i < SCREEN_BYTES_P2; i++)
+    {
+        c = getc(fp);
+        if (c < 0)
+        {
+            fclose(fp);
+            return -1;
+        }
+        g_screen_buf[i * 2] = ((((c >> 6) & 3) * 5) << 4) | (((c >> 4) & 3) * 5);
+        g_screen_buf[i * 2 + 1] = ((((c >> 2) & 3) * 5) << 4) | ((c & 3) * 5);
+    }
+    fclose(fp);
+    return 0;
+}
+
+void draw_dream_screen()
+{
+    if (load_dream_frame(g_app.dream_frame) != 0)
+    {
+        clear_screen_buf(15);
+    }
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+}
+
+int intro_anim_skip_pressed()
+{
+    if (g_intro_anim_key_lock)
+    {
+        if (!CheckKey(KEY_ENTER))
+        {
+            g_intro_anim_key_lock = 0;
+        }
+        return 0;
+    }
+    if (CheckKey(KEY_ENTER))
+    {
+        g_intro_anim_key_lock = 1;
+        return 1;
+    }
+    return 0;
+}
+
+int load_story_branch_frame(int frame)
+{
+    char fp;
+    int i;
+    int c;
+    long offset;
+
+    fp = fopen("story_seq.p2", "rb");
+    if (fp == 0)
+    {
+        return -1;
+    }
+
+    offset = (long)frame * SCREEN_BYTES_P2;
+    fseek(fp, offset, SEEK_SET);
+    for (i = 0; i < SCREEN_BYTES_P2; i++)
+    {
+        c = getc(fp);
+        if (c < 0)
+        {
+            fclose(fp);
+            return -1;
+        }
+        g_chunk_buf[i * 2] = ((((c >> 6) & 3) * 5) << 4) | (((c >> 4) & 3) * 5);
+        g_chunk_buf[i * 2 + 1] = ((((c >> 2) & 3) * 5) << 4) | ((c & 3) * 5);
+    }
+    fclose(fp);
+    return 0;
+}
+
+void set_story_branch_frame(int frame)
+{
+    frame = resolve_story_branch_frame(frame);
+    if (frame < 0)
+    {
+        frame = 0;
+    }
+    if (g_app.story_frame == frame)
+    {
+        return;
+    }
+    if (load_story_branch_frame(frame) == 0)
+    {
+        g_app.story_frame = frame;
+    }
+}
+
+int resolve_story_branch_frame(int frame)
+{
+    if (g_app.phase == 4 && g_intro_step == 19 && frame == 9)
+    {
+        return current_intro_walkout_frame();
+    }
+    if (g_app.phase == 4 && g_intro_step == 15 && frame == 5)
+    {
+        return current_intro_aunt_walkout_frame();
+    }
+    return frame;
+}
+
+int current_intro_walkout_frame()
+{
+    int idx;
+
+    idx = (g_app.frame - g_story_anim_start_frame) / 3;
+    if (idx < 0)
+    {
+        idx = 0;
+    }
+    if (idx >= STORY_INTRO_WALKOUT_FRAME_COUNT)
+    {
+        idx = STORY_INTRO_WALKOUT_FRAME_COUNT - 1;
+    }
+    return g_story_intro_walkout_frames[idx];
+}
+
+int current_intro_aunt_walkout_frame()
+{
+    int idx;
+
+    idx = (g_app.frame - g_story_anim_start_frame) / 3;
+    if (idx < 0)
+    {
+        idx = 0;
+    }
+    if (idx >= STORY_INTRO_AUNT_WALKOUT_FRAME_COUNT)
+    {
+        idx = STORY_INTRO_AUNT_WALKOUT_FRAME_COUNT - 1;
+    }
+    return g_story_intro_aunt_walkout_frames[idx];
+}
+
+void draw_story_branch_screen()
+{
+    int i;
+    char *fade_table;
+
+    copy_packed_screen(g_chunk_buf);
+    if (g_app.branch_fade > 0)
+    {
+        fade_table = g_fade_table + g_app.branch_fade * 256;
+        for (i = 0; i < SCREEN_BYTES; i++)
+        {
+            g_screen_buf[i] = fade_table[g_screen_buf[i] & 255];
+        }
+    }
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+}
+
+void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, char *line1, char *line2, char *line3)
+{
+    int box_left;
+    int box_right;
+    int box_w;
+    int box_y;
+    int box_h;
+    int text_y;
+    int box_bottom;
+    int line_count;
+    int i;
+    int text_x;
+    int text_width;
+    int text_pad;
+    int line_widths[4];
+    int max_line_width;
+    int has_face;
+    char lines[4][80];
+
+    box_left = 4;
+    box_right = 155;
+    text_x = 10;
+    text_width = box_right - box_left - 11;
+    has_face = face_id > 0 && top != 2;
+
+    if (has_face)
+    {
+        text_width = box_right - box_left - STORY_FACE_W - 13;
+    }
+
+    /* Full-width dialog pages should wrap against the panel width itself.
+       Otherwise pages with portraits get split into about 7 Han chars and
+       leave a large empty block on the right. */
+    if (top == 2)
+    {
+        text_width = 140;
+    }
+
+    line_count = build_dialog_lines(lines, speaker, line0, line1, line2, line3, text_width, top == 2);
+    if (line_count < 1)
+    {
+        line_count = 1;
+    }
+
+    max_line_width = 0;
+    for (i = 0; i < line_count; i++)
+    {
+        line_widths[i] = text_width_dialog(lines[i]);
+        if (line_widths[i] > max_line_width)
+        {
+            max_line_width = line_widths[i];
+        }
+    }
+
+    box_h = line_count * 12 + 8;
+    if (box_h < 28)
+    {
+        box_h = 28;
+    }
+
+    if (top == 2)
+    {
+        box_w = max_line_width + 16;
+        if (box_w < 48)
+        {
+            box_w = 48;
+        }
+        if (box_w > SCREEN_W - 8)
+        {
+            box_w = SCREEN_W - 8;
+        }
+        box_left = (SCREEN_W - box_w) / 2;
+        box_right = box_left + box_w - 1;
+
+        box_h = line_count * 12 + 6;
+        if (box_h < 20)
+        {
+            box_h = 20;
+        }
+        box_y = (SCREEN_H - box_h) / 2;
+    }
+    else if (top)
+    {
+        box_y = 4;
+    }
+    else
+    {
+        box_y = 84;
+    }
+
+    box_bottom = box_y + box_h - 1;
+    if (box_bottom > SCREEN_H - 4)
+    {
+        box_y = SCREEN_H - 4 - box_h;
+    }
+    if (box_y < 4)
+    {
+        box_y = 4;
+    }
+
+    if (top == 2)
+    {
+        fill_screen_rect(box_left, box_y, box_right, box_y + box_h - 1, 15);
+        WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+    }
+    else if (has_face)
+    {
+        draw_story_face(top, face_id, box_y);
+        WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+    }
+    SetFgColor(0);
+
+    text_pad = 6;
+    text_y = box_y + 4;
+    if (has_face && top)
+    {
+        text_pad = STORY_FACE_W + 8;
+    }
+    if (top == 2)
+    {
+        text_pad = 3;
+        text_y = box_y + 3;
+    }
+    for (i = 0; i < line_count; i++)
+    {
+        if (lines[i][0])
+        {
+            if (top == 2)
+            {
+                text_x = box_left + (box_right - box_left + 1 - line_widths[i]) / 2;
+            }
+            else
+            {
+                text_x = box_left + text_pad;
+            }
+            TextOut(text_x, text_y, lines[i], 1);
+        }
+        text_y = text_y + 12;
+    }
+}
+
+char *story_face_ptr(int face_id)
+{
+    int i;
+
+    for (i = 0; i < STORY_FACE_COUNT; i++)
+    {
+        if (g_story_face_ids[i] == face_id)
+        {
+            return g_story_face_buf + i * STORY_FACE_BYTES;
+        }
+    }
+    return 0;
+}
+
+void draw_story_face(int top, int face_id, int box_y)
+{
+    char *face;
+    int face_x;
+    int face_y;
+
+    if (face_id <= 0 || top == 2)
+    {
+        return;
+    }
+
+    face = story_face_ptr(face_id);
+    if (face == 0)
+    {
+        return;
+    }
+
+    face_y = box_y;
+    if (top)
+    {
+        face_x = 4;
+    }
+    else
+    {
+        face_x = SCREEN_W - STORY_FACE_W - 4;
+    }
+
+    blit_packed_sprite_clip_h_nofade(face, STORY_FACE_W, STORY_FACE_H, STORY_FACE_STRIDE, STORY_FACE_H, face_x, face_y);
+}
+
+void draw_story_hint_box(char *line0, char *line1)
+{
+    SetBgColor(15);
+    Block(4, STORY_HINT_BOX_Y, 155, STORY_HINT_BOX_Y + 27, 0);
+    SetFgColor(0);
+    if (line0)
+    {
+        TextOut(10, STORY_HINT_BOX_Y + 4, line0, 1);
+    }
+    if (line1)
+    {
+        TextOut(10, STORY_HINT_BOX_Y + 16, line1, 1);
+    }
+}
+
+void draw_inn_area_badge(char *name)
+{
+    SetBgColor(15);
+    Block(100, 4, 155, 20, 0);
+    SetFgColor(0);
+    TextOut(106, 7, name, 1);
+}
+
+void draw_task_state_box()
+{
+    char cash_line[20];
+    char *item_line;
+
+    SetBgColor(15);
+    Block(4, 4, 88, 31, 0);
+    SetFgColor(0);
+    if (has_task_item(TASK_ITEM_WINE))
+    {
+        if (has_task_item(TASK_ITEM_SHRIMP))
+        {
+            item_line = "酒:有 虾:有";
+        }
+        else
+        {
+            item_line = "酒:有 虾:无";
+        }
+    }
+    else if (has_task_item(TASK_ITEM_SHRIMP))
+    {
+        item_line = "酒:无 虾:有";
+    }
+    else
+    {
+        item_line = "酒:无 虾:无";
+    }
+    TextOut(8, 7, item_line, 1);
+    sprintf(cash_line, "钱:%d文", g_task_cash);
+    TextOut(8, 19, cash_line, 1);
+}
+
+void draw_inn_trigger_box()
+{
+    char line0[20];
+
+    SetBgColor(15);
+    Block(4, 34, 88, 52, 0);
+    SetFgColor(0);
+    sprintf(line0, "目标:%s", current_inn_trigger_name());
+    TextOut(8, 37, line0, 1);
+    if (player_can_trigger_story())
+    {
+        TextOut(8, 45, "回车:触发", 1);
+    }
+    else
+    {
+        TextOut(8, 45, "先走近再按回车", 1);
+    }
+}
+
+int room_hub_mode()
+{
+    return !story_flag(STORY_FLAG_HALL_DONE);
+}
+
+int current_room_view_x()
+{
+    int view_x;
+    int min_view_x;
+    int max_view_x;
+
+    view_x = g_inn_world_x - 160;
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        min_view_x = ROOM_INTRO_PAN_VIEW_X;
+        max_view_x = ROOM_INTRO_PAN_MAX_VIEW_X;
+    }
+    else
+    {
+        min_view_x = ROOM_NUDGE_PAN_VIEW_X;
+        max_view_x = ROOM_NUDGE_PAN_MAX_VIEW_X;
+    }
+
+    if (view_x < min_view_x)
+    {
+        view_x = min_view_x;
+    }
+    if (view_x > max_view_x)
+    {
+        view_x = max_view_x;
+    }
+    return view_x;
+}
+
+int current_room_view_y()
+{
+    int view_y;
+    int min_view_y;
+    int max_view_y;
+
+    view_y = g_inn_world_y - 112;
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        min_view_y = ROOM_INTRO_PAN_VIEW_Y;
+        max_view_y = ROOM_INTRO_PAN_MAX_VIEW_Y;
+    }
+    else
+    {
+        min_view_y = ROOM_NUDGE_PAN_VIEW_Y;
+        max_view_y = ROOM_NUDGE_PAN_MAX_VIEW_Y;
+    }
+
+    if (view_y < min_view_y)
+    {
+        view_y = min_view_y;
+    }
+    if (view_y > max_view_y)
+    {
+        view_y = max_view_y;
+    }
+    return view_y;
+}
+
+void room_world_to_tile(int world_x, int world_y, int *tile_x, int *tile_y, int *half)
+{
+    int x;
+    int y;
+    int h;
+    int xr;
+    int yr;
+
+    x = world_x / 32;
+    y = world_y / 16;
+    h = 0;
+    xr = world_x % 32;
+    yr = world_y % 16;
+
+    if (xr + yr * 2 >= 16)
+    {
+        if (xr + yr * 2 >= 48)
+        {
+            x = x + 1;
+            y = y + 1;
+        }
+        else if (32 - xr + yr * 2 < 16)
+        {
+            x = x + 1;
+        }
+        else if (32 - xr + yr * 2 < 48)
+        {
+            h = 1;
+        }
+        else
+        {
+            y = y + 1;
+        }
+    }
+
+    *tile_x = x;
+    *tile_y = y;
+    *half = h;
+}
+
+int room_door_trigger_hit()
+{
+    int player_tx;
+    int player_ty;
+    int player_h;
+    int door_tx;
+    int door_ty;
+    int door_h;
+
+    room_world_to_tile(g_inn_world_x, g_inn_world_y, &player_tx, &player_ty, &player_h);
+    room_world_to_tile(INN_ROOM_DOOR_WORLD_X, INN_ROOM_DOOR_WORLD_Y, &door_tx, &door_ty, &door_h);
+
+    return player_tx == door_tx && player_ty == door_ty && player_h == door_h;
+}
+
+int get_packed_bit(char *buf, int bit_index)
+{
+    return ((buf[bit_index >> 3] & 255) >> (bit_index & 7)) & 1;
+}
+
+char *current_room_walk_mask()
+{
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        return g_room_intro_walk_mask;
+    }
+    return g_room_nudge_walk_mask;
+}
+
+char *current_room_overlay_mask()
+{
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        return g_room_intro_overlay_mask;
+    }
+    return g_room_nudge_overlay_mask;
+}
+
+char *current_room_pan_buf()
+{
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        return g_room_intro_pan_buf;
+    }
+    return g_room_nudge_pan_buf;
+}
+
+int current_hall_pan_key()
+{
+    if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        return 0;
+    }
+    if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        return 1;
+    }
+    if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        return 2;
+    }
+    if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        return 3;
+    }
+    if (inn_object_visible(INN_OBJECT_FOOD_LACKEY) && inn_object_dir(INN_OBJECT_FOOD_LACKEY) == 0)
+    {
+        return 7;
+    }
+    if (inn_object_visible(INN_OBJECT_LACKEY) && inn_object_dir(INN_OBJECT_LACKEY) == 0)
+    {
+        return 6;
+    }
+    return 5;
+}
+
+int ensure_hall_pan_loaded()
+{
+    int key;
+
+    key = current_hall_pan_key();
+    if (key == g_loaded_hall_pan_key)
+    {
+        return 0;
+    }
+
+    if (key == 0)
+    {
+        if (load_raw_p2_surface("hall_reward_hub_big.p2", g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H) != 0)
+        {
+            return -1;
+        }
+    }
+    else if (key == 1)
+    {
+        if (load_raw_p2_surface("hall_task_hub_big.p2", g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H) != 0)
+        {
+            return -1;
+        }
+    }
+    else if (key == 2)
+    {
+        if (load_raw_p2_surface("hall_serve_hub_big.p2", g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H) != 0)
+        {
+            return -1;
+        }
+    }
+    else if (key == 3)
+    {
+        if (load_raw_p2_surface("hall_drunk_hub_big.p2", g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H) != 0)
+        {
+            return -1;
+        }
+    }
+    else if (key == 4)
+    {
+        if (load_raw_p2_surface("hall_shrimp_hub_big.p2", g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H) != 0)
+        {
+            return -1;
+        }
+    }
+    else if (key == 5)
+    {
+        if (load_raw_p2_surface("hall_linger_leader_hub_big.p2", g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H) != 0)
+        {
+            return -1;
+        }
+    }
+    else if (key == 6)
+    {
+        if (load_raw_p2_surface("hall_linger_lackey_hub_big.p2", g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H) != 0)
+        {
+            return -1;
+        }
+    }
+    else if (load_raw_p2_surface("hall_linger_food_hub_big.p2", g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H) != 0)
+    {
+        return -1;
+    }
+
+    g_loaded_hall_pan_key = key;
+    return 0;
+}
+
+int room_world_to_screen_x(int world_x)
+{
+    return (world_x - current_room_view_x()) * SCREEN_W / FBP_W;
+}
+
+int room_world_to_screen_y(int world_y)
+{
+    return (world_y - current_room_view_y() + 10) * SCREEN_H / FBP_H;
+}
+
+int current_hall_view_x()
+{
+    int view_x;
+
+    view_x = g_inn_world_x - 160;
+    if (view_x < HALL_PAN_VIEW_X)
+    {
+        view_x = HALL_PAN_VIEW_X;
+    }
+    if (view_x > HALL_PAN_MAX_VIEW_X)
+    {
+        view_x = HALL_PAN_MAX_VIEW_X;
+    }
+    return view_x;
+}
+
+int current_hall_view_y()
+{
+    int view_y;
+
+    view_y = g_inn_world_y - 112;
+    if (view_y < HALL_PAN_VIEW_Y)
+    {
+        view_y = HALL_PAN_VIEW_Y;
+    }
+    if (view_y > HALL_PAN_MAX_VIEW_Y)
+    {
+        view_y = HALL_PAN_MAX_VIEW_Y;
+    }
+    return view_y;
+}
+
+int hall_world_to_screen_x(int world_x)
+{
+    return (world_x - current_hall_view_x()) * SCREEN_W / FBP_W;
+}
+
+int hall_world_to_screen_y(int world_y)
+{
+    return (world_y - current_hall_view_y() + 10) * SCREEN_H / FBP_H;
+}
+
+int room_walkable_world(int world_x, int world_y)
+{
+    int min_x;
+    int min_y;
+    int width;
+    int height;
+    int mask_x;
+    int mask_y;
+
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        min_x = ROOM_INTRO_MASK_MIN_X;
+        min_y = ROOM_INTRO_MASK_MIN_Y;
+        width = ROOM_INTRO_MASK_W;
+        height = ROOM_INTRO_MASK_H;
+    }
+    else
+    {
+        min_x = ROOM_NUDGE_MASK_MIN_X;
+        min_y = ROOM_NUDGE_MASK_MIN_Y;
+        width = ROOM_NUDGE_MASK_W;
+        height = ROOM_NUDGE_MASK_H;
+    }
+
+    if (world_x < min_x || world_y < min_y)
+    {
+        return 0;
+    }
+
+    mask_x = (world_x - min_x) / 2;
+    mask_y = world_y - min_y;
+    if (mask_x < 0 || mask_x >= width || mask_y < 0 || mask_y >= height)
+    {
+        return 0;
+    }
+
+    return get_packed_bit(current_room_walk_mask(), mask_y * width + mask_x);
+}
+
+int hall_walkable_world(int world_x, int world_y)
+{
+    int mask_x;
+    int mask_y;
+
+    if (world_x < HALL_MASK_MIN_X || world_y < HALL_MASK_MIN_Y)
+    {
+        return 0;
+    }
+
+    mask_x = (world_x - HALL_MASK_MIN_X) / 2;
+    mask_y = world_y - HALL_MASK_MIN_Y;
+    if (mask_x < 0 || mask_x >= HALL_MASK_W || mask_y < 0 || mask_y >= HALL_MASK_H)
+    {
+        return 0;
+    }
+
+    return get_packed_bit(g_hall_walk_mask, mask_y * HALL_MASK_W + mask_x);
+}
+
+void draw_room_pan_background()
+{
+    char *src;
+    int src_w;
+    int src_h;
+    int src_stride;
+    int crop_x;
+    int crop_y;
+    int x;
+    int y;
+    int color;
+
+    src = current_room_pan_buf();
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        src_w = ROOM_INTRO_PAN_W;
+        src_h = ROOM_INTRO_PAN_H;
+        crop_x = (current_room_view_x() - ROOM_INTRO_PAN_VIEW_X) * SCREEN_W / FBP_W;
+        crop_y = (current_room_view_y() - ROOM_INTRO_PAN_VIEW_Y) * SCREEN_H / FBP_H;
+    }
+    else
+    {
+        src_w = ROOM_NUDGE_PAN_W;
+        src_h = ROOM_NUDGE_PAN_H;
+        crop_x = (current_room_view_x() - ROOM_NUDGE_PAN_VIEW_X) * SCREEN_W / FBP_W;
+        crop_y = (current_room_view_y() - ROOM_NUDGE_PAN_VIEW_Y) * SCREEN_H / FBP_H;
+    }
+    src_stride = (src_w + 1) / 2;
+
+    clear_screen_buf(0);
+    for (y = 0; y < SCREEN_H; y++)
+    {
+        for (x = 0; x < SCREEN_W; x++)
+        {
+            color = get_packed_pixel(src, src_stride, crop_x + x, crop_y + y);
+            put_screen_pixel(x, y, color);
+        }
+    }
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+}
+
+void draw_hall_pan_background()
+{
+    int src_stride;
+    int crop_x;
+    int crop_y;
+    int x;
+    int y;
+    int color;
+
+    if (ensure_hall_pan_loaded() != 0)
+    {
+        return;
+    }
+
+    src_stride = (HALL_PAN_W + 1) / 2;
+    crop_x = (current_hall_view_x() - HALL_PAN_VIEW_X) * SCREEN_W / FBP_W;
+    crop_y = (current_hall_view_y() - HALL_PAN_VIEW_Y) * SCREEN_H / FBP_H;
+
+    clear_screen_buf(0);
+    for (y = 0; y < SCREEN_H; y++)
+    {
+        for (x = 0; x < SCREEN_W; x++)
+        {
+            color = get_packed_pixel(g_hall_pan_buf, src_stride, crop_x + x, crop_y + y);
+            put_screen_pixel(x, y, color);
+        }
+    }
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+}
+
+void draw_inn_actor()
+{
+    char *actor;
+    int x;
+    int y;
+    int dx;
+    int dy;
+
+    if (room_hub_mode())
+    {
+        x = room_world_to_screen_x(g_inn_world_x);
+        y = room_world_to_screen_y(g_inn_world_y);
+    }
+    else
+    {
+        x = hall_world_to_screen_x(g_inn_world_x);
+        y = hall_world_to_screen_y(g_inn_world_y);
+    }
+
+    actor = story_actor_ptr(g_inn_actor_dir * 3 + g_inn_actor_frame);
+    dx = x - STORY_ACTOR_W / 2 + STORY_ACTOR_ANCHOR_X;
+    /* Keep the visible feet close to the logical hub position. */
+    dy = y + STORY_ACTOR_ANCHOR_Y - STORY_ACTOR_H;
+    blit_packed_sprite_clip_h_nofade(actor, STORY_ACTOR_W, STORY_ACTOR_H, STORY_ACTOR_STRIDE, STORY_ACTOR_H, dx, dy);
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+}
+
+void draw_inn_walkable_overlay()
+{
+}
+
+void set_inn_actor_dir_from_delta(int move_x, int move_y)
+{
+    if (move_x < 0 && move_y < 0)
+    {
+        g_inn_actor_dir = 1;
+    }
+    else if (move_x > 0 && move_y < 0)
+    {
+        g_inn_actor_dir = 2;
+    }
+    else if (move_x < 0 && move_y > 0)
+    {
+        g_inn_actor_dir = 0;
+    }
+    else if (move_x > 0 && move_y > 0)
+    {
+        g_inn_actor_dir = 3;
+    }
+    else if (move_x < 0)
+    {
+        g_inn_actor_dir = 1;
+    }
+    else if (move_x > 0)
+    {
+        g_inn_actor_dir = 3;
+    }
+    else if (move_y < 0)
+    {
+        g_inn_actor_dir = 2;
+    }
+    else if (move_y > 0)
+    {
+        g_inn_actor_dir = 0;
+    }
+}
+
+char *story_actor_ptr(int frame_idx)
+{
+    if (frame_idx < 0 || frame_idx >= STORY_ACTOR_FRAME_COUNT)
+    {
+        frame_idx = 0;
+    }
+    return g_story_actor_buf + frame_idx * STORY_ACTOR_BYTES;
+}
+
+int inn_near_pos(int x, int y, int target_x, int target_y, int radius_x, int radius_y)
+{
+    int dx;
+    int dy;
+
+    dx = x - target_x;
+    if (dx < 0)
+    {
+        dx = -dx;
+    }
+    dy = y - target_y;
+    if (dy < 0)
+    {
+        dy = -dy;
+    }
+    return dx <= radius_x && dy <= radius_y;
+}
+
+int inn_nav_key_down()
+{
+    return CheckKey(KEY_UP) || CheckKey(KEY_DOWN) || CheckKey(KEY_LEFT) || CheckKey(KEY_RIGHT);
+}
+
+int inn_walkable_pos(int x, int y)
+{
+    if (x >= 16 && x <= 58 && y >= 42 && y <= 80)
+    {
+        return 1;
+    }
+    if (x >= 48 && x <= 92 && y >= 50 && y <= 78)
+    {
+        return 1;
+    }
+    if (x >= 84 && x <= 144 && y >= 54 && y <= 86)
+    {
+        return 1;
+    }
+    return 0;
+}
+
+void sync_inn_area_from_pos()
+{
+    int room_score;
+    int stairs_score;
+    int hall_score;
+
+    if (room_hub_mode())
+    {
+        g_inn_area = INN_AREA_ROOM;
+        return;
+    }
+
+    room_score = (g_inn_world_x - INN_ROOM_WORLD_X) * (g_inn_world_x - INN_ROOM_WORLD_X)
+        + (g_inn_world_y - INN_ROOM_WORLD_Y) * (g_inn_world_y - INN_ROOM_WORLD_Y);
+    stairs_score = (g_inn_world_x - INN_STAIRS_WORLD_X) * (g_inn_world_x - INN_STAIRS_WORLD_X)
+        + (g_inn_world_y - INN_STAIRS_WORLD_Y) * (g_inn_world_y - INN_STAIRS_WORLD_Y);
+    hall_score = (g_inn_world_x - INN_HALL_WORLD_X) * (g_inn_world_x - INN_HALL_WORLD_X)
+        + (g_inn_world_y - INN_HALL_WORLD_Y) * (g_inn_world_y - INN_HALL_WORLD_Y);
+
+    g_inn_area = INN_AREA_ROOM;
+    if (stairs_score < room_score)
+    {
+        g_inn_area = INN_AREA_STAIRS;
+        room_score = stairs_score;
+    }
+    if (hall_score < room_score)
+    {
+        g_inn_area = INN_AREA_HALL;
+    }
+}
+
+void set_inn_anchor_for_area(int area)
+{
+    g_inn_area = area;
+    if (area == INN_AREA_ROOM)
+    {
+        g_inn_pos_x = INN_ROOM_POS_X;
+        g_inn_pos_y = INN_ROOM_POS_Y;
+        g_inn_world_x = INN_ROOM_WORLD_X;
+        g_inn_world_y = INN_ROOM_WORLD_Y;
+    }
+    else if (area == INN_AREA_STAIRS)
+    {
+        g_inn_pos_x = INN_STAIRS_POS_X;
+        g_inn_pos_y = INN_STAIRS_POS_Y;
+        g_inn_world_x = INN_STAIRS_WORLD_X;
+        g_inn_world_y = INN_STAIRS_WORLD_Y;
+    }
+    else
+    {
+        g_inn_pos_x = INN_HALL_POS_X;
+        g_inn_pos_y = INN_HALL_POS_Y;
+        g_inn_world_x = INN_HALL_WORLD_X;
+        g_inn_world_y = INN_HALL_WORLD_Y;
+    }
+}
+
+int inn_object_base_x(int object_id)
+{
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        return INN_AUNT_WORLD_X;
+    }
+    if (object_id == INN_OBJECT_LEADER)
+    {
+        return INN_LEADER_WORLD_X;
+    }
+    if (object_id == INN_OBJECT_LACKEY)
+    {
+        return INN_LACKEY_WORLD_X;
+    }
+    if (object_id == INN_OBJECT_FOOD_LACKEY)
+    {
+        return INN_FOOD_LACKEY_WORLD_X;
+    }
+    return INN_DRUNK_WORLD_X;
+}
+
+int inn_object_base_y(int object_id)
+{
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        return INN_AUNT_WORLD_Y;
+    }
+    if (object_id == INN_OBJECT_LEADER)
+    {
+        return INN_LEADER_WORLD_Y;
+    }
+    if (object_id == INN_OBJECT_LACKEY)
+    {
+        return INN_LACKEY_WORLD_Y;
+    }
+    if (object_id == INN_OBJECT_FOOD_LACKEY)
+    {
+        return INN_FOOD_LACKEY_WORLD_Y;
+    }
+    return INN_DRUNK_WORLD_Y;
+}
+
+int inn_object_patrol_min(int object_id)
+{
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        return 104;
+    }
+    if (object_id == INN_OBJECT_LEADER)
+    {
+        return 115;
+    }
+    if (object_id == INN_OBJECT_LACKEY)
+    {
+        return 129;
+    }
+    if (object_id == INN_OBJECT_FOOD_LACKEY)
+    {
+        return 141;
+    }
+    return 132;
+}
+
+int inn_object_patrol_max(int object_id)
+{
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        return 112;
+    }
+    if (object_id == INN_OBJECT_LEADER)
+    {
+        return 121;
+    }
+    if (object_id == INN_OBJECT_LACKEY)
+    {
+        return 135;
+    }
+    if (object_id == INN_OBJECT_FOOD_LACKEY)
+    {
+        return 145;
+    }
+    return 141;
+}
+
+int inn_object_patrol_step(int object_id)
+{
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        return 1;
+    }
+    if (object_id == INN_OBJECT_DRUNK)
+    {
+        return 2;
+    }
+    return 1;
+}
+
+void sync_inn_object_state(int object_id)
+{
+    if (object_id < 0 || object_id >= INN_OBJECT_COUNT)
+    {
+        return;
+    }
+    if (!inn_object_visible(object_id))
+    {
+        g_inn_object_x[object_id] = 0;
+        g_inn_object_y[object_id] = 0;
+        g_inn_object_motion_dir[object_id] = 1;
+        return;
+    }
+
+    g_inn_object_x[object_id] = inn_object_base_x(object_id);
+    g_inn_object_y[object_id] = inn_object_base_y(object_id);
+    g_inn_object_motion_dir[object_id] = 1;
+}
+
+void sync_all_inn_objects()
+{
+    int i;
+
+    for (i = 0; i < INN_OBJECT_COUNT; i++)
+    {
+        sync_inn_object_state(i);
+    }
+}
+
+void update_inn_objects()
+{
+    /* NPCs remain at their baked scene positions until hall runtime sprite
+       drawing is implemented. This keeps trigger/collision points aligned with
+       the current big-pan hall backgrounds. */
+}
+
+int inn_actor_blocked_by_object(int x, int y)
+{
+    int i;
+
+    if (room_hub_mode())
+    {
+        return 0;
+    }
+
+    for (i = 0; i < INN_OBJECT_COUNT; i++)
+    {
+        if (!inn_object_visible(i))
+        {
+            continue;
+        }
+        if (abs(g_inn_object_x[i] - x) + abs(g_inn_object_y[i] - y) * 2 < 16)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int current_inn_trigger_x()
+{
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        if (room_hub_mode())
+        {
+            return room_world_to_screen_x(INN_ROOM_WORLD_X);
+        }
+        return INN_ROOM_POS_X;
+    }
+    if (!story_flag(STORY_FLAG_HALL_DONE))
+    {
+        if (room_hub_mode())
+        {
+            return room_world_to_screen_x(INN_ROOM_DOOR_WORLD_X);
+        }
+        return INN_HALL_POS_X;
+    }
+    if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        return hall_world_to_screen_x(g_inn_object_x[INN_OBJECT_AUNT]);
+    }
+    if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        return hall_world_to_screen_x(INN_STAIRS_WORLD_X);
+    }
+    if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        return hall_world_to_screen_x(g_inn_object_x[INN_OBJECT_DRUNK]);
+    }
+    if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        return hall_world_to_screen_x(g_inn_object_x[INN_OBJECT_AUNT]);
+    }
+    return hall_world_to_screen_x(g_inn_object_x[INN_OBJECT_LEADER]);
+}
+
+int current_inn_trigger_y()
+{
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        if (room_hub_mode())
+        {
+            return room_world_to_screen_y(INN_ROOM_WORLD_Y);
+        }
+        return INN_ROOM_POS_Y;
+    }
+    if (!story_flag(STORY_FLAG_HALL_DONE))
+    {
+        if (room_hub_mode())
+        {
+            return room_world_to_screen_y(INN_ROOM_DOOR_WORLD_Y);
+        }
+        return INN_HALL_POS_Y;
+    }
+    if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        return hall_world_to_screen_y(g_inn_object_y[INN_OBJECT_AUNT]);
+    }
+    if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        return hall_world_to_screen_y(INN_STAIRS_WORLD_Y);
+    }
+    if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        return hall_world_to_screen_y(g_inn_object_y[INN_OBJECT_DRUNK]);
+    }
+    if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        return hall_world_to_screen_y(g_inn_object_y[INN_OBJECT_AUNT]);
+    }
+    return hall_world_to_screen_y(g_inn_object_y[INN_OBJECT_LEADER]);
+}
+
+char *current_inn_trigger_name()
+{
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        return "床边";
+    }
+    if (!story_flag(STORY_FLAG_HALL_DONE))
+    {
+        return room_hub_mode() ? "房门" : "大厅";
+    }
+    if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        return "婶婶";
+    }
+    if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        return "楼梯口";
+    }
+    if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        return "道士";
+    }
+    if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        return "婶婶";
+    }
+    return "苗人";
+}
+
+int player_can_trigger_story()
+{
+    if (room_hub_mode())
+    {
+        if (!story_flag(STORY_FLAG_NUDGE_DONE))
+        {
+            return abs(g_inn_world_x - INN_ROOM_WORLD_X) + abs(g_inn_world_y - INN_ROOM_WORLD_Y) * 2 <= 24;
+        }
+        return room_door_trigger_hit();
+    }
+
+    if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_AUNT]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_AUNT]) * 2 <= 32;
+    }
+    if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        return abs(g_inn_world_x - INN_STAIRS_WORLD_X) + abs(g_inn_world_y - INN_STAIRS_WORLD_Y) * 2 <= 32;
+    }
+    if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_DRUNK]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_DRUNK]) * 2 <= 32;
+    }
+    if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_AUNT]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_AUNT]) * 2 <= 32;
+    }
+
+    return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_LEADER]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_LEADER]) * 2 <= 32;
+
+    return 0;
+}
+
+int room_auto_transition_ready()
+{
+    return room_hub_mode() && story_flag(STORY_FLAG_NUDGE_DONE) && player_can_trigger_story();
+}
+
+int story_flag(int flag)
+{
+    return (g_story_flags & flag) != 0;
+}
+
+void set_story_flag(int flag, int value)
+{
+    if (value)
+    {
+        g_story_flags = g_story_flags | flag;
+    }
+    else
+    {
+        g_story_flags = g_story_flags & (~flag);
+    }
+}
+
+int has_task_item(int item)
+{
+    return (g_task_items & item) != 0;
+}
+
+void set_task_item(int item, int value)
+{
+    if (value)
+    {
+        g_task_items = g_task_items | item;
+    }
+    else
+    {
+        g_task_items = g_task_items & (~item);
+    }
+}
+
+void set_task_cash(int value)
+{
+    g_task_cash = value;
+}
+
+void set_inn_object_visible(int object_id, int visible)
+{
+    if (object_id >= 0 && object_id < INN_OBJECT_COUNT)
+    {
+        g_inn_object_visible[object_id] = visible;
+        sync_inn_object_state(object_id);
+    }
+}
+
+void set_inn_object_dir(int object_id, int direction)
+{
+    if (object_id >= 0 && object_id < INN_OBJECT_COUNT)
+    {
+        g_inn_object_dir[object_id] = direction;
+    }
+}
+
+int inn_object_visible(int object_id)
+{
+    if (object_id >= 0 && object_id < INN_OBJECT_COUNT)
+    {
+        return g_inn_object_visible[object_id];
+    }
+    return 0;
+}
+
+int inn_object_dir(int object_id)
+{
+    if (object_id >= 0 && object_id < INN_OBJECT_COUNT)
+    {
+        return g_inn_object_dir[object_id];
+    }
+    return 0;
+}
+
+int *inn_script_ops(int script_id)
+{
+    if (script_id == INN_SCRIPT_ID_RESET)
+    {
+        return g_inn_script_reset;
+    }
+    if (script_id == INN_SCRIPT_ID_TRIGGER_ROOM)
+    {
+        return g_inn_script_trigger_room;
+    }
+    if (script_id == INN_SCRIPT_ID_TRIGGER_HALL)
+    {
+        return g_inn_script_trigger_hall;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_HALL)
+    {
+        return g_inn_script_finish_hall;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_TASK)
+    {
+        return g_inn_script_finish_task;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_SERVE)
+    {
+        return g_inn_script_finish_serve;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_DRUNK)
+    {
+        return g_inn_script_finish_drunk;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_SHRIMP)
+    {
+        return g_inn_script_finish_shrimp;
+    }
+    return g_inn_script_finish_linger;
+}
+
+int inn_script_count(int script_id)
+{
+    if (script_id == INN_SCRIPT_ID_RESET)
+    {
+        return INN_SCRIPT_COUNT_RESET;
+    }
+    if (script_id == INN_SCRIPT_ID_TRIGGER_ROOM)
+    {
+        return INN_SCRIPT_COUNT_TRIGGER_ROOM;
+    }
+    if (script_id == INN_SCRIPT_ID_TRIGGER_HALL)
+    {
+        return INN_SCRIPT_COUNT_TRIGGER_HALL;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_HALL)
+    {
+        return INN_SCRIPT_COUNT_FINISH_HALL;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_TASK)
+    {
+        return INN_SCRIPT_COUNT_FINISH_TASK;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_SERVE)
+    {
+        return INN_SCRIPT_COUNT_FINISH_SERVE;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_DRUNK)
+    {
+        return INN_SCRIPT_COUNT_FINISH_DRUNK;
+    }
+    if (script_id == INN_SCRIPT_ID_FINISH_SHRIMP)
+    {
+        return INN_SCRIPT_COUNT_FINISH_SHRIMP;
+    }
+    return INN_SCRIPT_COUNT_FINISH_LINGER;
+}
+
+void run_inn_script(int script_id)
+{
+    int pc;
+    int op;
+    int a;
+    int b;
+    int c;
+    int count;
+    int *script;
+
+    script = inn_script_ops(script_id);
+    count = inn_script_count(script_id);
+    pc = 0;
+    while (pc < count)
+    {
+        op = script[pc * INN_SCRIPT_WORDS + 0];
+        a = script[pc * INN_SCRIPT_WORDS + 1];
+        b = script[pc * INN_SCRIPT_WORDS + 2];
+        c = script[pc * INN_SCRIPT_WORDS + 3];
+        if (op == INN_SCRIPT_END)
+        {
+            return;
+        }
+        if (op == INN_SCRIPT_IF_FLAG)
+        {
+            if (story_flag(a) == b)
+            {
+                pc = c;
+                continue;
+            }
+        }
+        else if (op == INN_SCRIPT_SET_FLAG)
+        {
+            set_story_flag(a, b);
+        }
+        else if (op == INN_SCRIPT_SET_OBJECT_VISIBLE)
+        {
+            set_inn_object_visible(a, b);
+        }
+        else if (op == INN_SCRIPT_SET_OBJECT_DIR)
+        {
+            set_inn_object_dir(a, b);
+        }
+        else if (op == INN_SCRIPT_SET_AREA)
+        {
+            set_inn_anchor_for_area(a);
+        }
+        else if (op == INN_SCRIPT_SET_TASK_ITEM)
+        {
+            set_task_item(a, b);
+        }
+        else if (op == INN_SCRIPT_SET_TASK_CASH)
+        {
+            set_task_cash(a);
+        }
+        else if (op == INN_SCRIPT_START_SEGMENT)
+        {
+            start_story_segment(a);
+        }
+        pc = pc + 1;
+    }
+}
+
+void move_inn_actor()
+{
+    int old_x;
+    int old_y;
+    int next_x;
+    int next_y;
+    int move_x;
+    int move_y;
+
+    if (room_hub_mode())
+    {
+        old_x = g_inn_world_x;
+        old_y = g_inn_world_y;
+        next_x = g_inn_world_x;
+        next_y = g_inn_world_y;
+        move_x = 0;
+        move_y = 0;
+        if (CheckKey(KEY_LEFT))
+        {
+            move_x = move_x - INN_WALK_SPEED;
+            move_y = move_y - INN_WALK_RISE;
+        }
+        if (CheckKey(KEY_RIGHT))
+        {
+            move_x = move_x + INN_WALK_SPEED;
+            move_y = move_y + INN_WALK_RISE;
+        }
+        if (CheckKey(KEY_UP))
+        {
+            move_x = move_x + INN_WALK_SPEED;
+            move_y = move_y - INN_WALK_RISE;
+        }
+        if (CheckKey(KEY_DOWN))
+        {
+            move_x = move_x - INN_WALK_SPEED;
+            move_y = move_y + INN_WALK_RISE;
+        }
+
+        next_x = next_x + move_x;
+        next_y = next_y + move_y;
+
+        set_inn_actor_dir_from_delta(move_x, move_y);
+
+        if (room_walkable_world(next_x, next_y))
+        {
+            g_inn_world_x = next_x;
+            g_inn_world_y = next_y;
+        }
+
+        g_inn_actor_moving = (g_inn_world_x != old_x || g_inn_world_y != old_y);
+        if (g_inn_actor_moving)
+        {
+            if ((g_app.frame & 3) == 0)
+            {
+                g_inn_actor_frame = (g_inn_actor_frame + 1) % 3;
+            }
+        }
+        else
+        {
+            g_inn_actor_frame = 0;
+        }
+        g_inn_area = INN_AREA_ROOM;
+        return;
+    }
+
+    old_x = g_inn_world_x;
+    old_y = g_inn_world_y;
+    next_x = g_inn_world_x;
+    next_y = g_inn_world_y;
+    move_x = 0;
+    move_y = 0;
+    if (CheckKey(KEY_LEFT))
+    {
+        move_x = move_x - INN_WALK_SPEED;
+        move_y = move_y - INN_WALK_RISE;
+    }
+    if (CheckKey(KEY_RIGHT))
+    {
+        move_x = move_x + INN_WALK_SPEED;
+        move_y = move_y + INN_WALK_RISE;
+    }
+    if (CheckKey(KEY_UP))
+    {
+        move_x = move_x + INN_WALK_SPEED;
+        move_y = move_y - INN_WALK_RISE;
+    }
+    if (CheckKey(KEY_DOWN))
+    {
+        move_x = move_x - INN_WALK_SPEED;
+        move_y = move_y + INN_WALK_RISE;
+    }
+
+    next_x = next_x + move_x;
+    next_y = next_y + move_y;
+
+    set_inn_actor_dir_from_delta(move_x, move_y);
+
+    if (hall_walkable_world(next_x, next_y) && !inn_actor_blocked_by_object(next_x, next_y))
+    {
+        g_inn_world_x = next_x;
+        g_inn_world_y = next_y;
+    }
+    else
+    {
+        if (hall_walkable_world(next_x, g_inn_world_y) && !inn_actor_blocked_by_object(next_x, g_inn_world_y))
+        {
+            g_inn_world_x = next_x;
+        }
+        if (hall_walkable_world(g_inn_world_x, next_y) && !inn_actor_blocked_by_object(g_inn_world_x, next_y))
+        {
+            g_inn_world_y = next_y;
+        }
+    }
+
+    sync_inn_area_from_pos();
+    g_inn_actor_moving = (g_inn_world_x != old_x || g_inn_world_y != old_y);
+    if (g_inn_actor_moving)
+    {
+        if ((g_app.frame & 3) == 0)
+        {
+            g_inn_actor_frame = (g_inn_actor_frame + 1) % 3;
+        }
+    }
+    else
+    {
+        g_inn_actor_frame = 0;
+    }
+}
+
+void reset_story_progress()
+{
+    g_intro_step = 0;
+    g_intro_key_lock = 1;
+    g_intro_anim_key_lock = 0;
+    g_story_anim_start_frame = 0;
+    g_nudge_step = 0;
+    g_nudge_key_lock = 0;
+    g_hall_step = 0;
+    g_hall_key_lock = 0;
+    g_task_step = 0;
+    g_task_key_lock = 0;
+    g_serve_step = 0;
+    g_serve_key_lock = 0;
+    g_drunk_step = 0;
+    g_drunk_key_lock = 0;
+    g_shrimp_step = 0;
+    g_shrimp_key_lock = 0;
+    g_linger_step = 0;
+    g_linger_key_lock = 0;
+    g_story_hub_key_lock = 1;
+    g_inn_nav_key_lock = 0;
+    g_story_idle_frames = 0;
+    g_inn_world_x = INN_ROOM_WORLD_X;
+    g_inn_world_y = INN_ROOM_WORLD_Y;
+    g_inn_actor_dir = 0;
+    g_inn_actor_frame = 0;
+    g_inn_actor_moving = 0;
+    g_story_flags = 0;
+    g_task_items = 0;
+    g_task_cash = 0;
+    run_inn_script(INN_SCRIPT_ID_RESET);
+    sync_all_inn_objects();
+}
+
+void enter_inn_hub()
+{
+    g_app.branch_fade = 15;
+    g_story_hub_key_lock = 1;
+    g_app.phase = 5;
+}
+
+void start_next_inn_story()
+{
+    if (!player_can_trigger_story())
+    {
+        return;
+    }
+
+    if (!story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        run_inn_script(INN_SCRIPT_ID_TRIGGER_ROOM);
+    }
+    else if (room_hub_mode())
+    {
+        run_inn_script(INN_SCRIPT_ID_TRIGGER_HALL);
+    }
+    else if (!story_flag(STORY_FLAG_SERVE_DONE) && g_inn_area == INN_AREA_STAIRS)
+    {
+        start_serve_flow();
+    }
+    else if (g_inn_area == INN_AREA_HALL)
+    {
+        run_inn_script(INN_SCRIPT_ID_TRIGGER_HALL);
+    }
+}
+
+void start_serve_flow()
+{
+    if (serve_flow_stage() <= 0)
+    {
+        g_serve_step = 0;
+    }
+    else if (serve_flow_stage() == 1)
+    {
+        g_serve_step = 1;
+    }
+    else if (serve_flow_stage() == 2)
+    {
+        g_serve_step = 2;
+    }
+    else
+    {
+        g_serve_step = 10;
+    }
+
+    g_serve_key_lock = 1;
+    g_app.phase = 9;
+}
+
+int serve_flow_stage()
+{
+    if (!story_flag(STORY_FLAG_SERVE_PROMPT_DONE))
+    {
+        return 0;
+    }
+    if (!story_flag(STORY_FLAG_SERVE_LEADER_DONE))
+    {
+        return 1;
+    }
+    if (!story_flag(STORY_FLAG_SERVE_ROOM_DONE))
+    {
+        return 2;
+    }
+    return 3;
+}
+
+int serve_flow_last_page()
+{
+    if (serve_flow_stage() <= 0)
+    {
+        return 0;
+    }
+    if (serve_flow_stage() == 1)
+    {
+        return 1;
+    }
+    if (serve_flow_stage() == 2)
+    {
+        return 9;
+    }
+    return 10;
+}
+
+void start_story_segment(int segment)
+{
+    int i;
+
+    if (segment == INN_SEGMENT_SERVE)
+    {
+        start_serve_flow();
+        return;
+    }
+
+    for (i = 0; i < INN_SEGMENT_DEF_COUNT; i++)
+    {
+        if (g_inn_segment_ids[i] == segment)
+        {
+            if (segment == INN_SEGMENT_NUDGE)
+            {
+                g_nudge_step = 0;
+                g_nudge_key_lock = 1;
+            }
+            else if (segment == INN_SEGMENT_HALL)
+            {
+                g_hall_step = 0;
+                g_hall_key_lock = 1;
+            }
+            else if (segment == INN_SEGMENT_TASK)
+            {
+                g_task_step = 0;
+                g_task_key_lock = 1;
+            }
+            else if (segment == INN_SEGMENT_DRUNK)
+            {
+                g_drunk_step = 0;
+                g_drunk_key_lock = 1;
+            }
+            else if (segment == INN_SEGMENT_SHRIMP)
+            {
+                g_shrimp_step = 0;
+                g_shrimp_key_lock = 1;
+            }
+            else if (segment == INN_SEGMENT_LINGER)
+            {
+                g_linger_step = 0;
+                g_linger_key_lock = 1;
+            }
+            g_app.phase = g_inn_segment_phases[i];
+            return;
+        }
+    }
+}
+
+void finish_current_story_phase()
+{
+    int i;
+
+    for (i = 0; i < INN_FINISH_SCRIPT_COUNT; i++)
+    {
+        if (g_inn_finish_phases[i] == g_app.phase)
+        {
+            run_inn_script(g_inn_finish_script_ids[i]);
+            break;
+        }
+    }
+    enter_inn_hub();
+}
+
+int current_inn_hall_frame()
+{
+    if (!story_flag(STORY_FLAG_HALL_DONE))
+    {
+        return STORY_HUB_HALL_FRAME;
+    }
+    if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        return STORY_HUB_HALL_REWARD_CLEAN_FRAME;
+    }
+    if (inn_object_visible(INN_OBJECT_DRUNK))
+    {
+        return STORY_HUB_DRUNK_DOOR_CLEAN_FRAME;
+    }
+    if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        return STORY_HUB_TASK_FINAL_FRAME;
+    }
+    if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        return STORY_HUB_SERVE_FINAL_FRAME;
+    }
+    if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        return STORY_HUB_SHRIMP_AUNT_CLEAN_FRAME;
+    }
+    if (inn_object_visible(INN_OBJECT_FOOD_LACKEY) && inn_object_dir(INN_OBJECT_FOOD_LACKEY) == 0)
+    {
+        return STORY_HUB_LINGER_FOOD_CLEAN_FRAME;
+    }
+    if (inn_object_visible(INN_OBJECT_LACKEY) && inn_object_dir(INN_OBJECT_LACKEY) == 0)
+    {
+        return STORY_HUB_LINGER_LACKEY_CLEAN_FRAME;
+    }
+    if (inn_object_visible(INN_OBJECT_LEADER))
+    {
+        return STORY_HUB_LINGER_LEADER_CLEAN_FRAME;
+    }
+    if (inn_object_visible(INN_OBJECT_AUNT))
+    {
+        return STORY_HUB_SHRIMP_AUNT_CLEAN_FRAME;
+    }
+    return STORY_HUB_HALL_REWARD_CLEAN_FRAME;
+}
+
+void draw_inn_interact_screen()
+{
+    draw_task_state_box();
+    draw_inn_trigger_box();
+    if (room_hub_mode())
+    {
+        draw_room_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("房间");
+    }
+    else if (g_inn_area == INN_AREA_STAIRS)
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("楼梯口");
+        if (!story_flag(STORY_FLAG_HALL_DONE))
+        {
+            draw_story_hint_box("方向键走到楼梯口", "再往前去大厅帮忙");
+        }
+        else if (!story_flag(STORY_FLAG_TASK_DONE))
+        {
+            draw_story_hint_box("方向键走到楼梯口", "婶婶还在大厅等你");
+        }
+        else if (!story_flag(STORY_FLAG_SERVE_DONE))
+        {
+            if (serve_flow_stage() <= 0)
+            {
+                draw_story_hint_box("走到楼梯口按回车", "接下送酒菜");
+            }
+            else if (serve_flow_stage() == 1)
+            {
+                draw_story_hint_box("走到楼梯口按回车", "上楼见苗人头领");
+            }
+            else if (serve_flow_stage() == 2)
+            {
+                draw_story_hint_box("走到楼梯口按回车", "把酒菜送去隔壁");
+            }
+            else
+            {
+                draw_story_hint_box("走到楼梯口按回车", "在门外偷听后下楼");
+            }
+        }
+        else
+        {
+            draw_story_hint_box("方向键在客栈里走动", "楼上暂时忙完了");
+        }
+    }
+    else if (!story_flag(STORY_FLAG_HALL_DONE))
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("大厅");
+        draw_story_hint_box("走到大厅里按回车", "招呼客人");
+    }
+    else if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("大厅");
+        draw_story_hint_box("走到大厅里按回车", "和婶婶说话");
+    }
+    else if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("大厅");
+        if (serve_flow_stage() <= 0)
+        {
+            draw_story_hint_box("方向键回楼梯口", "先去楼梯口接送酒菜");
+        }
+        else
+        {
+            draw_story_hint_box("方向键回楼梯口", "先回楼梯口继续送菜");
+        }
+    }
+    else if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("大厅");
+        draw_story_hint_box("走到大厅门口按回车", "去门口看看");
+    }
+    else if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("大厅");
+        draw_story_hint_box("走到大厅里按回车", "回去应声");
+    }
+    else if (!story_flag(STORY_FLAG_LINGER_DONE))
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("大厅");
+        draw_story_hint_box("走到大厅里按回车", "继续留店里");
+    }
+    else
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("大厅");
+        draw_story_hint_box("方向键在客栈里走动", "按 B 退出，后续再接");
+    }
+}
+
+void draw_overlay()
+{
+}
+
+void put_screen_pixel(int x, int y, int color)
+{
+    int idx;
+    int oldv;
+
+    idx = y * (SCREEN_W / 2) + (x >> 1);
+    oldv = g_screen_buf[idx] & 255;
+    if (x & 1)
+    {
+        g_screen_buf[idx] = (oldv & 0xF0) | (color & 15);
+    }
+    else
+    {
+        g_screen_buf[idx] = ((color & 15) << 4) | (oldv & 15);
+    }
+}
+
+void fill_screen_rect(int x0, int y0, int x1, int y1, int color)
+{
+    int x;
+    int y;
+
+    if (x0 < 0)
+    {
+        x0 = 0;
+    }
+    if (y0 < 0)
+    {
+        y0 = 0;
+    }
+    if (x1 >= SCREEN_W)
+    {
+        x1 = SCREEN_W - 1;
+    }
+    if (y1 >= SCREEN_H)
+    {
+        y1 = SCREEN_H - 1;
+    }
+    if (x0 > x1 || y0 > y1)
+    {
+        return;
+    }
+
+    for (y = y0; y <= y1; y++)
+    {
+        for (x = x0; x <= x1; x++)
+        {
+            put_screen_pixel(x, y, color);
+        }
+    }
+}
+
+int apply_fade(int color)
+{
+    return color + ((15 - color) * g_app.fade_level) / 15;
+}
+
+void clear_screen_buf(int color)
+{
+    int i;
+    int packed;
+
+    packed = ((color & 15) << 4) | (color & 15);
+    for (i = 0; i < SCREEN_W * SCREEN_H / 2; i++)
+    {
+        g_screen_buf[i] = packed;
+    }
+}
+
+int text_width_small(char *text)
+{
+    int i;
+    int width;
+
+    i = 0;
+    width = 0;
+    while (text[i])
+    {
+        if ((text[i] & 255) < 0x80)
+        {
+            width = width + 6;
+            i = i + 1;
+        }
+        else if (text[i + 1])
+        {
+            width = width + 12;
+            i = i + 2;
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    return width;
+}
+
+int text_width_dialog(char *text)
+{
+    return text_width_small(text);
+}
+
+int append_dialog_wrapped(char *dst, int dst_size, int *width, char *src, int max_width)
+{
+    int src_i;
+    int dst_i;
+    int char_len;
+    int char_width;
+
+    src_i = 0;
+    dst_i = 0;
+    while (dst[dst_i])
+    {
+        dst_i = dst_i + 1;
+    }
+
+    while (src && src[src_i])
+    {
+        if ((src[src_i] & 255) < 0x80)
+        {
+            char_len = 1;
+            char_width = 6;
+        }
+        else if (src[src_i + 1])
+        {
+            char_len = 2;
+            char_width = 12;
+        }
+        else
+        {
+            break;
+        }
+
+        if (*width > 0 && *width + char_width > max_width)
+        {
+            return src_i;
+        }
+        if (dst_i + char_len >= dst_size)
+        {
+            break;
+        }
+
+        dst[dst_i] = src[src_i];
+        dst_i = dst_i + 1;
+        if (char_len == 2)
+        {
+            dst[dst_i] = src[src_i + 1];
+            dst_i = dst_i + 1;
+        }
+
+        *width = *width + char_width;
+        src_i = src_i + char_len;
+    }
+
+    dst[dst_i] = 0;
+    return src_i;
+}
+
+int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line1, char *line2, char *line3, int max_width, int keep_source_breaks)
+{
+    char *segments[5];
+    int force_break[5];
+    int seg_count;
+    int line_idx;
+    int width;
+    int i;
+    int consumed;
+    char *segment;
+    char *next_segment;
+
+    segments[0] = speaker;
+    force_break[0] = 0;
+    segments[1] = line0;
+    force_break[1] = keep_source_breaks;
+    segments[2] = line1;
+    force_break[2] = keep_source_breaks;
+    segments[3] = line2;
+    force_break[3] = keep_source_breaks;
+    segments[4] = line3;
+    force_break[4] = keep_source_breaks;
+    seg_count = 5;
+
+    for (i = 0; i < 4; i++)
+    {
+        lines[i][0] = 0;
+    }
+
+    line_idx = 0;
+    width = 0;
+    for (i = 0; i < seg_count && line_idx < 4; i++)
+    {
+        segment = segments[i];
+        while (segment && segment[0] && line_idx < 4)
+        {
+            consumed = append_dialog_wrapped(lines[line_idx], 80, &width, segment, max_width);
+            if (consumed <= 0)
+            {
+                if (line_idx >= 3)
+                {
+                    break;
+                }
+                line_idx = line_idx + 1;
+                width = text_width_dialog(lines[line_idx]);
+                continue;
+            }
+            segment = segment + consumed;
+            if (segment[0])
+            {
+                if (line_idx >= 3)
+                {
+                    break;
+                }
+                line_idx = line_idx + 1;
+                width = 0;
+            }
+        }
+        if (line_idx >= 3 && segment && segment[0])
+        {
+            break;
+        }
+        if (force_break[i])
+        {
+            next_segment = 0;
+            if (i + 1 < seg_count)
+            {
+                next_segment = segments[i + 1];
+            }
+            if (next_segment)
+            {
+                if (next_segment[0])
+                {
+                    if (line_idx < 3)
+                    {
+                        line_idx = line_idx + 1;
+                        width = 0;
+                    }
+                }
+            }
+        }
+    }
+
+    for (i = 3; i >= 0; i--)
+    {
+        if (lines[i][0])
+        {
+            return i + 1;
+        }
+    }
+    return 0;
+}
+
+void capture_text_small_mask(char *dst, int width, char *text, int color)
+{
+    int scratch_x;
+    int scratch_y;
+    int actual_width;
+    int x;
+    int y;
+
+    scratch_x = 0;
+    scratch_y = 0;
+    actual_width = text_width_small(text);
+    if (actual_width <= 0)
+    {
+        return;
+    }
+    if (actual_width > width)
+    {
+        actual_width = width;
+    }
+
+    SetFgColor(15);
+    Box(scratch_x, scratch_y, scratch_x + width - 1, scratch_y + MENU_FONT_H - 1, 1, 1);
+    SetBgColor(15);
+    SetFgColor(color);
+    TextOut(scratch_x, scratch_y, text, 0x41);
+
+    for (y = 0; y < MENU_FONT_H; y++)
+    {
+        for (x = 0; x < width; x++)
+        {
+            dst[y * width + x] = 0;
+            if (x < actual_width && GetPoint(scratch_x + x, scratch_y + y) == color)
+            {
+                dst[y * width + x] = 1;
+            }
+        }
+    }
+}
+
+void blit_text_small_mask(int dx, int dy, char *mask, int width, int color)
+{
+    int x;
+    int y;
+
+    for (y = 0; y < MENU_FONT_H; y++)
+    {
+        for (x = 0; x < width; x++)
+        {
+            if (mask[y * width + x])
+            {
+                put_screen_pixel(dx + x, dy + y, color);
+            }
+        }
+    }
+}
+
+void prepare_menu_masks()
+{
+    capture_text_small_mask(g_menu_new_mask, MENU_NEW_W, "新的故事", 0);
+    capture_text_small_mask(g_menu_old_mask, MENU_OLD_W, "旧的回忆", 0);
+    capture_text_small_mask(g_menu_arrow_mask, MENU_ARROW_W, ">", 0);
+}
+
+int get_packed_pixel(char *src, int stride, int x, int y)
+{
+    int packed;
+
+    packed = src[y * stride + (x >> 1)] & 255;
+    if (x & 1)
+    {
+        return packed & 15;
+    }
+    return (packed >> 4) & 15;
+}
+
+void blit_packed_sprite_fade(char *src, int src_w, int src_h, int stride, int dx, int dy)
+{
+    int x;
+    int y;
+    int color;
+
+    for (y = 0; y < src_h; y++)
+    {
+        if (dy + y < 0 || dy + y >= SCREEN_H)
+        {
+            continue;
+        }
+        for (x = 0; x < src_w; x++)
+        {
+            if (dx + x < 0 || dx + x >= SCREEN_W)
+            {
+                continue;
+            }
+            color = get_packed_pixel(src, stride, x, y);
+            if (color != 0)
+            {
+                put_screen_pixel(dx + x, dy + y, apply_fade(color));
+            }
+        }
+    }
+}
+
+void blit_packed_sprite_clip_h_nofade(char *src, int src_w, int src_h, int stride, int draw_h, int dx, int dy)
+{
+    int x;
+    int y;
+    int color;
+
+    if (draw_h > src_h)
+    {
+        draw_h = src_h;
+    }
+    if (draw_h <= 0)
+    {
+        return;
+    }
+
+    for (y = 0; y < draw_h; y++)
+    {
+        if (dy + y < 0 || dy + y >= SCREEN_H)
+        {
+            continue;
+        }
+        for (x = 0; x < src_w; x++)
+        {
+            if (dx + x < 0 || dx + x >= SCREEN_W)
+            {
+                continue;
+            }
+            color = get_packed_pixel(src, stride, x, y);
+            if (color != 0)
+            {
+                put_screen_pixel(dx + x, dy + y, color);
+            }
+        }
+    }
+}
+
+void blit_raw_sprite(char *src, int src_w, int src_h, int dx, int dy)
+{
+    int x;
+    int y;
+    int sx;
+    int sy;
+    int color;
+
+    for (y = 0; y < src_h; y++)
+    {
+        sy = dy + y;
+        if (sy < 0 || sy >= SCREEN_H)
+        {
+            continue;
+        }
+        for (x = 0; x < src_w; x++)
+        {
+            sx = dx + x;
+            if (sx < 0 || sx >= SCREEN_W)
+            {
+                continue;
+            }
+            color = src[y * src_w + x] & 255;
+            if (color != 0)
+            {
+                put_screen_pixel(sx, sy, apply_fade(g_gray_palette[color] & 15));
+            }
+        }
+    }
+}
+
+void blit_raw_sprite_scaled(char *src, int src_w, int src_h, int dx, int dy, int scale_num, int scale_den)
+{
+    int x;
+    int y;
+    int sx;
+    int sy;
+    int color;
+    int dst_w;
+    int dst_h;
+
+    dst_w = src_w * scale_num / scale_den;
+    dst_h = src_h * scale_num / scale_den;
+    if (dst_w <= 0 || dst_h <= 0)
+    {
+        return;
+    }
+
+    for (y = 0; y < dst_h; y++)
+    {
+        sy = y * src_h / dst_h;
+        for (x = 0; x < dst_w; x++)
+        {
+            sx = x * src_w / dst_w;
+            color = src[sy * src_w + sx] & 255;
+            if (color != 0)
+            {
+                if (dx + x >= 0 && dx + x < SCREEN_W && dy + y >= 0 && dy + y < SCREEN_H)
+                {
+                    put_screen_pixel(dx + x, dy + y, apply_fade(g_gray_palette[color] & 15));
+                }
+            }
+        }
+    }
+}
+
+void blit_raw_sprite_clip_h(char *src, int src_w, int src_h, int draw_h, int dx, int dy)
+{
+    int x;
+    int y;
+    int sx;
+    int sy;
+    int color;
+
+    if (draw_h > src_h)
+    {
+        draw_h = src_h;
+    }
+    if (draw_h <= 0)
+    {
+        return;
+    }
+
+    for (y = 0; y < draw_h; y++)
+    {
+        sy = dy + y;
+        if (sy < 0 || sy >= SCREEN_H)
+        {
+            continue;
+        }
+        for (x = 0; x < src_w; x++)
+        {
+            sx = dx + x;
+            if (sx < 0 || sx >= SCREEN_W)
+            {
+                continue;
+            }
+            color = src[y * src_w + x] & 255;
+            if (color != 0)
+            {
+                put_screen_pixel(sx, sy, apply_fade(g_gray_palette[color] & 15));
+            }
+        }
+    }
+}
+
+void blit_raw_sprite_clip_h_scaled(char *src, int src_w, int src_h, int draw_h, int dx, int dy, int scale_num, int scale_den)
+{
+    int x;
+    int y;
+    int sx;
+    int sy;
+    int color;
+    int clipped_h;
+    int dst_w;
+    int dst_h;
+
+    if (draw_h > src_h)
+    {
+        draw_h = src_h;
+    }
+    if (draw_h <= 0)
+    {
+        return;
+    }
+
+    clipped_h = draw_h;
+    dst_w = src_w * scale_num / scale_den;
+    dst_h = clipped_h * scale_num / scale_den;
+    if (dst_w <= 0 || dst_h <= 0)
+    {
+        return;
+    }
+
+    for (y = 0; y < dst_h; y++)
+    {
+        sy = y * clipped_h / dst_h;
+        for (x = 0; x < dst_w; x++)
+        {
+            sx = x * src_w / dst_w;
+            color = src[sy * src_w + sx] & 255;
+            if (color != 0)
+            {
+                if (dx + x >= 0 && dx + x < SCREEN_W && dy + y >= 0 && dy + y < SCREEN_H)
+                {
+                    put_screen_pixel(dx + x, dy + y, apply_fade(g_gray_palette[color] & 15));
+                }
+            }
+        }
+    }
+}
+
+void blit_raw_sprite_clip_h_scaled_nofade(char *src, int src_w, int src_h, int draw_h, int dx, int dy, int scale_num, int scale_den)
+{
+    int x;
+    int y;
+    int sx;
+    int sy;
+    int color;
+    int clipped_h;
+    int dst_w;
+    int dst_h;
+
+    if (draw_h > src_h)
+    {
+        draw_h = src_h;
+    }
+    if (draw_h <= 0)
+    {
+        return;
+    }
+
+    clipped_h = draw_h;
+    dst_w = src_w * scale_num / scale_den;
+    dst_h = clipped_h * scale_num / scale_den;
+    if (dst_w <= 0 || dst_h <= 0)
+    {
+        return;
+    }
+
+    for (y = 0; y < dst_h; y++)
+    {
+        sy = y * clipped_h / dst_h;
+        for (x = 0; x < dst_w; x++)
+        {
+            sx = x * src_w / dst_w;
+            color = src[sy * src_w + sx] & 255;
+            if (color != 0)
+            {
+                if (dx + x >= 0 && dx + x < SCREEN_W && dy + y >= 0 && dy + y < SCREEN_H)
+                {
+                    put_screen_pixel(dx + x, dy + y, g_gray_palette[color] & 15);
+                }
+            }
+        }
+    }
+}
+
+void init_cranes()
+{
+    int i;
+
+    srand(1);
+    for (i = 0; i < 9; i++)
+    {
+        g_app.crane_x[i] = 300 + rand() % 301;
+        g_app.crane_y[i] = rand() % 81;
+        g_app.crane_f[i] = rand() % 8;
+        if (i < 3)
+        {
+            g_app.crane_scale_num[i] = 1;
+            g_app.crane_scale_den[i] = 3;
+            g_app.crane_speed[i] = 1;
+        }
+        else if (i < 6)
+        {
+            g_app.crane_scale_num[i] = 2;
+            g_app.crane_scale_den[i] = 5;
+            g_app.crane_speed[i] = 1;
+        }
+        else
+        {
+            g_app.crane_scale_num[i] = 1;
+            g_app.crane_scale_den[i] = 2;
+            g_app.crane_speed[i] = 2;
+        }
+    }
+}
+
+void draw_scaled_split_fbp()
+{
+    int y;
+    int x;
+    int i;
+    int src_row;
+    int dst_row;
+    int split_y;
+    char *srcbuf;
+    char *fade_table;
+
+    fade_table = g_fade_table + g_app.fade_level * 256;
+    split_y = SCREEN_H - g_app.img_pos;
+
+    for (y = 0; y < SCREEN_H; y++)
+    {
+        if (y < split_y)
+        {
+            srcbuf = g_fbp_up_buf;
+            src_row = (y + g_app.img_pos) * SCREEN_STRIDE;
+        }
+        else
+        {
+            srcbuf = g_fbp_down_buf;
+            src_row = (y - split_y) * SCREEN_STRIDE;
+        }
+        dst_row = y * SCREEN_STRIDE;
+        for (x = 0; x < SCREEN_STRIDE; x++)
+        {
+            g_screen_buf[dst_row + x] = fade_table[srcbuf[src_row + x] & 255];
+        }
+    }
+
+    for (i = 0; i < 9; i++)
+    {
+        if (i < 3)
+        {
+            blit_packed_sprite_fade(
+                g_crane_small_buf[g_app.crane_f[i] & 7],
+                CRANE_SMALL_W,
+                CRANE_SMALL_H,
+                CRANE_SMALL_STRIDE,
+                g_app.crane_x[i] / 2,
+                g_app.crane_y[i] * SCREEN_H / FBP_H);
+        }
+        else if (i < 6)
+        {
+            blit_packed_sprite_fade(
+                g_crane_mid_buf[g_app.crane_f[i] & 7],
+                CRANE_MID_W,
+                CRANE_MID_H,
+                CRANE_MID_STRIDE,
+                g_app.crane_x[i] / 2,
+                g_app.crane_y[i] * SCREEN_H / FBP_H);
+        }
+        else
+        {
+            blit_packed_sprite_fade(
+                g_crane_large_buf[g_app.crane_f[i] & 7],
+                CRANE_LARGE_W,
+                CRANE_LARGE_H,
+                CRANE_LARGE_STRIDE,
+                g_app.crane_x[i] / 2,
+                g_app.crane_y[i] * SCREEN_H / FBP_H);
+        }
+    }
+
+    blit_packed_sprite_clip_h_nofade(
+        g_title_buf,
+        TITLE_P4_W,
+        TITLE_P4_H,
+        TITLE_P4_STRIDE,
+        g_app.title_height * TITLE_P4_H / TITLE_H,
+        120,
+        8);
+
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+    draw_overlay();
+}
+
+void draw_error_screen()
+{
+    SetFgColor(0);
+    SetBgColor(15);
+    ClearScreen();
+    TextOut(8, 20, "SDLPal LavaX", 1);
+    TextOut(8, 40, "Splash load failed", 1);
+    TextOut(8, 60, "Press B to exit", 1);
+}
+
+void draw_menu_screen()
+{
+    int selected_color;
+
+    copy_packed_screen(g_menu_bg_buf);
+    selected_color = menu_selected_color();
+    if (g_app.menu_sel == 0)
+    {
+        blit_text_small_mask(MENU_TEXT_X, MENU_TEXT_Y0, g_menu_new_mask, MENU_NEW_W, selected_color);
+        blit_text_small_mask(MENU_TEXT_X, MENU_TEXT_Y1, g_menu_old_mask, MENU_OLD_W, MENU_COLOR_NORMAL);
+    }
+    else
+    {
+        blit_text_small_mask(MENU_TEXT_X, MENU_TEXT_Y0, g_menu_new_mask, MENU_NEW_W, MENU_COLOR_NORMAL);
+        blit_text_small_mask(MENU_TEXT_X, MENU_TEXT_Y1, g_menu_old_mask, MENU_OLD_W, selected_color);
+    }
+
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+}
+
+int frame_delay_ms()
+{
+    if (g_app.phase == 0)
+    {
+        return LOGO_FRAME_DELAY_MS;
+    }
+    if (g_app.phase == 1)
+    {
+        return SPLASH_FRAME_DELAY_MS;
+    }
+    if (g_app.phase == 3)
+    {
+        return DREAM_FRAME_DELAY_MS;
+    }
+    return MENU_FRAME_DELAY_MS;
+}
+
+int menu_selected_color()
+{
+    int phase;
+
+    phase = (g_app.frame / MENU_BLINK_FRAME_HOLD) % MENU_BLINK_STEPS;
+    if (phase == 0)
+    {
+        return 4;
+    }
+    if (phase == 1)
+    {
+        return 3;
+    }
+    if (phase == 2)
+    {
+        return 2;
+    }
+    if (phase == 3)
+    {
+        return 1;
+    }
+    if (phase == 4)
+    {
+        return 2;
+    }
+    return 3;
+}
+
+int main()
+{
+    SetGraphMode(4);
+    SetFgColor(0);
+    SetBgColor(15);
+    g_app.running = 1;
+    g_app.frame = 0;
+    g_app.image_ready = 0;
+    g_app.image_error = 0;
+    g_app.phase = 0;
+    g_app.img_pos = SCREEN_H;
+    g_app.title_height = 0;
+    g_app.fade_level = 15;
+    g_app.decode_len = 0;
+    g_app.sample0 = 0;
+    g_app.sample1 = 0;
+    g_app.sample2 = 0;
+    g_app.start_ms = Getms();
+    g_app.debug_loop_once = 0;
+    g_app.debug_count_once = 0;
+    g_app.lit0 = 0;
+    g_app.lit1 = 0;
+    g_app.lit2 = 0;
+    g_app.lit3 = 0;
+    g_app.menu_sel = 0;
+    g_app.logo_frame = 0;
+    g_app.logo_hold = 0;
+    g_app.branch_sel = -1;
+    g_app.branch_fade = 15;
+    g_app.dream_frame = 0;
+    g_app.story_frame = -1;
+    g_intro_step = 0;
+    g_intro_key_lock = 0;
+    g_intro_anim_key_lock = 0;
+    g_story_anim_start_frame = 0;
+    g_nudge_step = 0;
+    g_nudge_key_lock = 0;
+    g_hall_step = 0;
+    g_hall_key_lock = 0;
+    g_task_step = 0;
+    g_task_key_lock = 0;
+    g_serve_step = 0;
+    g_serve_key_lock = 0;
+    g_drunk_step = 0;
+    g_drunk_key_lock = 0;
+    g_shrimp_step = 0;
+    g_shrimp_key_lock = 0;
+    g_linger_step = 0;
+    g_linger_key_lock = 0;
+    g_story_hub_key_lock = 1;
+    g_inn_nav_key_lock = 0;
+    g_story_idle_frames = 0;
+    g_inn_actor_dir = 0;
+    g_inn_actor_frame = 0;
+    g_inn_actor_moving = 0;
+    g_story_flags = 0;
+    g_task_items = 0;
+    g_task_cash = 0;
+    run_inn_script(INN_SCRIPT_ID_RESET);
+    init_cranes();
+
+    log_line("Loading prebaked assets...");
+    if (load_prebaked_assets() != 0)
+    {
+        g_app.image_error = 1;
+    }
+    else
+    {
+        prepare_menu_masks();
+        g_app.image_ready = 1;
+    }
+
+    while (g_app.running)
+    {
+        if (g_app.image_ready)
+        {
+            int i;
+
+            if (g_app.phase == 0)
+            {
+                draw_logo_screen();
+                if (intro_anim_skip_pressed())
+                {
+                    g_app.phase = 1;
+                }
+                else if (g_app.logo_frame < LOGO_FRAMES - 1)
+                {
+                    g_app.logo_frame = g_app.logo_frame + 1;
+                }
+                else if (g_app.logo_hold < LOGO_HOLD_FRAMES)
+                {
+                    g_app.logo_hold = g_app.logo_hold + 1;
+                }
+                else
+                {
+                    g_app.phase = 1;
+                }
+            }
+            else if (g_app.phase == 1)
+            {
+                if (intro_anim_skip_pressed())
+                {
+                    g_app.phase = 2;
+                }
+
+                if (g_app.img_pos > 1)
+                {
+                    g_app.img_pos = g_app.img_pos - 1;
+                }
+
+                for (i = 0; i < 9; i++)
+                {
+                    g_app.crane_f[i] = (g_app.crane_f[i] + (g_app.frame & 1)) % 8;
+                    if (g_app.img_pos > 1 && (g_app.img_pos & 1))
+                    {
+                        g_app.crane_y[i] = g_app.crane_y[i] + 1;
+                    }
+                    g_app.crane_x[i] = g_app.crane_x[i] - g_app.crane_speed[i];
+                }
+
+                if (g_app.title_height < TITLE_H)
+                {
+                    g_app.title_height = g_app.title_height + 1;
+                    if (g_app.title_height > TITLE_H)
+                    {
+                        g_app.title_height = TITLE_H;
+                    }
+                }
+
+                if (g_app.fade_level > 0 && (g_app.frame & 3) == 0)
+                {
+                    g_app.fade_level = g_app.fade_level - 1;
+                }
+
+                draw_scaled_split_fbp();
+
+                if (g_app.phase == 1 && g_app.img_pos <= 1 && g_app.title_height >= TITLE_H && g_app.fade_level == 0)
+                {
+                    g_app.phase = 2;
+                }
+            }
+            else if (g_app.phase == 2)
+            {
+                draw_menu_screen();
+                if (g_intro_anim_key_lock && !CheckKey(KEY_ENTER))
+                {
+                    g_intro_anim_key_lock = 0;
+                }
+                if (CheckKey(0x14))
+                {
+                    g_app.menu_sel = 0;
+                }
+                if (CheckKey(0x15))
+                {
+                    g_app.menu_sel = 1;
+                }
+                if (!g_intro_anim_key_lock && CheckKey(0x0D))
+                {
+                    g_app.branch_sel = g_app.menu_sel;
+                    if (g_app.menu_sel == 0)
+                    {
+                        g_app.dream_frame = 0;
+                        reset_story_progress();
+                        g_app.branch_fade = 15;
+                        /* Require releasing Enter before dream-skip can fire. */
+                        g_intro_anim_key_lock = 1;
+                        g_app.phase = 3;
+                    }
+                    else
+                    {
+                        log_line("menu: load game");
+                    }
+                }
+            }
+            else if (g_app.phase == 3)
+            {
+                draw_dream_screen();
+                if (intro_anim_skip_pressed())
+                {
+                    g_app.phase = 4;
+                    g_intro_key_lock = 1;
+                }
+                else if (g_app.dream_frame < DREAM_FRAMES - 1)
+                {
+                    g_app.dream_frame = g_app.dream_frame + 1;
+                }
+                else
+                {
+                    g_app.phase = 4;
+                    g_intro_key_lock = 1;
+                }
+            }
+            else if (g_app.phase == 4)
+            {
+                if (g_app.branch_fade > 0)
+                {
+                    g_app.branch_fade = g_app.branch_fade - 1;
+                }
+                draw_story_intro_screen();
+                if (g_intro_key_lock)
+                {
+                    if (!CheckKey(0x0D))
+                    {
+                        g_intro_key_lock = 0;
+                    }
+                }
+                else if (CheckKey(0x0D))
+                {
+                    g_intro_key_lock = 1;
+                    if (g_intro_step < STORY_INTRO_PAGES - 1)
+                    {
+                        g_intro_step = g_intro_step + 1;
+                        g_story_anim_start_frame = g_app.frame;
+                    }
+                    else
+                    {
+                        g_story_idle_frames = 0;
+                        g_app.phase = 5;
+                    }
+                }
+            }
+            else if (g_app.phase == 5)
+            {
+                if (g_app.branch_fade > 0)
+                {
+                    g_app.branch_fade = g_app.branch_fade - 1;
+                }
+                update_inn_objects();
+                if (g_inn_nav_key_lock)
+                {
+                    g_inn_nav_key_lock = 0;
+                }
+                if (inn_nav_key_down())
+                {
+                    move_inn_actor();
+                }
+                else
+                {
+                    g_inn_actor_moving = 0;
+                    g_inn_actor_frame = 0;
+                }
+                draw_inn_interact_screen();
+                if (room_auto_transition_ready())
+                {
+                    g_story_hub_key_lock = 1;
+                    start_next_inn_story();
+                }
+                else if (g_story_hub_key_lock)
+                {
+                    if (!CheckKey(KEY_ENTER))
+                    {
+                        g_story_hub_key_lock = 0;
+                    }
+                }
+                else if (CheckKey(KEY_ENTER))
+                {
+                    g_story_hub_key_lock = 1;
+                    start_next_inn_story();
+                }
+            }
+            else if (g_app.phase == 6)
+            {
+                draw_story_nudge_screen();
+                if (g_nudge_key_lock)
+                {
+                    if (!CheckKey(KEY_ENTER))
+                    {
+                        g_nudge_key_lock = 0;
+                    }
+                }
+                else if (CheckKey(KEY_ENTER))
+                {
+                    g_nudge_key_lock = 1;
+                    if (g_nudge_step < STORY_NUDGE_PAGES - 1)
+                    {
+                        g_nudge_step = g_nudge_step + 1;
+                    }
+                    else
+                    {
+                        finish_current_story_phase();
+                    }
+                }
+            }
+            else if (g_app.phase == 7)
+            {
+                draw_story_hall_screen();
+                if (g_hall_key_lock)
+                {
+                    if (!CheckKey(KEY_ENTER))
+                    {
+                        g_hall_key_lock = 0;
+                    }
+                }
+                else if (CheckKey(KEY_ENTER))
+                {
+                    g_hall_key_lock = 1;
+                    if (g_hall_step < STORY_HALL_PAGES - 1)
+                    {
+                        g_hall_step = g_hall_step + 1;
+                    }
+                    else
+                    {
+                        finish_current_story_phase();
+                    }
+                }
+            }
+            else if (g_app.phase == 8)
+            {
+                draw_story_task_screen();
+                if (g_task_key_lock)
+                {
+                    if (!CheckKey(KEY_ENTER))
+                    {
+                        g_task_key_lock = 0;
+                    }
+                }
+                else if (CheckKey(KEY_ENTER))
+                {
+                    g_task_key_lock = 1;
+                    if (g_task_step < STORY_TASK_PAGES - 1)
+                    {
+                        g_task_step = g_task_step + 1;
+                    }
+                    else
+                    {
+                        finish_current_story_phase();
+                    }
+                }
+            }
+            else if (g_app.phase == 9)
+            {
+                draw_story_serve_screen();
+                if (g_serve_key_lock)
+                {
+                    if (!CheckKey(KEY_ENTER))
+                    {
+                        g_serve_key_lock = 0;
+                    }
+                }
+                else if (CheckKey(KEY_ENTER))
+                {
+                    g_serve_key_lock = 1;
+                    if (g_serve_step < serve_flow_last_page())
+                    {
+                        g_serve_step = g_serve_step + 1;
+                    }
+                    else
+                    {
+                        finish_current_story_phase();
+                    }
+                }
+            }
+            else if (g_app.phase == 10)
+            {
+                draw_story_drunk_screen();
+                if (g_drunk_key_lock)
+                {
+                    if (!CheckKey(KEY_ENTER))
+                    {
+                        g_drunk_key_lock = 0;
+                    }
+                }
+                else if (CheckKey(KEY_ENTER))
+                {
+                    g_drunk_key_lock = 1;
+                    if (g_drunk_step < STORY_DRUNK_PAGES - 1)
+                    {
+                        g_drunk_step = g_drunk_step + 1;
+                    }
+                    else
+                    {
+                        finish_current_story_phase();
+                    }
+                }
+            }
+            else
+            {
+                if (g_app.phase == 11)
+                {
+                    draw_story_shrimp_screen();
+                    if (g_shrimp_key_lock)
+                    {
+                        if (!CheckKey(KEY_ENTER))
+                        {
+                            g_shrimp_key_lock = 0;
+                        }
+                    }
+                    else if (CheckKey(KEY_ENTER))
+                    {
+                        g_shrimp_key_lock = 1;
+                        if (g_shrimp_step < STORY_SHRIMP_PAGES - 1)
+                        {
+                            g_shrimp_step = g_shrimp_step + 1;
+                        }
+                        else
+                        {
+                            finish_current_story_phase();
+                        }
+                    }
+                }
+                else
+                {
+                    draw_story_linger_screen();
+                    if (g_linger_key_lock)
+                    {
+                        if (!CheckKey(KEY_ENTER))
+                        {
+                            g_linger_key_lock = 0;
+                        }
+                    }
+                    else if (CheckKey(KEY_ENTER))
+                    {
+                        g_linger_key_lock = 1;
+                        if (g_linger_step < STORY_LINGER_PAGES - 1)
+                        {
+                            g_linger_step = g_linger_step + 1;
+                        }
+                        else
+                        {
+                            finish_current_story_phase();
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            draw_error_screen();
+        }
+
+        Refresh();
+        Delay(frame_delay_ms());
+        g_app.frame = g_app.frame + 1;
+
+        if (CheckKey(KEY_B))
+        {
+            g_app.running = 0;
+        }
+    }
+
+    return 0;
+}
