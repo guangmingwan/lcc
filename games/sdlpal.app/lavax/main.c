@@ -95,8 +95,8 @@
 #define INN_AREA_STAIRS 1
 #define INN_AREA_HALL 2
 #define INN_OBJECT_COUNT 5
-#define INN_WALK_SPEED 4
-#define INN_WALK_RISE 2
+#define INN_WALK_SPEED 8
+#define INN_WALK_RISE 4
 #define INN_ROOM_INTRO_VIEW_X 1184
 #define INN_ROOM_INTRO_VIEW_Y 176
 #define INN_ROOM_NUDGE_VIEW_X 1200
@@ -284,6 +284,9 @@ int g_inn_object_x[5];
 int g_inn_object_y[5];
 int g_inn_object_motion_dir[5];
 int g_loaded_hall_pan_key;
+int g_room_intro_pan_content_h;
+int g_room_nudge_pan_content_h;
+int g_hall_pan_content_h;
 int g_inn_script_reset[] = {
     INN_SCRIPT_SET_FLAG, STORY_FLAG_NUDGE_DONE, 0, 0,
     INN_SCRIPT_SET_FLAG, STORY_FLAG_HALL_DONE, 0, 0,
@@ -436,123 +439,242 @@ int g_inn_finish_script_ids[] = {
     INN_SCRIPT_ID_FINISH_LINGER,
 };
 
+/* 在屏幕缓冲区写入单个像素 */
 void put_screen_pixel(int x, int y, int color);
+/* 在屏幕缓冲区填充矩形区域 */
 void fill_screen_rect(int x0, int y0, int x1, int y1, int color);
+/* 用指定颜色清空屏幕缓冲区 */
 void clear_screen_buf(int color);
+/* 将打包格式的屏幕数据复制到屏幕缓冲 */
 void copy_packed_screen(char *srcbuf);
+/* 构建淡入淡出查找表 */
 void build_fade_byte_table();
+/* 加载所有预处理素材资源 */
 int load_prebaked_assets();
+/* 检查文件是否存在（可读） */
 int check_file_exists(char *filename);
+/* 加载 P2 格式全屏图片（精确屏幕尺寸） */
 int load_raw_p2_exact(char *filename, char *dst);
+/* 加载 P2 格式图片到指定大小的表面 */
 int load_raw_p2_surface(char *filename, char *dst, int width, int height);
+/* 从底部扫描大图的有效内容高度 */
+int scan_pan_content_height(char *src, int width, int height);
+/* 加载 Logo 动画的指定帧 */
 int load_logo_frame(int frame);
+/* 绘制 Logo 动画画面 */
 void draw_logo_screen();
+/* 加载梦境动画的指定帧 */
 int load_dream_frame(int frame);
+/* 绘制梦境动画画面 */
 void draw_dream_screen();
+/* 检测开场动画的跳过按键（回车） */
 int intro_anim_skip_pressed();
+/* 加载故事分支画面的指定帧 */
 int load_story_branch_frame(int frame);
+/* 解析故事分支帧号（处理特殊动画帧替换） */
 int resolve_story_branch_frame(int frame);
+/* 获取当前主角走出动画的帧索引 */
 int current_intro_walkout_frame();
+/* 获取当前婶婶走出动画的帧索引 */
 int current_intro_aunt_walkout_frame();
+/* 设置当前故事分支画面帧 */
 void set_story_branch_frame(int frame);
+/* 绘制故事分支画面（带淡入淡出） */
 void draw_story_branch_screen();
+/* 绘制故事对白框（支持头像、居中、上下位置） */
 void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, char *line1, char *line2, char *line3);
+/* 绘制客栈开场对白画面（定义在 story_intro_data.inc） */
 void draw_story_intro_screen();
+/* 绘制叫醒剧情对白画面（定义在 story_intro_data.inc） */
 void draw_story_nudge_screen();
+/* 绘制大厅剧情对白画面（定义在 story_intro_data.inc） */
 void draw_story_hall_screen();
+/* 绘制接任务剧情对白画面（定义在 story_intro_data.inc） */
 void draw_story_task_screen();
+/* 绘制送菜剧情对白画面（定义在 story_intro_data.inc） */
 void draw_story_serve_screen();
+/* 绘制醉道人剧情对白画面（定义在 story_intro_data.inc） */
 void draw_story_drunk_screen();
+/* 绘制卖虾剧情对白画面（定义在 story_intro_data.inc） */
 void draw_story_shrimp_screen();
+/* 绘制留宿剧情对白画面（定义在 story_intro_data.inc） */
 void draw_story_linger_screen();
+/* 绘制操作提示框 */
 void draw_story_hint_box(char *line0, char *line1);
+/* 绘制当前区域名称标签 */
 void draw_inn_area_badge(char *name);
+/* 绘制任务状态信息框（物品和金钱） */
 void draw_task_state_box();
+/* 绘制事件触发提示框 */
 void draw_inn_trigger_box();
+/* 绘制事件触发调试信息框 */
+void draw_inn_trigger_debug_box();
+/* 绘制客栈主角精灵 */
 void draw_inn_actor();
+/* 绘制可行走区域覆盖层（预留空函数） */
 void draw_inn_walkable_overlay();
+/* 根据移动方向增量设置主角朝向 */
 void set_inn_actor_dir_from_delta(int move_x, int move_y);
+/* 从位打包缓冲区中读取指定位 */
 int get_packed_bit(char *buf, int bit_index);
+/* 获取当前房间的可行走遮罩 */
 char *current_room_walk_mask();
+/* 获取当前房间的覆盖遮罩 */
 char *current_room_overlay_mask();
+/* 获取当前房间的背景大图缓冲区 */
 char *current_room_pan_buf();
+/* 计算当前应加载的大厅背景索引 */
 int current_hall_pan_key();
+/* 确保当前需要的大厅背景已加载 */
 int ensure_hall_pan_loaded();
+/* 判断当前是否处于房间模式（大厅剧情未完成） */
 int room_hub_mode();
+/* 计算当前房间视口 X 坐标（世界坐标，含边界裁剪） */
 int current_room_view_x();
+/* 计算当前房间视口 Y 坐标（世界坐标，含边界裁剪） */
 int current_room_view_y();
+/* 将世界坐标转换为房间菱形瓦片坐标 */
 void room_world_to_tile(int world_x, int world_y, int *tile_x, int *tile_y, int *half);
+/* 检测主角是否站在房门触发区域 */
 int room_door_trigger_hit();
+/* 将房间世界坐标 X 转换为屏幕坐标 */
 int room_world_to_screen_x(int world_x);
+/* 将房间世界坐标 Y 转换为屏幕坐标 */
 int room_world_to_screen_y(int world_y);
+/* 检测房间世界坐标是否可行走 */
 int room_walkable_world(int world_x, int world_y);
+/* 绘制房间背景大图 */
 void draw_room_pan_background();
+/* 计算当前大厅视口 X 坐标（世界坐标，含边界裁剪） */
 int current_hall_view_x();
+/* 计算当前大厅视口 Y 坐标（世界坐标，含边界裁剪） */
 int current_hall_view_y();
+/* 将大厅世界坐标 X 转换为屏幕坐标 */
 int hall_world_to_screen_x(int world_x);
+/* 将大厅世界坐标 Y 转换为屏幕坐标 */
 int hall_world_to_screen_y(int world_y);
+/* 检测大厅世界坐标是否可行走 */
 int hall_walkable_world(int world_x, int world_y);
+/* 绘制大厅背景大图 */
 void draw_hall_pan_background();
+/* 计算对白文本的像素宽度 */
 int text_width_dialog(char *text);
+/* 在行宽度限制下追加文本到目标缓冲区，返回已消耗的源字符数 */
 int append_dialog_wrapped(char *dst, int dst_size, int *width, char *src, int max_width);
+/* 将多段对白文本按宽度限制排版为最多 4 行 */
 int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line1, char *line2, char *line3, int max_width, int keep_source_breaks);
+/* 绘制客栈交互界面（背景+UI） */
 void draw_inn_interact_screen();
+/* 重置所有剧情进度和状态 */
 void reset_story_progress();
+/* 进入客栈自由探索模式 */
 void enter_inn_hub();
+/* 触发下一段剧情 */
 void start_next_inn_story();
+/* 启动送菜任务流程 */
 void start_serve_flow();
+/* 获取送菜任务流程的最后一页步数 */
 int serve_flow_last_page();
+/* 获取送菜任务的当前阶段 */
 int serve_flow_stage();
+/* 检测是否有方向键按下 */
 int inn_nav_key_down();
+/* 检测屏幕坐标是否在可行走区域（旧版硬编码） */
 int inn_walkable_pos(int x, int y);
+/* 根据当前世界坐标同步判定所在区域 */
 void sync_inn_area_from_pos();
+/* 根据区域设置主角的锚点世界坐标和屏幕位置 */
 void set_inn_anchor_for_area(int area);
+/* 根据按键移动主角并处理碰撞 */
 void move_inn_actor();
+/* 判断坐标是否在目标点的矩形范围内 */
 int inn_near_pos(int x, int y, int target_x, int target_y, int radius_x, int radius_y);
+/* 检测主角是否被 NPC 阻挡 */
 int inn_actor_blocked_by_object(int x, int y);
+/* 获取指定 NPC 的基础世界坐标 X */
 int inn_object_base_x(int object_id);
+/* 获取指定 NPC 的基础世界坐标 Y */
 int inn_object_base_y(int object_id);
+/* 获取指定 NPC 巡逻范围最小 Y 值 */
 int inn_object_patrol_min(int object_id);
+/* 获取指定 NPC 巡逻范围最大 Y 值 */
 int inn_object_patrol_max(int object_id);
+/* 获取指定 NPC 巡逻步长 */
 int inn_object_patrol_step(int object_id);
+/* 同步指定 NPC 的状态（位置和运动方向） */
 void sync_inn_object_state(int object_id);
+/* 同步所有 NPC 的状态 */
 void sync_all_inn_objects();
+/* 更新所有 NPC 的运动状态（预留空函数） */
 void update_inn_objects();
+/* 获取当前事件触发点的屏幕 X 坐标 */
 int current_inn_trigger_x();
+/* 获取当前事件触发点的屏幕 Y 坐标 */
 int current_inn_trigger_y();
+/* 获取当前事件触发点的中文名称 */
 char *current_inn_trigger_name();
+/* 判断主角是否在可触发剧情的位置 */
 int player_can_trigger_story();
+/* 判断是否满足房间自动转场条件 */
 int room_auto_transition_ready();
+/* 读取剧情标志位 */
 int story_flag(int flag);
+/* 设置剧情标志位 */
 void set_story_flag(int flag, int value);
+/* 判断是否拥有指定任务物品 */
 int has_task_item(int item);
+/* 设置任务物品的拥有状态 */
 void set_task_item(int item, int value);
+/* 设置金钱数量 */
 void set_task_cash(int value);
+/* 设置 NPC 可见性并同步状态 */
 void set_inn_object_visible(int object_id, int visible);
+/* 设置 NPC 朝向 */
 void set_inn_object_dir(int object_id, int direction);
+/* 获取 NPC 可见性 */
 int inn_object_visible(int object_id);
+/* 获取 NPC 朝向 */
 int inn_object_dir(int object_id);
+/* 解释执行客栈脚本 */
 void run_inn_script(int script_id);
+/* 获取指定脚本的操作数组指针 */
 int *inn_script_ops(int script_id);
+/* 获取指定脚本的操作数量 */
 int inn_script_count(int script_id);
+/* 启动指定剧情片段 */
 void start_story_segment(int segment);
+/* 结束当前剧情阶段并执行对应完成脚本 */
 void finish_current_story_phase();
+/* 获取当前大厅场景应使用的预烘焙帧号 */
 int current_inn_hall_frame();
+/* 从打包像素格式中读取指定坐标的像素值 */
 int get_packed_pixel(char *src, int stride, int x, int y);
+/* 绘制打包格式精灵（带淡入淡出） */
 void blit_packed_sprite_fade(char *src, int src_w, int src_h, int stride, int dx, int dy);
+/* 绘制打包格式精灵（带高度裁剪，无淡入淡出） */
 void blit_packed_sprite_clip_h_nofade(char *src, int src_w, int src_h, int stride, int draw_h, int dx, int dy);
+/* 获取指定帧的主角精灵数据指针 */
 char *story_actor_ptr(int frame_idx);
+/* 获取指定角色头像的数据指针 */
 char *story_face_ptr(int face_id);
+/* 绘制角色头像 */
 void draw_story_face(int top, int face_id, int box_y);
+/* 计算文本的像素宽度（区分中英文） */
 int text_width_small(char *text);
+/* 渲染文本并捕获为遮罩位图 */
 void capture_text_small_mask(char *dst, int width, char *text, int color);
+/* 将文本遮罩以指定颜色绘制到屏幕缓冲区 */
 void blit_text_small_mask(int dx, int dy, char *mask, int width, int color);
+/* 预渲染菜单选项的文本遮罩 */
 void prepare_menu_masks();
+/* 根据当前阶段返回帧间隔毫秒数 */
 int frame_delay_ms();
+/* 计算菜单选中项的当前闪烁颜色值 */
 int menu_selected_color();
 
 #include "story_intro_data.inc"
 
+/* 输出一行调试日志（仅当 ENABLE_DEBUG_LOG 启用时生效） */
 void log_line(char *s)
 {
     if (ENABLE_DEBUG_LOG)
@@ -561,6 +683,7 @@ void log_line(char *s)
     }
 }
 
+/* 输出一个 long 值的调试日志（高低位分开显示） */
 void log_long(char *prefix, long value)
 {
     char line0[64];
@@ -571,6 +694,7 @@ void log_long(char *prefix, long value)
     log_line(line1);
 }
 
+/* 从文件流读取 32 位小端序无符号整数 */
 long read_u32_le(char fp)
 {
     long b0;
@@ -593,11 +717,13 @@ long read_u32_le(char fp)
         ((b3 & 255) << 24);
 }
 
+/* 从内存缓冲区读取 16 位小端序无符号整数 */
 int read_u16_le(char *p)
 {
     return (p[0] & 255) | ((p[1] & 255) << 8);
 }
 
+/* 从内存缓冲区读取 32 位小端序无符号整数 */
 long read_mem_u32_le(char *p)
 {
     return (p[0] & 255) |
@@ -606,6 +732,7 @@ long read_mem_u32_le(char *p)
         ((p[3] & 255) << 24);
 }
 
+/* 获取 MKF 文件的分块数量 */
 int mkf_chunk_count(char fp)
 {
     long offset0;
@@ -619,6 +746,7 @@ int mkf_chunk_count(char fp)
     return (int)(offset0 / 4 - 1);
 }
 
+/* 获取 MKF 文件指定分块的字节大小 */
 long mkf_chunk_size(char fp, int chunk_num)
 {
     int count;
@@ -642,6 +770,7 @@ long mkf_chunk_size(char fp, int chunk_num)
     return offset1 - offset0;
 }
 
+/* 从 MKF 文件读取指定分块到缓冲区，返回实际读取长度 */
 long mkf_read_chunk(char fp, int chunk_num, char *buf, long buf_size)
 {
     int count;
@@ -687,6 +816,7 @@ long mkf_read_chunk(char fp, int chunk_num, char *buf, long buf_size)
     return chunk_len;
 }
 
+/* 在 YJ1 压缩数据中从指定位偏移读取若干位 */
 int yj1_get_bits_at(char *base, long base_idx, int *bitptr, int count)
 {
     long temp_idx;
@@ -710,6 +840,7 @@ int yj1_get_bits_at(char *base, long base_idx, int *bitptr, int count)
     return (int)((((word0 << bptr) & 0xffff) >> (16 - count)));
 }
 
+/* 在 YJ1 压缩数据中读取循环次数 */
 int yj1_get_loop_at(char *base, long base_idx, long header_idx, int *bitptr)
 {
     int temp;
@@ -762,6 +893,7 @@ int yj1_get_loop_at(char *base, long base_idx, long header_idx, int *bitptr)
     return value;
 }
 
+/* 在 YJ1 压缩数据中读取 LZ 匹配计数值 */
 int yj1_get_count_at(char *base, long base_idx, long header_idx, int *bitptr)
 {
     int temp;
@@ -813,6 +945,7 @@ int yj1_get_count_at(char *base, long base_idx, long header_idx, int *bitptr)
     return value;
 }
 
+/* 构建 YJ1 解码用的霍夫曼树 */
 void yj1_build_tree(char *src, int tree_len)
 {
     int i;
@@ -849,6 +982,7 @@ void yj1_build_tree(char *src, int tree_len)
     log_long("tree l2", g_yj1_leaf[2] & 255);
 }
 
+/* YJ1 解压缩主函数，将压缩数据解压到目标缓冲区 */
 long yj1_decompress(char *src, char *dst, long dst_size)
 {
     long unpack_len;
@@ -1054,6 +1188,7 @@ long yj1_decompress(char *src, char *dst, long dst_size)
     return unpack_len;
 }
 
+/* 根据调色板数据构建 256 色到 16 级灰度的映射表 */
 void build_gray_palette(char *dst_gray_palette)
 {
     int i;
@@ -1077,6 +1212,7 @@ void build_gray_palette(char *dst_gray_palette)
     }
 }
 
+/* 从 PAT.MKF 加载指定调色板分块并转为灰度映射表 */
 int load_palette_chunk(int chunk_num, char *dst_gray_palette)
 {
     char fp;
@@ -1102,6 +1238,7 @@ int load_palette_chunk(int chunk_num, char *dst_gray_palette)
     return 0;
 }
 
+/* 加载菜单和 Splash 两套调色板 */
 int load_palettes()
 {
     if (load_palette_chunk(MENU_PALETTE_CHUNK, g_menu_gray_palette) != 0)
@@ -1117,6 +1254,7 @@ int load_palettes()
     return 0;
 }
 
+/* 加载原始 FBP 格式图片数据（320x200 索引色） */
 int load_raw_fbp(char *filename, char *dst)
 {
     char fp;
@@ -1162,6 +1300,7 @@ int load_raw_fbp(char *filename, char *dst)
     return 0;
 }
 
+/* 将打包格式的屏幕数据复制到屏幕缓冲区 */
 void copy_packed_screen(char *srcbuf)
 {
     int i;
@@ -1172,6 +1311,7 @@ void copy_packed_screen(char *srcbuf)
     }
 }
 
+/* 构建 16 级淡入淡出的字节查找表（每级 256 条目） */
 void build_fade_byte_table()
 {
     int fade;
@@ -1192,6 +1332,7 @@ void build_fade_byte_table()
     }
 }
 
+/* 从文件精确读取指定字节数到缓冲区 */
 int load_raw_exact(char *filename, char *dst, int bytes)
 {
     char fp;
@@ -1222,6 +1363,7 @@ int load_raw_exact(char *filename, char *dst, int bytes)
     return 0;
 }
 
+/* 加载所有预处理素材资源（logo/dream/splash/menu/仙鹤/房间/大厅等） */
 int load_prebaked_assets()
 {
     int i;
@@ -1334,10 +1476,12 @@ int load_prebaked_assets()
     {
         return -1;
     }
+    g_room_intro_pan_content_h = scan_pan_content_height(g_room_intro_pan_buf, ROOM_INTRO_PAN_W, ROOM_INTRO_PAN_H);
     if (load_raw_p2_surface("room_nudge_hub_big.p2", g_room_nudge_pan_buf, ROOM_NUDGE_PAN_W, ROOM_NUDGE_PAN_H) != 0)
     {
         return -1;
     }
+    g_room_nudge_pan_content_h = scan_pan_content_height(g_room_nudge_pan_buf, ROOM_NUDGE_PAN_W, ROOM_NUDGE_PAN_H);
     g_loaded_hall_pan_key = -1;
 
     for (i = 0; i < 8; i++)
@@ -1365,6 +1509,7 @@ int load_prebaked_assets()
     return 0;
 }
 
+/* 检查文件是否存在（尝试以只读方式打开） */
 int check_file_exists(char *filename)
 {
     char fp;
@@ -1380,6 +1525,7 @@ int check_file_exists(char *filename)
     return 0;
 }
 
+/* 加载 P2 格式全屏图片并展开为 4bpp 打包格式 */
 int load_raw_p2_exact(char *filename, char *dst)
 {
     char fp;
@@ -1419,6 +1565,7 @@ int load_raw_p2_exact(char *filename, char *dst)
     return 0;
 }
 
+/* 加载 P2 格式图片到指定宽高的表面缓冲区 */
 int load_raw_p2_surface(char *filename, char *dst, int width, int height)
 {
     char fp;
@@ -1474,6 +1621,7 @@ int load_raw_p2_surface(char *filename, char *dst, int width, int height)
     return 0;
 }
 
+/* 从 logo.p2 加载 Logo 动画的指定帧到屏幕缓冲区 */
 int load_logo_frame(int frame)
 {
     char fp;
@@ -1504,6 +1652,7 @@ int load_logo_frame(int frame)
     return 0;
 }
 
+/* 绘制当前帧的 Logo 动画画面，加载失败则清屏 */
 void draw_logo_screen()
 {
     if (load_logo_frame(g_app.logo_frame) != 0)
@@ -1513,6 +1662,7 @@ void draw_logo_screen()
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
+/* 从 dream.p2 加载梦境动画的指定帧到屏幕缓冲区 */
 int load_dream_frame(int frame)
 {
     char fp;
@@ -1543,6 +1693,7 @@ int load_dream_frame(int frame)
     return 0;
 }
 
+/* 绘制当前帧的梦境动画画面，加载失败则清屏 */
 void draw_dream_screen()
 {
     if (load_dream_frame(g_app.dream_frame) != 0)
@@ -1552,6 +1703,7 @@ void draw_dream_screen()
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
+/* 检测开场动画的跳过按键（回车），带按键锁防连按 */
 int intro_anim_skip_pressed()
 {
     if (g_intro_anim_key_lock)
@@ -1570,6 +1722,7 @@ int intro_anim_skip_pressed()
     return 0;
 }
 
+/* 从 story_seq.p2 加载故事分支画面的指定帧到临时缓冲区 */
 int load_story_branch_frame(int frame)
 {
     char fp;
@@ -1600,6 +1753,7 @@ int load_story_branch_frame(int frame)
     return 0;
 }
 
+/* 设置当前故事分支画面帧（跳过相同帧，解析特殊帧） */
 void set_story_branch_frame(int frame)
 {
     frame = resolve_story_branch_frame(frame);
@@ -1617,6 +1771,7 @@ void set_story_branch_frame(int frame)
     }
 }
 
+/* 解析故事分支帧号，对特殊步进替换为角色走动动画帧 */
 int resolve_story_branch_frame(int frame)
 {
     if (g_app.phase == 4 && g_intro_step == 19 && frame == 9)
@@ -1630,6 +1785,7 @@ int resolve_story_branch_frame(int frame)
     return frame;
 }
 
+/* 获取当前主角走出动画的帧索引（基于动画计时） */
 int current_intro_walkout_frame()
 {
     int idx;
@@ -1646,6 +1802,7 @@ int current_intro_walkout_frame()
     return g_story_intro_walkout_frames[idx];
 }
 
+/* 获取当前婶婶走出动画的帧索引（基于动画计时） */
 int current_intro_aunt_walkout_frame()
 {
     int idx;
@@ -1662,6 +1819,7 @@ int current_intro_aunt_walkout_frame()
     return g_story_intro_aunt_walkout_frames[idx];
 }
 
+/* 绘制故事分支画面（从临时缓冲区复制并应用淡入淡出） */
 void draw_story_branch_screen()
 {
     int i;
@@ -1679,6 +1837,7 @@ void draw_story_branch_screen()
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
+/* 绘制故事对白框：根据 top 参数决定位置（顶部/底部/居中），支持头像显示 */
 void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, char *line1, char *line2, char *line3)
 {
     int box_left;
@@ -1779,17 +1938,13 @@ void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, cha
         box_y = 4;
     }
 
-    if (top == 2)
-    {
-        fill_screen_rect(box_left, box_y, box_right, box_y + box_h - 1, 15);
-        WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
-    }
-    else if (has_face)
+    if (has_face)
     {
         draw_story_face(top, face_id, box_y);
         WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
     }
-    SetFgColor(0);
+    SetBgColor(0);
+    SetFgColor(15);
 
     text_pad = 6;
     text_y = box_y + 4;
@@ -1814,12 +1969,13 @@ void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, cha
             {
                 text_x = box_left + text_pad;
             }
-            TextOut(text_x, text_y, lines[i], 1);
+            TextOut(text_x, text_y, lines[i], 0x0c);
         }
         text_y = text_y + 12;
     }
 }
 
+/* 根据 face_id 查找角色头像在预加载数据中的指针 */
 char *story_face_ptr(int face_id)
 {
     int i;
@@ -1834,6 +1990,7 @@ char *story_face_ptr(int face_id)
     return 0;
 }
 
+/* 在对白框内绘制角色头像（根据上下位置调整左右侧） */
 void draw_story_face(int top, int face_id, int box_y)
 {
     char *face;
@@ -1864,37 +2021,42 @@ void draw_story_face(int top, int face_id, int box_y)
     blit_packed_sprite_clip_h_nofade(face, STORY_FACE_W, STORY_FACE_H, STORY_FACE_STRIDE, STORY_FACE_H, face_x, face_y);
 }
 
+/* 绘制操作提示框（两行白色文字在半透明底板上） */
 void draw_story_hint_box(char *line0, char *line1)
 {
-    SetBgColor(15);
-    Block(4, STORY_HINT_BOX_Y, 155, STORY_HINT_BOX_Y + 27, 0);
-    SetFgColor(0);
-    if (line0)
-    {
-        TextOut(10, STORY_HINT_BOX_Y + 4, line0, 1);
-    }
-    if (line1)
-    {
-        TextOut(10, STORY_HINT_BOX_Y + 16, line1, 1);
-    }
+    SetBgColor(0);
+    SetFgColor(15);
+    //Block(4, STORY_HINT_BOX_Y, 155, STORY_HINT_BOX_Y + 27, 1);
+    Rectangle(4, STORY_HINT_BOX_Y, 155, STORY_HINT_BOX_Y + 30, 0);
+    //if (line0)
+    //{
+        TextOut(10, STORY_HINT_BOX_Y + 4, line0, 0x0c);
+    //}
+    //if (line1)
+    //{
+        TextOut(10, STORY_HINT_BOX_Y + 16, line1, 0x0c);
+    //}
+    //Refresh();
 }
 
+/* 在屏幕右上角绘制当前区域名称标签 */
 void draw_inn_area_badge(char *name)
 {
-    SetBgColor(15);
-    Block(100, 4, 155, 20, 0);
-    SetFgColor(0);
-    TextOut(106, 7, name, 1);
+    //SetBgColor(0);
+    //Block(100, 4, 155, 20, 0);
+    //SetFgColor(15);
+    TextOut(130, 117, name, 0x0c);
 }
 
+/* 绘制左上角任务状态信息框（酒/虾持有状态和金钱） */
 void draw_task_state_box()
 {
     char cash_line[20];
     char *item_line;
 
-    SetBgColor(15);
-    Block(4, 4, 88, 31, 0);
-    SetFgColor(0);
+    SetBgColor(0);
+    SetFgColor(15);
+    //Block(4, 4, 88, 31, 1);
     if (has_task_item(TASK_ITEM_WINE))
     {
         if (has_task_item(TASK_ITEM_SHRIMP))
@@ -1914,35 +2076,134 @@ void draw_task_state_box()
     {
         item_line = "酒:无 虾:无";
     }
-    TextOut(8, 7, item_line, 1);
+    TextOut(8, 28, item_line, 0x0c);
     sprintf(cash_line, "钱:%d文", g_task_cash);
-    TextOut(8, 19, cash_line, 1);
+    TextOut(8, 40, cash_line, 0x0c);
 }
 
+/* 绘制事件触发提示框（目标名称和按键提示） */
 void draw_inn_trigger_box()
 {
     char line0[20];
 
-    SetBgColor(15);
-    Block(4, 34, 88, 52, 0);
-    SetFgColor(0);
+    SetBgColor(0);
+    
+    SetFgColor(15);
+    //Block(4, 34, 88, 52, 0);
     sprintf(line0, "目标:%s", current_inn_trigger_name());
-    TextOut(8, 37, line0, 1);
+    TextOut(8, 2, line0, 0x0c);
     if (player_can_trigger_story())
     {
-        TextOut(8, 45, "回车:触发", 1);
+        TextOut(8, 15, "回车:触发", 0x0c);
     }
     else
     {
-        TextOut(8, 45, "先走近再按回车", 1);
+        TextOut(8, 15, "接近目标触发", 0x0c);
     }
 }
 
+/* 绘制调试信息框：显示坐标、触发点、距离度量等 */
+void draw_inn_trigger_debug_box()
+{
+    int cx;
+    int cy;
+    int tx;
+    int ty;
+    int trigger_ok;
+    int metric;
+    int threshold;
+    int target_world_x;
+    int target_world_y;
+    int player_tx;
+    int player_ty;
+    int player_h;
+    int door_tx;
+    int door_ty;
+    int door_h;
+    char line0[24];
+    char line1[24];
+    char line2[24];
+
+    if (room_hub_mode())
+    {
+        tx = room_world_to_screen_x(g_inn_world_x);
+        ty = room_world_to_screen_y(g_inn_world_y);
+    }
+    else
+    {
+        tx = hall_world_to_screen_x(g_inn_world_x);
+        ty = hall_world_to_screen_y(g_inn_world_y);
+    }
+    cx = current_inn_trigger_x();
+    cy = current_inn_trigger_y();
+    trigger_ok = player_can_trigger_story();
+
+    SetBgColor(0);
+    SetFgColor(15);
+    //Block(92, 24, 155, 62, 1);
+
+    sprintf(line0, "cx:%d cy:%d", cx, cy);
+    sprintf(line1, "tx:%d ty:%d", tx, ty);
+    TextOut(84, 0, line0, 0x0c);
+    TextOut(84, 10, line1, 0x0c);
+
+    if (room_hub_mode() && story_flag(STORY_FLAG_NUDGE_DONE))
+    {
+        room_world_to_tile(g_inn_world_x, g_inn_world_y, &player_tx, &player_ty, &player_h);
+        room_world_to_tile(INN_ROOM_DOOR_WORLD_X, INN_ROOM_DOOR_WORLD_Y, &door_tx, &door_ty, &door_h);
+        sprintf(line2, "tile:%d,%d,%d", player_tx == door_tx, player_ty == door_ty, player_h == door_h);
+    }
+    else
+    {
+        if (room_hub_mode() && !story_flag(STORY_FLAG_NUDGE_DONE))
+        {
+            target_world_x = INN_ROOM_WORLD_X;
+            target_world_y = INN_ROOM_WORLD_Y;
+            threshold = 24;
+        }
+        else if (!story_flag(STORY_FLAG_TASK_DONE))
+        {
+            target_world_x = g_inn_object_x[INN_OBJECT_AUNT];
+            target_world_y = g_inn_object_y[INN_OBJECT_AUNT];
+            threshold = 32;
+        }
+        else if (!story_flag(STORY_FLAG_SERVE_DONE))
+        {
+            target_world_x = INN_STAIRS_WORLD_X;
+            target_world_y = INN_STAIRS_WORLD_Y;
+            threshold = 32;
+        }
+        else if (!story_flag(STORY_FLAG_DRUNK_DONE))
+        {
+            target_world_x = g_inn_object_x[INN_OBJECT_DRUNK];
+            target_world_y = g_inn_object_y[INN_OBJECT_DRUNK];
+            threshold = 32;
+        }
+        else if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+        {
+            target_world_x = g_inn_object_x[INN_OBJECT_AUNT];
+            target_world_y = g_inn_object_y[INN_OBJECT_AUNT];
+            threshold = 32;
+        }
+        else
+        {
+            target_world_x = g_inn_object_x[INN_OBJECT_LEADER];
+            target_world_y = g_inn_object_y[INN_OBJECT_LEADER];
+            threshold = 32;
+        }
+        metric = abs(g_inn_world_x - target_world_x) + abs(g_inn_world_y - target_world_y) * 2;
+        sprintf(line2, "m:%d<=%d %d", metric, threshold, trigger_ok);
+    }
+    TextOut(84, 20, line2, 0x0c);
+}
+
+/* 判断当前是否处于房间模式（大厅剧情未完成时为 true） */
 int room_hub_mode()
 {
     return !story_flag(STORY_FLAG_HALL_DONE);
 }
 
+/* 计算当前房间视口 X 世界坐标（跟随主角，含边界裁剪） */
 int current_room_view_x()
 {
     int view_x;
@@ -1972,6 +2233,7 @@ int current_room_view_x()
     return view_x;
 }
 
+/* 计算当前房间视口 Y 世界坐标（跟随主角，含边界裁剪） */
 int current_room_view_y()
 {
     int view_y;
@@ -2001,6 +2263,7 @@ int current_room_view_y()
     return view_y;
 }
 
+/* 将世界坐标转换为房间菱形瓦片坐标及半格标记 */
 void room_world_to_tile(int world_x, int world_y, int *tile_x, int *tile_y, int *half)
 {
     int x;
@@ -2041,6 +2304,7 @@ void room_world_to_tile(int world_x, int world_y, int *tile_x, int *tile_y, int 
     *half = h;
 }
 
+/* 检测主角是否站在房门触发瓦片上 */
 int room_door_trigger_hit()
 {
     int player_tx;
@@ -2056,11 +2320,13 @@ int room_door_trigger_hit()
     return player_tx == door_tx && player_ty == door_ty && player_h == door_h;
 }
 
+/* 从位打包缓冲区中读取指定位置的 bit 值 */
 int get_packed_bit(char *buf, int bit_index)
 {
     return ((buf[bit_index >> 3] & 255) >> (bit_index & 7)) & 1;
 }
 
+/* 获取当前房间的可行走遮罩数据（根据剧情阶段选择） */
 char *current_room_walk_mask()
 {
     if (!story_flag(STORY_FLAG_NUDGE_DONE))
@@ -2070,6 +2336,7 @@ char *current_room_walk_mask()
     return g_room_nudge_walk_mask;
 }
 
+/* 获取当前房间的覆盖层遮罩数据（根据剧情阶段选择） */
 char *current_room_overlay_mask()
 {
     if (!story_flag(STORY_FLAG_NUDGE_DONE))
@@ -2079,6 +2346,7 @@ char *current_room_overlay_mask()
     return g_room_nudge_overlay_mask;
 }
 
+/* 获取当前房间的背景大图缓冲区指针（根据剧情阶段选择） */
 char *current_room_pan_buf()
 {
     if (!story_flag(STORY_FLAG_NUDGE_DONE))
@@ -2088,6 +2356,7 @@ char *current_room_pan_buf()
     return g_room_nudge_pan_buf;
 }
 
+/* 根据剧情进度计算当前应加载的大厅背景索引号 */
 int current_hall_pan_key()
 {
     if (!story_flag(STORY_FLAG_TASK_DONE))
@@ -2117,6 +2386,7 @@ int current_hall_pan_key()
     return 5;
 }
 
+/* 确保当前需要的大厅背景已加载到缓冲区（按需加载，带缓存） */
 int ensure_hall_pan_loaded()
 {
     int key;
@@ -2181,20 +2451,24 @@ int ensure_hall_pan_loaded()
         return -1;
     }
 
+    g_hall_pan_content_h = scan_pan_content_height(g_hall_pan_buf, HALL_PAN_W, HALL_PAN_H);
     g_loaded_hall_pan_key = key;
     return 0;
 }
 
+/* 将房间世界坐标 X 转换为屏幕 X 坐标 */
 int room_world_to_screen_x(int world_x)
 {
     return (world_x - current_room_view_x()) * SCREEN_W / FBP_W;
 }
 
+/* 将房间世界坐标 Y 转换为屏幕 Y 坐标（含 10 像素偏移） */
 int room_world_to_screen_y(int world_y)
 {
     return (world_y - current_room_view_y() + 10) * SCREEN_H / FBP_H;
 }
 
+/* 计算当前大厅视口 X 世界坐标（跟随主角，含边界裁剪） */
 int current_hall_view_x()
 {
     int view_x;
@@ -2211,6 +2485,7 @@ int current_hall_view_x()
     return view_x;
 }
 
+/* 计算当前大厅视口 Y 世界坐标（跟随主角，含边界裁剪） */
 int current_hall_view_y()
 {
     int view_y;
@@ -2227,16 +2502,19 @@ int current_hall_view_y()
     return view_y;
 }
 
+/* 将大厅世界坐标 X 转换为屏幕 X 坐标 */
 int hall_world_to_screen_x(int world_x)
 {
     return (world_x - current_hall_view_x()) * SCREEN_W / FBP_W;
 }
 
+/* 将大厅世界坐标 Y 转换为屏幕 Y 坐标（含 10 像素偏移） */
 int hall_world_to_screen_y(int world_y)
 {
     return (world_y - current_hall_view_y() + 10) * SCREEN_H / FBP_H;
 }
 
+/* 检测房间世界坐标是否在可行走区域（通过位遮罩判定） */
 int room_walkable_world(int world_x, int world_y)
 {
     int min_x;
@@ -2276,6 +2554,7 @@ int room_walkable_world(int world_x, int world_y)
     return get_packed_bit(current_room_walk_mask(), mask_y * width + mask_x);
 }
 
+/* 检测大厅世界坐标是否在可行走区域（通过位遮罩判定） */
 int hall_walkable_world(int world_x, int world_y)
 {
     int mask_x;
@@ -2296,6 +2575,7 @@ int hall_walkable_world(int world_x, int world_y)
     return get_packed_bit(g_hall_walk_mask, mask_y * HALL_MASK_W + mask_x);
 }
 
+/* 绘制房间背景大图（从预烘焙全景图裁剪视口区域） */
 void draw_room_pan_background()
 {
     char *src;
@@ -2307,6 +2587,9 @@ void draw_room_pan_background()
     int x;
     int y;
     int color;
+    int sx;
+    int sy;
+    int src_content_h;
 
     src = current_room_pan_buf();
     if (!story_flag(STORY_FLAG_NUDGE_DONE))
@@ -2323,20 +2606,39 @@ void draw_room_pan_background()
         crop_x = (current_room_view_x() - ROOM_NUDGE_PAN_VIEW_X) * SCREEN_W / FBP_W;
         crop_y = (current_room_view_y() - ROOM_NUDGE_PAN_VIEW_Y) * SCREEN_H / FBP_H;
     }
+    src_content_h = 187;
+    if (src_content_h < 1)
+    {
+        src_content_h = src_h;
+    }
+    if (src_content_h > src_h)
+    {
+        src_content_h = src_h;
+    }
     src_stride = (src_w + 1) / 2;
 
-    clear_screen_buf(0);
+    
     for (y = 0; y < SCREEN_H; y++)
     {
         for (x = 0; x < SCREEN_W; x++)
         {
-            color = get_packed_pixel(src, src_stride, crop_x + x, crop_y + y);
+            sx = crop_x + x;
+            sy = crop_y + y;
+            if (sx < 0 || sx >= src_w || sy < 0 || sy >= src_content_h)
+            {
+                color = 15;
+            }
+            else
+            {
+                color = get_packed_pixel(src, src_stride, sx, sy);
+            }
             put_screen_pixel(x, y, color);
         }
     }
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
+/* 绘制大厅背景大图（按需加载并裁剪视口区域） */
 void draw_hall_pan_background()
 {
     int src_stride;
@@ -2345,6 +2647,8 @@ void draw_hall_pan_background()
     int x;
     int y;
     int color;
+    int sx;
+    int sy;
 
     if (ensure_hall_pan_loaded() != 0)
     {
@@ -2355,18 +2659,28 @@ void draw_hall_pan_background()
     crop_x = (current_hall_view_x() - HALL_PAN_VIEW_X) * SCREEN_W / FBP_W;
     crop_y = (current_hall_view_y() - HALL_PAN_VIEW_Y) * SCREEN_H / FBP_H;
 
-    clear_screen_buf(0);
-    for (y = 0; y < SCREEN_H; y++)
-    {
-        for (x = 0; x < SCREEN_W; x++)
-        {
-            color = get_packed_pixel(g_hall_pan_buf, src_stride, crop_x + x, crop_y + y);
-            put_screen_pixel(x, y, color);
-        }
-    }
+    //clear_screen_buf(15);
+    // for (y = 0; y < SCREEN_H; y++)
+    // {
+    //     for (x = 0; x < SCREEN_W; x++)
+    //     {
+    //         sx = crop_x + x;
+    //         sy = crop_y + y;
+    //         if (sx < 0 || sx >= HALL_PAN_W || sy < 0 || sy >= g_hall_pan_content_h)
+    //         {
+    //             color = 15;
+    //         }
+    //         else
+    //         {
+    //             color = get_packed_pixel(g_hall_pan_buf, src_stride, sx, sy);
+    //         }
+    //         put_screen_pixel(x, y, color);
+    //     }
+    // }
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
+/* 绘制客栈主角精灵（根据世界坐标转换到屏幕位置） */
 void draw_inn_actor()
 {
     char *actor;
@@ -2394,10 +2708,12 @@ void draw_inn_actor()
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
+/* 绘制可行走区域覆盖层（预留空函数） */
 void draw_inn_walkable_overlay()
 {
 }
 
+/* 根据移动方向增量设置主角朝向（0=下 1=左 2=上 3=右） */
 void set_inn_actor_dir_from_delta(int move_x, int move_y)
 {
     if (move_x < 0 && move_y < 0)
@@ -2434,6 +2750,7 @@ void set_inn_actor_dir_from_delta(int move_x, int move_y)
     }
 }
 
+/* 获取指定帧索引的主角精灵数据指针（朝向*3+帧号） */
 char *story_actor_ptr(int frame_idx)
 {
     if (frame_idx < 0 || frame_idx >= STORY_ACTOR_FRAME_COUNT)
@@ -2443,6 +2760,7 @@ char *story_actor_ptr(int frame_idx)
     return g_story_actor_buf + frame_idx * STORY_ACTOR_BYTES;
 }
 
+/* 判断坐标是否在目标点的矩形范围内 */
 int inn_near_pos(int x, int y, int target_x, int target_y, int radius_x, int radius_y)
 {
     int dx;
@@ -2461,11 +2779,13 @@ int inn_near_pos(int x, int y, int target_x, int target_y, int radius_x, int rad
     return dx <= radius_x && dy <= radius_y;
 }
 
+/* 检测是否有方向键按下 */
 int inn_nav_key_down()
 {
     return CheckKey(KEY_UP) || CheckKey(KEY_DOWN) || CheckKey(KEY_LEFT) || CheckKey(KEY_RIGHT);
 }
 
+/* 检测屏幕坐标是否在可行走区域（旧版硬编码矩形区域） */
 int inn_walkable_pos(int x, int y)
 {
     if (x >= 16 && x <= 58 && y >= 42 && y <= 80)
@@ -2483,6 +2803,7 @@ int inn_walkable_pos(int x, int y)
     return 0;
 }
 
+/* 根据当前世界坐标自动判定所在区域（房间/楼梯/大厅） */
 void sync_inn_area_from_pos()
 {
     int room_score;
@@ -2514,6 +2835,7 @@ void sync_inn_area_from_pos()
     }
 }
 
+/* 根据区域设置主角的世界坐标锚点和屏幕位置 */
 void set_inn_anchor_for_area(int area)
 {
     g_inn_area = area;
@@ -2540,6 +2862,7 @@ void set_inn_anchor_for_area(int area)
     }
 }
 
+/* 获取指定 NPC 的基础世界坐标 X */
 int inn_object_base_x(int object_id)
 {
     if (object_id == INN_OBJECT_AUNT)
@@ -2561,6 +2884,7 @@ int inn_object_base_x(int object_id)
     return INN_DRUNK_WORLD_X;
 }
 
+/* 获取指定 NPC 的基础世界坐标 Y */
 int inn_object_base_y(int object_id)
 {
     if (object_id == INN_OBJECT_AUNT)
@@ -2582,6 +2906,7 @@ int inn_object_base_y(int object_id)
     return INN_DRUNK_WORLD_Y;
 }
 
+/* 获取指定 NPC 巡逻范围最小 Y 值 */
 int inn_object_patrol_min(int object_id)
 {
     if (object_id == INN_OBJECT_AUNT)
@@ -2603,6 +2928,7 @@ int inn_object_patrol_min(int object_id)
     return 132;
 }
 
+/* 获取指定 NPC 巡逻范围最大 Y 值 */
 int inn_object_patrol_max(int object_id)
 {
     if (object_id == INN_OBJECT_AUNT)
@@ -2624,6 +2950,7 @@ int inn_object_patrol_max(int object_id)
     return 141;
 }
 
+/* 获取指定 NPC 每次巡逻移动的步长 */
 int inn_object_patrol_step(int object_id)
 {
     if (object_id == INN_OBJECT_AUNT)
@@ -2637,6 +2964,7 @@ int inn_object_patrol_step(int object_id)
     return 1;
 }
 
+/* 同步指定 NPC 的位置和运动方向（根据可见性重置或还原） */
 void sync_inn_object_state(int object_id)
 {
     if (object_id < 0 || object_id >= INN_OBJECT_COUNT)
@@ -2656,6 +2984,7 @@ void sync_inn_object_state(int object_id)
     g_inn_object_motion_dir[object_id] = 1;
 }
 
+/* 同步所有 NPC 的位置和运动方向 */
 void sync_all_inn_objects()
 {
     int i;
@@ -2666,13 +2995,12 @@ void sync_all_inn_objects()
     }
 }
 
+/* 更新所有 NPC 的运动状态（预留空函数，NPC 暂时固定在预烘焙位置） */
 void update_inn_objects()
 {
-    /* NPCs remain at their baked scene positions until hall runtime sprite
-       drawing is implemented. This keeps trigger/collision points aligned with
-       the current big-pan hall backgrounds. */
-}
 
+}
+/* 检测主角是否被某个可见 NPC 阻挡（大厅模式下生效） */
 int inn_actor_blocked_by_object(int x, int y)
 {
     int i;
@@ -2696,6 +3024,7 @@ int inn_actor_blocked_by_object(int x, int y)
     return 0;
 }
 
+/* 获取当前事件触发点的屏幕 X 坐标（根据剧情进度确定目标） */
 int current_inn_trigger_x()
 {
     if (!story_flag(STORY_FLAG_NUDGE_DONE))
@@ -2733,6 +3062,7 @@ int current_inn_trigger_x()
     return hall_world_to_screen_x(g_inn_object_x[INN_OBJECT_LEADER]);
 }
 
+/* 获取当前事件触发点的屏幕 Y 坐标 */
 int current_inn_trigger_y()
 {
     if (!story_flag(STORY_FLAG_NUDGE_DONE))
@@ -2770,6 +3100,7 @@ int current_inn_trigger_y()
     return hall_world_to_screen_y(g_inn_object_y[INN_OBJECT_LEADER]);
 }
 
+/* 获取当前事件触发点的中文名称（床边/房门/大厅/婶婶/楼梯口/道士/苗人） */
 char *current_inn_trigger_name()
 {
     if (!story_flag(STORY_FLAG_NUDGE_DONE))
@@ -2799,49 +3130,57 @@ char *current_inn_trigger_name()
     return "苗人";
 }
 
+/* 判断主角是否足够接近当前剧情触发点（世界坐标距离判定） */
 int player_can_trigger_story()
 {
     if (room_hub_mode())
     {
         if (!story_flag(STORY_FLAG_NUDGE_DONE))
         {
-            return abs(g_inn_world_x - INN_ROOM_WORLD_X) + abs(g_inn_world_y - INN_ROOM_WORLD_Y) * 2 <= 24;
+            return abs(g_inn_world_x - INN_ROOM_WORLD_X) + abs(g_inn_world_y - INN_ROOM_WORLD_Y) * 2 <= 34;
         }
-        return room_door_trigger_hit();
+        if (room_door_trigger_hit())
+        {
+            return 1;
+        }
+        return abs(g_inn_world_x - INN_ROOM_DOOR_WORLD_X) + abs(g_inn_world_y - INN_ROOM_DOOR_WORLD_Y) * 2 <= 34;
     }
 
     if (!story_flag(STORY_FLAG_TASK_DONE))
     {
-        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_AUNT]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_AUNT]) * 2 <= 32;
+        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_AUNT]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_AUNT]) * 2 <= 42;
     }
     if (!story_flag(STORY_FLAG_SERVE_DONE))
     {
-        return abs(g_inn_world_x - INN_STAIRS_WORLD_X) + abs(g_inn_world_y - INN_STAIRS_WORLD_Y) * 2 <= 32;
+        return abs(g_inn_world_x - INN_STAIRS_WORLD_X) + abs(g_inn_world_y - INN_STAIRS_WORLD_Y) * 2 <= 42;
     }
     if (!story_flag(STORY_FLAG_DRUNK_DONE))
     {
-        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_DRUNK]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_DRUNK]) * 2 <= 32;
+        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_DRUNK]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_DRUNK]) * 2 <= 42;
     }
     if (!story_flag(STORY_FLAG_SHRIMP_DONE))
     {
-        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_AUNT]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_AUNT]) * 2 <= 32;
+        return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_AUNT]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_AUNT]) * 2 <= 42;
     }
 
-    return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_LEADER]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_LEADER]) * 2 <= 32;
+    return abs(g_inn_world_x - g_inn_object_x[INN_OBJECT_LEADER]) + abs(g_inn_world_y - g_inn_object_y[INN_OBJECT_LEADER]) * 2 <= 42;
 
     return 0;
 }
 
+/* 判断是否满足房间自动转场条件（房间模式+叫醒完成+站在门口） */
 int room_auto_transition_ready()
 {
     return room_hub_mode() && story_flag(STORY_FLAG_NUDGE_DONE) && player_can_trigger_story();
 }
 
+/* 读取指定剧情标志位是否已设置 */
 int story_flag(int flag)
 {
     return (g_story_flags & flag) != 0;
 }
 
+/* 设置或清除指定剧情标志位 */
 void set_story_flag(int flag, int value)
 {
     if (value)
@@ -2854,11 +3193,13 @@ void set_story_flag(int flag, int value)
     }
 }
 
+/* 判断是否拥有指定任务物品（酒/虾） */
 int has_task_item(int item)
 {
     return (g_task_items & item) != 0;
 }
 
+/* 设置或清除指定任务物品的拥有状态 */
 void set_task_item(int item, int value)
 {
     if (value)
@@ -2871,11 +3212,13 @@ void set_task_item(int item, int value)
     }
 }
 
+/* 设置当前金钱数量 */
 void set_task_cash(int value)
 {
     g_task_cash = value;
 }
 
+/* 设置 NPC 可见性并同步其位置状态 */
 void set_inn_object_visible(int object_id, int visible)
 {
     if (object_id >= 0 && object_id < INN_OBJECT_COUNT)
@@ -2885,6 +3228,7 @@ void set_inn_object_visible(int object_id, int visible)
     }
 }
 
+/* 设置 NPC 朝向（0=下 1=左 2=上 3=右） */
 void set_inn_object_dir(int object_id, int direction)
 {
     if (object_id >= 0 && object_id < INN_OBJECT_COUNT)
@@ -2893,6 +3237,7 @@ void set_inn_object_dir(int object_id, int direction)
     }
 }
 
+/* 获取 NPC 是否可见 */
 int inn_object_visible(int object_id)
 {
     if (object_id >= 0 && object_id < INN_OBJECT_COUNT)
@@ -2902,6 +3247,7 @@ int inn_object_visible(int object_id)
     return 0;
 }
 
+/* 获取 NPC 当前朝向 */
 int inn_object_dir(int object_id)
 {
     if (object_id >= 0 && object_id < INN_OBJECT_COUNT)
@@ -2911,6 +3257,7 @@ int inn_object_dir(int object_id)
     return 0;
 }
 
+/* 获取指定脚本 ID 对应的操作数组指针 */
 int *inn_script_ops(int script_id)
 {
     if (script_id == INN_SCRIPT_ID_RESET)
@@ -2948,6 +3295,7 @@ int *inn_script_ops(int script_id)
     return g_inn_script_finish_linger;
 }
 
+/* 获取指定脚本 ID 的操作条目数量 */
 int inn_script_count(int script_id)
 {
     if (script_id == INN_SCRIPT_ID_RESET)
@@ -2985,6 +3333,7 @@ int inn_script_count(int script_id)
     return INN_SCRIPT_COUNT_FINISH_LINGER;
 }
 
+/* 解释执行客栈脚本（支持条件跳转、设标志、设对象、切区域、启动片段等操作） */
 void run_inn_script(int script_id)
 {
     int pc;
@@ -3048,6 +3397,7 @@ void run_inn_script(int script_id)
     }
 }
 
+/* 根据按键移动主角，处理可行走判定和 NPC 碰撞（房间/大厅双模式） */
 void move_inn_actor()
 {
     int old_x;
@@ -3100,7 +3450,7 @@ void move_inn_actor()
         g_inn_actor_moving = (g_inn_world_x != old_x || g_inn_world_y != old_y);
         if (g_inn_actor_moving)
         {
-            if ((g_app.frame & 3) == 0)
+            if ((g_app.frame & 1) == 0)
             {
                 g_inn_actor_frame = (g_inn_actor_frame + 1) % 3;
             }
@@ -3166,7 +3516,7 @@ void move_inn_actor()
     g_inn_actor_moving = (g_inn_world_x != old_x || g_inn_world_y != old_y);
     if (g_inn_actor_moving)
     {
-        if ((g_app.frame & 3) == 0)
+        if ((g_app.frame & 1) == 0)
         {
             g_inn_actor_frame = (g_inn_actor_frame + 1) % 3;
         }
@@ -3177,6 +3527,7 @@ void move_inn_actor()
     }
 }
 
+/* 重置所有剧情进度、对话步骤、物品状态和 NPC 状态 */
 void reset_story_progress()
 {
     g_intro_step = 0;
@@ -3212,6 +3563,7 @@ void reset_story_progress()
     sync_all_inn_objects();
 }
 
+/* 进入客栈自由探索模式（phase=5，带淡入） */
 void enter_inn_hub()
 {
     g_app.branch_fade = 15;
@@ -3219,6 +3571,7 @@ void enter_inn_hub()
     g_app.phase = 5;
 }
 
+/* 触发下一段剧情（根据位置和进度选择房间/大厅/送菜脚本） */
 void start_next_inn_story()
 {
     if (!player_can_trigger_story())
@@ -3244,6 +3597,7 @@ void start_next_inn_story()
     }
 }
 
+/* 启动送菜任务流程（根据已完成阶段设置起始步骤） */
 void start_serve_flow()
 {
     if (serve_flow_stage() <= 0)
@@ -3267,6 +3621,7 @@ void start_serve_flow()
     g_app.phase = 9;
 }
 
+/* 获取送菜任务的当前阶段（0=接任务 1=送酒菜 2=送隔壁 3=偷听后下楼） */
 int serve_flow_stage()
 {
     if (!story_flag(STORY_FLAG_SERVE_PROMPT_DONE))
@@ -3284,6 +3639,7 @@ int serve_flow_stage()
     return 3;
 }
 
+/* 获取送菜任务流程的最后一页步数（根据当前阶段确定） */
 int serve_flow_last_page()
 {
     if (serve_flow_stage() <= 0)
@@ -3301,6 +3657,7 @@ int serve_flow_last_page()
     return 10;
 }
 
+/* 启动指定剧情片段（设置步骤、按键锁并切换 phase） */
 void start_story_segment(int segment)
 {
     int i;
@@ -3351,6 +3708,7 @@ void start_story_segment(int segment)
     }
 }
 
+/* 结束当前剧情阶段：执行对应完成脚本然后回到客栈探索模式 */
 void finish_current_story_phase()
 {
     int i;
@@ -3366,6 +3724,7 @@ void finish_current_story_phase()
     enter_inn_hub();
 }
 
+/* 根据剧情进度和 NPC 状态确定当前大厅场景应使用的预烘焙帧号 */
 int current_inn_hall_frame()
 {
     if (!story_flag(STORY_FLAG_HALL_DONE))
@@ -3411,16 +3770,17 @@ int current_inn_hall_frame()
     return STORY_HUB_HALL_REWARD_CLEAN_FRAME;
 }
 
+/* 绘制客栈交互界面：背景、主角、NPC、UI 提示等 */
 void draw_inn_interact_screen()
 {
-    draw_task_state_box();
-    draw_inn_trigger_box();
+    
     if (room_hub_mode())
     {
         draw_room_pan_background();
         draw_inn_walkable_overlay();
         draw_inn_actor();
         draw_inn_area_badge("房间");
+        draw_story_hint_box("去床边", "发现暗道");
     }
     else if (g_inn_area == INN_AREA_STAIRS)
     {
@@ -3523,12 +3883,17 @@ void draw_inn_interact_screen()
         draw_inn_area_badge("大厅");
         draw_story_hint_box("方向键在客栈里走动", "按 B 退出，后续再接");
     }
+    draw_task_state_box();
+    draw_inn_trigger_box();
+    draw_inn_trigger_debug_box();
 }
 
+/* 绘制屏幕覆盖层（预留空函数） */
 void draw_overlay()
 {
 }
 
+/* 在屏幕缓冲区写入单个像素（4bpp 打包格式，奇偶半字节） */
 void put_screen_pixel(int x, int y, int color)
 {
     int idx;
@@ -3546,6 +3911,7 @@ void put_screen_pixel(int x, int y, int color)
     }
 }
 
+/* 在屏幕缓冲区填充矩形区域（带边界裁剪） */
 void fill_screen_rect(int x0, int y0, int x1, int y1, int color)
 {
     int x;
@@ -3581,11 +3947,13 @@ void fill_screen_rect(int x0, int y0, int x1, int y1, int color)
     }
 }
 
+/* 对颜色值应用当前全局淡入淡出级别（向白色渐变） */
 int apply_fade(int color)
 {
     return color + ((15 - color) * g_app.fade_level) / 15;
 }
 
+/* 用指定颜色（0-15）清空整个屏幕缓冲区 */
 void clear_screen_buf(int color)
 {
     int i;
@@ -3598,6 +3966,7 @@ void clear_screen_buf(int color)
     }
 }
 
+/* 计算文本的像素宽度（ASCII 6px，中文 12px） */
 int text_width_small(char *text)
 {
     int i;
@@ -3626,11 +3995,13 @@ int text_width_small(char *text)
     return width;
 }
 
+/* 计算对白文本的像素宽度（同 text_width_small） */
 int text_width_dialog(char *text)
 {
     return text_width_small(text);
 }
 
+/* 在行宽度限制下将文本追加到目标缓冲区，返回已消耗的源字节数 */
 int append_dialog_wrapped(char *dst, int dst_size, int *width, char *src, int max_width)
 {
     int src_i;
@@ -3687,6 +4058,7 @@ int append_dialog_wrapped(char *dst, int dst_size, int *width, char *src, int ma
     return src_i;
 }
 
+/* 将多段对白文本（说话人+4行内容）按宽度限制排版为最多 4 行 */
 int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line1, char *line2, char *line3, int max_width, int keep_source_breaks)
 {
     char *segments[5];
@@ -3780,6 +4152,7 @@ int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line
     return 0;
 }
 
+/* 渲染文本并捕获为单色遮罩位图（用于后续着色绘制） */
 void capture_text_small_mask(char *dst, int width, char *text, int color)
 {
     int scratch_x;
@@ -3819,6 +4192,7 @@ void capture_text_small_mask(char *dst, int width, char *text, int color)
     }
 }
 
+/* 将预渲染的文本遮罩以指定颜色绘制到屏幕缓冲区 */
 void blit_text_small_mask(int dx, int dy, char *mask, int width, int color)
 {
     int x;
@@ -3836,6 +4210,7 @@ void blit_text_small_mask(int dx, int dy, char *mask, int width, int color)
     }
 }
 
+/* 预渲染菜单选项文本遮罩（新的故事、旧的回忆、> 箭头） */
 void prepare_menu_masks()
 {
     capture_text_small_mask(g_menu_new_mask, MENU_NEW_W, "新的故事", 0);
@@ -3843,6 +4218,7 @@ void prepare_menu_masks()
     capture_text_small_mask(g_menu_arrow_mask, MENU_ARROW_W, ">", 0);
 }
 
+/* 从 4bpp 打包格式中读取指定 (x,y) 位置的像素值 */
 int get_packed_pixel(char *src, int stride, int x, int y)
 {
     int packed;
@@ -3855,6 +4231,40 @@ int get_packed_pixel(char *src, int stride, int x, int y)
     return (packed >> 4) & 15;
 }
 
+/* 从底部向上扫描大图，返回有效内容区域的高度（像素行数） */
+int scan_pan_content_height(char *src, int width, int height)
+{
+    int stride;
+    int y;
+    int x;
+    int non_bg_count;
+    int min_non_bg;
+
+    stride = (width + 1) / 2;
+    min_non_bg = width / 16;
+    if (min_non_bg < 8)
+    {
+        min_non_bg = 8;
+    }
+    for (y = height - 1; y >= 0; y--)
+    {
+        non_bg_count = 0;
+        for (x = 0; x < width; x++)
+        {
+            if (get_packed_pixel(src, stride, x, y) != 15)
+            {
+                non_bg_count = non_bg_count + 1;
+                if (non_bg_count >= min_non_bg)
+                {
+                    return y + 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+/* 绘制 4bpp 打包格式精灵（跳过透明色 0，应用全局淡入淡出） */
 void blit_packed_sprite_fade(char *src, int src_w, int src_h, int stride, int dx, int dy)
 {
     int x;
@@ -3882,6 +4292,7 @@ void blit_packed_sprite_fade(char *src, int src_w, int src_h, int stride, int dx
     }
 }
 
+/* 绘制 4bpp 打包格式精灵（带高度裁剪，无淡入淡出） */
 void blit_packed_sprite_clip_h_nofade(char *src, int src_w, int src_h, int stride, int draw_h, int dx, int dy)
 {
     int x;
@@ -3918,6 +4329,7 @@ void blit_packed_sprite_clip_h_nofade(char *src, int src_w, int src_h, int strid
     }
 }
 
+/* 绘制原始索引色精灵（通过灰度调色板映射，带淡入淡出） */
 void blit_raw_sprite(char *src, int src_w, int src_h, int dx, int dy)
 {
     int x;
@@ -3949,6 +4361,7 @@ void blit_raw_sprite(char *src, int src_w, int src_h, int dx, int dy)
     }
 }
 
+/* 绘制原始索引色精灵（带整数缩放、调色板映射和淡入淡出） */
 void blit_raw_sprite_scaled(char *src, int src_w, int src_h, int dx, int dy, int scale_num, int scale_den)
 {
     int x;
@@ -3984,6 +4397,7 @@ void blit_raw_sprite_scaled(char *src, int src_w, int src_h, int dx, int dy, int
     }
 }
 
+/* 绘制原始索引色精灵（带高度裁剪、调色板映射和淡入淡出） */
 void blit_raw_sprite_clip_h(char *src, int src_w, int src_h, int draw_h, int dx, int dy)
 {
     int x;
@@ -4024,6 +4438,7 @@ void blit_raw_sprite_clip_h(char *src, int src_w, int src_h, int draw_h, int dx,
     }
 }
 
+/* 绘制原始索引色精灵（带高度裁剪、整数缩放和淡入淡出） */
 void blit_raw_sprite_clip_h_scaled(char *src, int src_w, int src_h, int draw_h, int dx, int dy, int scale_num, int scale_den)
 {
     int x;
@@ -4070,6 +4485,7 @@ void blit_raw_sprite_clip_h_scaled(char *src, int src_w, int src_h, int draw_h, 
     }
 }
 
+/* 绘制原始索引色精灵（带高度裁剪和整数缩放，无淡入淡出） */
 void blit_raw_sprite_clip_h_scaled_nofade(char *src, int src_w, int src_h, int draw_h, int dx, int dy, int scale_num, int scale_den)
 {
     int x;
@@ -4116,6 +4532,7 @@ void blit_raw_sprite_clip_h_scaled_nofade(char *src, int src_w, int src_h, int d
     }
 }
 
+/* 初始化 9 只仙鹤的位置、帧号、缩放比例和移动速度 */
 void init_cranes()
 {
     int i;
@@ -4147,6 +4564,7 @@ void init_cranes()
     }
 }
 
+/* 绘制 Splash 卷帘动画：上下画面卷帘展开 + 仙鹤飞过 + 标题渐显 */
 void draw_scaled_split_fbp()
 {
     int y;
@@ -4227,6 +4645,7 @@ void draw_scaled_split_fbp()
     draw_overlay();
 }
 
+/* 绘制素材加载失败的错误提示画面 */
 void draw_error_screen()
 {
     SetFgColor(0);
@@ -4237,6 +4656,7 @@ void draw_error_screen()
     TextOut(8, 60, "Press B to exit", 1);
 }
 
+/* 绘制主菜单画面（背景 + 闪烁的选中项文字遮罩） */
 void draw_menu_screen()
 {
     int selected_color;
@@ -4257,6 +4677,7 @@ void draw_menu_screen()
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
+/* 根据当前游戏阶段返回帧间隔毫秒数 */
 int frame_delay_ms()
 {
     if (g_app.phase == 0)
@@ -4274,6 +4695,7 @@ int frame_delay_ms()
     return MENU_FRAME_DELAY_MS;
 }
 
+/* 计算菜单选中项的当前闪烁颜色值（6 步循环呼吸灯效果） */
 int menu_selected_color()
 {
     int phase;
@@ -4302,6 +4724,7 @@ int menu_selected_color()
     return 3;
 }
 
+/* 程序主函数：初始化图形模式，加载素材，运行包含所有阶段的游戏主循环 */
 int main()
 {
     SetGraphMode(4);
@@ -4373,9 +4796,10 @@ int main()
         prepare_menu_masks();
         g_app.image_ready = 1;
     }
-
+    clear_screen_buf(15);
     while (g_app.running)
     {
+        
         if (g_app.image_ready)
         {
             int i;
