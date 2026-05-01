@@ -16,6 +16,9 @@ STORY_FACE_H = 52
 STORY_ACTOR_W = 12
 STORY_ACTOR_H = 32
 STORY_ACTOR_FRAMES = 12
+INN_NPC_W = 28
+INN_NPC_H = 36
+HALL_NPC_SOURCE_OBJECT_IDS = (57, 60, 61, 62, 63)
 STORY_PLAYER_SPRITE_NUM = 2
 
 TITLE_W = 62
@@ -538,11 +541,74 @@ def remap_pixels(src: bytes, palette: list[int], preserve_zero: bool) -> bytearr
         if preserve_zero and px == 0:
             out[i] = 0
             continue
-        color = palette[px]
-        if preserve_zero and color == 0:
-            color = 1
-        out[i] = color & 0x0F
+        out[i] = palette[px] & 0x0F
     return out
+
+
+def mark_exterior_zeros(src: bytes, width: int, height: int) -> bytearray:
+    exterior = bytearray(width * height)
+    queue: list[int] = []
+    head = 0
+
+    def push(x: int, y: int) -> None:
+        idx = y * width + x
+        if src[idx] == 0 and not exterior[idx]:
+            exterior[idx] = 1
+            queue.append(idx)
+
+    for x in range(width):
+        push(x, 0)
+        push(x, height - 1)
+    for y in range(height):
+        push(0, y)
+        push(width - 1, y)
+
+    while head < len(queue):
+        idx = queue[head]
+        head += 1
+        x = idx % width
+        y = idx // width
+        if x > 0:
+            push(x - 1, y)
+        if x + 1 < width:
+            push(x + 1, y)
+        if y > 0:
+            push(x, y - 1)
+        if y + 1 < height:
+            push(x, y + 1)
+
+    return exterior
+
+
+def fill_mask_holes(mask: bytes, width: int, height: int) -> bytearray:
+    out = bytearray(mask)
+    exterior = mark_exterior_zeros(out, width, height)
+    for i in range(width * height):
+        if out[i] == 0 and not exterior[i]:
+            out[i] = 1
+    return out
+
+
+def build_mask_sprite(mask: bytes, width: int, height: int, color: int = 15) -> bytearray:
+    out = bytearray(width * height)
+    for i in range(width * height):
+        if mask[i]:
+            out[i] = color
+    return out
+
+
+def scale_story_sprite_layers(bitmap: bytes, src_w: int, src_h: int,
+                              dst_w: int, dst_h: int, palette: list[int]) -> tuple[bytearray, bytearray]:
+    raw = bytearray(src_w * src_h)
+    src_mask = bytearray(src_w * src_h)
+    # 图像层仍然按颜色值 0 透明处理；遮罩层则按原始 RLE 的写入范围生成，
+    # 这样像头发里那些“写出来但颜色值为 0”的像素也会被底板兜住。
+    rle_blit(raw, bitmap, 0, 0, src_w, src_h, mask=src_mask)
+
+    image = remap_pixels(scale_indexed(raw, src_w, src_h, dst_w, dst_h), palette, preserve_zero=True)
+    floor_mask = fill_mask_holes(scale_indexed(src_mask, src_w, src_h, dst_w, dst_h), dst_w, dst_h)
+    floor = build_mask_sprite(floor_mask, dst_w, dst_h, 15)
+    return image, floor
 
 
 def pack_4bpp(src: bytes, width: int, height: int) -> bytearray:
@@ -608,6 +674,63 @@ def seal_internal_transparency(src: bytes, width: int, height: int) -> bytearray
                     fill = out[idx - width]
                 elif y + 1 < height and out[idx + width] != 0:
                     fill = out[idx + width]
+                if fill != 0:
+                    out[idx] = fill
+                    changed = True
+
+    return out
+
+
+def seal_visual_transparency(src: bytes, width: int, height: int) -> bytearray:
+    out = bytearray(src)
+    changed = True
+
+    while changed:
+        changed = False
+        for y in range(1, height - 1):
+            row = y * width
+            for x in range(1, width - 1):
+                idx = row + x
+                if out[idx] != 0:
+                    continue
+
+                left = any(out[row + xx] != 0 for xx in range(0, x))
+                right = any(out[row + xx] != 0 for xx in range(x + 1, width))
+                up = any(out[yy * width + x] != 0 for yy in range(0, y))
+                down = any(out[yy * width + x] != 0 for yy in range(y + 1, height))
+                if not (left and right and up and down):
+                    continue
+
+                fill = 0
+                if out[idx - 1] != 0:
+                    fill = out[idx - 1]
+                elif out[idx + 1] != 0:
+                    fill = out[idx + 1]
+                elif out[idx - width] != 0:
+                    fill = out[idx - width]
+                elif out[idx + width] != 0:
+                    fill = out[idx + width]
+                else:
+                    for xx in range(x - 1, -1, -1):
+                        if out[row + xx] != 0:
+                            fill = out[row + xx]
+                            break
+                    if fill == 0:
+                        for xx in range(x + 1, width):
+                            if out[row + xx] != 0:
+                                fill = out[row + xx]
+                                break
+                    if fill == 0:
+                        for yy in range(y - 1, -1, -1):
+                            if out[yy * width + x] != 0:
+                                fill = out[yy * width + x]
+                                break
+                    if fill == 0:
+                        for yy in range(y + 1, height):
+                            if out[yy * width + x] != 0:
+                                fill = out[yy * width + x]
+                                break
+
                 if fill != 0:
                     out[idx] = fill
                     changed = True
@@ -773,7 +896,8 @@ def apply_npc_walk_step(obj: dict) -> None:
 
 
 def render_story_state_surface(state: dict, sprite_cache: dict[int, bytes], view_x: int, view_y: int,
-                               surf_w: int, surf_h: int, include_player: bool = True) -> bytearray:
+                               surf_w: int, surf_h: int, include_player: bool = True,
+                               exclude_object_ids: tuple[int, ...] = ()) -> bytearray:
     _, surface = render_scene_surface_size(state["scene_num"], view_x, view_y, surf_w, surf_h)
     draw_list: list[tuple[int, bytes, int, int]] = []
 
@@ -785,6 +909,8 @@ def render_story_state_surface(state: dict, sprite_cache: dict[int, bytes], view
             draw_list.append((view_y + 122, frame, 160 + view_x - width // 2, 122 + view_y - height))
 
     for obj_idx in range(state["scene_event_start"], state["scene_event_end"]):
+        if obj_idx + 1 in exclude_object_ids:
+            continue
         obj = state["event_objects"][obj_idx]
         if obj["sState"] <= 0 or obj["sVanishTime"] > 0 or obj["wSpriteNum"] == 0:
             continue
@@ -1015,7 +1141,8 @@ def apply_object_updates(state: dict, object_updates: dict[int, dict[str, int]])
 
 
 def build_scene_pan_surface(state: dict, palette: list[int], sprite_cache: dict[int, bytes],
-                            mask: dict, dst_name: str) -> dict:
+                            mask: dict, dst_name: str,
+                            exclude_object_ids: tuple[int, ...] = ()) -> dict:
     min_view_x = mask["min_x"] - 160
     min_view_y = mask["min_y"] - 112
     max_world_x = mask["min_x"] + (mask["width"] - 1) * 2
@@ -1027,7 +1154,16 @@ def build_scene_pan_surface(state: dict, palette: list[int], sprite_cache: dict[
     scaled_w = surf_w * SCREEN_W // FBP_W
     scaled_h = surf_h * SCREEN_H // FBP_H
 
-    surface = render_story_state_surface(state, sprite_cache, min_view_x, min_view_y, surf_w, surf_h, include_player=False)
+    surface = render_story_state_surface(
+        state,
+        sprite_cache,
+        min_view_x,
+        min_view_y,
+        surf_w,
+        surf_h,
+        include_player=False,
+        exclude_object_ids=exclude_object_ids,
+    )
     scaled = scale_indexed(surface, surf_w, surf_h, scaled_w, scaled_h)
     mapped = remap_pixels(scaled, palette, preserve_zero=False)
     packed = pack_2bpp(mapped, scaled_w, scaled_h)
@@ -1047,6 +1183,31 @@ def build_scene_pan_surface(state: dict, palette: list[int], sprite_cache: dict[
 def build_room_pan_surface(state: dict, palette: list[int], sprite_cache: dict[int, bytes],
                            mask: dict, dst_name: str) -> dict:
     return build_scene_pan_surface(state, palette, sprite_cache, mask, dst_name)
+
+
+def scaled_story_sprite_size(src_w: int, src_h: int) -> tuple[int, int]:
+    dst_w = (src_w * SCREEN_W + FBP_W // 2) // FBP_W
+    dst_h = (src_h * SCREEN_H + FBP_H // 2) // FBP_H
+    if dst_w < 1:
+        dst_w = 1
+    if dst_h < 1:
+        dst_h = 1
+    return dst_w, dst_h
+
+
+def blit_indexed_canvas(dst: bytearray, dst_w: int, dst_h: int,
+                        src: bytes, src_w: int, src_h: int, dx: int, dy: int) -> None:
+    for y in range(src_h):
+        ty = dy + y
+        if ty < 0 or ty >= dst_h:
+            continue
+        src_row = y * src_w
+        dst_row = ty * dst_w
+        for x in range(src_w):
+            tx = dx + x
+            if tx < 0 or tx >= dst_w:
+                continue
+            dst[dst_row + tx] = src[src_row + x]
 
 
 def snapshot_story_script_checkpoints(script_entry: int, palette: list[int], initial_state: dict,
@@ -1792,21 +1953,21 @@ def emit_story_data(intro_pages: list[dict], intro_final_frame: int,
 
 def bake_story_faces(face_ids: list[int], palette: list[int]) -> None:
     data = bytearray()
+    mask_data = bytearray()
     for face_id in face_ids:
         bitmap = read_mkf_chunk(ROOT / "RGM.MKF", face_id)
         if bitmap[:4] == b"\x02\x00\x00\x00":
             bitmap = bitmap[4:]
         width = bitmap[0] | (bitmap[1] << 8)
         height = bitmap[2] | (bitmap[3] << 8)
-        surface = bytearray(width * height)
-        rle_blit(surface, bitmap, 0, 0, width, height)
-        scaled = scale_indexed(surface, width, height, STORY_FACE_W, STORY_FACE_H)
-        mapped = remap_pixels(scaled, palette, preserve_zero=True)
-        mapped = seal_internal_transparency(mapped, STORY_FACE_W, STORY_FACE_H)
+        mapped, floor = scale_story_sprite_layers(bitmap, width, height, STORY_FACE_W, STORY_FACE_H, palette)
         data.extend(pack_4bpp(mapped, STORY_FACE_W, STORY_FACE_H))
+        mask_data.extend(pack_4bpp(floor, STORY_FACE_W, STORY_FACE_H))
 
     (ROOT / "story_faces.p4").write_bytes(data)
+    (ROOT / "story_faces_mask.p4").write_bytes(mask_data)
     print(f"wrote story_faces.p4 ({len(face_ids)} faces, {len(data)} bytes)")
+    print(f"wrote story_faces_mask.p4 ({len(face_ids)} faces, {len(mask_data)} bytes)")
 
 
 def bake_story_actor_frames(palette: list[int], sprite_cache: dict[int, bytes]) -> None:
@@ -1815,19 +1976,62 @@ def bake_story_actor_frames(palette: list[int], sprite_cache: dict[int, bytes]) 
         raise RuntimeError(f"missing player sprite {STORY_PLAYER_SPRITE_NUM}")
 
     data = bytearray()
+    mask_data = bytearray()
     for frame_idx in range(STORY_ACTOR_FRAMES):
         frame = sprite_get_frame(sprite, frame_idx)
         width, height = sprite_frame_size(frame)
         if width <= 0 or height <= 0:
             raise RuntimeError(f"invalid player sprite frame {frame_idx}")
-        surface = bytearray(width * height)
-        rle_blit(surface, frame, 0, 0, width, height)
-        scaled = scale_indexed(surface, width, height, STORY_ACTOR_W, STORY_ACTOR_H)
-        mapped = remap_pixels(scaled, palette, preserve_zero=True)
+        mapped, floor = scale_story_sprite_layers(frame, width, height, STORY_ACTOR_W, STORY_ACTOR_H, palette)
         data.extend(pack_4bpp(mapped, STORY_ACTOR_W, STORY_ACTOR_H))
+        mask_data.extend(pack_4bpp(floor, STORY_ACTOR_W, STORY_ACTOR_H))
 
     (ROOT / "story_actor.p4").write_bytes(data)
+    (ROOT / "story_actor_mask.p4").write_bytes(mask_data)
     print(f"wrote story_actor.p4 ({STORY_ACTOR_FRAMES} frames, {len(data)} bytes)")
+    print(f"wrote story_actor_mask.p4 ({STORY_ACTOR_FRAMES} frames, {len(mask_data)} bytes)")
+
+
+def bake_inn_npc_frames(palette: list[int], sprite_cache: dict[int, bytes]) -> None:
+    event_objects = read_event_objects(sprite_cache)
+    data = bytearray()
+    mask_data = bytearray()
+
+    for object_id in HALL_NPC_SOURCE_OBJECT_IDS:
+        obj = event_objects[object_id - 1]
+        sprite = load_mgo_sprite(obj["wSpriteNum"], sprite_cache)
+        if sprite is None:
+            raise RuntimeError(f"missing inn npc sprite {object_id}")
+
+        if obj["nSpriteFrames"] == 3:
+            frame_count = 12
+        else:
+            frame_count = 3
+
+        for frame_idx in range(frame_count):
+            frame = sprite_get_frame(sprite, frame_idx)
+            width, height = sprite_frame_size(frame)
+            if width <= 0 or height <= 0:
+                raise RuntimeError(f"invalid inn npc frame {object_id}:{frame_idx}")
+
+            draw_w, draw_h = scaled_story_sprite_size(width, height)
+            mapped, floor = scale_story_sprite_layers(frame, width, height, draw_w, draw_h, palette)
+            canvas = bytearray(INN_NPC_W * INN_NPC_H)
+            mask_canvas = bytearray(INN_NPC_W * INN_NPC_H)
+            dx = (INN_NPC_W - draw_w) // 2
+            dy = INN_NPC_H - draw_h
+            if dx < 0 or dy < 0:
+                raise RuntimeError(f"inn npc canvas overflow {object_id}:{frame_idx}")
+
+            blit_indexed_canvas(canvas, INN_NPC_W, INN_NPC_H, mapped, draw_w, draw_h, dx, dy)
+            blit_indexed_canvas(mask_canvas, INN_NPC_W, INN_NPC_H, floor, draw_w, draw_h, dx, dy)
+            data.extend(pack_4bpp(canvas, INN_NPC_W, INN_NPC_H))
+            mask_data.extend(pack_4bpp(mask_canvas, INN_NPC_W, INN_NPC_H))
+
+    (ROOT / "inn_npc.p4").write_bytes(data)
+    (ROOT / "inn_npc_mask.p4").write_bytes(mask_data)
+    print(f"wrote inn_npc.p4 ({len(data)} bytes)")
+    print(f"wrote inn_npc_mask.p4 ({len(mask_data)} bytes)")
 
 
 def bake_background(src_name: str, palette: list[int], dst_name: str) -> None:
@@ -1895,7 +2099,8 @@ def map_get_tile_frame(tiles: list[int], sprite: bytes, x: int, y: int, h: int, 
     return sprite_get_frame(sprite, frame)
 
 
-def rle_blit(surface: bytearray, bitmap: bytes | None, dx: int, dy: int, surf_w: int, surf_h: int) -> None:
+def rle_blit(surface: bytearray, bitmap: bytes | None, dx: int, dy: int, surf_w: int, surf_h: int,
+             mask: bytearray | None = None) -> None:
     if not bitmap:
         return
     if bitmap[:4] == b"\x02\x00\x00\x00":
@@ -1953,7 +2158,10 @@ def rle_blit(surface: bytearray, bitmap: bytes | None, dx: int, dy: int, surf_w:
             if width - sx < k:
                 k = width - sx
             for n in range(k):
-                surface[y * surf_w + x + n] = src[pos + j + n]
+                idx = y * surf_w + x + n
+                surface[idx] = src[pos + j + n]
+                if mask is not None:
+                    mask[idx] = 1
             j += k
             x += k
             sx += k
@@ -2149,14 +2357,14 @@ def main() -> None:
     hall_linger_leader_state = apply_object_updates(linger_aunt_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
     hall_linger_lackey_state = apply_object_updates(linger_leader_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 0, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
     hall_linger_food_state = apply_object_updates(linger_lackey_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 0, "wCurrentFrameNum": 0}})
-    hall_pan = build_scene_pan_surface(hall_reward_state, menu_palette, sprite_cache, hall_mask, "hall_reward_hub_big.p2")
-    build_scene_pan_surface(serve_prompt_state, menu_palette, sprite_cache, hall_mask, "hall_task_hub_big.p2")
-    build_scene_pan_surface(serve_final_state, menu_palette, sprite_cache, hall_mask, "hall_serve_hub_big.p2")
-    build_scene_pan_surface(hall_drunk_state, menu_palette, sprite_cache, hall_mask, "hall_drunk_hub_big.p2")
-    build_scene_pan_surface(hall_shrimp_state, menu_palette, sprite_cache, hall_mask, "hall_shrimp_hub_big.p2")
-    build_scene_pan_surface(hall_linger_leader_state, menu_palette, sprite_cache, hall_mask, "hall_linger_leader_hub_big.p2")
-    build_scene_pan_surface(hall_linger_lackey_state, menu_palette, sprite_cache, hall_mask, "hall_linger_lackey_hub_big.p2")
-    build_scene_pan_surface(hall_linger_food_state, menu_palette, sprite_cache, hall_mask, "hall_linger_food_hub_big.p2")
+    hall_pan = build_scene_pan_surface(hall_reward_state, menu_palette, sprite_cache, hall_mask, "hall_reward_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(serve_prompt_state, menu_palette, sprite_cache, hall_mask, "hall_task_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(serve_final_state, menu_palette, sprite_cache, hall_mask, "hall_serve_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_drunk_state, menu_palette, sprite_cache, hall_mask, "hall_drunk_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_shrimp_state, menu_palette, sprite_cache, hall_mask, "hall_shrimp_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_leader_state, menu_palette, sprite_cache, hall_mask, "hall_linger_leader_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_lackey_state, menu_palette, sprite_cache, hall_mask, "hall_linger_lackey_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_food_state, menu_palette, sprite_cache, hall_mask, "hall_linger_food_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
     hub_intro_final_cx, hub_intro_final_cy = center_from_view(intro_room_hub_state["view_x"], intro_room_hub_state["view_y"])
     hub_nudge_final_cx, hub_nudge_final_cy = center_from_view(nudge_room_hub_state["view_x"], nudge_room_hub_state["view_y"])
     hub_intro_final_frame = snapshot_story_staged_frame(
@@ -2380,6 +2588,7 @@ def main() -> None:
     bake_story_intro_frames(story_frames)
     bake_story_faces(story_face_ids, menu_palette)
     bake_story_actor_frames(menu_palette, sprite_cache)
+    bake_inn_npc_frames(menu_palette, sprite_cache)
 
     logo_frames = bake_logo_frames(logo_palette)
     (ROOT / "logo_count.txt").write_text(f"{logo_frames}\n")

@@ -20,6 +20,7 @@
 #define CRANE_SCALE_DEN 2
 #define KEY_B 0x1B
 #define KEY_ENTER 0x0D
+#define KEY_SELECT 0x1C
 #define KEY_UP 0x14
 #define KEY_DOWN 0x15
 #define KEY_RIGHT 0x16
@@ -82,6 +83,16 @@
 #define STORY_ACTOR_FRAME_COUNT 12
 #define STORY_ACTOR_ANCHOR_X 0
 #define STORY_ACTOR_ANCHOR_Y 1
+#define INN_NPC_W 28
+#define INN_NPC_H 36
+#define INN_NPC_STRIDE 14
+#define INN_NPC_BYTES (INN_NPC_STRIDE * INN_NPC_H)
+#define INN_NPC_AUNT_OFFSET 0
+#define INN_NPC_LEADER_OFFSET 12
+#define INN_NPC_LACKEY_OFFSET 24
+#define INN_NPC_FOOD_LACKEY_OFFSET 36
+#define INN_NPC_DRUNK_OFFSET 48
+#define INN_NPC_FRAME_COUNT 51
 #define ROOM_PAN_MAX_W 384
 #define ROOM_PAN_MAX_H 256
 #define ROOM_PAN_MAX_STRIDE ((ROOM_PAN_MAX_W + 1) / 2)
@@ -114,8 +125,8 @@
 #define INN_CORRIDOR_HALL_WORLD_Y 1366
 #define INN_HALL_WORLD_X 1568
 #define INN_HALL_WORLD_Y 1504
-#define INN_STAIRS_WORLD_X 1312
-#define INN_STAIRS_WORLD_Y 1072
+#define INN_STAIRS_WORLD_X 1264
+#define INN_STAIRS_WORLD_Y 1456
 #define INN_AUNT_WORLD_X 1264
 #define INN_AUNT_WORLD_Y 1352
 #define INN_LEADER_WORLD_X 1216
@@ -126,6 +137,14 @@
 #define INN_FOOD_LACKEY_WORLD_Y 1344
 #define INN_DRUNK_WORLD_X 1024
 #define INN_DRUNK_WORLD_Y 1680
+#define INN_AUNT_DOOR_WORLD_X 1360
+#define INN_AUNT_DOOR_WORLD_Y 1448
+#define INN_UPSTAIRS_STAIR_WORLD_X 1168
+#define INN_UPSTAIRS_STAIR_WORLD_Y 1372
+#define INN_DOWNSTAIRS_STAIR_WORLD_X 1264
+#define INN_DOWNSTAIRS_STAIR_WORLD_Y 1456
+#define INN_DRUNK_DOOR_WORLD_X 1088
+#define INN_DRUNK_DOOR_WORLD_Y 1576
 #define INN_ROOM_POS_X 34
 #define INN_ROOM_POS_Y 64
 #define INN_CORRIDOR_POS_X 80
@@ -245,7 +264,11 @@ char g_crane_small_buf[8][CRANE_SMALL_BYTES];
 char g_crane_mid_buf[8][CRANE_MID_BYTES];
 char g_crane_large_buf[8][CRANE_LARGE_BYTES];
 char g_story_face_buf[STORY_FACE_MAX_COUNT * STORY_FACE_BYTES];
+char g_story_face_mask_buf[STORY_FACE_MAX_COUNT * STORY_FACE_BYTES];
 char g_story_actor_buf[STORY_ACTOR_FRAME_COUNT * STORY_ACTOR_BYTES];
+char g_story_actor_mask_buf[STORY_ACTOR_FRAME_COUNT * STORY_ACTOR_BYTES];
+char g_inn_npc_buf[INN_NPC_FRAME_COUNT * INN_NPC_BYTES];
+char g_inn_npc_mask_buf[INN_NPC_FRAME_COUNT * INN_NPC_BYTES];
 char g_room_intro_pan_buf[ROOM_PAN_MAX_BYTES];
 char g_room_nudge_pan_buf[ROOM_PAN_MAX_BYTES];
 char g_hall_pan_buf[HALL_PAN_MAX_BYTES];
@@ -275,6 +298,8 @@ int g_linger_key_lock;
 int g_story_hub_key_lock;
 int g_intro_anim_key_lock;
 int g_inn_nav_key_lock;
+int g_inn_help_toggle_lock;
+int g_inn_help_hidden;
 int g_story_anim_start_frame;
 int g_story_idle_frames;
 int g_inn_area;
@@ -285,6 +310,11 @@ int g_inn_world_y;
 int g_inn_actor_dir;
 int g_inn_actor_frame;
 int g_inn_actor_moving;
+int g_inn_stair_auto_steps;
+int g_inn_stair_auto_dir;
+int g_inn_stair_trigger_lock;
+int g_inn_stair_target_x;
+int g_inn_stair_target_y;
 int g_story_flags;
 int g_task_items;
 int g_task_cash;
@@ -292,6 +322,8 @@ int g_inn_object_visible[5];
 int g_inn_object_dir[5];
 int g_inn_object_x[5];
 int g_inn_object_y[5];
+int g_inn_object_target_x[5];
+int g_inn_object_target_y[5];
 int g_inn_object_motion_dir[5];
 int g_loaded_hall_pan_key;
 int g_room_intro_pan_content_h;
@@ -521,6 +553,8 @@ void draw_inn_trigger_box();
 void draw_inn_trigger_debug_box();
 /* 绘制 2.5D 斜 45 度方向指南针 */
 void draw_inn_compass();
+/* 切换客栈自由移动界面的辅助信息显示 */
+void toggle_inn_help_overlay();
 /* 绘制客栈主角精灵 */
 void draw_inn_actor();
 /* 绘制可行走区域覆盖层（预留空函数） */
@@ -653,6 +687,26 @@ void set_inn_object_dir(int object_id, int direction);
 int inn_object_visible(int object_id);
 /* 获取 NPC 朝向 */
 int inn_object_dir(int object_id);
+/* 获取大厅 NPC 预烘焙帧索引 */
+int inn_object_frame_idx(int object_id);
+/* 根据当前剧情阶段判断 NPC 是否应显示 */
+int inn_object_should_be_visible(int object_id);
+/* 获取 NPC 静止时应恢复的朝向 */
+int inn_object_idle_dir(int object_id);
+/* 判断 NPC 是否需要走“楼上梯口->楼下梯口”的下楼路径 */
+int inn_object_uses_stairs_route(int object_id);
+/* 判断主角是否靠近二楼楼梯口 */
+int player_near_upstairs_stair();
+/* 判断主角是否靠近一楼楼梯口 */
+int player_near_downstairs_stair();
+/* 获取 NPC 进场时应从哪里切入大厅 */
+void inn_object_entry_target(int object_id, int *x, int *y);
+/* 获取 NPC 退场时应前往的出口坐标 */
+void inn_object_exit_target(int object_id, int *x, int *y);
+/* 获取大厅 NPC 精灵数据指针 */
+char *inn_object_sprite_ptr(int object_id);
+/* 获取大厅 NPC 遮罩数据指针 */
+char *inn_object_mask_ptr(int object_id);
 /* 解释执行客栈脚本 */
 void run_inn_script(int script_id);
 /* 获取指定脚本的操作数组指针 */
@@ -671,8 +725,12 @@ int get_packed_pixel(char *src, int stride, int x, int y);
 void blit_packed_sprite_fade(char *src, int src_w, int src_h, int stride, int dx, int dy);
 /* 绘制打包格式精灵（带高度裁剪，无淡入淡出） */
 void blit_packed_sprite_clip_h_nofade(char *src, int src_w, int src_h, int stride, int draw_h, int dx, int dy);
+/* 获取指定帧的主角遮罩数据指针 */
+char *story_actor_mask_ptr(int frame_idx);
 /* 获取指定帧的主角精灵数据指针 */
 char *story_actor_ptr(int frame_idx);
+/* 获取指定角色头像遮罩的数据指针 */
+char *story_face_mask_ptr(int face_id);
 /* 获取指定角色头像的数据指针 */
 char *story_face_ptr(int face_id);
 /* 绘制角色头像 */
@@ -1403,7 +1461,23 @@ int load_prebaked_assets()
     {
         return -1;
     }
+    if (check_file_exists("story_faces_mask.p4") != 0)
+    {
+        return -1;
+    }
     if (check_file_exists("story_actor.p4") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("story_actor_mask.p4") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("inn_npc.p4") != 0)
+    {
+        return -1;
+    }
+    if (check_file_exists("inn_npc_mask.p4") != 0)
     {
         return -1;
     }
@@ -1479,7 +1553,23 @@ int load_prebaked_assets()
     {
         return -1;
     }
+    if (load_raw_exact("story_faces_mask.p4", g_story_face_mask_buf, STORY_FACE_COUNT * STORY_FACE_BYTES) != 0)
+    {
+        return -1;
+    }
     if (load_raw_exact("story_actor.p4", g_story_actor_buf, STORY_ACTOR_FRAME_COUNT * STORY_ACTOR_BYTES) != 0)
+    {
+        return -1;
+    }
+    if (load_raw_exact("story_actor_mask.p4", g_story_actor_mask_buf, STORY_ACTOR_FRAME_COUNT * STORY_ACTOR_BYTES) != 0)
+    {
+        return -1;
+    }
+    if (load_raw_exact("inn_npc.p4", g_inn_npc_buf, INN_NPC_FRAME_COUNT * INN_NPC_BYTES) != 0)
+    {
+        return -1;
+    }
+    if (load_raw_exact("inn_npc_mask.p4", g_inn_npc_mask_buf, INN_NPC_FRAME_COUNT * INN_NPC_BYTES) != 0)
     {
         return -1;
     }
@@ -2008,10 +2098,26 @@ char *story_face_ptr(int face_id)
     return 0;
 }
 
+/* 根据 face_id 查找角色头像遮罩在预加载数据中的指针 */
+char *story_face_mask_ptr(int face_id)
+{
+    int i;
+
+    for (i = 0; i < STORY_FACE_COUNT; i++)
+    {
+        if (g_story_face_ids[i] == face_id)
+        {
+            return g_story_face_mask_buf + i * STORY_FACE_BYTES;
+        }
+    }
+    return 0;
+}
+
 /* 在对白框内绘制角色头像（根据上下位置调整左右侧） */
 void draw_story_face(int top, int face_id, int box_y)
 {
     char *face;
+    char *face_mask;
     int face_x;
     int face_y;
 
@@ -2021,7 +2127,8 @@ void draw_story_face(int top, int face_id, int box_y)
     }
 
     face = story_face_ptr(face_id);
-    if (face == 0)
+    face_mask = story_face_mask_ptr(face_id);
+    if (face == 0 || face_mask == 0)
     {
         return;
     }
@@ -2036,6 +2143,7 @@ void draw_story_face(int top, int face_id, int box_y)
         face_x = SCREEN_W - STORY_FACE_W - 4;
     }
 
+    blit_packed_sprite_clip_h_nofade(face_mask, STORY_FACE_W, STORY_FACE_H, STORY_FACE_STRIDE, STORY_FACE_H, face_x, face_y);
     blit_packed_sprite_clip_h_nofade(face, STORY_FACE_W, STORY_FACE_H, STORY_FACE_STRIDE, STORY_FACE_H, face_x, face_y);
 }
 
@@ -2044,6 +2152,11 @@ void draw_story_hint_box(char *line0, char *line1)
 {
     int box_x0;
     int box_x1;
+
+    if (g_app.phase == 5 && g_inn_help_hidden)
+    {
+        return;
+    }
 
     box_x0 = 46;
     box_x1 = 155;
@@ -2077,6 +2190,11 @@ void draw_task_state_box()
     char cash_line[20];
     char *item_line;
 
+    if (g_app.phase == 5 && g_inn_help_hidden)
+    {
+        return;
+    }
+
     SetBgColor(0);
     SetFgColor(15);
     //Block(4, 4, 88, 31, 1);
@@ -2109,6 +2227,11 @@ void draw_inn_trigger_box()
 {
     char line0[20];
     int box_x;
+
+    if (g_app.phase == 5 && g_inn_help_hidden)
+    {
+        return;
+    }
 
     SetBgColor(0);
     SetFgColor(15);
@@ -2148,6 +2271,11 @@ void draw_inn_trigger_debug_box()
     char line0[24];
     char line1[24];
     char line2[24];
+
+    if (g_app.phase == 5 && g_inn_help_hidden)
+    {
+        return;
+    }
 
     cx = g_inn_world_x;
     cy = g_inn_world_y;
@@ -2234,20 +2362,49 @@ void draw_inn_compass()
 
     SetBgColor(0);
     SetFgColor(15);
-    // Line(cx - 8, cy, cx + 8, cy, 0);
-    // Line(cx, cy - 8, cx, cy + 8, 0);
-    for (i = 0; i <= 8; i = i + 2)
+
+    for (i = 1; i <= 7; i = i + 1)
     {
-        // Rectangle(cx - i - 1, cy - i - 1, cx - i + 1, cy - i + 1, 0);
-        // Rectangle(cx + i - 1, cy + i - 1, cx + i + 1, cy + i + 1, 0);
-        Rectangle(cx + i , cy - i , cx + i , cy - i , 0);
-        Rectangle(cx - i , cy + i , cx - i , cy + i , 0);
+        Rectangle(cx + i, cy - i, cx + i, cy - i, 0);
+        Rectangle(cx - i, cy + i, cx - i, cy + i, 0);
+        Rectangle(cx - i, cy - i, cx - i, cy - i, 0);
+        Rectangle(cx + i, cy + i, cx + i, cy + i, 0);
     }
 
-    TextOut(2, 92, "西", 0x0c);
-    TextOut(26, 92, "北", 0x0c);
-    TextOut(2, 114, "南", 0x0c);
-    TextOut(26, 114, "东", 0x0c);
+    for (i = 0; i <= 7; i = i + 1)
+    {
+        Rectangle(cx + i, cy - i, cx + i, cy - i, 0);
+        Rectangle(cx - i, cy + i, cx - i, cy + i, 0);
+    }
+    for (i = 0; i <= 4; i = i + 1)
+    {
+        Rectangle(cx - i, cy - i, cx - i, cy - i, 0);
+        Rectangle(cx + i, cy + i, cx + i, cy + i, 0);
+    }
+
+    Rectangle(cx + 8, cy - 8, cx + 8, cy - 8, 0);
+    Rectangle(cx + 7, cy - 8, cx + 7, cy - 8, 0);
+    Rectangle(cx + 8, cy - 7, cx + 8, cy - 7, 0);
+    Rectangle(cx - 8, cy + 8, cx - 8, cy + 8, 0);
+    Rectangle(cx - 7, cy + 8, cx - 7, cy + 8, 0);
+    Rectangle(cx - 8, cy + 7, cx - 8, cy + 7, 0);
+    Rectangle(cx - 5, cy - 5, cx - 5, cy - 5, 0);
+    Rectangle(cx - 4, cy - 5, cx - 4, cy - 5, 0);
+    Rectangle(cx - 5, cy - 4, cx - 5, cy - 4, 0);
+    Rectangle(cx + 5, cy + 5, cx + 5, cy + 5, 0);
+    Rectangle(cx + 4, cy + 5, cx + 4, cy + 5, 0);
+    Rectangle(cx + 5, cy + 4, cx + 5, cy + 4, 0);
+
+    Rectangle(cx - 1, cy - 1, cx + 1, cy + 1, 0);
+
+    TextOut(27, 90, "N", 0x0c);
+    TextOut(2, 114, "S", 0x0c);
+}
+
+/* 切换客栈自由移动界面的辅助信息显示；隐藏后仅保留指南针和区域名称。 */
+void toggle_inn_help_overlay()
+{
+    g_inn_help_hidden = !g_inn_help_hidden;
 }
 
 /* 判断当前是否处于房间模式（房间内自由移动） */
@@ -2762,6 +2919,21 @@ void draw_hall_pan_background()
 void draw_inn_actor()
 {
     char *actor;
+    char *actor_mask;
+    char *sprite_ptr[INN_OBJECT_COUNT + 1];
+    char *mask_ptr[INN_OBJECT_COUNT + 1];
+    int draw_x[INN_OBJECT_COUNT + 1];
+    int draw_y[INN_OBJECT_COUNT + 1];
+    int draw_w[INN_OBJECT_COUNT + 1];
+    int draw_h[INN_OBJECT_COUNT + 1];
+    int draw_bottom[INN_OBJECT_COUNT + 1];
+    int order[INN_OBJECT_COUNT + 1];
+    int count;
+    int obj_x;
+    int obj_y;
+    int i;
+    int j;
+    int tmp;
     int x;
     int y;
     int dx;
@@ -2783,11 +2955,70 @@ void draw_inn_actor()
         y = hall_world_to_screen_y(g_inn_world_y);
     }
 
+    count = 0;
+    if (!room_hub_mode())
+    {
+        for (i = 0; i < INN_OBJECT_COUNT; i++)
+        {
+            if (!inn_object_visible(i))
+            {
+                continue;
+            }
+            sprite_ptr[count] = inn_object_sprite_ptr(i);
+            mask_ptr[count] = inn_object_mask_ptr(i);
+            if (sprite_ptr[count] == 0 || mask_ptr[count] == 0)
+            {
+                continue;
+            }
+
+            obj_x = hall_world_to_screen_x(g_inn_object_x[i]);
+            obj_y = hall_world_to_screen_y(g_inn_object_y[i]);
+            draw_w[count] = INN_NPC_W;
+            draw_h[count] = INN_NPC_H;
+            draw_x[count] = obj_x - INN_NPC_W / 2;
+            draw_y[count] = obj_y + 1 - INN_NPC_H;
+            draw_bottom[count] = obj_y + 1;
+            count = count + 1;
+        }
+    }
+
     actor = story_actor_ptr(g_inn_actor_dir * 3 + g_inn_actor_frame);
+    actor_mask = story_actor_mask_ptr(g_inn_actor_dir * 3 + g_inn_actor_frame);
     dx = x - STORY_ACTOR_W / 2 + STORY_ACTOR_ANCHOR_X;
     /* Keep the visible feet close to the logical hub position. */
     dy = y + STORY_ACTOR_ANCHOR_Y - STORY_ACTOR_H;
-    blit_packed_sprite_clip_h_nofade(actor, STORY_ACTOR_W, STORY_ACTOR_H, STORY_ACTOR_STRIDE, STORY_ACTOR_H, dx, dy);
+
+    sprite_ptr[count] = actor;
+    mask_ptr[count] = actor_mask;
+    draw_w[count] = STORY_ACTOR_W;
+    draw_h[count] = STORY_ACTOR_H;
+    draw_x[count] = dx;
+    draw_y[count] = dy;
+    draw_bottom[count] = y + STORY_ACTOR_ANCHOR_Y;
+    count = count + 1;
+
+    for (i = 0; i < count; i++)
+    {
+        order[i] = i;
+    }
+    for (i = 0; i < count; i++)
+    {
+        for (j = i + 1; j < count; j++)
+        {
+            if (draw_bottom[order[i]] > draw_bottom[order[j]])
+            {
+                tmp = order[i];
+                order[i] = order[j];
+                order[j] = tmp;
+            }
+        }
+    }
+    for (i = 0; i < count; i++)
+    {
+        j = order[i];
+        blit_packed_sprite_clip_h_nofade(mask_ptr[j], draw_w[j], draw_h[j], draw_w[j] / 2, draw_h[j], draw_x[j], draw_y[j]);
+        blit_packed_sprite_clip_h_nofade(sprite_ptr[j], draw_w[j], draw_h[j], draw_w[j] / 2, draw_h[j], draw_x[j], draw_y[j]);
+    }
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
@@ -2989,6 +3220,16 @@ void set_inn_actor_dir_from_delta(int move_x, int move_y)
     }
 }
 
+/* 获取指定帧索引的主角遮罩数据指针（朝向*3+帧号） */
+char *story_actor_mask_ptr(int frame_idx)
+{
+    if (frame_idx < 0 || frame_idx >= STORY_ACTOR_FRAME_COUNT)
+    {
+        frame_idx = 0;
+    }
+    return g_story_actor_mask_buf + frame_idx * STORY_ACTOR_BYTES;
+}
+
 /* 获取指定帧索引的主角精灵数据指针（朝向*3+帧号） */
 char *story_actor_ptr(int frame_idx)
 {
@@ -3016,6 +3257,20 @@ int inn_near_pos(int x, int y, int target_x, int target_y, int radius_x, int rad
         dy = -dy;
     }
     return dx <= radius_x && dy <= radius_y;
+}
+
+/* 判断主角是否靠近二楼楼梯口。 */
+int player_near_upstairs_stair()
+{
+    return inn_near_pos(g_inn_world_x, g_inn_world_y,
+        INN_UPSTAIRS_STAIR_WORLD_X, INN_UPSTAIRS_STAIR_WORLD_Y, 12, 8);
+}
+
+/* 判断主角是否靠近一楼楼梯口。 */
+int player_near_downstairs_stair()
+{
+    return inn_near_pos(g_inn_world_x, g_inn_world_y,
+        INN_DOWNSTAIRS_STAIR_WORLD_X, INN_DOWNSTAIRS_STAIR_WORLD_Y, 12, 8);
 }
 
 /* 检测是否有方向键按下 */
@@ -3046,6 +3301,7 @@ int inn_walkable_pos(int x, int y)
 void sync_inn_area_from_pos()
 {
     int stairs_dist;
+    int upstairs_dist;
 
     if (room_hub_mode())
     {
@@ -3059,6 +3315,11 @@ void sync_inn_area_from_pos()
     }
 
     stairs_dist = abs(g_inn_world_x - INN_STAIRS_WORLD_X) + abs(g_inn_world_y - INN_STAIRS_WORLD_Y) * 2;
+    upstairs_dist = abs(g_inn_world_x - INN_UPSTAIRS_STAIR_WORLD_X) + abs(g_inn_world_y - INN_UPSTAIRS_STAIR_WORLD_Y) * 2;
+    if (upstairs_dist < stairs_dist)
+    {
+        stairs_dist = upstairs_dist;
+    }
     if (stairs_dist <= INN_STAIRS_AREA_DIST)
     {
         g_inn_area = INN_AREA_STAIRS;
@@ -3077,6 +3338,11 @@ void set_inn_anchor_for_area(int area)
         g_inn_pos_y = INN_ROOM_POS_Y;
         g_inn_world_x = INN_ROOM_WORLD_X;
         g_inn_world_y = INN_ROOM_WORLD_Y;
+        g_inn_stair_auto_steps = 0;
+        g_inn_stair_auto_dir = 0;
+        g_inn_stair_trigger_lock = 0;
+        g_inn_stair_target_x = 0;
+        g_inn_stair_target_y = 0;
     }
     else if (area == INN_AREA_CORRIDOR)
     {
@@ -3084,6 +3350,11 @@ void set_inn_anchor_for_area(int area)
         g_inn_pos_y = INN_CORRIDOR_POS_Y;
         g_inn_world_x = INN_CORRIDOR_DOOR_WORLD_X;
         g_inn_world_y = INN_CORRIDOR_DOOR_WORLD_Y;
+        g_inn_stair_auto_steps = 0;
+        g_inn_stair_auto_dir = 0;
+        g_inn_stair_trigger_lock = 0;
+        g_inn_stair_target_x = 0;
+        g_inn_stair_target_y = 0;
     }
     else if (area == INN_AREA_STAIRS)
     {
@@ -3091,13 +3362,23 @@ void set_inn_anchor_for_area(int area)
         g_inn_pos_y = INN_STAIRS_POS_Y;
         g_inn_world_x = INN_STAIRS_WORLD_X;
         g_inn_world_y = INN_STAIRS_WORLD_Y;
+        g_inn_stair_auto_steps = 0;
+        g_inn_stair_auto_dir = 0;
+        g_inn_stair_trigger_lock = 0;
+        g_inn_stair_target_x = 0;
+        g_inn_stair_target_y = 0;
     }
     else
     {
         g_inn_pos_x = INN_HALL_POS_X;
         g_inn_pos_y = INN_HALL_POS_Y;
-        g_inn_world_x = INN_HALL_WORLD_X;
-        g_inn_world_y = INN_HALL_WORLD_Y;
+        g_inn_world_x = INN_UPSTAIRS_STAIR_WORLD_X;
+        g_inn_world_y = INN_UPSTAIRS_STAIR_WORLD_Y;
+        g_inn_stair_auto_steps = 1;
+        g_inn_stair_auto_dir = 1;
+        g_inn_stair_trigger_lock = 1;
+        g_inn_stair_target_x = INN_DOWNSTAIRS_STAIR_WORLD_X;
+        g_inn_stair_target_y = INN_DOWNSTAIRS_STAIR_WORLD_Y;
     }
 }
 
@@ -3206,6 +3487,9 @@ int inn_object_patrol_step(int object_id)
 /* 同步指定 NPC 的位置和运动方向（根据可见性重置或还原） */
 void sync_inn_object_state(int object_id)
 {
+    int spawn_x;
+    int spawn_y;
+
     if (object_id < 0 || object_id >= INN_OBJECT_COUNT)
     {
         return;
@@ -3214,13 +3498,28 @@ void sync_inn_object_state(int object_id)
     {
         g_inn_object_x[object_id] = 0;
         g_inn_object_y[object_id] = 0;
-        g_inn_object_motion_dir[object_id] = 1;
+        g_inn_object_target_x[object_id] = 0;
+        g_inn_object_target_y[object_id] = 0;
+        g_inn_object_motion_dir[object_id] = 0;
         return;
     }
 
-    g_inn_object_x[object_id] = inn_object_base_x(object_id);
-    g_inn_object_y[object_id] = inn_object_base_y(object_id);
-    g_inn_object_motion_dir[object_id] = 1;
+    g_inn_object_target_x[object_id] = inn_object_base_x(object_id);
+    g_inn_object_target_y[object_id] = inn_object_base_y(object_id);
+    if (g_inn_object_x[object_id] == 0 && g_inn_object_y[object_id] == 0)
+    {
+        inn_object_entry_target(object_id, &spawn_x, &spawn_y);
+        g_inn_object_x[object_id] = spawn_x;
+        g_inn_object_y[object_id] = spawn_y;
+    }
+    if (inn_object_uses_stairs_route(object_id))
+    {
+        g_inn_object_motion_dir[object_id] = 1;
+    }
+    else
+    {
+        g_inn_object_motion_dir[object_id] = 0;
+    }
 }
 
 /* 同步所有 NPC 的位置和运动方向 */
@@ -3234,10 +3533,141 @@ void sync_all_inn_objects()
     }
 }
 
-/* 更新所有 NPC 的运动状态（预留空函数，NPC 暂时固定在预烘焙位置） */
+/* 更新所有 NPC 的运动状态：可见 NPC 会从出场点缓慢走到自己的站位。 */
 void update_inn_objects()
 {
+    int desired_visible;
+    int i;
+    int move_x;
+    int move_y;
+    int next_x;
+    int next_y;
+    int exit_x;
+    int exit_y;
 
+    if (room_hub_mode())
+    {
+        return;
+    }
+
+    for (i = 0; i < INN_OBJECT_COUNT; i++)
+    {
+        desired_visible = inn_object_should_be_visible(i);
+        if (desired_visible)
+        {
+            if (!inn_object_visible(i))
+            {
+                set_inn_object_visible(i, 1);
+                set_inn_object_dir(i, inn_object_idle_dir(i));
+            }
+            if (inn_object_uses_stairs_route(i) && g_inn_object_motion_dir[i] == 1)
+            {
+                g_inn_object_target_x[i] = INN_STAIRS_WORLD_X;
+                g_inn_object_target_y[i] = INN_STAIRS_WORLD_Y;
+            }
+            else
+            {
+                g_inn_object_target_x[i] = inn_object_base_x(i);
+                g_inn_object_target_y[i] = inn_object_base_y(i);
+            }
+        }
+        else if (inn_object_visible(i))
+        {
+            inn_object_exit_target(i, &exit_x, &exit_y);
+            g_inn_object_target_x[i] = exit_x;
+            g_inn_object_target_y[i] = exit_y;
+        }
+        else
+        {
+            continue;
+        }
+
+        if (g_inn_object_x[i] == g_inn_object_target_x[i] && g_inn_object_y[i] == g_inn_object_target_y[i])
+        {
+            if (desired_visible && inn_object_uses_stairs_route(i) && g_inn_object_motion_dir[i] == 1)
+            {
+                g_inn_object_motion_dir[i] = 0;
+                continue;
+            }
+            if (!desired_visible)
+            {
+                set_inn_object_visible(i, 0);
+                continue;
+            }
+            g_inn_object_dir[i] = inn_object_idle_dir(i);
+            continue;
+        }
+
+        move_x = 0;
+        move_y = 0;
+        if (g_inn_object_target_x[i] > g_inn_object_x[i])
+        {
+            move_x = INN_WALK_SPEED;
+        }
+        else if (g_inn_object_target_x[i] < g_inn_object_x[i])
+        {
+            move_x = -INN_WALK_SPEED;
+        }
+        if (g_inn_object_target_y[i] > g_inn_object_y[i])
+        {
+            move_y = INN_WALK_RISE;
+        }
+        else if (g_inn_object_target_y[i] < g_inn_object_y[i])
+        {
+            move_y = -INN_WALK_RISE;
+        }
+
+        if (abs(g_inn_object_target_x[i] - g_inn_object_x[i]) < INN_WALK_SPEED)
+        {
+            move_x = g_inn_object_target_x[i] - g_inn_object_x[i];
+        }
+        if (abs(g_inn_object_target_y[i] - g_inn_object_y[i]) < INN_WALK_RISE)
+        {
+            move_y = g_inn_object_target_y[i] - g_inn_object_y[i];
+        }
+
+        next_x = g_inn_object_x[i] + move_x;
+        next_y = g_inn_object_y[i] + move_y;
+        if (hall_walkable_world(next_x, next_y))
+        {
+            g_inn_object_x[i] = next_x;
+            g_inn_object_y[i] = next_y;
+        }
+        else
+        {
+            g_inn_object_x[i] = g_inn_object_target_x[i];
+            g_inn_object_y[i] = g_inn_object_target_y[i];
+        }
+
+        if (move_x < 0 && move_y < 0)
+        {
+            g_inn_object_dir[i] = 1;
+        }
+        else if (move_x > 0 && move_y < 0)
+        {
+            g_inn_object_dir[i] = 2;
+        }
+        else if (move_x < 0 && move_y > 0)
+        {
+            g_inn_object_dir[i] = 0;
+        }
+        else if (move_x > 0 && move_y > 0)
+        {
+            g_inn_object_dir[i] = 3;
+        }
+
+        if (g_inn_object_x[i] == g_inn_object_target_x[i] && g_inn_object_y[i] == g_inn_object_target_y[i])
+        {
+            if (!desired_visible)
+            {
+                set_inn_object_visible(i, 0);
+            }
+            else
+            {
+                g_inn_object_dir[i] = inn_object_idle_dir(i);
+            }
+        }
+    }
 }
 /* 检测主角是否被某个可见 NPC 阻挡（大厅模式下生效） */
 int inn_actor_blocked_by_object(int x, int y)
@@ -3395,7 +3825,7 @@ int player_can_trigger_story()
     }
     if (!story_flag(STORY_FLAG_SERVE_DONE))
     {
-        return abs(g_inn_world_x - INN_STAIRS_WORLD_X) + abs(g_inn_world_y - INN_STAIRS_WORLD_Y) * 2 <= 42;
+        return 0;
     }
     if (!story_flag(STORY_FLAG_DRUNK_DONE))
     {
@@ -3504,6 +3934,192 @@ int inn_object_dir(int object_id)
         return g_inn_object_dir[object_id];
     }
     return 0;
+}
+
+/* 获取大厅 NPC 当前应使用的预烘焙帧索引；目前大厅自由移动只用站立帧。 */
+int inn_object_frame_idx(int object_id)
+{
+    int base;
+
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        base = INN_NPC_AUNT_OFFSET;
+    }
+    else if (object_id == INN_OBJECT_LEADER)
+    {
+        base = INN_NPC_LEADER_OFFSET;
+    }
+    else if (object_id == INN_OBJECT_LACKEY)
+    {
+        base = INN_NPC_LACKEY_OFFSET;
+    }
+    else if (object_id == INN_OBJECT_FOOD_LACKEY)
+    {
+        base = INN_NPC_FOOD_LACKEY_OFFSET;
+    }
+    else
+    {
+        return INN_NPC_DRUNK_OFFSET;
+    }
+
+    if (g_inn_object_x[object_id] != g_inn_object_target_x[object_id] ||
+        g_inn_object_y[object_id] != g_inn_object_target_y[object_id])
+    {
+        return base + inn_object_dir(object_id) * 3 + 1 + ((g_app.frame >> 1) & 1);
+    }
+    return base + inn_object_dir(object_id) * 3;
+}
+
+/* 根据当前剧情阶段判断 NPC 是否应出现在自由移动场景里。 */
+int inn_object_should_be_visible(int object_id)
+{
+    if (!story_flag(STORY_FLAG_HALL_DONE))
+    {
+        return 0;
+    }
+    if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        return object_id != INN_OBJECT_DRUNK;
+    }
+    if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        return object_id == INN_OBJECT_AUNT;
+    }
+    if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        return object_id == INN_OBJECT_DRUNK;
+    }
+    if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        return object_id == INN_OBJECT_AUNT;
+    }
+    if (!story_flag(STORY_FLAG_LINGER_DONE))
+    {
+        return object_id == INN_OBJECT_LEADER || object_id == INN_OBJECT_LACKEY || object_id == INN_OBJECT_FOOD_LACKEY;
+    }
+    return object_id == INN_OBJECT_LEADER || object_id == INN_OBJECT_LACKEY || object_id == INN_OBJECT_FOOD_LACKEY;
+}
+
+/* NPC 静止时恢复到当前阶段希望的朝向。 */
+int inn_object_idle_dir(int object_id)
+{
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        return 1;
+    }
+    if (object_id == INN_OBJECT_LEADER)
+    {
+        return 2;
+    }
+    if (object_id == INN_OBJECT_LACKEY)
+    {
+        return 3;
+    }
+    if (object_id == INN_OBJECT_FOOD_LACKEY)
+    {
+        if (story_flag(STORY_FLAG_LINGER_DONE))
+        {
+            return 0;
+        }
+        return 2;
+    }
+    return 0;
+}
+
+/* 只有李大娘需要走“楼上梯口 -> 自动下楼 -> 大厅梯口”这条路线。 */
+int inn_object_uses_stairs_route(int object_id)
+{
+    return object_id == INN_OBJECT_AUNT;
+}
+
+/* NPC 进场时从各自入口切入：婶婶从楼上梯口、苗人同层进场、道士从门口。 */
+void inn_object_entry_target(int object_id, int *x, int *y)
+{
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        *x = INN_UPSTAIRS_STAIR_WORLD_X;
+        *y = INN_UPSTAIRS_STAIR_WORLD_Y;
+        return;
+    }
+    if (object_id == INN_OBJECT_DRUNK)
+    {
+        *x = INN_DRUNK_DOOR_WORLD_X;
+        *y = INN_DRUNK_DOOR_WORLD_Y;
+        return;
+    }
+    if (object_id == INN_OBJECT_LEADER)
+    {
+        *x = 1232;
+        *y = 1360;
+        return;
+    }
+    if (object_id == INN_OBJECT_LACKEY)
+    {
+        *x = 1216;
+        *y = 1352;
+        return;
+    }
+
+    *x = 1248;
+    *y = 1352;
+}
+
+/* NPC 退场时走向的出口：苗人同层退场，婶婶回后堂，道士回门口。 */
+void inn_object_exit_target(int object_id, int *x, int *y)
+{
+    if (object_id == INN_OBJECT_AUNT)
+    {
+        *x = INN_AUNT_DOOR_WORLD_X;
+        *y = INN_AUNT_DOOR_WORLD_Y;
+        return;
+    }
+    if (object_id == INN_OBJECT_DRUNK)
+    {
+        *x = INN_DRUNK_DOOR_WORLD_X;
+        *y = INN_DRUNK_DOOR_WORLD_Y;
+        return;
+    }
+    if (object_id == INN_OBJECT_LEADER)
+    {
+        *x = 1232;
+        *y = 1360;
+        return;
+    }
+    if (object_id == INN_OBJECT_LACKEY)
+    {
+        *x = 1216;
+        *y = 1352;
+        return;
+    }
+
+    *x = 1248;
+    *y = 1352;
+}
+
+/* 获取大厅 NPC 预烘焙精灵数据指针 */
+char *inn_object_sprite_ptr(int object_id)
+{
+    int frame_idx;
+
+    frame_idx = inn_object_frame_idx(object_id);
+    if (frame_idx < 0 || frame_idx >= INN_NPC_FRAME_COUNT)
+    {
+        return 0;
+    }
+    return g_inn_npc_buf + frame_idx * INN_NPC_BYTES;
+}
+
+/* 获取大厅 NPC 预烘焙遮罩数据指针 */
+char *inn_object_mask_ptr(int object_id)
+{
+    int frame_idx;
+
+    frame_idx = inn_object_frame_idx(object_id);
+    if (frame_idx < 0 || frame_idx >= INN_NPC_FRAME_COUNT)
+    {
+        return 0;
+    }
+    return g_inn_npc_mask_buf + frame_idx * INN_NPC_BYTES;
 }
 
 /* 获取指定脚本 ID 对应的操作数组指针 */
@@ -3649,12 +4265,77 @@ void run_inn_script(int script_id)
 /* 根据按键移动主角，处理房间/走廊/大厅的可行走判定和 NPC 碰撞 */
 void move_inn_actor()
 {
+    int stair_dir;
     int old_x;
     int old_y;
     int next_x;
     int next_y;
     int move_x;
     int move_y;
+
+    if (g_inn_stair_auto_steps > 0)
+    {
+        stair_dir = g_inn_stair_auto_dir;
+        old_x = g_inn_world_x;
+        old_y = g_inn_world_y;
+        move_x = 0;
+        move_y = 0;
+        if (g_inn_stair_target_x > g_inn_world_x)
+        {
+            move_x = INN_WALK_SPEED;
+        }
+        else if (g_inn_stair_target_x < g_inn_world_x)
+        {
+            move_x = -INN_WALK_SPEED;
+        }
+        if (g_inn_stair_target_y > g_inn_world_y)
+        {
+            move_y = INN_WALK_RISE;
+        }
+        else if (g_inn_stair_target_y < g_inn_world_y)
+        {
+            move_y = -INN_WALK_RISE;
+        }
+        if (abs(g_inn_stair_target_x - g_inn_world_x) < INN_WALK_SPEED)
+        {
+            move_x = g_inn_stair_target_x - g_inn_world_x;
+        }
+        if (abs(g_inn_stair_target_y - g_inn_world_y) < INN_WALK_RISE)
+        {
+            move_y = g_inn_stair_target_y - g_inn_world_y;
+        }
+        next_x = g_inn_world_x + move_x;
+        next_y = g_inn_world_y + move_y;
+        set_inn_actor_dir_from_delta(move_x, move_y);
+        /* 楼梯是场景切换轨道，不受大厅 walk mask 约束，直接朝上下楼梯目标点移动。 */
+        g_inn_world_x = next_x;
+        g_inn_world_y = next_y;
+        g_inn_actor_moving = (g_inn_world_x != old_x || g_inn_world_y != old_y);
+        if (g_inn_actor_moving)
+        {
+            if ((g_app.frame & 1) == 0)
+            {
+                g_inn_actor_frame = (g_inn_actor_frame + 1) % 3;
+            }
+        }
+        else
+        {
+            g_inn_actor_frame = 0;
+            g_inn_stair_auto_steps = 0;
+            g_inn_stair_auto_dir = 0;
+        }
+        sync_inn_area_from_pos();
+        if (g_inn_world_x == g_inn_stair_target_x && g_inn_world_y == g_inn_stair_target_y)
+        {
+            g_inn_stair_auto_steps = 0;
+            g_inn_stair_auto_dir = 0;
+            if (stair_dir < 0 && !story_flag(STORY_FLAG_SERVE_DONE))
+            {
+                start_serve_flow();
+            }
+        }
+        return;
+    }
 
     if (room_hub_mode())
     {
@@ -3855,12 +4536,19 @@ void reset_story_progress()
     g_linger_key_lock = 0;
     g_story_hub_key_lock = 1;
     g_inn_nav_key_lock = 0;
+    g_inn_help_toggle_lock = 0;
+    g_inn_help_hidden = 0;
     g_story_idle_frames = 0;
     g_inn_world_x = INN_ROOM_WORLD_X;
     g_inn_world_y = INN_ROOM_WORLD_Y;
     g_inn_actor_dir = 0;
     g_inn_actor_frame = 0;
     g_inn_actor_moving = 0;
+    g_inn_stair_auto_steps = 0;
+    g_inn_stair_auto_dir = 0;
+    g_inn_stair_trigger_lock = 0;
+    g_inn_stair_target_x = 0;
+    g_inn_stair_target_y = 0;
     g_story_flags = 0;
     g_task_items = 0;
     g_task_cash = 0;
@@ -3873,6 +4561,7 @@ void enter_inn_hub()
 {
     g_app.branch_fade = 15;
     g_story_hub_key_lock = 1;
+    g_inn_help_toggle_lock = 1;
     g_app.phase = 5;
 }
 
@@ -5099,10 +5788,17 @@ int main()
     g_linger_key_lock = 0;
     g_story_hub_key_lock = 1;
     g_inn_nav_key_lock = 0;
+    g_inn_help_toggle_lock = 0;
+    g_inn_help_hidden = 0;
     g_story_idle_frames = 0;
     g_inn_actor_dir = 0;
     g_inn_actor_frame = 0;
     g_inn_actor_moving = 0;
+    g_inn_stair_auto_steps = 0;
+    g_inn_stair_auto_dir = 0;
+    g_inn_stair_trigger_lock = 0;
+    g_inn_stair_target_x = 0;
+    g_inn_stair_target_y = 0;
     g_story_flags = 0;
     g_task_items = 0;
     g_task_cash = 0;
@@ -5281,7 +5977,42 @@ int main()
                 {
                     g_inn_nav_key_lock = 0;
                 }
-                if (inn_nav_key_down())
+                if (g_inn_help_toggle_lock)
+                {
+                    if (!CheckKey(KEY_SELECT))
+                    {
+                        g_inn_help_toggle_lock = 0;
+                    }
+                }
+                else if (CheckKey(KEY_SELECT))
+                {
+                    g_inn_help_toggle_lock = 1;
+                    toggle_inn_help_overlay();
+                }
+                if (g_inn_stair_trigger_lock)
+                {
+                    if (!player_near_upstairs_stair() && !player_near_downstairs_stair() && g_inn_stair_auto_steps <= 0)
+                    {
+                        g_inn_stair_trigger_lock = 0;
+                    }
+                }
+                else if (g_inn_stair_auto_steps <= 0 && player_near_upstairs_stair())
+                {
+                    g_inn_stair_auto_steps = 1;
+                    g_inn_stair_auto_dir = 1;
+                    g_inn_stair_target_x = INN_DOWNSTAIRS_STAIR_WORLD_X;
+                    g_inn_stair_target_y = INN_DOWNSTAIRS_STAIR_WORLD_Y;
+                    g_inn_stair_trigger_lock = 1;
+                }
+                else if (g_inn_stair_auto_steps <= 0 && player_near_downstairs_stair())
+                {
+                    g_inn_stair_auto_steps = 1;
+                    g_inn_stair_auto_dir = -1;
+                    g_inn_stair_target_x = INN_UPSTAIRS_STAIR_WORLD_X;
+                    g_inn_stair_target_y = INN_UPSTAIRS_STAIR_WORLD_Y;
+                    g_inn_stair_trigger_lock = 1;
+                }
+                if (g_inn_stair_auto_steps > 0 || inn_nav_key_down())
                 {
                     move_inn_actor();
                 }
