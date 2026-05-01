@@ -917,7 +917,8 @@ def build_room_walk_mask(state: dict) -> dict:
     return build_scene_walk_mask([state], True)
 
 
-def build_scene_walk_mask(states: list[dict], include_blockers: bool) -> dict:
+def build_scene_walk_mask(states: list[dict], include_blockers: bool,
+                          limit_rect: tuple[int, int, int, int] | None = None) -> dict:
     base = states[0]
     tiles = load_map_tiles(scene_map_num(base["scene_num"]))
     vectors = [(-2, -1), (2, -1), (-2, 1), (2, 1)]
@@ -933,16 +934,31 @@ def build_scene_walk_mask(states: list[dict], include_blockers: bool) -> dict:
     start_x, start_y = next(iter(seen))
     min_x = max_x = start_x
     min_y = max_y = start_y
+    for world_x, world_y in seen:
+        if world_x < min_x:
+            min_x = world_x
+        if world_x > max_x:
+            max_x = world_x
+        if world_y < min_y:
+            min_y = world_y
+        if world_y > max_y:
+            max_y = world_y
 
     while queue:
         world_x, world_y = queue.popleft()
         for dx, dy in vectors:
             next_x = world_x + dx
             next_y = world_y + dy
-            if next_x < base["view_x"] - 256 or next_x > base["view_x"] + 1024:
-                continue
-            if next_y < base["view_y"] - 256 or next_y > base["view_y"] + 1024:
-                continue
+            if limit_rect is not None:
+                if next_x < limit_rect[0] or next_x > limit_rect[1]:
+                    continue
+                if next_y < limit_rect[2] or next_y > limit_rect[3]:
+                    continue
+            else:
+                if next_x < base["view_x"] - 256 or next_x > base["view_x"] + 1024:
+                    continue
+                if next_y < base["view_y"] - 256 or next_y > base["view_y"] + 1024:
+                    continue
             if (next_x, next_y) in seen:
                 continue
             if scene_position_blocked(base, tiles, next_x, next_y, include_blockers):
@@ -1753,11 +1769,13 @@ def emit_story_data(intro_pages: list[dict], intro_final_frame: int,
         f"#define HALL_PAN_H {hall_pan['height']}",
         "",
     ])
+    lines.append("/* 开场房间状态的预烘焙可行走区域 bitmask；room_walkable_world() 会把世界坐标映射到这里，并按 bit 判断 1=可走、0=阻挡。 */")
     emit_byte_array(lines, "g_room_intro_walk_mask", room_intro_mask["world_mask"])
     emit_byte_array(lines, "g_room_nudge_walk_mask", room_nudge_mask["world_mask"])
     emit_byte_array(lines, "g_room_intro_overlay_mask", room_intro_mask["overlay_mask"])
     emit_byte_array(lines, "g_room_nudge_overlay_mask", room_nudge_mask["overlay_mask"])
     emit_byte_array(lines, "g_hall_walk_mask", hall_mask["world_mask"])
+    emit_byte_array(lines, "g_hall_overlay_mask", hall_mask["overlay_mask"])
 
     append_story_sequence(lines, "draw_story_intro_screen", intro_pages, "g_intro_step")
     append_story_sequence(lines, "draw_story_nudge_screen", nudge_pages, "g_nudge_step")

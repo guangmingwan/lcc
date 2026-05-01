@@ -90,10 +90,11 @@
 #define HALL_PAN_MAX_H 768
 #define HALL_PAN_MAX_STRIDE ((HALL_PAN_MAX_W + 1) / 2)
 #define HALL_PAN_MAX_BYTES (HALL_PAN_MAX_STRIDE * HALL_PAN_MAX_H)
-#define ENABLE_DEBUG_LOG 0
+#define ENABLE_DEBUG_LOG 1
 #define INN_AREA_ROOM 0
-#define INN_AREA_STAIRS 1
-#define INN_AREA_HALL 2
+#define INN_AREA_CORRIDOR 1
+#define INN_AREA_STAIRS 2
+#define INN_AREA_HALL 3
 #define INN_OBJECT_COUNT 5
 #define INN_WALK_SPEED 8
 #define INN_WALK_RISE 4
@@ -105,6 +106,12 @@
 #define INN_ROOM_WORLD_Y 288
 #define INN_ROOM_DOOR_WORLD_X 1152
 #define INN_ROOM_DOOR_WORLD_Y 384
+/* 房门切到大厅入口时，主角在 scene 3 里的承接出生点。 */
+#define INN_CORRIDOR_DOOR_WORLD_X 1628
+#define INN_CORRIDOR_DOOR_WORLD_Y 1490
+/* 大厅入口阶段的下一触发点：走到这里触发李大娘和苗人对话。 */
+#define INN_CORRIDOR_HALL_WORLD_X 1268
+#define INN_CORRIDOR_HALL_WORLD_Y 1366
 #define INN_HALL_WORLD_X 1568
 #define INN_HALL_WORLD_Y 1504
 #define INN_STAIRS_WORLD_X 1312
@@ -121,10 +128,13 @@
 #define INN_DRUNK_WORLD_Y 1680
 #define INN_ROOM_POS_X 34
 #define INN_ROOM_POS_Y 64
+#define INN_CORRIDOR_POS_X 80
+#define INN_CORRIDOR_POS_Y 72
 #define INN_STAIRS_POS_X 78
 #define INN_STAIRS_POS_Y 64
 #define INN_HALL_POS_X 120
 #define INN_HALL_POS_Y 72
+#define INN_STAIRS_AREA_DIST 56
 #define INN_INTERACT_RADIUS_X 10
 #define INN_INTERACT_RADIUS_Y 8
 #define INN_COLLIDE_RADIUS_X 7
@@ -509,6 +519,8 @@ void draw_task_state_box();
 void draw_inn_trigger_box();
 /* 绘制事件触发调试信息框 */
 void draw_inn_trigger_debug_box();
+/* 绘制 2.5D 斜 45 度方向指南针 */
+void draw_inn_compass();
 /* 绘制客栈主角精灵 */
 void draw_inn_actor();
 /* 绘制可行走区域覆盖层（预留空函数） */
@@ -516,11 +528,13 @@ void draw_inn_walkable_overlay();
 /* 根据移动方向增量设置主角朝向 */
 void set_inn_actor_dir_from_delta(int move_x, int move_y);
 /* 从位打包缓冲区中读取指定位 */
-int get_packed_bit(char *buf, int bit_index);
+int get_packed_bit(char *buf, long bit_index);
 /* 获取当前房间的可行走遮罩 */
 char *current_room_walk_mask();
 /* 获取当前房间的覆盖遮罩 */
 char *current_room_overlay_mask();
+/* 获取当前场景的可行走覆盖遮罩 */
+char *current_walk_overlay_mask();
 /* 获取当前房间的背景大图缓冲区 */
 char *current_room_pan_buf();
 /* 计算当前应加载的大厅背景索引 */
@@ -529,6 +543,8 @@ int current_hall_pan_key();
 int ensure_hall_pan_loaded();
 /* 判断当前是否处于房间模式（大厅剧情未完成） */
 int room_hub_mode();
+/* 判断当前是否处于房门外走廊模式 */
+int corridor_hub_mode();
 /* 计算当前房间视口 X 坐标（世界坐标，含边界裁剪） */
 int current_room_view_x();
 /* 计算当前房间视口 Y 坐标（世界坐标，含边界裁剪） */
@@ -617,6 +633,8 @@ char *current_inn_trigger_name();
 int player_can_trigger_story();
 /* 判断是否满足房间自动转场条件 */
 int room_auto_transition_ready();
+/* 判断是否满足大厅入口自动触发李大娘和苗人对话 */
+int corridor_auto_trigger_ready();
 /* 读取剧情标志位 */
 int story_flag(int flag);
 /* 设置剧情标志位 */
@@ -1569,7 +1587,7 @@ int load_raw_p2_exact(char *filename, char *dst)
 int load_raw_p2_surface(char *filename, char *dst, int width, int height)
 {
     char fp;
-    int i;
+    long i;
     int c;
     int p0;
     int p1;
@@ -2024,17 +2042,22 @@ void draw_story_face(int top, int face_id, int box_y)
 /* 绘制操作提示框（两行白色文字在半透明底板上） */
 void draw_story_hint_box(char *line0, char *line1)
 {
+    int box_x0;
+    int box_x1;
+
+    box_x0 = 46;
+    box_x1 = 155;
+
     SetBgColor(0);
     SetFgColor(15);
-    //Block(4, STORY_HINT_BOX_Y, 155, STORY_HINT_BOX_Y + 27, 1);
-    Rectangle(4, STORY_HINT_BOX_Y, 155, STORY_HINT_BOX_Y + 30, 0);
+    Rectangle(box_x0, STORY_HINT_BOX_Y, box_x1, STORY_HINT_BOX_Y + 30, 0);
     //if (line0)
     //{
-        TextOut(10, STORY_HINT_BOX_Y + 4, line0, 0x0c);
+        TextOut(box_x0 + 6, STORY_HINT_BOX_Y + 4, line0, 0x0c);
     //}
     //if (line1)
     //{
-        TextOut(10, STORY_HINT_BOX_Y + 16, line1, 0x0c);
+        TextOut(box_x0 + 6, STORY_HINT_BOX_Y + 16, line1, 0x0c);
     //}
     //Refresh();
 }
@@ -2045,7 +2068,7 @@ void draw_inn_area_badge(char *name)
     //SetBgColor(0);
     //Block(100, 4, 155, 20, 0);
     //SetFgColor(15);
-    TextOut(130, 117, name, 0x0c);
+    TextOut(110, 117, name, 0x0c);
 }
 
 /* 绘制左上角任务状态信息框（酒/虾持有状态和金钱） */
@@ -2076,33 +2099,37 @@ void draw_task_state_box()
     {
         item_line = "酒:无 虾:无";
     }
-    TextOut(8, 28, item_line, 0x0c);
+    TextOut(0, 28, item_line, 0x0c);
     sprintf(cash_line, "钱:%d文", g_task_cash);
-    TextOut(8, 40, cash_line, 0x0c);
+    TextOut(0, 40, cash_line, 0x0c);
 }
 
 /* 绘制事件触发提示框（目标名称和按键提示） */
 void draw_inn_trigger_box()
 {
     char line0[20];
+    int box_x;
 
     SetBgColor(0);
-    
     SetFgColor(15);
-    //Block(4, 34, 88, 52, 0);
+    box_x = 0;
     sprintf(line0, "目标:%s", current_inn_trigger_name());
-    TextOut(8, 2, line0, 0x0c);
-    if (player_can_trigger_story())
+    TextOut(box_x, 2, line0, 0x0c);
+    if (corridor_hub_mode())
     {
-        TextOut(8, 15, "回车:触发", 0x0c);
+        TextOut(box_x, 15, "靠近自动触发", 0x0c);
+    }
+    else if (player_can_trigger_story())
+    {
+        TextOut(box_x, 15, "回车触发", 0x0c);
     }
     else
     {
-        TextOut(8, 15, "接近目标触发", 0x0c);
+        TextOut(box_x, 15, "靠近触发", 0x0c);
     }
 }
 
-/* 绘制调试信息框：显示坐标、触发点、距离度量等 */
+/* 绘制调试信息框：cx/cy=主角当前屏幕坐标，tx/ty=目标屏幕坐标，gx/gy=目标世界坐标 */
 void draw_inn_trigger_debug_box()
 {
     int cx;
@@ -2110,8 +2137,6 @@ void draw_inn_trigger_debug_box()
     int tx;
     int ty;
     int trigger_ok;
-    int metric;
-    int threshold;
     int target_world_x;
     int target_world_y;
     int player_tx;
@@ -2124,28 +2149,59 @@ void draw_inn_trigger_debug_box()
     char line1[24];
     char line2[24];
 
-    if (room_hub_mode())
+    cx = g_inn_world_x;
+    cy = g_inn_world_y;
+
+    if (room_hub_mode() && !story_flag(STORY_FLAG_NUDGE_DONE))
     {
-        tx = room_world_to_screen_x(g_inn_world_x);
-        ty = room_world_to_screen_y(g_inn_world_y);
+        tx = INN_ROOM_WORLD_X;
+        ty = INN_ROOM_WORLD_Y;
+    }
+    else if (room_hub_mode())
+    {
+        tx = INN_ROOM_DOOR_WORLD_X;
+        ty = INN_ROOM_DOOR_WORLD_Y;
+    }
+    else if (corridor_hub_mode())
+    {
+        tx = INN_CORRIDOR_HALL_WORLD_X;
+        ty = INN_CORRIDOR_HALL_WORLD_Y;
+    }
+    else if (!story_flag(STORY_FLAG_TASK_DONE))
+    {
+        tx = g_inn_object_x[INN_OBJECT_AUNT];
+        ty = g_inn_object_y[INN_OBJECT_AUNT];
+    }
+    else if (!story_flag(STORY_FLAG_SERVE_DONE))
+    {
+        tx = INN_STAIRS_WORLD_X;
+        ty = INN_STAIRS_WORLD_Y;
+    }
+    else if (!story_flag(STORY_FLAG_DRUNK_DONE))
+    {
+        tx = g_inn_object_x[INN_OBJECT_DRUNK];
+        ty = g_inn_object_y[INN_OBJECT_DRUNK];
+    }
+    else if (!story_flag(STORY_FLAG_SHRIMP_DONE))
+    {
+        tx = g_inn_object_x[INN_OBJECT_AUNT];
+        ty = g_inn_object_y[INN_OBJECT_AUNT];
     }
     else
     {
-        tx = hall_world_to_screen_x(g_inn_world_x);
-        ty = hall_world_to_screen_y(g_inn_world_y);
+        tx = g_inn_object_x[INN_OBJECT_LEADER];
+        ty = g_inn_object_y[INN_OBJECT_LEADER];
     }
-    cx = current_inn_trigger_x();
-    cy = current_inn_trigger_y();
+
     trigger_ok = player_can_trigger_story();
 
     SetBgColor(0);
     SetFgColor(15);
-    //Block(92, 24, 155, 62, 1);
 
     sprintf(line0, "cx:%d cy:%d", cx, cy);
     sprintf(line1, "tx:%d ty:%d", tx, ty);
-    TextOut(84, 0, line0, 0x0c);
-    TextOut(84, 10, line1, 0x0c);
+    TextOut(70, 0, line0, 0x0c);
+    TextOut(70, 10, line1, 0x0c);
 
     if (room_hub_mode() && story_flag(STORY_FLAG_NUDGE_DONE))
     {
@@ -2155,52 +2211,55 @@ void draw_inn_trigger_debug_box()
     }
     else
     {
-        if (room_hub_mode() && !story_flag(STORY_FLAG_NUDGE_DONE))
-        {
-            target_world_x = INN_ROOM_WORLD_X;
-            target_world_y = INN_ROOM_WORLD_Y;
-            threshold = 24;
-        }
-        else if (!story_flag(STORY_FLAG_TASK_DONE))
-        {
-            target_world_x = g_inn_object_x[INN_OBJECT_AUNT];
-            target_world_y = g_inn_object_y[INN_OBJECT_AUNT];
-            threshold = 32;
-        }
-        else if (!story_flag(STORY_FLAG_SERVE_DONE))
-        {
-            target_world_x = INN_STAIRS_WORLD_X;
-            target_world_y = INN_STAIRS_WORLD_Y;
-            threshold = 32;
-        }
-        else if (!story_flag(STORY_FLAG_DRUNK_DONE))
-        {
-            target_world_x = g_inn_object_x[INN_OBJECT_DRUNK];
-            target_world_y = g_inn_object_y[INN_OBJECT_DRUNK];
-            threshold = 32;
-        }
-        else if (!story_flag(STORY_FLAG_SHRIMP_DONE))
-        {
-            target_world_x = g_inn_object_x[INN_OBJECT_AUNT];
-            target_world_y = g_inn_object_y[INN_OBJECT_AUNT];
-            threshold = 32;
-        }
-        else
-        {
-            target_world_x = g_inn_object_x[INN_OBJECT_LEADER];
-            target_world_y = g_inn_object_y[INN_OBJECT_LEADER];
-            threshold = 32;
-        }
-        metric = abs(g_inn_world_x - target_world_x) + abs(g_inn_world_y - target_world_y) * 2;
-        sprintf(line2, "m:%d<=%d %d", metric, threshold, trigger_ok);
+        target_world_x = tx;
+        target_world_y = ty;
+        sprintf(line2, "hit:%d", trigger_ok);
     }
-    TextOut(84, 20, line2, 0x0c);
+    TextOut(70, 20, line2, 0x0c);
 }
 
-/* 判断当前是否处于房间模式（大厅剧情未完成时为 true） */
+/*
+ * 这个客栈场景使用 2.5D 斜 45 度视角：
+ * 北在屏幕右上，东在屏幕右下，南在屏幕左下，西在屏幕左上。
+ * 把方向直接画在左下角，避免再把正交地图的上下左右理解套进来。
+ */
+void draw_inn_compass()
+{
+    int cx;
+    int cy;
+    int i;
+
+    cx = 18;
+    cy = 108;
+
+    SetBgColor(0);
+    SetFgColor(15);
+    // Line(cx - 8, cy, cx + 8, cy, 0);
+    // Line(cx, cy - 8, cx, cy + 8, 0);
+    for (i = 0; i <= 8; i = i + 2)
+    {
+        // Rectangle(cx - i - 1, cy - i - 1, cx - i + 1, cy - i + 1, 0);
+        // Rectangle(cx + i - 1, cy + i - 1, cx + i + 1, cy + i + 1, 0);
+        Rectangle(cx + i , cy - i , cx + i , cy - i , 0);
+        Rectangle(cx - i , cy + i , cx - i , cy + i , 0);
+    }
+
+    TextOut(2, 92, "西", 0x0c);
+    TextOut(26, 92, "北", 0x0c);
+    TextOut(2, 114, "南", 0x0c);
+    TextOut(26, 114, "东", 0x0c);
+}
+
+/* 判断当前是否处于房间模式（房间内自由移动） */
 int room_hub_mode()
 {
-    return !story_flag(STORY_FLAG_HALL_DONE);
+    return !story_flag(STORY_FLAG_HALL_DONE) && g_inn_area == INN_AREA_ROOM;
+}
+
+/* 判断当前是否处于房门外走廊模式（scene 2） */
+int corridor_hub_mode()
+{
+    return !story_flag(STORY_FLAG_HALL_DONE) && g_inn_area == INN_AREA_CORRIDOR;
 }
 
 /* 计算当前房间视口 X 世界坐标（跟随主角，含边界裁剪） */
@@ -2321,7 +2380,7 @@ int room_door_trigger_hit()
 }
 
 /* 从位打包缓冲区中读取指定位置的 bit 值 */
-int get_packed_bit(char *buf, int bit_index)
+int get_packed_bit(char *buf, long bit_index)
 {
     return ((buf[bit_index >> 3] & 255) >> (bit_index & 7)) & 1;
 }
@@ -2331,6 +2390,10 @@ char *current_room_walk_mask()
 {
     if (!story_flag(STORY_FLAG_NUDGE_DONE))
     {
+        /*
+         * g_room_intro_walk_mask 是开场房间状态的预烘焙可走位 bitmask。
+         * room_walkable_world() 会把世界坐标换算成 mask 坐标后按 bit 取值：1 可走，0 不可走。
+         */
         return g_room_intro_walk_mask;
     }
     return g_room_nudge_walk_mask;
@@ -2344,6 +2407,20 @@ char *current_room_overlay_mask()
         return g_room_intro_overlay_mask;
     }
     return g_room_nudge_overlay_mask;
+}
+
+/* 获取当前场景的覆盖层遮罩数据（房间或大厅/走廊） */
+char *current_walk_overlay_mask()
+{
+    if (room_hub_mode())
+    {
+        return current_room_overlay_mask();
+    }
+    if (corridor_hub_mode())
+    {
+        return g_hall_overlay_mask;
+    }
+    return g_hall_overlay_mask;
 }
 
 /* 获取当前房间的背景大图缓冲区指针（根据剧情阶段选择） */
@@ -2551,7 +2628,7 @@ int room_walkable_world(int world_x, int world_y)
         return 0;
     }
 
-    return get_packed_bit(current_room_walk_mask(), mask_y * width + mask_x);
+    return get_packed_bit(current_room_walk_mask(), (long)mask_y * width + mask_x);
 }
 
 /* 检测大厅世界坐标是否在可行走区域（通过位遮罩判定） */
@@ -2559,6 +2636,7 @@ int hall_walkable_world(int world_x, int world_y)
 {
     int mask_x;
     int mask_y;
+    long bit_index;
 
     if (world_x < HALL_MASK_MIN_X || world_y < HALL_MASK_MIN_Y)
     {
@@ -2572,7 +2650,8 @@ int hall_walkable_world(int world_x, int world_y)
         return 0;
     }
 
-    return get_packed_bit(g_hall_walk_mask, mask_y * HALL_MASK_W + mask_x);
+    bit_index = (long)mask_y * HALL_MASK_W + mask_x;
+    return get_packed_bit(g_hall_walk_mask, bit_index);
 }
 
 /* 绘制房间背景大图（从预烘焙全景图裁剪视口区域） */
@@ -2659,24 +2738,23 @@ void draw_hall_pan_background()
     crop_x = (current_hall_view_x() - HALL_PAN_VIEW_X) * SCREEN_W / FBP_W;
     crop_y = (current_hall_view_y() - HALL_PAN_VIEW_Y) * SCREEN_H / FBP_H;
 
-    //clear_screen_buf(15);
-    // for (y = 0; y < SCREEN_H; y++)
-    // {
-    //     for (x = 0; x < SCREEN_W; x++)
-    //     {
-    //         sx = crop_x + x;
-    //         sy = crop_y + y;
-    //         if (sx < 0 || sx >= HALL_PAN_W || sy < 0 || sy >= g_hall_pan_content_h)
-    //         {
-    //             color = 15;
-    //         }
-    //         else
-    //         {
-    //             color = get_packed_pixel(g_hall_pan_buf, src_stride, sx, sy);
-    //         }
-    //         put_screen_pixel(x, y, color);
-    //     }
-    // }
+    for (y = 0; y < SCREEN_H; y++)
+    {
+        for (x = 0; x < SCREEN_W; x++)
+        {
+            sx = crop_x + x;
+            sy = crop_y + y;
+            if (sx < 0 || sx >= HALL_PAN_W || sy < 0 || sy >= g_hall_pan_content_h)
+            {
+                color = 15;
+            }
+            else
+            {
+                color = get_packed_pixel(g_hall_pan_buf, src_stride, sx, sy);
+            }
+            put_screen_pixel(x, y, color);
+        }
+    }
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
@@ -2694,6 +2772,11 @@ void draw_inn_actor()
         x = room_world_to_screen_x(g_inn_world_x);
         y = room_world_to_screen_y(g_inn_world_y);
     }
+    else if (corridor_hub_mode())
+    {
+        x = hall_world_to_screen_x(g_inn_world_x);
+        y = hall_world_to_screen_y(g_inn_world_y);
+    }
     else
     {
         x = hall_world_to_screen_x(g_inn_world_x);
@@ -2708,9 +2791,165 @@ void draw_inn_actor()
     WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
 }
 
-/* 绘制可行走区域覆盖层（预留空函数） */
+/* 绘制当前场景的可行走区域覆盖层（房间/走廊/大厅） */
 void draw_inn_walkable_overlay()
 {
+    int in_room;
+    int in_corridor;
+    char *mask;
+    int view_x;
+    int view_y;
+    int min_x;
+    int min_y;
+    int width;
+    int height;
+    int start_x;
+    int end_x;
+    int start_y;
+    int end_y;
+    int world_x;
+    int world_y;
+    int mask_x;
+    int mask_y;
+    long bit_index;
+    int draw_point;
+    int sx;
+    int sy;
+    int color;
+
+    in_room = room_hub_mode();
+    in_corridor = corridor_hub_mode();
+    if (in_room)
+    {
+        mask = current_room_walk_mask();
+        view_x = current_room_view_x();
+        view_y = current_room_view_y();
+        if (!story_flag(STORY_FLAG_NUDGE_DONE))
+        {
+            min_x = ROOM_INTRO_MASK_MIN_X;
+            min_y = ROOM_INTRO_MASK_MIN_Y;
+            width = ROOM_INTRO_MASK_W;
+            height = ROOM_INTRO_MASK_H;
+        }
+        else
+        {
+            min_x = ROOM_NUDGE_MASK_MIN_X;
+            min_y = ROOM_NUDGE_MASK_MIN_Y;
+            width = ROOM_NUDGE_MASK_W;
+            height = ROOM_NUDGE_MASK_H;
+        }
+    }
+    else if (in_corridor)
+    {
+        mask = g_hall_walk_mask;
+        view_x = current_hall_view_x();
+        view_y = current_hall_view_y();
+        min_x = HALL_MASK_MIN_X;
+        min_y = HALL_MASK_MIN_Y;
+        width = HALL_MASK_W;
+        height = HALL_MASK_H;
+    }
+    else
+    {
+        mask = g_hall_walk_mask;
+        view_x = current_hall_view_x();
+        view_y = current_hall_view_y();
+        min_x = HALL_MASK_MIN_X;
+        min_y = HALL_MASK_MIN_Y;
+        width = HALL_MASK_W;
+        height = HALL_MASK_H;
+    }
+
+    start_x = view_x;
+    if (start_x < min_x)
+    {
+        start_x = min_x;
+    }
+    end_x = view_x + FBP_W;
+    if (end_x > min_x + (width - 1) * 2)
+    {
+        end_x = min_x + (width - 1) * 2;
+    }
+    if (((start_x - min_x) & 1) != 0)
+    {
+        start_x = start_x + 1;
+    }
+
+    start_y = view_y - 10;
+    if (start_y < min_y)
+    {
+        start_y = min_y;
+    }
+    end_y = view_y - 10 + FBP_H;
+    if (end_y > min_y + height - 1)
+    {
+        end_y = min_y + height - 1;
+    }
+
+    for (world_y = start_y; world_y <= end_y; world_y++)
+    {
+        for (world_x = start_x; world_x <= end_x; world_x = world_x + 2)
+        {
+            if (in_corridor && !hall_walkable_world(world_x, world_y))
+            {
+                continue;
+            }
+            if (!in_room && !in_corridor && !hall_walkable_world(world_x, world_y))
+            {
+                continue;
+            }
+
+            mask_x = (world_x - min_x) / 2;
+            mask_y = world_y - min_y;
+            bit_index = mask_y * width + mask_x;
+            if (!get_packed_bit(mask, bit_index))
+            {
+                continue;
+            }
+
+            draw_point = 0;
+            /*
+             * 这里的 walk mask 不是 0 度正交网格，而是按菱形半格连通：
+             * 邻接方向对应 world-space 的 (-2,-1)/(+2,-1)/(-2,+1)/(+2,+1)。
+             * 用上下左右去判边界会把内部点也误判成边界，导致满屏雪花点。
+             */
+            if (mask_x <= 0 || mask_y <= 0 || !get_packed_bit(mask, bit_index - width - 1) ||
+                mask_x + 1 >= width || mask_y <= 0 || !get_packed_bit(mask, bit_index - width + 1) ||
+                mask_x <= 0 || mask_y + 1 >= height || !get_packed_bit(mask, bit_index + width - 1) ||
+                mask_x + 1 >= width || mask_y + 1 >= height || !get_packed_bit(mask, bit_index + width + 1))
+            {
+                draw_point = 1;
+            }
+
+            if (!draw_point)
+            {
+                continue;
+            }
+
+            sx = (world_x - view_x) * SCREEN_W / FBP_W;
+            sy = (world_y - view_y + 10) * SCREEN_H / FBP_H;
+            if (sx < 0 || sx >= SCREEN_W || sy < 0 || sy >= SCREEN_H)
+            {
+                continue;
+            }
+
+            if (((sx ^ sy) & 1) != 0)
+            {
+                continue;
+            }
+
+            color = get_packed_pixel(g_screen_buf, SCREEN_STRIDE, sx, sy);
+            if (color >= 8)
+            {
+                color = color - 4;
+            }
+            else
+            {
+                color = color + 4;
+            }
+            put_screen_pixel(sx, sy, color);
+        }
+    }
 }
 
 /* 根据移动方向增量设置主角朝向（0=下 1=左 2=上 3=右） */
@@ -2803,36 +3042,29 @@ int inn_walkable_pos(int x, int y)
     return 0;
 }
 
-/* 根据当前世界坐标自动判定所在区域（房间/楼梯/大厅） */
+/* 根据当前世界坐标自动判定所在区域（房间/走廊/楼梯/大厅） */
 void sync_inn_area_from_pos()
 {
-    int room_score;
-    int stairs_score;
-    int hall_score;
+    int stairs_dist;
 
     if (room_hub_mode())
     {
         g_inn_area = INN_AREA_ROOM;
         return;
     }
+    if (corridor_hub_mode())
+    {
+        g_inn_area = INN_AREA_CORRIDOR;
+        return;
+    }
 
-    room_score = (g_inn_world_x - INN_ROOM_WORLD_X) * (g_inn_world_x - INN_ROOM_WORLD_X)
-        + (g_inn_world_y - INN_ROOM_WORLD_Y) * (g_inn_world_y - INN_ROOM_WORLD_Y);
-    stairs_score = (g_inn_world_x - INN_STAIRS_WORLD_X) * (g_inn_world_x - INN_STAIRS_WORLD_X)
-        + (g_inn_world_y - INN_STAIRS_WORLD_Y) * (g_inn_world_y - INN_STAIRS_WORLD_Y);
-    hall_score = (g_inn_world_x - INN_HALL_WORLD_X) * (g_inn_world_x - INN_HALL_WORLD_X)
-        + (g_inn_world_y - INN_HALL_WORLD_Y) * (g_inn_world_y - INN_HALL_WORLD_Y);
-
-    g_inn_area = INN_AREA_ROOM;
-    if (stairs_score < room_score)
+    stairs_dist = abs(g_inn_world_x - INN_STAIRS_WORLD_X) + abs(g_inn_world_y - INN_STAIRS_WORLD_Y) * 2;
+    if (stairs_dist <= INN_STAIRS_AREA_DIST)
     {
         g_inn_area = INN_AREA_STAIRS;
-        room_score = stairs_score;
+        return;
     }
-    if (hall_score < room_score)
-    {
-        g_inn_area = INN_AREA_HALL;
-    }
+    g_inn_area = INN_AREA_HALL;
 }
 
 /* 根据区域设置主角的世界坐标锚点和屏幕位置 */
@@ -2845,6 +3077,13 @@ void set_inn_anchor_for_area(int area)
         g_inn_pos_y = INN_ROOM_POS_Y;
         g_inn_world_x = INN_ROOM_WORLD_X;
         g_inn_world_y = INN_ROOM_WORLD_Y;
+    }
+    else if (area == INN_AREA_CORRIDOR)
+    {
+        g_inn_pos_x = INN_CORRIDOR_POS_X;
+        g_inn_pos_y = INN_CORRIDOR_POS_Y;
+        g_inn_world_x = INN_CORRIDOR_DOOR_WORLD_X;
+        g_inn_world_y = INN_CORRIDOR_DOOR_WORLD_Y;
     }
     else if (area == INN_AREA_STAIRS)
     {
@@ -3041,7 +3280,7 @@ int current_inn_trigger_x()
         {
             return room_world_to_screen_x(INN_ROOM_DOOR_WORLD_X);
         }
-        return INN_HALL_POS_X;
+        return hall_world_to_screen_x(INN_CORRIDOR_HALL_WORLD_X);
     }
     if (!story_flag(STORY_FLAG_TASK_DONE))
     {
@@ -3079,7 +3318,7 @@ int current_inn_trigger_y()
         {
             return room_world_to_screen_y(INN_ROOM_DOOR_WORLD_Y);
         }
-        return INN_HALL_POS_Y;
+        return hall_world_to_screen_y(INN_CORRIDOR_HALL_WORLD_Y);
     }
     if (!story_flag(STORY_FLAG_TASK_DONE))
     {
@@ -3109,7 +3348,7 @@ char *current_inn_trigger_name()
     }
     if (!story_flag(STORY_FLAG_HALL_DONE))
     {
-        return room_hub_mode() ? "房门" : "大厅";
+        return room_hub_mode() ? "房门" : "楼梯口";
     }
     if (!story_flag(STORY_FLAG_TASK_DONE))
     {
@@ -3145,6 +3384,10 @@ int player_can_trigger_story()
         }
         return abs(g_inn_world_x - INN_ROOM_DOOR_WORLD_X) + abs(g_inn_world_y - INN_ROOM_DOOR_WORLD_Y) * 2 <= 34;
     }
+    if (!story_flag(STORY_FLAG_HALL_DONE))
+    {
+        return abs(g_inn_world_x - INN_CORRIDOR_HALL_WORLD_X) + abs(g_inn_world_y - INN_CORRIDOR_HALL_WORLD_Y) * 2 <= 42;
+    }
 
     if (!story_flag(STORY_FLAG_TASK_DONE))
     {
@@ -3168,10 +3411,16 @@ int player_can_trigger_story()
     return 0;
 }
 
-/* 判断是否满足房间自动转场条件（房间模式+叫醒完成+站在门口） */
+/* 判断是否满足房间到走廊的自动转场条件（叫醒完成+站在门口） */
 int room_auto_transition_ready()
 {
     return room_hub_mode() && story_flag(STORY_FLAG_NUDGE_DONE) && player_can_trigger_story();
+}
+
+/* 判断是否满足大厅入口自动触发条件（靠近楼梯口就直接接李大娘和苗人对话） */
+int corridor_auto_trigger_ready()
+{
+    return corridor_hub_mode() && player_can_trigger_story();
 }
 
 /* 读取指定剧情标志位是否已设置 */
@@ -3397,7 +3646,7 @@ void run_inn_script(int script_id)
     }
 }
 
-/* 根据按键移动主角，处理可行走判定和 NPC 碰撞（房间/大厅双模式） */
+/* 根据按键移动主角，处理房间/走廊/大厅的可行走判定和 NPC 碰撞 */
 void move_inn_actor()
 {
     int old_x;
@@ -3460,6 +3709,62 @@ void move_inn_actor()
             g_inn_actor_frame = 0;
         }
         g_inn_area = INN_AREA_ROOM;
+        return;
+    }
+
+    if (corridor_hub_mode())
+    {
+        old_x = g_inn_world_x;
+        old_y = g_inn_world_y;
+        next_x = g_inn_world_x;
+        next_y = g_inn_world_y;
+        move_x = 0;
+        move_y = 0;
+        if (CheckKey(KEY_LEFT))
+        {
+            move_x = move_x - INN_WALK_SPEED;
+            move_y = move_y - INN_WALK_RISE;
+        }
+        if (CheckKey(KEY_RIGHT))
+        {
+            move_x = move_x + INN_WALK_SPEED;
+            move_y = move_y + INN_WALK_RISE;
+        }
+        if (CheckKey(KEY_UP))
+        {
+            move_x = move_x + INN_WALK_SPEED;
+            move_y = move_y - INN_WALK_RISE;
+        }
+        if (CheckKey(KEY_DOWN))
+        {
+            move_x = move_x - INN_WALK_SPEED;
+            move_y = move_y + INN_WALK_RISE;
+        }
+
+        next_x = next_x + move_x;
+        next_y = next_y + move_y;
+
+        set_inn_actor_dir_from_delta(move_x, move_y);
+
+        if (hall_walkable_world(next_x, next_y))
+        {
+            g_inn_world_x = next_x;
+            g_inn_world_y = next_y;
+        }
+
+        g_inn_actor_moving = (g_inn_world_x != old_x || g_inn_world_y != old_y);
+        if (g_inn_actor_moving)
+        {
+            if ((g_app.frame & 1) == 0)
+            {
+                g_inn_actor_frame = (g_inn_actor_frame + 1) % 3;
+            }
+        }
+        else
+        {
+            g_inn_actor_frame = 0;
+        }
+        g_inn_area = INN_AREA_CORRIDOR;
         return;
     }
 
@@ -3583,7 +3888,7 @@ void start_next_inn_story()
     {
         run_inn_script(INN_SCRIPT_ID_TRIGGER_ROOM);
     }
-    else if (room_hub_mode())
+    else if (corridor_hub_mode())
     {
         run_inn_script(INN_SCRIPT_ID_TRIGGER_HALL);
     }
@@ -3780,7 +4085,22 @@ void draw_inn_interact_screen()
         draw_inn_walkable_overlay();
         draw_inn_actor();
         draw_inn_area_badge("房间");
-        draw_story_hint_box("去床边", "发现暗道");
+        if (!story_flag(STORY_FLAG_NUDGE_DONE))
+        {
+            draw_story_hint_box("去床边", "发现暗道");
+        }
+        else
+        {
+            draw_story_hint_box("走到房门口", "去外面看看");
+        }
+    }
+    else if (corridor_hub_mode())
+    {
+        draw_hall_pan_background();
+        draw_inn_walkable_overlay();
+        draw_inn_actor();
+        draw_inn_area_badge("大厅入口");
+        draw_story_hint_box("走到楼梯口", "李大娘和苗人对话");
     }
     else if (g_inn_area == INN_AREA_STAIRS)
     {
@@ -3886,6 +4206,7 @@ void draw_inn_interact_screen()
     draw_task_state_box();
     draw_inn_trigger_box();
     draw_inn_trigger_debug_box();
+    draw_inn_compass();
 }
 
 /* 绘制屏幕覆盖层（预留空函数） */
@@ -4222,8 +4543,10 @@ void prepare_menu_masks()
 int get_packed_pixel(char *src, int stride, int x, int y)
 {
     int packed;
+    long idx;
 
-    packed = src[y * stride + (x >> 1)] & 255;
+    idx = (long)y * stride + (x >> 1);
+    packed = src[idx] & 255;
     if (x & 1)
     {
         return packed & 15;
@@ -4969,6 +5292,11 @@ int main()
                 }
                 draw_inn_interact_screen();
                 if (room_auto_transition_ready())
+                {
+                    g_story_hub_key_lock = 1;
+                    set_inn_anchor_for_area(INN_AREA_CORRIDOR);
+                }
+                else if (corridor_auto_trigger_ready())
                 {
                     g_story_hub_key_lock = 1;
                     start_next_inn_story();
