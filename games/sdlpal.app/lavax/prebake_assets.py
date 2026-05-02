@@ -2350,9 +2350,17 @@ def main() -> None:
     room_nudge_mask = build_room_walk_mask(nudge_room_hub_state)
     room_intro_pan = build_room_pan_surface(intro_room_hub_state, menu_palette, sprite_cache, room_intro_mask, "room_intro_hub_big.p2")
     room_nudge_pan = build_room_pan_surface(nudge_room_hub_state, menu_palette, sprite_cache, room_nudge_mask, "room_nudge_hub_big.p2")
-    hall_mask = build_scene_walk_mask([hall_final_state, serve_final_state], False)
     hall_reward_state = apply_object_updates(hall_final_state, {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
     hall_drunk_state = apply_object_updates(hall_final_state, {63: {"sState": 2, "wDirection": 0, "wCurrentFrameNum": 0}})
+    hall_drunk_mask_state = clone_story_state(hall_drunk_state)
+    hall_drunk_mask_state["view_x"] = 1024 - 160
+    hall_drunk_mask_state["view_y"] = 1680 - 112
+    hall_drunk_door_mask_state = clone_story_state(hall_drunk_state)
+    hall_drunk_door_mask_state["view_x"] = 1088 - 160
+    hall_drunk_door_mask_state["view_y"] = 1576 - 112
+    # 只从大厅中央几组剧情状态做 BFS 会漏掉左侧酒剑仙门口一带，这里补两个 seed 把该段可走区并入 mask。
+    hall_mask = build_scene_walk_mask(
+        [hall_final_state, serve_final_state, hall_drunk_mask_state, hall_drunk_door_mask_state], False)
     hall_shrimp_state = apply_object_updates(drunk_final_state, {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
     hall_linger_leader_state = apply_object_updates(linger_aunt_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
     hall_linger_lackey_state = apply_object_updates(linger_leader_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 0, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
