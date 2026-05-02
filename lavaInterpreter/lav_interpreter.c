@@ -5229,7 +5229,7 @@ void print_debug_state(Interpreter *interp) {
 
 /* 运行解释器 */
 int interpreter_run(Interpreter *interp) {
-    int max_instructions = 100000000000;  /* 防止无限循环 */
+    int max_instructions = INFINITY;  /* 防止无限循环 */
     int count = 0;
     clock_t start_time = clock();
 
