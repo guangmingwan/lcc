@@ -785,8 +785,8 @@ void draw_hall_pan_background();
 int text_width_dialog(char *text);
 /* 在行宽度限制下追加文本到目标缓冲区，返回已消耗的源字符数 */
 int append_dialog_wrapped(char *dst, int dst_size, int *width, char *src, int max_width);
-/* 将多段对白文本按宽度限制排版为最多 4 行 */
-int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line1, char *line2, char *line3, int max_width, int keep_source_breaks);
+/* 将多段对白文本按宽度限制排版为最多 5 行 */
+int build_dialog_lines(char lines[5][80], char *speaker, char *line0, char *line1, char *line2, char *line3, int max_width, int keep_source_breaks);
 /* 绘制客栈交互界面（背景+UI） */
 void draw_inn_interact_screen();
 /* 重置所有剧情进度和状态 */
@@ -2609,10 +2609,10 @@ void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, cha
     int text_x;
     int text_width;
     int text_pad;
-    int line_widths[4];
+    int line_widths[5];
     int max_line_width;
     int has_face;
-    char lines[4][80];
+    char lines[5][80];
 
     box_left = 4;
     box_right = 155;
@@ -2626,13 +2626,13 @@ void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, cha
     }
 
     /* Full-width dialog pages should wrap against the panel width itself.
-       Otherwise pages with portraits get split into about 7 Han chars and
+       Otherwise pages with portraits get split into about 9 Han chars and
        leave a large empty block on the right. */
     if (top == 2)
     {
-        text_width = 140;
+        text_width = 9*12;
     }
-
+    memset(lines, 0, sizeof(lines));
     line_count = build_dialog_lines(lines, speaker, line0, line1, line2, line3, text_width, top == 2);
     if (line_count < 1)
     {
@@ -2707,12 +2707,16 @@ void draw_story_dialog_box(int top, int face_id, char *speaker, char *line0, cha
     text_y = box_y + 4;
     if (has_face && top)
     {
-        text_pad = STORY_FACE_W + 8;
+        text_pad = STORY_FACE_W + 8 - 10;
     }
     if (top == 2)
     {
         text_pad = 3;
         text_y = box_y + 3;
+    }
+    else if(top == 0) {
+        box_left = 0;
+        text_pad = 3;
     }
     for (i = 0; i < line_count; i++)
     {
@@ -7144,8 +7148,8 @@ int append_dialog_wrapped(char *dst, int dst_size, int *width, char *src, int ma
     return src_i;
 }
 
-/* 将多段对白文本（说话人+4行内容）按宽度限制排版为最多 4 行 */
-int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line1, char *line2, char *line3, int max_width, int keep_source_breaks)
+/* 将多段对白文本（说话人+4行内容）按宽度限制排版为最多 5 行 */
+int build_dialog_lines(char lines[5][80], char *speaker, char *line0, char *line1, char *line2, char *line3, int max_width, int keep_source_breaks)
 {
     char *segments[5];
     int force_break[5];
@@ -7156,6 +7160,9 @@ int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line
     int consumed;
     char *segment;
     char *next_segment;
+
+    /* 对白统一按每行 9 个汉字宽度排。 */
+    max_width = 9 * 12;
 
     segments[0] = speaker;
     force_break[0] = 0;
@@ -7169,22 +7176,22 @@ int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line
     force_break[4] = keep_source_breaks;
     seg_count = 5;
 
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < 5; i++)
     {
         lines[i][0] = 0;
     }
 
     line_idx = 0;
     width = 0;
-    for (i = 0; i < seg_count && line_idx < 4; i++)
+    for (i = 0; i < seg_count && line_idx < 5; i++)
     {
         segment = segments[i];
-        while (segment && segment[0] && line_idx < 4)
+        while (segment && segment[0] && line_idx < 5)
         {
             consumed = append_dialog_wrapped(lines[line_idx], 80, &width, segment, max_width);
             if (consumed <= 0)
             {
-                if (line_idx >= 3)
+                if (line_idx >= 4)
                 {
                     break;
                 }
@@ -7195,7 +7202,7 @@ int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line
             segment = segment + consumed;
             if (segment[0])
             {
-                if (line_idx >= 3)
+                if (line_idx >= 4)
                 {
                     break;
                 }
@@ -7203,7 +7210,7 @@ int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line
                 width = 0;
             }
         }
-        if (line_idx >= 3 && segment && segment[0])
+        if (line_idx >= 4 && segment && segment[0])
         {
             break;
         }
@@ -7218,7 +7225,7 @@ int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line
             {
                 if (next_segment[0])
                 {
-                    if (line_idx < 3)
+                    if (line_idx < 4)
                     {
                         line_idx = line_idx + 1;
                         width = 0;
@@ -7228,7 +7235,7 @@ int build_dialog_lines(char lines[4][80], char *speaker, char *line0, char *line
         }
     }
 
-    for (i = 3; i >= 0; i--)
+    for (i = 4; i >= 0; i--)
     {
         if (lines[i][0])
         {
@@ -8532,6 +8539,16 @@ void update_story_segment_phase()
                 draw_inn_walkable_overlay();
                 draw_inn_actor();
                 move_inn_actor();
+                if (g_inn_auto_walk_active && !g_inn_actor_moving)
+                {
+                    g_inn_world_x = INN_GUEST_ROOM_RIGHT_SERVE_DROP_WORLD_X;
+                    g_inn_world_y = INN_GUEST_ROOM_RIGHT_SERVE_DROP_WORLD_Y;
+                    g_inn_auto_walk_active = 0;
+                    g_inn_actor_dir = 2;
+                    g_inn_actor_frame = 0;
+                    g_inn_actor_moving = 0;
+                    sync_inn_area_from_pos();
+                }
                 if (!g_inn_auto_walk_active)
                 {
                     g_serve_room_drop_anim_active = 0;
