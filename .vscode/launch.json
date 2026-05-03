@@ -46,6 +46,27 @@
       ]
     },
     {
+      "name": "[Ubuntu] 🗡️ SDLPal LavaX Native 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/games/sdlpal.app/lavax/sdlpal_lavax",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}/games/sdlpal.app/lavax",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build SDLPal LavaX (Native, Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
       "name": "[Ubuntu] 🀄 中国象棋 Lvm2 调试",
       "type": "cppdbg",
       "request": "launch",
@@ -61,6 +82,30 @@
       "MIMode": "gdb",
       "miDebuggerPath": "/usr/bin/gdb",
       "preLaunchTask": "Prepare 中国象棋 LVM2 调试 (Ubuntu)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Ubuntu] 🗡️ SDLPal LavaX Lvm2 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/lvm2",
+      "args": [
+        "-v",
+        "${workspaceFolder}/games/sdlpal.app/lavax/main.lav"
+      ],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Prepare SDLPal LavaX LVM2 调试 (Ubuntu)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",
@@ -96,6 +141,32 @@
       ]
     },
     {
+      "name": "[Windows] 🗡️ SDLPal LavaX Native 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "D:/myprojects/Lc-linux/games/sdlpal.app/lavax/sdlpal_lavax.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}/games/sdlpal.app/lavax",
+      "environment": [
+        {
+          "name": "PATH",
+          "value": "d:/msys64/ucrt64/bin;d:/msys64/usr/bin;${env:PATH}"
+        }
+      ],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
+      "preLaunchTask": "Build SDLPal LavaX (Native, Windows)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
       "name": "[Windows] 🀄 中国象棋 Lvm2 调试",
       "type": "cppdbg",
       "request": "launch",
@@ -116,6 +187,35 @@
       "MIMode": "gdb",
       "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
       "preLaunchTask": "Build 中国象棋 LVM2 (SDL2, Windows)",
+      "setupCommands": [
+        {
+          "description": "为 gdb 启用整齐打印",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "[Windows] 🗡️ SDLPal LavaX Lvm2 调试",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/lvm2.exe",
+      "args": [
+        "-v",
+        "${workspaceFolder}\\games\\sdlpal.app\\lavax\\main.lav"
+      ],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [
+        {
+          "name": "PATH",
+          "value": "d:/msys64/ucrt64/bin;d:/msys64/usr/bin;${env:PATH}"
+        }
+      ],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "d:/msys64/ucrt64/bin/gdb.exe",
+      "preLaunchTask": "Build SDLPal LavaX Bytecode (Windows)",
       "setupCommands": [
         {
           "description": "为 gdb 启用整齐打印",

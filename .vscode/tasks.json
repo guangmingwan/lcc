@@ -126,6 +126,30 @@
             "detail": "Compile Chinese Chess to .lav bytecode on Ubuntu"
         },
         {
+            "label": "Build SDLPal LavaX Bytecode (Ubuntu)",
+            "type": "shell",
+            "command": "./lc",
+            "args": [
+                "-a",
+                "games/sdlpal.app/lavax/main.c",
+                "-o",
+                "games/sdlpal.app/lavax/main.lav",
+                "-v"
+            ],
+            "dependsOn": [
+                "Build Compiler (lc, Ubuntu)"
+            ],
+            "dependsOrder": "sequence",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Compile SDLPal LavaX main.c to .lav bytecode on Ubuntu"
+        },
+        {
             "label": "Build graphics_gui Bytecode (Ubuntu)",
             "type": "shell",
             "command": "./lc",
@@ -327,6 +351,29 @@
             "problemMatcher": []
         },
         {
+            "label": "Build SDLPal LavaX (Native, Windows)",
+            "type": "shell",
+            "command": "gcc -w -g -O2 -D_LINUX -D_WIN32 -IlavaRuntime games/sdlpal.app/lavax/main_native.c -o games/sdlpal.app/lavax/sdlpal_lavax.exe -L. -llava-rt -LD:/msys64/ucrt64/lib -lmingw32 -lSDL2main -lSDL2 -lm -g",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PATH": "D:/msys64/ucrt64/bin;D:/msys64/usr/bin;${env:PATH}"
+                },
+                "shell": {
+                    "executable": "d:/msys64/usr/bin/bash.exe",
+                    "args": [
+                        "-c"
+                    ]
+                }
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
             "label": "Build Chinese Chess (Native, Ubuntu)",
             "type": "shell",
             "command": "gcc",
@@ -362,6 +409,41 @@
             "detail": "Build Chinese Chess native executable for Ubuntu"
         },
         {
+            "label": "Build SDLPal LavaX (Native, Ubuntu)",
+            "type": "shell",
+            "command": "gcc",
+            "args": [
+                "-w",
+                "-g",
+                "-O2",
+                "-D_LINUX",
+                "-IlavaRuntime",
+                "games/sdlpal.app/lavax/main_native.c",
+                "-o",
+                "games/sdlpal.app/lavax/sdlpal_lavax",
+                "-L.",
+                "-llava-rt",
+                "-lSDL2",
+                "-lm"
+            ],
+            "dependsOn": [
+                "Build Runtime (lava-rt, Ubuntu)"
+            ],
+            "dependsOrder": "sequence",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Build SDLPal LavaX native executable for Ubuntu"
+        },
+        {
             "label": "Prepare 中国象棋 LVM2 调试 (Ubuntu)",
             "dependsOn": [
                 "Build LVM2 (SDL2, Ubuntu)",
@@ -370,6 +452,16 @@
             "dependsOrder": "sequence",
             "problemMatcher": [],
             "detail": "Build lvm2 and Chinese Chess bytecode for Ubuntu debugging"
+        },
+        {
+            "label": "Prepare SDLPal LavaX LVM2 调试 (Ubuntu)",
+            "dependsOn": [
+                "Build LVM2 (SDL2, Ubuntu)",
+                "Build SDLPal LavaX Bytecode (Ubuntu)"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": [],
+            "detail": "Build lvm2 and SDLPal LavaX bytecode for Ubuntu debugging"
         },
         {
             "label": "Prepare graphics_gui LVM2 调试 (Ubuntu)",
@@ -412,6 +504,28 @@
                 "$gcc"
             ],
             "detail": "Compile 中国象棋 to .lav bytecode with lc compiler on Windows"
+        },
+        {
+            "label": "Build SDLPal LavaX Bytecode (Windows)",
+            "type": "shell",
+            "command": "./lc.exe -a \"${workspaceFolder}/games/sdlpal.app/lavax/main.c\" -o \"${workspaceFolder}/games/sdlpal.app/lavax/main.lav\" -v",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "PATH": "D:/msys64/ucrt64/bin;D:/msys64/usr/bin;${env:PATH}"
+                },
+                "shell": {
+                    "executable": "d:/msys64/usr/bin/bash.exe",
+                    "args": [
+                        "-c"
+                    ]
+                }
+            },
+            "group": "build",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "detail": "Compile SDLPal LavaX main.c to .lav bytecode with lc compiler on Windows"
         }
     ]
 }

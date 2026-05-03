@@ -117,15 +117,28 @@ typedef float lava_float;  /* 32 位 IEEE 浮点数 */
 #define inkey() lrt_inkey()
 #define Inkey() lrt_inkey()
 #define checkkey(key) lrt_checkkey(key)
+#define CheckKey(key) lrt_checkkey(key)
 #define releasekey(key) lrt_releasekey(key)
+#define ReleaseKey(key) lrt_releasekey(key)
 
 /* Native 模式下使用标准 C 库函数，避免指针截断 */
 #ifdef LAVA_NATIVE_COMPILED
 #undef putchar
 #undef getchar
+#undef inkey
+#undef Inkey
+#undef checkkey
+#undef CheckKey
+#undef releasekey
+#undef ReleaseKey
 /* Native 模式下 getchar 使用 SDL 事件循环 */
 #define getchar() __native_getchar()
-/* Inkey/inkey 在 native 下不需要特殊处理，保持宏定义 */
+#define inkey() native_inkey()
+#define Inkey() native_inkey()
+#define checkkey(key) native_checkkey(key)
+#define CheckKey(key) native_checkkey(key)
+#define releasekey(key) native_releasekey(key)
+#define ReleaseKey(key) native_releasekey(key)
 #else
 /* 字节码模式下 Inkey 使用 lavaRuntime 函数 */
 #endif
@@ -134,7 +147,9 @@ typedef float lava_float;  /* 32 位 IEEE 浮点数 */
 #define delay(ms) lrt_delay(ms)
 #define Delay(ms) lrt_delay(ms)
 #define getms() lrt_getms()
+#define Getms() lrt_getms()
 #define gettime(t) lrt_gettime(t)
+#define GetTime(t) lrt_gettime(t)
 #define settime(y, m, d, h, mi, s) lrt_settime(y, m, d, h, mi, s)
 #define SetTime(y,m,d,h,mi,s) lrt_settime(y,m,d,h,mi,s)
 
@@ -203,6 +218,12 @@ typedef float lava_float;  /* 32 位 IEEE 浮点数 */
 
 /* ==================== 文件 API ==================== */
 /* Native 模式：直接使用标准文件操作，避免指针截断 */
+
+#ifdef LAVA_NATIVE_COMPILED
+#ifndef LAVA_FILE_HANDLE
+#define LAVA_FILE_HANDLE FILE *
+#endif
+#endif
 
 /* 可执行文件所在目录路径（全局变量） */
 extern char ExePath[260];
@@ -712,7 +733,7 @@ static SDL_atomic_t can_refresh;
 #define NEED_REFRESH_SYN_DELAY (need_refresh && refresh_mode == REFRESH_MODE_SYN_DELAY)
 
 /* 虚拟按键状态（和lavaVM保持一致） */
-static unsigned int vk = 0xffff;
+static volatile unsigned int vk = 0xffff;
 static int need_refresh = 1;
 static int refresh_mode = REFRESH_MODE_ASYN;
 static int force_exit_lav = 0;
@@ -872,6 +893,93 @@ static void push_lava_key_event(unsigned char key)
     if (lav_key < 128) {
         lav_key = key | 0x80;
     }
+}
+
+static int native_keyid(unsigned char key)
+{
+	int i;
+	for (i = 1; i < sizeof(key_code); i++) {
+		if (key == key_code[i]) {
+			return i;
+		}
+	}
+	return 0;
+}
+
+static unsigned char native_keyval(unsigned char key_id)
+{
+	if (key_id < sizeof(key_code)) {
+		return key_code[key_id];
+	}
+	return 0;
+}
+
+static int native_key_pressed_by_id(int key_id)
+{
+	if (key_id <= 0 || key_id >= sizeof(kb) / sizeof(kb[0])) {
+		return 0;
+	}
+	return (vk & kb[key_id]) == 0;
+}
+
+static int native_inkey(void)
+{
+	if (lav_key < 128) {
+		return 0;
+	}
+	{
+		int key = lav_key & 0x7f;
+		lav_key &= 0x7f;
+		return key;
+	}
+}
+
+static int native_checkkey(int key)
+{
+	unsigned char scan_code = (unsigned char)key;
+	int key_id;
+	int i;
+
+	SDL_Delay(0);
+
+	if (scan_code < 128) {
+		key_id = native_keyid(scan_code);
+		return key_id ? native_key_pressed_by_id(key_id) : 0;
+	}
+
+	for (i = 1; i < sizeof(kb) / sizeof(kb[0]); i++) {
+		if (native_key_pressed_by_id(i)) {
+			scan_code = native_keyval((unsigned char)i);
+			if (scan_code) {
+				return scan_code;
+			}
+		}
+	}
+	return 0;
+}
+
+static void native_releasekey(int key)
+{
+	unsigned char scan_code = (unsigned char)key;
+	int key_id;
+
+	if (scan_code < 128) {
+		key_id = native_keyid(scan_code);
+		if (key_id) {
+			vk |= kb[key_id];
+			cur_keyb[key_id] = 0;
+			old_keyb[key_id] = 0;
+			if ((scan_code | 0x80) == lav_key) {
+				lav_key = scan_code;
+			}
+		}
+		return;
+	}
+
+	lav_key = 0;
+	vk = 0xffff;
+	memset(cur_keyb, 0, sizeof(cur_keyb));
+	memset(old_keyb, 0, sizeof(old_keyb));
 }
 
 /**
@@ -1966,14 +2074,15 @@ int SDL_main(int argc, char *argv[]) {
       return 0;
 }
 
-/* 非阻塞按键轮询实现 - 覆盖弱定义版本 */
+/* Native 模式下 SDL 输入由主线程事件循环维护；这里让出时间片，
+ * 使用户线程里的紧密轮询也能及时观察到最新按键状态。 */
 void lrt_poll_keys(void)
 {
-    /* 非阻塞实现，SDL事件已在sdlLoop中处理 */
-    /* lav_key 由 SetGamePad 在 SDL 事件循环中设置 */
+    SDL_Delay(0);
 }
 
 /* io相关函数 */
+#undef getc
 #define fopen(path, mode) native_fopen((const char*)(path), (const char*)(mode))
 #define fclose(fp) fclose((FILE*)(fp))
 #define fread(buf, size, nmemb, fp) fread((void*)(buf), (size_t)(size), (size_t)(nmemb), (FILE*)(fp))
@@ -1982,6 +2091,7 @@ void lrt_poll_keys(void)
 #define ftell(fp) ftell((FILE*)(fp))
 #define feof(fp) feof((FILE*)(fp))
 #define rewind(fp) rewind((FILE*)(fp))
+#define getc(fp) fgetc((FILE*)(fp))
 #define fgetc(fp) fgetc((FILE*)(fp))
 #define fputc(c, fp) fputc((int)(c), (FILE*)(fp))
 
