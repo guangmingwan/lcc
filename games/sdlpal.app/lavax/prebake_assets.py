@@ -13,15 +13,18 @@ SCREEN_W = 160
 SCREEN_H = 128
 STORY_FACE_W = 48
 STORY_FACE_H = 52
-STORY_ACTOR_W = 12
-STORY_ACTOR_H = 32
+MAP_CHARACTER_SCALE_NUM = 11
+MAP_CHARACTER_SCALE_DEN = 10
+STORY_ACTOR_W = 13
+STORY_ACTOR_H = 35
 STORY_ACTOR_FRAMES = 12
 KITCHEN_SERVE_W = 20
 KITCHEN_SERVE_H = 12
-INN_NPC_W = 28
-INN_NPC_H = 36
+INN_NPC_W = 31
+INN_NPC_H = 40
 HALL_NPC_SOURCE_OBJECT_IDS = (57, 60, 61, 62, 63)
 STORY_PLAYER_SPRITE_NUM = 2
+STORY_PLAYER_SPRITE_VARIANTS = (2, 193, 627)
 
 TITLE_W = 62
 TITLE_H = 187
@@ -613,6 +616,21 @@ def scale_story_sprite_layers(bitmap: bytes, src_w: int, src_h: int,
     return image, floor
 
 
+def scale_up_map_character_size(value: int) -> int:
+    value = (value * MAP_CHARACTER_SCALE_NUM + MAP_CHARACTER_SCALE_DEN - 1) // MAP_CHARACTER_SCALE_DEN
+    if value < 1:
+        value = 1
+    return value
+
+
+def scale_story_sprite_raw(bitmap: bytes, src_w: int, src_h: int,
+                           dst_w: int, dst_h: int) -> tuple[bytearray, bytearray]:
+    raw = bytearray(src_w * src_h)
+    src_mask = bytearray(src_w * src_h)
+    rle_blit(raw, bitmap, 0, 0, src_w, src_h, mask=src_mask)
+    return scale_indexed(raw, src_w, src_h, dst_w, dst_h), scale_indexed(src_mask, src_w, src_h, dst_w, dst_h)
+
+
 def pack_4bpp(src: bytes, width: int, height: int) -> bytearray:
     stride = (width + 1) // 2
     out = bytearray(stride * height)
@@ -911,14 +929,18 @@ def render_story_state_surface(state: dict, sprite_cache: dict[int, bytes], view
                                surf_w: int, surf_h: int, include_player: bool = True,
                                exclude_object_ids: tuple[int, ...] = ()) -> bytearray:
     _, surface = render_scene_surface_size(state["scene_num"], view_x, view_y, surf_w, surf_h)
-    draw_list: list[tuple[int, bytes, int, int]] = []
+    draw_list: list[tuple[int, bytearray, bytearray, int, int, int, int]] = []
 
     if include_player and state["player_sprite_num"] > 0:
         sprite = load_mgo_sprite(state["player_sprite_num"], sprite_cache)
         frame = sprite_get_frame(sprite, state["party_frame"]) if sprite is not None else None
         width, height = sprite_frame_size(frame)
         if width > 0 and height > 0:
-            draw_list.append((view_y + 122, frame, 160 + view_x - width // 2, 122 + view_y - height))
+            draw_w = scale_up_map_character_size(width)
+            draw_h = scale_up_map_character_size(height)
+            mapped, draw_mask = scale_story_sprite_raw(frame, width, height, draw_w, draw_h)
+            draw_list.append((view_y + 122, mapped, draw_mask, draw_w, draw_h,
+                              160 + view_x - draw_w // 2, 122 + view_y - draw_h))
 
     for obj_idx in range(state["scene_event_start"], state["scene_event_end"]):
         if obj_idx + 1 in exclude_object_ids:
@@ -932,13 +954,16 @@ def render_story_state_surface(state: dict, sprite_cache: dict[int, bytes], view
         if width <= 0 or height <= 0:
             continue
         bottom = obj["y"] - view_y + obj["sLayer"] * 8 + 9
-        dx = obj["x"] - view_x - width // 2
-        dy = bottom - height - obj["sLayer"] * 8 + 2
-        draw_list.append((bottom, frame, dx, dy))
+        draw_w = scale_up_map_character_size(width)
+        draw_h = scale_up_map_character_size(height)
+        mapped, draw_mask = scale_story_sprite_raw(frame, width, height, draw_w, draw_h)
+        dx = obj["x"] - view_x - draw_w // 2
+        dy = bottom - draw_h - obj["sLayer"] * 8 + 2
+        draw_list.append((bottom, mapped, draw_mask, draw_w, draw_h, dx, dy))
 
     draw_list.sort(key=lambda item: item[0])
-    for _, frame, dx, dy in draw_list:
-        rle_blit(surface, frame, dx, dy, surf_w, surf_h)
+    for _, image, draw_mask, draw_w, draw_h, dx, dy in draw_list:
+        blit_masked_indexed_canvas(surface, surf_w, surf_h, image, draw_mask, draw_w, draw_h, dx, dy)
 
     return surface
 
@@ -1014,7 +1039,7 @@ def tile_is_blocked(tiles: list[int], x: int, y: int, h: int) -> bool:
     return ((tiles[(y * 64 + x) * 2 + h] & 0x2000) >> 13) != 0
 
 
-def scene_position_blocked(state: dict, tiles: list[int], world_x: int, world_y: int, include_blockers: bool) -> bool:
+def world_to_tile_cell(world_x: int, world_y: int) -> tuple[int, int, int]:
     tile_x = world_x // 32
     tile_y = world_y // 16
     half = 0
@@ -1031,6 +1056,12 @@ def scene_position_blocked(state: dict, tiles: list[int], world_x: int, world_y:
             half = 1
         else:
             tile_y += 1
+
+    return tile_x, tile_y, half
+
+
+def scene_position_blocked(state: dict, tiles: list[int], world_x: int, world_y: int, include_blockers: bool) -> bool:
+    tile_x, tile_y, half = world_to_tile_cell(world_x, world_y)
 
     if tile_is_blocked(tiles, tile_x, tile_y, half):
         return True
@@ -1049,6 +1080,41 @@ def pack_mask_bits(bits: bytearray) -> bytearray:
         if value:
             out[i >> 3] |= 1 << (i & 7)
     return out
+
+
+def unpack_mask_bits(bits: bytes, count: int) -> bytearray:
+    out = bytearray(count)
+    for i in range(count):
+        out[i] = (bits[i >> 3] >> (i & 7)) & 1
+    return out
+
+
+def slice_scene_mask(mask: dict, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
+    src_w = mask["width"]
+    src_h = mask["height"]
+    src_min_x = mask["min_x"]
+    src_min_y = mask["min_y"]
+    src_bits = unpack_mask_bits(mask["world_mask"], src_w * src_h)
+    width = (max_x - min_x) // 2 + 1
+    height = max_y - min_y + 1
+    out_bits = bytearray(width * height)
+    src_x0 = (min_x - src_min_x) // 2
+    src_y0 = min_y - src_min_y
+
+    for y in range(height):
+        src_row = (src_y0 + y) * src_w
+        dst_row = y * width
+        for x in range(width):
+            out_bits[dst_row + x] = src_bits[src_row + src_x0 + x]
+
+    return {
+        "min_x": min_x,
+        "min_y": min_y,
+        "width": width,
+        "height": height,
+        "world_mask": pack_mask_bits(out_bits),
+        "overlay_mask": bytearray(),
+    }
 
 
 def build_room_walk_mask(state: dict) -> dict:
@@ -1146,6 +1212,60 @@ def build_scene_walk_mask(states: list[dict], include_blockers: bool,
     }
 
 
+def build_tile_half_mask_from_world_mask(mask: dict) -> dict:
+    src_w = mask["width"]
+    src_h = mask["height"]
+    src_min_x = mask["min_x"]
+    src_min_y = mask["min_y"]
+    src_bits = unpack_mask_bits(mask["world_mask"], src_w * src_h)
+    cells: set[tuple[int, int, int]] = set()
+    min_tile_x = 0
+    max_tile_x = 0
+    min_tile_y = 0
+    max_tile_y = 0
+    first = True
+
+    for y in range(src_h):
+        row = y * src_w
+        for x in range(src_w):
+            if not src_bits[row + x]:
+                continue
+            tile_x, tile_y, half = world_to_tile_cell(src_min_x + x * 2, src_min_y + y)
+            cells.add((tile_x, tile_y, half))
+            if first:
+                min_tile_x = max_tile_x = tile_x
+                min_tile_y = max_tile_y = tile_y
+                first = False
+                continue
+            if tile_x < min_tile_x:
+                min_tile_x = tile_x
+            if tile_x > max_tile_x:
+                max_tile_x = tile_x
+            if tile_y < min_tile_y:
+                min_tile_y = tile_y
+            if tile_y > max_tile_y:
+                max_tile_y = tile_y
+
+    width = (max_tile_x - min_tile_x + 1) * 2
+    height = max_tile_y - min_tile_y + 1
+    out_bits = bytearray(width * height)
+    for tile_x, tile_y, half in cells:
+        out_bits[(tile_y - min_tile_y) * width + (tile_x - min_tile_x) * 2 + half] = 1
+
+    return {
+        "min_x": mask["min_x"],
+        "min_y": mask["min_y"],
+        "world_width": mask["width"],
+        "world_height": mask["height"],
+        "tile_min_x": min_tile_x,
+        "tile_min_y": min_tile_y,
+        "width": width,
+        "height": height,
+        "world_mask": pack_mask_bits(out_bits),
+        "overlay_mask": bytearray(),
+    }
+
+
 def emit_byte_array(lines: list[str], name: str, data: bytes) -> None:
     lines.append(f"char {name}[{len(data)}] = {{")
     for offset in range(0, len(data), 24):
@@ -1212,11 +1332,26 @@ def build_room_pan_surface(state: dict, palette: list[int], sprite_cache: dict[i
 def scaled_story_sprite_size(src_w: int, src_h: int) -> tuple[int, int]:
     dst_w = (src_w * SCREEN_W + FBP_W // 2) // FBP_W
     dst_h = (src_h * SCREEN_H + FBP_H // 2) // FBP_H
-    if dst_w < 1:
-        dst_w = 1
-    if dst_h < 1:
-        dst_h = 1
+    dst_w = scale_up_map_character_size(dst_w)
+    dst_h = scale_up_map_character_size(dst_h)
     return dst_w, dst_h
+
+
+def blit_masked_indexed_canvas(dst: bytearray, dst_w: int, dst_h: int,
+                               src: bytes, mask: bytes, src_w: int, src_h: int, dx: int, dy: int) -> None:
+    for y in range(src_h):
+        ty = dy + y
+        if ty < 0 or ty >= dst_h:
+            continue
+        src_row = y * src_w
+        dst_row = ty * dst_w
+        for x in range(src_w):
+            tx = dx + x
+            if tx < 0 or tx >= dst_w:
+                continue
+            if mask[src_row + x] == 0:
+                continue
+            dst[dst_row + tx] = src[src_row + x]
 
 
 def blit_indexed_canvas(dst: bytearray, dst_w: int, dst_h: int,
@@ -1449,6 +1584,54 @@ def build_story_sequence_assets(script_entry: int, palette: list[int], initial_s
         script_entry += 1
 
     return pages, snapshot_story_frame(state, palette, sprite_cache, frames), state
+
+
+def extract_original_enter_prelude(script_entry: int) -> list[tuple[int, int, int, int]]:
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    out: list[tuple[int, int, int, int]] = []
+
+    while True:
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, script_entry * 8)
+        if op in (0x003B, 0x003C, 0x003D, 0x003E, 0xFFFF, 0x0000, 0x0001):
+            break
+        out.append((op, a, b, c))
+        script_entry += 1
+
+    return out
+
+
+def extract_first_original_dialog_chunk(script_entry: int) -> list[tuple[int, int, int, int]]:
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    out: list[tuple[int, int, int, int]] = []
+    in_dialog = False
+
+    while True:
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, script_entry * 8)
+        if not in_dialog:
+            if op in (0x003B, 0x003C, 0x003D, 0x003E):
+                in_dialog = True
+                out.append((op, a, b, c))
+            script_entry += 1
+            continue
+
+        out.append((op, a, b, c))
+        if op in (0x0005, 0x0000, 0x0001):
+            break
+        script_entry += 1
+
+    return out
+
+
+def extract_original_sequence_until(script_entry: int, stop_entry: int) -> list[tuple[int, int, int, int]]:
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    out: list[tuple[int, int, int, int]] = []
+
+    while script_entry <= stop_entry:
+        op, a, b, c = struct.unpack_from("<4H", script_chunk, script_entry * 8)
+        out.append((op, a, b, c))
+        script_entry += 1
+
+    return out
 
 
 def apply_intro_page_pose_overrides(pages: list[dict]) -> None:
@@ -1979,6 +2162,217 @@ def bake_scene_autoscript_report(scene_num: int, event_objects: list[dict]) -> N
     print(f"wrote {AUTOSCRIPT_REPORT_NAME} ({len(autoscript_rows)} autoscript objects)")
 
 
+def collect_autoscript_objects(scene_num: int, event_objects: list[dict]) -> list[dict]:
+    start, end = scene_event_range(scene_num)
+    script_chunk = read_mkf_chunk(ROOT / "SSS.MKF", SCRIPT_CHUNK)
+    autoscript_objects: list[dict] = []
+
+    for obj_idx in range(start, end):
+        obj = event_objects[obj_idx]
+        if obj["wAutoScript"] <= 0:
+            continue
+        entry = obj["wAutoScript"]
+        instructions: list[tuple[int, int, int, int]] = []
+        pos = entry
+        for _ in range(64):
+            op, a, b, c = struct.unpack_from("<4H", script_chunk, pos * 8)
+            instructions.append((op, a, b, c))
+            pos += 1
+            if op == 0x0000 or op == 0x0001:
+                break
+        autoscript_objects.append({
+            "object_id": obj_idx + 1,
+            "auto_entry": entry,
+            "instructions": instructions,
+        })
+
+    return autoscript_objects
+
+
+def emit_autoscript_data(scene_num: int, event_objects: list[dict]) -> None:
+    lines: list[str] = ["/* Auto-generated by prebake_assets.py. Do not edit manually. */"]
+    autoscript_objects = collect_autoscript_objects(scene_num, event_objects)
+
+    lines.append(f"#define PAL_AUTOSCRIPT_OBJECT_COUNT {len(autoscript_objects)}")
+
+    for i, row in enumerate(autoscript_objects):
+        entry = row["auto_entry"]
+        instrs = row["instructions"]
+        count = len(instrs)
+        words: list[str] = []
+        for op, a, b, c in instrs:
+            words.extend((str(op), str(a), str(b), str(c)))
+        lines.append(f"#define PAL_AUTOSCRIPT_OBJ{i}_OBJECT_ID {row['object_id']}")
+        lines.append(f"#define PAL_AUTOSCRIPT_OBJ{i}_ENTRY {entry}")
+        lines.append(f"#define PAL_AUTOSCRIPT_OBJ{i}_COUNT {count}")
+        lines.append(f"int g_pal_autoscript_obj{i}[PAL_AUTOSCRIPT_OBJ{i}_COUNT * 4] = {{{', '.join(words)}}};")
+        lines.append("")
+
+    if autoscript_objects:
+        lines.append("int g_pal_autoscript_object_ids[PAL_AUTOSCRIPT_OBJECT_COUNT] = {")
+        id_parts = [f"  PAL_AUTOSCRIPT_OBJ{i}_OBJECT_ID" for i in range(len(autoscript_objects))]
+        lines.append(",\n".join(id_parts))
+        lines.append("};")
+        lines.append("")
+        lines.append("int g_pal_autoscript_entries[PAL_AUTOSCRIPT_OBJECT_COUNT] = {")
+        entry_parts = [f"  PAL_AUTOSCRIPT_OBJ{i}_ENTRY" for i in range(len(autoscript_objects))]
+        lines.append(",\n".join(entry_parts))
+        lines.append("};")
+        lines.append("")
+        lines.append("int g_pal_autoscript_counts[PAL_AUTOSCRIPT_OBJECT_COUNT] = {")
+        count_parts = [f"  PAL_AUTOSCRIPT_OBJ{i}_COUNT" for i in range(len(autoscript_objects))]
+        lines.append(",\n".join(count_parts))
+        lines.append("};")
+        lines.append("")
+
+    (ROOT / "generated_autoscript_data.inc").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"wrote generated_autoscript_data.inc ({len(autoscript_objects)} autoscript objects)")
+
+
+ASSET_TYPE_SCENE_PAN = 1
+ASSET_TYPE_WALK_MASK = 2
+ASSET_TYPE_SPRITE = 3
+ASSET_TYPE_FACE = 4
+ASSET_TYPE_FBP = 5
+ASSET_TYPE_MSG = 6
+ASSET_TYPE_SCRIPT = 7
+
+ASSET_FLAG_P2 = 0x0001
+ASSET_FLAG_P4 = 0x0002
+ASSET_FLAG_MASK = 0x0004
+ASSET_FLAG_BIN = 0x0008
+
+
+def write_asset_package(idx_name: str, dat_name: str, assets: list[dict]) -> dict:
+    dat_header = struct.pack("<8sII", b"LAVXDAT1", 1, len(assets))
+    idx_header = struct.pack("<8sIII", b"LAVXIDX1", 1, len(assets), 28)
+    dat = bytearray(dat_header)
+    idx = bytearray(idx_header)
+    total_payload = 0
+
+    for asset in assets:
+        if "data" in asset:
+            blob = asset["data"]
+        else:
+            blob = (ROOT / asset["filename"]).read_bytes()
+        offset = len(dat)
+        dat.extend(blob)
+        total_payload += len(blob)
+        idx.extend(struct.pack(
+            "<7i",
+            int(asset["id"]),
+            int(asset["type"]),
+            int(offset),
+            int(len(blob)),
+            int(asset.get("width", 0)),
+            int(asset.get("height", 0)),
+            int(asset.get("flags", 0)),
+        ))
+
+    (ROOT / dat_name).write_bytes(dat)
+    (ROOT / idx_name).write_bytes(idx)
+    print(f"wrote {idx_name} ({len(assets)} records)")
+    print(f"wrote {dat_name} ({len(dat)} bytes)")
+    return {
+        "idx_name": idx_name,
+        "dat_name": dat_name,
+        "count": len(assets),
+        "idx_bytes": len(idx),
+        "dat_bytes": len(dat),
+        "payload_bytes": total_payload,
+        "assets": assets,
+    }
+
+
+def encode_dialog_page_blob(page: dict) -> bytes:
+    body = list(page["lines"])
+    while len(body) < 4:
+        body.append("")
+    payload = bytearray()
+    payload.extend(struct.pack("<HH", int(page.get("top", 0)), int(page.get("face", 0))))
+    for text in [page.get("speaker") or "", body[0] or "", body[1] or "", body[2] or "", body[3] or ""]:
+        # TextOut/font pipeline consumes GBK bytes at runtime; PALMSG must match
+        # that encoding instead of keeping host-side UTF-8 literals verbatim.
+        payload.extend(text.encode("gbk"))
+        payload.append(0)
+    return bytes(payload)
+
+
+def build_dialog_page_assets(prefix: str, base_id: int, pages: list[dict]) -> list[dict]:
+    assets: list[dict] = []
+    for idx, page in enumerate(pages):
+        assets.append({
+            "id": base_id + idx,
+            "name": f"PAL_ASSET_MSG_{prefix}_{idx:02d}",
+            "type": ASSET_TYPE_MSG,
+            "filename": f"{prefix}_{idx:02d}.msg",
+            "width": 0,
+            "height": 0,
+            "flags": 0,
+            "data": encode_dialog_page_blob(page),
+        })
+    return assets
+
+
+def encode_script_sequence_blob(seq: list[tuple[int, int, int, int]]) -> bytes:
+    payload = bytearray()
+    for op, a, b, c in seq:
+        payload.extend(struct.pack("<4H", op, a, b, c))
+    return bytes(payload)
+
+
+def write_asset_ids_inc(asset_packages: list[dict]) -> None:
+    lines = ["/* Auto-generated by prebake_assets.py. Do not edit manually. */"]
+    lines.extend([
+        f"#define PAL_ASSET_TYPE_SCENE_PAN {ASSET_TYPE_SCENE_PAN}",
+        f"#define PAL_ASSET_TYPE_WALK_MASK {ASSET_TYPE_WALK_MASK}",
+        f"#define PAL_ASSET_TYPE_SPRITE {ASSET_TYPE_SPRITE}",
+        f"#define PAL_ASSET_TYPE_FACE {ASSET_TYPE_FACE}",
+        f"#define PAL_ASSET_TYPE_FBP {ASSET_TYPE_FBP}",
+        f"#define PAL_ASSET_TYPE_MSG {ASSET_TYPE_MSG}",
+        f"#define PAL_ASSET_TYPE_SCRIPT {ASSET_TYPE_SCRIPT}",
+        "",
+    ])
+    for package in asset_packages:
+        for asset in package["assets"]:
+            lines.append(f"#define {asset['name']} {asset['id']}")
+    (ROOT / "pal_asset_ids.inc").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("wrote pal_asset_ids.inc")
+
+
+def write_asset_report(asset_packages: list[dict]) -> None:
+    lines = [
+        "# LavaX Asset Report",
+        "",
+        "由 `prebake_assets.py` 自动生成。当前阶段同时保留散装资源与最小分类资源包。",
+        "",
+        "## 包概览",
+        "",
+        "| 包 | 记录数 | IDX 大小 | DAT 大小 | 纯载荷大小 |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for package in asset_packages:
+        pkg_name = package["idx_name"].replace(".IDX", "")
+        lines.append(
+            f"| `{pkg_name}` | `{package['count']}` | `{package['idx_bytes']}` | `{package['dat_bytes']}` | `{package['payload_bytes']}` |"
+        )
+    lines.extend(["", "## 资源清单", ""])
+    for package in asset_packages:
+        pkg_name = package["idx_name"].replace(".IDX", "")
+        lines.append(f"### {pkg_name}")
+        lines.append("")
+        lines.append("| id | name | type | 文件 | 尺寸 | flags |")
+        lines.append("| ---: | --- | ---: | --- | --- | ---: |")
+        for asset in package["assets"]:
+            size_text = f"{asset.get('width', 0)}x{asset.get('height', 0)}"
+            lines.append(
+                f"| `{asset['id']}` | `{asset['name']}` | `{asset['type']}` | `{asset['filename']}` | `{size_text}` | `{asset.get('flags', 0)}` |"
+            )
+        lines.append("")
+    (ROOT / "pal_asset_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("wrote pal_asset_report.md")
+
+
 def c_string_literal(text: str | None) -> str:
     if text is None:
         return "0"
@@ -1995,7 +2389,68 @@ def bake_story_intro_frames(frames: list[bytearray]) -> None:
 
 
 def append_story_sequence(lines: list[str], function_name: str, pages: list[dict], step_var: str,
-                          overlay_name: str | None = None, overlay_mask_name: str | None = None) -> None:
+                          overlay_res_id: str | None = None, overlay_mask_res_id: str | None = None,
+                          emit_draw: bool = True) -> None:
+    fill_function_name = function_name.replace("draw_", "fill_").replace("_screen", "_page")
+
+    lines.extend([
+        f"void {fill_function_name}(int step, struct PalDialogState *dialog)",
+        "{",
+        "",
+    ])
+
+    for idx, page in enumerate(pages):
+        body = list(page["lines"])
+        while len(body) < 4:
+            body.append(None)
+        keyword = "if" if idx == 0 else "else if"
+        overlay_idx = idx if overlay_res_id is not None and overlay_mask_res_id is not None else -1
+        lines.extend([
+            f"    {keyword} (step == {idx})",
+            "    {",
+            f"        dialog->frame_idx = {page['frame_idx']};",
+            f"        dialog->overlay_res_id = {overlay_res_id if overlay_res_id is not None else 0};",
+            f"        dialog->overlay_mask_res_id = {overlay_mask_res_id if overlay_mask_res_id is not None else 0};",
+            f"        dialog->overlay_index = {overlay_idx};",
+            f"        dialog->top = {page['top']};",
+            f"        dialog->face_id = {page['face']};",
+            f"        dialog->speaker = {c_string_literal(page['speaker'])};",
+            f"        dialog->line0 = {c_string_literal(body[0])};",
+            f"        dialog->line1 = {c_string_literal(body[1])};",
+            f"        dialog->line2 = {c_string_literal(body[2])};",
+            f"        dialog->line3 = {c_string_literal(body[3])};",
+            "    }",
+        ])
+
+    if pages:
+        page = pages[-1]
+        body = list(page["lines"])
+        while len(body) < 4:
+            body.append(None)
+        overlay_idx = len(pages) - 1 if overlay_res_id is not None and overlay_mask_res_id is not None else -1
+        lines.extend([
+            "    else",
+            "    {",
+            f"        dialog->frame_idx = {page['frame_idx']};",
+            f"        dialog->overlay_res_id = {overlay_res_id if overlay_res_id is not None else 0};",
+            f"        dialog->overlay_mask_res_id = {overlay_mask_res_id if overlay_mask_res_id is not None else 0};",
+            f"        dialog->overlay_index = {overlay_idx};",
+            f"        dialog->top = {page['top']};",
+            f"        dialog->face_id = {page['face']};",
+            f"        dialog->speaker = {c_string_literal(page['speaker'])};",
+            f"        dialog->line0 = {c_string_literal(body[0])};",
+            f"        dialog->line1 = {c_string_literal(body[1])};",
+            f"        dialog->line2 = {c_string_literal(body[2])};",
+            f"        dialog->line3 = {c_string_literal(body[3])};",
+            "    }",
+        ])
+
+    lines.append("}")
+    lines.append("")
+
+    if not emit_draw:
+        return
+
     lines.extend([
         f"void {function_name}()",
         "{",
@@ -2012,7 +2467,7 @@ def append_story_sequence(lines: list[str], function_name: str, pages: list[dict
             "    {",
             f"        set_story_branch_frame({page['frame_idx']});",
             "        draw_story_branch_screen();",
-            *( [f"        draw_story_overlay_screen({c_string_literal(overlay_name)}, {c_string_literal(overlay_mask_name)}, {idx});"] if overlay_name is not None and overlay_mask_name is not None else [] ),
+            *( [f"        draw_story_overlay_screen({overlay_res_id}, {overlay_mask_res_id}, {idx});"] if overlay_res_id is not None and overlay_mask_res_id is not None else [] ),
             "        draw_story_dialog_box(" 
             f"{page['top']}, {page['face']}, {c_string_literal(page['speaker'])}, {c_string_literal(body[0])}, "
             f"{c_string_literal(body[1])}, {c_string_literal(body[2])}, {c_string_literal(body[3])});",
@@ -2029,7 +2484,7 @@ def append_story_sequence(lines: list[str], function_name: str, pages: list[dict
             "    {",
             f"        set_story_branch_frame({page['frame_idx']});",
             "        draw_story_branch_screen();",
-            *( [f"        draw_story_overlay_screen({c_string_literal(overlay_name)}, {c_string_literal(overlay_mask_name)}, {len(pages) - 1});"] if overlay_name is not None and overlay_mask_name is not None else [] ),
+            *( [f"        draw_story_overlay_screen({overlay_res_id}, {overlay_mask_res_id}, {len(pages) - 1});"] if overlay_res_id is not None and overlay_mask_res_id is not None else [] ),
             "        draw_story_dialog_box(" 
             f"{page['top']}, {page['face']}, {c_string_literal(page['speaker'])}, {c_string_literal(body[0])}, "
             f"{c_string_literal(body[1])}, {c_string_literal(body[2])}, {c_string_literal(body[3])});",
@@ -2073,13 +2528,45 @@ def emit_story_data(intro_pages: list[dict], intro_final_frame: int,
                     aunt_room_pan: dict,
                     corridor_room_left_pan: dict,
                     corridor_room_right_pan: dict,
-                    hall_mask: dict,
-                    hall_pan: dict) -> None:
+                     hall_mask: dict,
+                     hall_pan: dict,
+                     outside_mask: dict,
+                     outside_pan: dict,
+                     hall_west_mask: dict,
+                     hall_west_pan: dict,
+                     scene1_initial_state: dict) -> None:
+    scene1_enter_script = read_scene_entry(1)[1]
+    scene2_enter_script = read_scene_entry(2)[1]
+    scene3_enter_script = read_scene_entry(3)[1]
+    scene4_enter_script = read_scene_entry(4)[1]
+    scene1_enter_prelude = extract_original_enter_prelude(scene1_enter_script)
+    scene1_enter_dialog0 = extract_first_original_dialog_chunk(scene1_enter_script)
+    scene1_enter_stage0 = extract_original_sequence_until(scene1_enter_script, 8023)
+    scene1_enter_stage1 = extract_original_sequence_until(scene1_enter_script, 8122)
+    scene1_enter_stage2 = extract_original_sequence_until(scene1_enter_script, 8144)
+    scene1_objects = scene1_initial_state["event_objects"][scene1_initial_state["scene_event_start"]:scene1_initial_state["scene_event_end"]]
+    scene4_enter_prelude = extract_original_enter_prelude(scene4_enter_script) if scene4_enter_script else []
+    messages = load_story_messages()
     face_ids = sorted({page["face"] for group in (intro_pages, nudge_pages, hall_pages, task_pages,
                                                    serve_pages, drunk_pages, shrimp_pages, linger_pages)
                        for page in group if page.get("face", 0) > 0})
-    lines = [
-        "/* Auto-generated by prebake_assets.py. Do not edit manually. */",
+    _hdr = "/* Auto-generated by prebake_assets.py. Do not edit manually. */"
+
+    meta_lines = [
+        _hdr,
+        f"#define STORY_SCENE1_ENTER_SCRIPT {scene1_enter_script}",
+        f"#define STORY_SCENE2_ENTER_SCRIPT {scene2_enter_script}",
+        f"#define STORY_SCENE3_ENTER_SCRIPT {scene3_enter_script}",
+        f"#define STORY_SCENE4_ENTER_SCRIPT {scene4_enter_script}",
+        f"#define STORY_SCENE1_ENTER_PRELUDE_COUNT {len(scene1_enter_prelude)}",
+        f"#define STORY_SCENE1_ENTER_DIALOG0_COUNT {len(scene1_enter_dialog0)}",
+        f"#define STORY_SCENE1_ENTER_STAGE0_COUNT {len(scene1_enter_stage0)}",
+        f"#define STORY_SCENE1_ENTER_STAGE1_COUNT {len(scene1_enter_stage1)}",
+        f"#define STORY_SCENE1_ENTER_STAGE2_COUNT {len(scene1_enter_stage2)}",
+        f"#define STORY_SCENE1_EVENT_COUNT {len(scene1_objects)}",
+        f"#define STORY_SCENE4_ENTER_PRELUDE_COUNT {len(scene4_enter_prelude)}",
+        f"#define STORY_SCENE1_DIALOG0_FRAME {intro_pages[0]['frame_idx']}",
+        "#define STORY_SCENE1_DIALOG0_OVERLAY 0",
         f"#define STORY_FACE_COUNT {len(face_ids)}",
         f"#define STORY_INTRO_PAGES {len(intro_pages)}",
         f"#define STORY_INTRO_FINAL_FRAME {intro_final_frame}",
@@ -2121,24 +2608,83 @@ def emit_story_data(intro_pages: list[dict], intro_final_frame: int,
         f"#define STORY_HUB_LINGER_LEADER_CLEAN_FRAME {hub_linger_leader_frame}",
         f"#define STORY_HUB_LINGER_LACKEY_CLEAN_FRAME {hub_linger_lackey_frame}",
         f"#define STORY_HUB_LINGER_FOOD_CLEAN_FRAME {hub_linger_food_frame}",
-        "",
     ]
+    if intro_walkout_frames:
+        meta_lines.append(f"#define STORY_INTRO_WALKOUT_FRAME_COUNT {len(intro_walkout_frames)}")
+    if intro_aunt_walkout_frames:
+        meta_lines.append(f"#define STORY_INTRO_AUNT_WALKOUT_FRAME_COUNT {len(intro_aunt_walkout_frames)}")
+
+    script_lines = [_hdr]
+    if scene1_enter_prelude:
+        words: list[str] = []
+        for op, a, b, c in scene1_enter_prelude:
+            words.extend((str(op), str(a), str(b), str(c)))
+        script_lines.append(f"int g_story_scene1_enter_prelude[STORY_SCENE1_ENTER_PRELUDE_COUNT * 4] = {{{', '.join(words)}}};")
+        script_lines.append("")
+
+    if scene1_enter_dialog0:
+        words = []
+        for op, a, b, c in scene1_enter_dialog0:
+            words.extend((str(op), str(a), str(b), str(c)))
+        script_lines.append(f"int g_story_scene1_enter_dialog0[STORY_SCENE1_ENTER_DIALOG0_COUNT * 4] = {{{', '.join(words)}}};")
+        script_lines.append(f"char g_story_scene1_dialog0_speaker[] = {c_string_literal(intro_pages[0]['speaker'])};")
+        body = list(intro_pages[0]['lines']) + [""] * 4
+        script_lines.append(f"char g_story_scene1_dialog0_line0[] = {c_string_literal(body[0])};")
+        script_lines.append(f"char g_story_scene1_dialog0_line1[] = {c_string_literal(body[1])};")
+        script_lines.append(f"char g_story_scene1_dialog0_line2[] = {c_string_literal(body[2])};")
+        script_lines.append(f"char g_story_scene1_dialog0_line3[] = {c_string_literal(body[3])};")
+        script_lines.append("")
+
+    if scene1_enter_stage0:
+        words = []
+        for op, a, b, c in scene1_enter_stage0:
+            words.extend((str(op), str(a), str(b), str(c)))
+        script_lines.append(f"int g_story_scene1_enter_stage0[STORY_SCENE1_ENTER_STAGE0_COUNT * 4] = {{{', '.join(words)}}};")
+        script_lines.append("")
+
+    if scene1_enter_stage1:
+        words = []
+        for op, a, b, c in scene1_enter_stage1:
+            words.extend((str(op), str(a), str(b), str(c)))
+        script_lines.append(f"int g_story_scene1_enter_stage1[STORY_SCENE1_ENTER_STAGE1_COUNT * 4] = {{{', '.join(words)}}};")
+        script_lines.append("")
+
+    if scene1_enter_stage2:
+        words = []
+        for op, a, b, c in scene1_enter_stage2:
+            words.extend((str(op), str(a), str(b), str(c)))
+        script_lines.append(f"int g_story_scene1_enter_stage2[STORY_SCENE1_ENTER_STAGE2_COUNT * 4] = {{{', '.join(words)}}};")
+        script_lines.append("")
+
+    if scene1_objects:
+        script_lines.append(f"int g_story_scene1_event_state_init[STORY_SCENE1_EVENT_COUNT] = {{{', '.join(str(int(obj['sState'])) for obj in scene1_objects)}}};")
+        script_lines.append(f"int g_story_scene1_event_dir_init[STORY_SCENE1_EVENT_COUNT] = {{{', '.join(str(int(obj['wDirection'])) for obj in scene1_objects)}}};")
+        script_lines.append(f"int g_story_scene1_event_frame_init[STORY_SCENE1_EVENT_COUNT] = {{{', '.join(str(int(obj['wCurrentFrameNum'])) for obj in scene1_objects)}}};")
+        script_lines.append(f"int g_story_scene1_event_x_init[STORY_SCENE1_EVENT_COUNT] = {{{', '.join(str(int(obj['x'])) for obj in scene1_objects)}}};")
+        script_lines.append(f"int g_story_scene1_event_y_init[STORY_SCENE1_EVENT_COUNT] = {{{', '.join(str(int(obj['y'])) for obj in scene1_objects)}}};")
+        script_lines.append("")
+
+    if scene4_enter_prelude:
+        words = []
+        for op, a, b, c in scene4_enter_prelude:
+            words.extend((str(op), str(a), str(b), str(c)))
+        script_lines.append(f"int g_story_scene4_enter_prelude[STORY_SCENE4_ENTER_PRELUDE_COUNT * 4] = {{{', '.join(words)}}};")
+        script_lines.append("")
 
     if face_ids:
-        lines.append(f"int g_story_face_ids[STORY_FACE_COUNT] = {{{', '.join(str(face_id) for face_id in face_ids)}}};")
-        lines.append("")
+        script_lines.append(f"int g_story_face_ids[STORY_FACE_COUNT] = {{{', '.join(str(face_id) for face_id in face_ids)}}};")
+        script_lines.append("")
 
     if intro_walkout_frames:
-        lines.append(f"#define STORY_INTRO_WALKOUT_FRAME_COUNT {len(intro_walkout_frames)}")
-        lines.append(f"int g_story_intro_walkout_frames[STORY_INTRO_WALKOUT_FRAME_COUNT] = {{{', '.join(str(frame) for frame in intro_walkout_frames)}}};")
-        lines.append("")
+        script_lines.append(f"int g_story_intro_walkout_frames[STORY_INTRO_WALKOUT_FRAME_COUNT] = {{{', '.join(str(frame) for frame in intro_walkout_frames)}}};")
+        script_lines.append("")
 
     if intro_aunt_walkout_frames:
-        lines.append(f"#define STORY_INTRO_AUNT_WALKOUT_FRAME_COUNT {len(intro_aunt_walkout_frames)}")
-        lines.append(f"int g_story_intro_aunt_walkout_frames[STORY_INTRO_AUNT_WALKOUT_FRAME_COUNT] = {{{', '.join(str(frame) for frame in intro_aunt_walkout_frames)}}};")
-        lines.append("")
+        script_lines.append(f"int g_story_intro_aunt_walkout_frames[STORY_INTRO_AUNT_WALKOUT_FRAME_COUNT] = {{{', '.join(str(frame) for frame in intro_aunt_walkout_frames)}}};")
+        script_lines.append("")
 
-    lines.extend([
+    mask_lines = [
+        _hdr,
         f"#define ROOM_INTRO_MASK_MIN_X {room_intro_mask['min_x']}",
         f"#define ROOM_INTRO_MASK_MIN_Y {room_intro_mask['min_y']}",
         f"#define ROOM_INTRO_MASK_W {room_intro_mask['width']}",
@@ -2163,7 +2709,6 @@ def emit_story_data(intro_pages: list[dict], intro_final_frame: int,
         f"#define CORRIDOR_ROOM_RIGHT_MASK_MIN_Y {corridor_room_right_mask['min_y']}",
         f"#define CORRIDOR_ROOM_RIGHT_MASK_W {corridor_room_right_mask['width']}",
         f"#define CORRIDOR_ROOM_RIGHT_MASK_H {corridor_room_right_mask['height']}",
-        f"#define ROOM_OVERLAY_BYTES {len(room_intro_mask['overlay_mask'])}",
         f"#define ROOM_INTRO_PAN_VIEW_X {room_intro_pan['view_x']}",
         f"#define ROOM_INTRO_PAN_VIEW_Y {room_intro_pan['view_y']}",
         f"#define ROOM_INTRO_PAN_MAX_VIEW_X {room_intro_pan['max_view_x']}",
@@ -2202,43 +2747,58 @@ def emit_story_data(intro_pages: list[dict], intro_final_frame: int,
         f"#define CORRIDOR_ROOM_RIGHT_PAN_H {corridor_room_right_pan['height']}",
         f"#define HALL_MASK_MIN_X {hall_mask['min_x']}",
         f"#define HALL_MASK_MIN_Y {hall_mask['min_y']}",
+        f"#define HALL_MASK_WORLD_W {hall_mask['world_width']}",
+        f"#define HALL_MASK_WORLD_H {hall_mask['world_height']}",
+        f"#define HALL_TILE_MASK_MIN_X {hall_mask['tile_min_x']}",
+        f"#define HALL_TILE_MASK_MIN_Y {hall_mask['tile_min_y']}",
         f"#define HALL_MASK_W {hall_mask['width']}",
         f"#define HALL_MASK_H {hall_mask['height']}",
+        f"#define HALL_WEST_MASK_MIN_X {hall_west_mask['min_x']}",
+        f"#define HALL_WEST_MASK_MIN_Y {hall_west_mask['min_y']}",
+        f"#define HALL_WEST_MASK_W {hall_west_mask['width']}",
+        f"#define HALL_WEST_MASK_H {hall_west_mask['height']}",
         f"#define HALL_PAN_VIEW_X {hall_pan['view_x']}",
         f"#define HALL_PAN_VIEW_Y {hall_pan['view_y']}",
         f"#define HALL_PAN_MAX_VIEW_X {hall_pan['max_view_x']}",
         f"#define HALL_PAN_MAX_VIEW_Y {hall_pan['max_view_y']}",
         f"#define HALL_PAN_W {hall_pan['width']}",
         f"#define HALL_PAN_H {hall_pan['height']}",
-        "",
-    ])
-    lines.append("/* 开场房间状态的预烘焙可行走区域 bitmask；room_walkable_world() 会把世界坐标映射到这里，并按 bit 判断 1=可走、0=阻挡。 */")
-    emit_byte_array(lines, "g_room_intro_walk_mask", room_intro_mask["world_mask"])
-    emit_byte_array(lines, "g_room_nudge_walk_mask", room_nudge_mask["world_mask"])
-    emit_byte_array(lines, "g_storage_room_walk_mask", storage_room_mask["world_mask"])
-    emit_byte_array(lines, "g_aunt_room_walk_mask", aunt_room_mask["world_mask"])
-    emit_byte_array(lines, "g_corridor_room_left_walk_mask", corridor_room_left_mask["world_mask"])
-    emit_byte_array(lines, "g_corridor_room_right_walk_mask", corridor_room_right_mask["world_mask"])
-    emit_byte_array(lines, "g_room_intro_overlay_mask", room_intro_mask["overlay_mask"])
-    emit_byte_array(lines, "g_room_nudge_overlay_mask", room_nudge_mask["overlay_mask"])
-    emit_byte_array(lines, "g_storage_room_overlay_mask", storage_room_mask["overlay_mask"])
-    emit_byte_array(lines, "g_aunt_room_overlay_mask", aunt_room_mask["overlay_mask"])
-    emit_byte_array(lines, "g_corridor_room_left_overlay_mask", corridor_room_left_mask["overlay_mask"])
-    emit_byte_array(lines, "g_corridor_room_right_overlay_mask", corridor_room_right_mask["overlay_mask"])
-    emit_byte_array(lines, "g_hall_walk_mask", hall_mask["world_mask"])
-    emit_byte_array(lines, "g_hall_overlay_mask", hall_mask["overlay_mask"])
+        f"#define HALL_WEST_PAN_VIEW_X {hall_west_pan['view_x']}",
+        f"#define HALL_WEST_PAN_VIEW_Y {hall_west_pan['view_y']}",
+        f"#define HALL_WEST_PAN_MAX_VIEW_X {hall_west_pan['max_view_x']}",
+        f"#define HALL_WEST_PAN_MAX_VIEW_Y {hall_west_pan['max_view_y']}",
+        f"#define HALL_WEST_PAN_W {hall_west_pan['width']}",
+        f"#define HALL_WEST_PAN_H {hall_west_pan['height']}",
+        f"#define OUTSIDE_MASK_MIN_X {outside_mask['min_x']}",
+        f"#define OUTSIDE_MASK_MIN_Y {outside_mask['min_y']}",
+        f"#define OUTSIDE_MASK_W {outside_mask['width']}",
+        f"#define OUTSIDE_MASK_H {outside_mask['height']}",
+        f"#define OUTSIDE_PAN_VIEW_X {outside_pan['view_x']}",
+        f"#define OUTSIDE_PAN_VIEW_Y {outside_pan['view_y']}",
+        f"#define OUTSIDE_PAN_MAX_VIEW_X {outside_pan['max_view_x']}",
+        f"#define OUTSIDE_PAN_MAX_VIEW_Y {outside_pan['max_view_y']}",
+        f"#define OUTSIDE_PAN_W {outside_pan['width']}",
+        f"#define OUTSIDE_PAN_H {outside_pan['height']}",
+    ]
 
-    append_story_sequence(lines, "draw_story_intro_screen", intro_pages, "g_intro_step", "intro_overlay.p4", "intro_overlay_mask.p4")
-    append_story_sequence(lines, "draw_story_nudge_screen", nudge_pages, "g_nudge_step", "nudge_overlay.p4", "nudge_overlay_mask.p4")
-    append_story_sequence(lines, "draw_story_hall_screen", hall_pages, "g_hall_step", "hall_overlay.p4", "hall_overlay_mask.p4")
-    append_story_sequence(lines, "draw_story_task_screen", task_pages, "g_task_step", "task_overlay.p4", "task_overlay_mask.p4")
-    append_story_sequence(lines, "draw_story_serve_screen", serve_pages, "g_serve_step")
-    append_story_sequence(lines, "draw_story_drunk_screen", drunk_pages, "g_drunk_step")
-    append_story_sequence(lines, "draw_story_shrimp_screen", shrimp_pages, "g_shrimp_step")
-    append_story_sequence(lines, "draw_story_linger_screen", linger_pages, "g_linger_step")
+    page_lines = [_hdr]
+    append_story_sequence(page_lines, "draw_story_intro_screen", intro_pages, "current_intro_dialog_step()", "PAL_RES_INTRO_OVERLAY", "PAL_RES_INTRO_OVERLAY_MASK", False)
+    append_story_sequence(page_lines, "draw_story_nudge_screen", nudge_pages, "g_nudge_step", "PAL_RES_NUDGE_OVERLAY", "PAL_RES_NUDGE_OVERLAY_MASK", False)
+    append_story_sequence(page_lines, "draw_story_hall_screen", hall_pages, "g_hall_step", "PAL_RES_HALL_OVERLAY", "PAL_RES_HALL_OVERLAY_MASK", False)
+    append_story_sequence(page_lines, "draw_story_task_screen", task_pages, "g_task_step", "PAL_RES_TASK_OVERLAY", "PAL_RES_TASK_OVERLAY_MASK", False)
+    append_story_sequence(page_lines, "draw_story_serve_screen", serve_pages, "g_serve_step", None, None, False)
+    append_story_sequence(page_lines, "draw_story_drunk_screen", drunk_pages, "g_drunk_step", None, None, False)
+    append_story_sequence(page_lines, "draw_story_shrimp_screen", shrimp_pages, "g_shrimp_step", None, None, False)
+    append_story_sequence(page_lines, "draw_story_linger_screen", linger_pages, "g_linger_step", None, None, False)
 
+    (ROOT / "generated_scene_meta.inc").write_text("\n".join(meta_lines) + "\n", encoding="utf-8")
+    (ROOT / "generated_original_script.inc").write_text("\n".join(script_lines) + "\n", encoding="utf-8")
+    (ROOT / "generated_walk_masks.inc").write_text("\n".join(mask_lines) + "\n", encoding="utf-8")
+    (ROOT / "generated_story_pages.inc").write_text("\n".join(page_lines) + "\n", encoding="utf-8")
+
+    lines = meta_lines + [""] + script_lines + [""] + mask_lines + [""] + page_lines
     (ROOT / "story_intro_data.inc").write_text("\n".join(lines), encoding="utf-8")
-    print(f"wrote story_intro_data.inc ({len(intro_pages)} intro pages, {len(nudge_pages)} nudge pages, {len(hall_pages)} hall pages, {len(task_pages)} task pages, {len(serve_pages)} serve pages, {len(drunk_pages)} drunk pages, {len(shrimp_pages)} shrimp pages, {len(linger_pages)} linger pages)")
+    print(f"wrote generated_scene_meta.inc + generated_original_script.inc + generated_walk_masks.inc + generated_story_pages.inc ({len(intro_pages)} intro pages, {len(nudge_pages)} nudge pages, {len(hall_pages)} hall pages, {len(task_pages)} task pages, {len(serve_pages)} serve pages, {len(drunk_pages)} drunk pages, {len(shrimp_pages)} shrimp pages, {len(linger_pages)} linger pages)")
 
 
 def bake_story_faces(face_ids: list[int], palette: list[int]) -> None:
@@ -2260,26 +2820,47 @@ def bake_story_faces(face_ids: list[int], palette: list[int]) -> None:
     print(f"wrote story_faces_mask.p4 ({len(face_ids)} faces, {len(mask_data)} bytes)")
 
 
-def bake_story_actor_frames(palette: list[int], sprite_cache: dict[int, bytes]) -> None:
-    sprite = load_mgo_sprite(STORY_PLAYER_SPRITE_NUM, sprite_cache)
+def bake_story_actor_frames_for_sprite(sprite_num: int, palette: list[int], sprite_cache: dict[int, bytes], dst_name: str, dst_mask_name: str) -> None:
+    sprite = load_mgo_sprite(sprite_num, sprite_cache)
     if sprite is None:
-        raise RuntimeError(f"missing player sprite {STORY_PLAYER_SPRITE_NUM}")
+        raise RuntimeError(f"missing player sprite {sprite_num}")
 
     data = bytearray()
     mask_data = bytearray()
-    for frame_idx in range(STORY_ACTOR_FRAMES):
+    valid_frames: list[bytes] = []
+    frame_total = sprite_frame_count(sprite)
+    for frame_idx in range(frame_total):
         frame = sprite_get_frame(sprite, frame_idx)
         width, height = sprite_frame_size(frame)
         if width <= 0 or height <= 0:
-            raise RuntimeError(f"invalid player sprite frame {frame_idx}")
+            break
+        if width > 128 or height > 128:
+            break
+        valid_frames.append(frame)
+
+    if not valid_frames:
+        raise RuntimeError(f"no valid player sprite frames for {sprite_num}")
+
+    for frame_idx in range(STORY_ACTOR_FRAMES):
+        frame = valid_frames[frame_idx % len(valid_frames)]
+        width, height = sprite_frame_size(frame)
         mapped, floor = scale_story_sprite_layers(frame, width, height, STORY_ACTOR_W, STORY_ACTOR_H, palette)
         data.extend(pack_4bpp(mapped, STORY_ACTOR_W, STORY_ACTOR_H))
         mask_data.extend(pack_4bpp(floor, STORY_ACTOR_W, STORY_ACTOR_H))
 
-    (ROOT / "story_actor.p4").write_bytes(data)
-    (ROOT / "story_actor_mask.p4").write_bytes(mask_data)
-    print(f"wrote story_actor.p4 ({STORY_ACTOR_FRAMES} frames, {len(data)} bytes)")
-    print(f"wrote story_actor_mask.p4 ({STORY_ACTOR_FRAMES} frames, {len(mask_data)} bytes)")
+    (ROOT / dst_name).write_bytes(data)
+    (ROOT / dst_mask_name).write_bytes(mask_data)
+    print(f"wrote {dst_name} ({STORY_ACTOR_FRAMES} frames, {len(data)} bytes)")
+    print(f"wrote {dst_mask_name} ({STORY_ACTOR_FRAMES} frames, {len(mask_data)} bytes)")
+
+
+def bake_story_actor_frames(palette: list[int], sprite_cache: dict[int, bytes]) -> None:
+    bake_story_actor_frames_for_sprite(STORY_PLAYER_SPRITE_NUM, palette, sprite_cache,
+                                       "story_actor.p4", "story_actor_mask.p4")
+    bake_story_actor_frames_for_sprite(193, palette, sprite_cache,
+                                       "story_actor_193.p4", "story_actor_193_mask.p4")
+    bake_story_actor_frames_for_sprite(627, palette, sprite_cache,
+                                       "story_actor_627.p4", "story_actor_627_mask.p4")
 
 
 def bake_inn_npc_frames(palette: list[int], sprite_cache: dict[int, bytes]) -> None:
@@ -2642,6 +3223,7 @@ def main() -> None:
         intro_entry, menu_palette, initial_state, sprite_cache, story_frames)
     apply_intro_page_pose_overrides(story_pages)
     bake_scene_autoscript_report(STORY_SCENE_NUM, initial_state["event_objects"])
+    emit_autoscript_data(STORY_SCENE_NUM, initial_state["event_objects"])
     nudge_pages, nudge_final_frame, nudge_final_state = build_story_sequence_assets(
         STORY_NUDGE_SCRIPT, menu_palette, intro_final_state, sprite_cache, story_frames)
     apply_nudge_page_pose_overrides(nudge_pages)
@@ -2731,18 +3313,23 @@ def main() -> None:
     aunt_room_state = create_scene_hub_state(1, 1088, 992, sprite_cache)
     corridor_room_left_state = create_scene_hub_state(1, 496, 1160, sprite_cache)
     corridor_room_right_state = create_scene_hub_state(1, 1088, 992, sprite_cache)
+    outside_state = create_scene_hub_state(4, 832, 1568, sprite_cache)
     room_intro_mask = build_room_walk_mask(intro_room_hub_state)
     room_nudge_mask = build_room_walk_mask(nudge_room_hub_state)
     storage_room_mask = build_room_walk_mask(storage_room_state)
     aunt_room_mask = build_room_walk_mask(aunt_room_state)
     corridor_room_left_mask = build_scene_walk_mask([corridor_room_left_state], True, (448, 704, 1136, 1408))
     corridor_room_right_mask = build_room_walk_mask(corridor_room_right_state)
+    # 客栈外当前仍先保留像素级 world mask，但把 flood-fill 边界放大到
+    # 能覆盖客栈门外整块活动范围，避免之前只围着门口裁出一小块导致可走区不完整。
+    outside_mask = build_scene_walk_mask([outside_state], False, (640, 1600, 1408, 1952))
     room_intro_pan = build_room_pan_surface(intro_room_hub_state, menu_palette, sprite_cache, room_intro_mask, "room_intro_hub_big.p2")
     room_nudge_pan = build_room_pan_surface(nudge_room_hub_state, menu_palette, sprite_cache, room_nudge_mask, "room_nudge_hub_big.p2")
     storage_room_pan = build_room_pan_surface(storage_room_state, menu_palette, sprite_cache, storage_room_mask, "storage_room_big.p2")
     aunt_room_pan = build_room_pan_surface(aunt_room_state, menu_palette, sprite_cache, aunt_room_mask, "aunt_room_big.p2")
     corridor_room_left_pan = build_room_pan_surface(corridor_room_left_state, menu_palette, sprite_cache, corridor_room_left_mask, "corridor_room_left_big.p2")
     corridor_room_right_pan = build_room_pan_surface(corridor_room_right_state, menu_palette, sprite_cache, corridor_room_right_mask, "corridor_room_right_big.p2")
+    outside_pan = build_scene_pan_surface(outside_state, menu_palette, sprite_cache, outside_mask, "outside_hub_big.p2")
     hall_reward_state = apply_object_updates(hall_final_state, {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
     hall_drunk_state = apply_object_updates(hall_final_state, {63: {"sState": 2, "wDirection": 0, "wCurrentFrameNum": 0}})
     hall_drunk_mask_state = clone_story_state(hall_drunk_state)
@@ -2753,22 +3340,41 @@ def main() -> None:
     hall_drunk_door_mask_state["view_y"] = 1576 - 112
     # scene 3 不只有客栈大厅这一个子场景，因此这里在“客栈大厅”的 world-space 包围盒里，
     # 用多个代表性视口做真实 flood-fill，覆盖大厅中央、楼梯口和酒剑仙门口的整块可走区。
-    hall_mask = build_scene_walk_mask(
+    hall_mask_full = build_scene_walk_mask(
         [hall_final_state, serve_final_state, hall_drunk_mask_state, hall_drunk_door_mask_state],
         False,
-        (1024, 2046, 1072, 2046))
+        (824, 2046, 1072, 2046))
+    hall_mask = build_tile_half_mask_from_world_mask(hall_mask_full)
+    hall_pan_mask = slice_scene_mask(hall_mask_full, 1024, 2046, 1072, 2046)
+    hall_west_mask = slice_scene_mask(hall_mask_full, 824, 1022, 1072, 2046)
     hall_shrimp_state = apply_object_updates(drunk_final_state, {57: {"wDirection": 1, "wCurrentFrameNum": 0}})
     hall_linger_leader_state = apply_object_updates(linger_aunt_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
     hall_linger_lackey_state = apply_object_updates(linger_leader_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 0, "wCurrentFrameNum": 0}, 62: {"wDirection": 2, "wCurrentFrameNum": 0}})
     hall_linger_food_state = apply_object_updates(linger_lackey_state, {60: {"wDirection": 2, "wCurrentFrameNum": 0}, 61: {"wDirection": 3, "wCurrentFrameNum": 0}, 62: {"wDirection": 0, "wCurrentFrameNum": 0}})
-    hall_pan = build_scene_pan_surface(hall_reward_state, menu_palette, sprite_cache, hall_mask, "hall_reward_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
-    build_scene_pan_surface(serve_prompt_state, menu_palette, sprite_cache, hall_mask, "hall_task_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
-    build_scene_pan_surface(serve_final_state, menu_palette, sprite_cache, hall_mask, "hall_serve_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
-    build_scene_pan_surface(hall_drunk_state, menu_palette, sprite_cache, hall_mask, "hall_drunk_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
-    build_scene_pan_surface(hall_shrimp_state, menu_palette, sprite_cache, hall_mask, "hall_shrimp_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
-    build_scene_pan_surface(hall_linger_leader_state, menu_palette, sprite_cache, hall_mask, "hall_linger_leader_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
-    build_scene_pan_surface(hall_linger_lackey_state, menu_palette, sprite_cache, hall_mask, "hall_linger_lackey_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
-    build_scene_pan_surface(hall_linger_food_state, menu_palette, sprite_cache, hall_mask, "hall_linger_food_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    hall_pan = build_scene_pan_surface(hall_reward_state, menu_palette, sprite_cache, hall_pan_mask, "hall_reward_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    hall_west_pan = build_scene_pan_surface(hall_reward_state, menu_palette, sprite_cache, hall_west_mask, "hall_reward_west_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(serve_prompt_state, menu_palette, sprite_cache, hall_pan_mask, "hall_task_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(serve_prompt_state, menu_palette, sprite_cache, hall_west_mask, "hall_task_west_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(serve_final_state, menu_palette, sprite_cache, hall_pan_mask, "hall_serve_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(serve_final_state, menu_palette, sprite_cache, hall_west_mask, "hall_serve_west_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_drunk_state, menu_palette, sprite_cache, hall_pan_mask, "hall_drunk_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_drunk_state, menu_palette, sprite_cache, hall_west_mask, "hall_drunk_west_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_shrimp_state, menu_palette, sprite_cache, hall_pan_mask, "hall_shrimp_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_shrimp_state, menu_palette, sprite_cache, hall_west_mask, "hall_shrimp_west_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_leader_state, menu_palette, sprite_cache, hall_pan_mask, "hall_linger_leader_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_leader_state, menu_palette, sprite_cache, hall_west_mask, "hall_linger_leader_west_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_lackey_state, menu_palette, sprite_cache, hall_pan_mask, "hall_linger_lackey_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_lackey_state, menu_palette, sprite_cache, hall_west_mask, "hall_linger_lackey_west_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_food_state, menu_palette, sprite_cache, hall_pan_mask, "hall_linger_food_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    build_scene_pan_surface(hall_linger_food_state, menu_palette, sprite_cache, hall_west_mask, "hall_linger_food_west_hub_big.p2", HALL_NPC_SOURCE_OBJECT_IDS)
+    (ROOT / "room_intro_walk_mask.bin").write_bytes(room_intro_mask["world_mask"])
+    (ROOT / "room_nudge_walk_mask.bin").write_bytes(room_nudge_mask["world_mask"])
+    (ROOT / "storage_room_walk_mask.bin").write_bytes(storage_room_mask["world_mask"])
+    (ROOT / "aunt_room_walk_mask.bin").write_bytes(aunt_room_mask["world_mask"])
+    (ROOT / "corridor_room_left_walk_mask.bin").write_bytes(corridor_room_left_mask["world_mask"])
+    (ROOT / "hall_walk_mask.bin").write_bytes(hall_mask["world_mask"])
+    (ROOT / "hall_west_walk_mask.bin").write_bytes(hall_west_mask["world_mask"])
+    (ROOT / "outside_walk_mask.bin").write_bytes(outside_mask["world_mask"])
     hub_intro_final_cx, hub_intro_final_cy = center_from_view(intro_room_hub_state["view_x"], intro_room_hub_state["view_y"])
     hub_nudge_final_cx, hub_nudge_final_cy = center_from_view(nudge_room_hub_state["view_x"], nudge_room_hub_state["view_y"])
     hub_intro_final_frame = snapshot_story_staged_frame(
@@ -3005,6 +3611,11 @@ def main() -> None:
         corridor_room_right_pan,
         hall_mask,
         hall_pan,
+        outside_mask,
+        outside_pan,
+        hall_west_mask,
+        hall_west_pan,
+        initial_state,
     )
 
     bake_story_intro_frames(story_frames)
@@ -3030,6 +3641,151 @@ def main() -> None:
         bake_sprite(src, CRANE_W, CRANE_H, 10, 10, splash_palette, f"crane_s{i}.p4")
         bake_sprite(src, CRANE_W, CRANE_H, 12, 12, splash_palette, f"crane_m{i}.p4")
         bake_sprite(src, CRANE_W, CRANE_H, 15, 16, splash_palette, f"crane_l{i}.p4")
+
+    scene1_enter_script = read_scene_entry(1)[1]
+    scene4_enter_script = read_scene_entry(4)[1]
+    scene1_enter_prelude = extract_original_enter_prelude(scene1_enter_script)
+    scene1_enter_dialog0 = extract_first_original_dialog_chunk(scene1_enter_script)
+    scene1_enter_stage0 = extract_original_sequence_until(scene1_enter_script, 8023)
+    scene1_enter_stage1 = extract_original_sequence_until(scene1_enter_script, 8122)
+    scene1_enter_stage2 = extract_original_sequence_until(scene1_enter_script, 8144)
+    scene4_enter_prelude = extract_original_enter_prelude(scene4_enter_script) if scene4_enter_script else []
+    autoscript_objects = collect_autoscript_objects(STORY_SCENE_NUM, initial_state["event_objects"])
+
+    asset_packages = []
+    asset_packages.append(write_asset_package("PALMAP.IDX", "PALMAP.DAT", [
+        {"id": 10001, "name": "PAL_ASSET_SCENE_ROOM_INTRO_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "room_intro_hub_big.p2", "width": room_intro_pan["width"], "height": room_intro_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10002, "name": "PAL_ASSET_SCENE_ROOM_NUDGE_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "room_nudge_hub_big.p2", "width": room_nudge_pan["width"], "height": room_nudge_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10003, "name": "PAL_ASSET_SCENE_STORAGE_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "storage_room_big.p2", "width": storage_room_pan["width"], "height": storage_room_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10004, "name": "PAL_ASSET_SCENE_AUNT_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "aunt_room_big.p2", "width": aunt_room_pan["width"], "height": aunt_room_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10005, "name": "PAL_ASSET_SCENE_CORRIDOR_LEFT_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "corridor_room_left_big.p2", "width": corridor_room_left_pan["width"], "height": corridor_room_left_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10006, "name": "PAL_ASSET_SCENE_CORRIDOR_RIGHT_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "corridor_room_right_big.p2", "width": corridor_room_right_pan["width"], "height": corridor_room_right_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10007, "name": "PAL_ASSET_SCENE_HALL_REWARD_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_reward_hub_big.p2", "width": hall_pan["width"], "height": hall_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10008, "name": "PAL_ASSET_SCENE_HALL_TASK_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_task_hub_big.p2", "width": hall_pan["width"], "height": hall_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10009, "name": "PAL_ASSET_SCENE_HALL_SERVE_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_serve_hub_big.p2", "width": hall_pan["width"], "height": hall_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10010, "name": "PAL_ASSET_SCENE_HALL_DRUNK_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_drunk_hub_big.p2", "width": hall_pan["width"], "height": hall_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10011, "name": "PAL_ASSET_SCENE_HALL_SHRIMP_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_shrimp_hub_big.p2", "width": hall_pan["width"], "height": hall_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10012, "name": "PAL_ASSET_SCENE_HALL_LINGER_LEADER_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_linger_leader_hub_big.p2", "width": hall_pan["width"], "height": hall_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10013, "name": "PAL_ASSET_SCENE_HALL_LINGER_LACKEY_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_linger_lackey_hub_big.p2", "width": hall_pan["width"], "height": hall_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10014, "name": "PAL_ASSET_SCENE_HALL_LINGER_FOOD_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_linger_food_hub_big.p2", "width": hall_pan["width"], "height": hall_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10015, "name": "PAL_ASSET_SCENE_HALL_REWARD_WEST_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_reward_west_hub_big.p2", "width": hall_west_pan["width"], "height": hall_west_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10016, "name": "PAL_ASSET_SCENE_HALL_TASK_WEST_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_task_west_hub_big.p2", "width": hall_west_pan["width"], "height": hall_west_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10017, "name": "PAL_ASSET_SCENE_HALL_SERVE_WEST_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_serve_west_hub_big.p2", "width": hall_west_pan["width"], "height": hall_west_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10018, "name": "PAL_ASSET_SCENE_HALL_DRUNK_WEST_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_drunk_west_hub_big.p2", "width": hall_west_pan["width"], "height": hall_west_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10019, "name": "PAL_ASSET_SCENE_HALL_SHRIMP_WEST_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_shrimp_west_hub_big.p2", "width": hall_west_pan["width"], "height": hall_west_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10020, "name": "PAL_ASSET_SCENE_HALL_LINGER_LEADER_WEST_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_linger_leader_west_hub_big.p2", "width": hall_west_pan["width"], "height": hall_west_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10021, "name": "PAL_ASSET_SCENE_HALL_LINGER_LACKEY_WEST_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_linger_lackey_west_hub_big.p2", "width": hall_west_pan["width"], "height": hall_west_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10022, "name": "PAL_ASSET_SCENE_HALL_LINGER_FOOD_WEST_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "hall_linger_food_west_hub_big.p2", "width": hall_west_pan["width"], "height": hall_west_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 10023, "name": "PAL_ASSET_SCENE_OUTSIDE_PAN", "type": ASSET_TYPE_SCENE_PAN, "filename": "outside_hub_big.p2", "width": outside_pan["width"], "height": outside_pan["height"], "flags": ASSET_FLAG_P2},
+        {"id": 15001, "name": "PAL_ASSET_WALK_ROOM_INTRO", "type": ASSET_TYPE_WALK_MASK, "filename": "room_intro_walk_mask.bin", "width": room_intro_mask["width"], "height": room_intro_mask["height"], "flags": ASSET_FLAG_BIN},
+        {"id": 15002, "name": "PAL_ASSET_WALK_ROOM_NUDGE", "type": ASSET_TYPE_WALK_MASK, "filename": "room_nudge_walk_mask.bin", "width": room_nudge_mask["width"], "height": room_nudge_mask["height"], "flags": ASSET_FLAG_BIN},
+        {"id": 15003, "name": "PAL_ASSET_WALK_STORAGE", "type": ASSET_TYPE_WALK_MASK, "filename": "storage_room_walk_mask.bin", "width": storage_room_mask["width"], "height": storage_room_mask["height"], "flags": ASSET_FLAG_BIN},
+        {"id": 15004, "name": "PAL_ASSET_WALK_AUNT", "type": ASSET_TYPE_WALK_MASK, "filename": "aunt_room_walk_mask.bin", "width": aunt_room_mask["width"], "height": aunt_room_mask["height"], "flags": ASSET_FLAG_BIN},
+        {"id": 15005, "name": "PAL_ASSET_WALK_CORRIDOR_LEFT", "type": ASSET_TYPE_WALK_MASK, "filename": "corridor_room_left_walk_mask.bin", "width": corridor_room_left_mask["width"], "height": corridor_room_left_mask["height"], "flags": ASSET_FLAG_BIN},
+        {"id": 15006, "name": "PAL_ASSET_WALK_HALL", "type": ASSET_TYPE_WALK_MASK, "filename": "hall_walk_mask.bin", "width": hall_mask["width"], "height": hall_mask["height"], "flags": ASSET_FLAG_BIN},
+        {"id": 15007, "name": "PAL_ASSET_WALK_HALL_WEST", "type": ASSET_TYPE_WALK_MASK, "filename": "hall_west_walk_mask.bin", "width": hall_west_mask["width"], "height": hall_west_mask["height"], "flags": ASSET_FLAG_BIN},
+        {"id": 15008, "name": "PAL_ASSET_WALK_OUTSIDE", "type": ASSET_TYPE_WALK_MASK, "filename": "outside_walk_mask.bin", "width": outside_mask["width"], "height": outside_mask["height"], "flags": ASSET_FLAG_BIN},
+    ]))
+    asset_packages.append(write_asset_package("PALSPR.IDX", "PALSPR.DAT", [
+        {"id": 20001, "name": "PAL_ASSET_SPRITE_STORY_ACTOR", "type": ASSET_TYPE_SPRITE, "filename": "story_actor.p4", "width": STORY_ACTOR_W, "height": STORY_ACTOR_H, "flags": ASSET_FLAG_P4},
+        {"id": 20002, "name": "PAL_ASSET_SPRITE_STORY_ACTOR_MASK", "type": ASSET_TYPE_SPRITE, "filename": "story_actor_mask.p4", "width": STORY_ACTOR_W, "height": STORY_ACTOR_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 20003, "name": "PAL_ASSET_SPRITE_STORY_ACTOR_193", "type": ASSET_TYPE_SPRITE, "filename": "story_actor_193.p4", "width": STORY_ACTOR_W, "height": STORY_ACTOR_H, "flags": ASSET_FLAG_P4},
+        {"id": 20004, "name": "PAL_ASSET_SPRITE_STORY_ACTOR_193_MASK", "type": ASSET_TYPE_SPRITE, "filename": "story_actor_193_mask.p4", "width": STORY_ACTOR_W, "height": STORY_ACTOR_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 20005, "name": "PAL_ASSET_SPRITE_STORY_ACTOR_627", "type": ASSET_TYPE_SPRITE, "filename": "story_actor_627.p4", "width": STORY_ACTOR_W, "height": STORY_ACTOR_H, "flags": ASSET_FLAG_P4},
+        {"id": 20006, "name": "PAL_ASSET_SPRITE_STORY_ACTOR_627_MASK", "type": ASSET_TYPE_SPRITE, "filename": "story_actor_627_mask.p4", "width": STORY_ACTOR_W, "height": STORY_ACTOR_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 20007, "name": "PAL_ASSET_SPRITE_INN_NPC", "type": ASSET_TYPE_SPRITE, "filename": "inn_npc.p4", "width": INN_NPC_W, "height": INN_NPC_H, "flags": ASSET_FLAG_P4},
+        {"id": 20008, "name": "PAL_ASSET_SPRITE_INN_NPC_MASK", "type": ASSET_TYPE_SPRITE, "filename": "inn_npc_mask.p4", "width": INN_NPC_W, "height": INN_NPC_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 20009, "name": "PAL_ASSET_SPRITE_TITLE", "type": ASSET_TYPE_SPRITE, "filename": "title.p4", "width": TITLE_DST_W, "height": TITLE_DST_H, "flags": ASSET_FLAG_P4},
+        {"id": 20010, "name": "PAL_ASSET_SPRITE_TITLE_MASK", "type": ASSET_TYPE_SPRITE, "filename": "title_mask.p4", "width": TITLE_DST_W, "height": TITLE_DST_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 20011, "name": "PAL_ASSET_SPRITE_KITCHEN_SERVE", "type": ASSET_TYPE_SPRITE, "filename": "kitchen_serve.p4", "width": KITCHEN_SERVE_W, "height": KITCHEN_SERVE_H, "flags": ASSET_FLAG_P4},
+        {"id": 20012, "name": "PAL_ASSET_SPRITE_KITCHEN_SERVE_MASK", "type": ASSET_TYPE_SPRITE, "filename": "kitchen_serve_mask.p4", "width": KITCHEN_SERVE_W, "height": KITCHEN_SERVE_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 30001, "name": "PAL_ASSET_FACE_STORY_FACES", "type": ASSET_TYPE_FACE, "filename": "story_faces.p4", "width": STORY_FACE_W, "height": STORY_FACE_H, "flags": ASSET_FLAG_P4},
+        {"id": 30002, "name": "PAL_ASSET_FACE_STORY_FACES_MASK", "type": ASSET_TYPE_FACE, "filename": "story_faces_mask.p4", "width": STORY_FACE_W, "height": STORY_FACE_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 30003, "name": "PAL_ASSET_OVERLAY_INTRO", "type": ASSET_TYPE_SPRITE, "filename": "intro_overlay.p4", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P4},
+        {"id": 30004, "name": "PAL_ASSET_OVERLAY_INTRO_MASK", "type": ASSET_TYPE_SPRITE, "filename": "intro_overlay_mask.p4", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 30005, "name": "PAL_ASSET_OVERLAY_NUDGE", "type": ASSET_TYPE_SPRITE, "filename": "nudge_overlay.p4", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P4},
+        {"id": 30006, "name": "PAL_ASSET_OVERLAY_NUDGE_MASK", "type": ASSET_TYPE_SPRITE, "filename": "nudge_overlay_mask.p4", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 30007, "name": "PAL_ASSET_OVERLAY_HALL", "type": ASSET_TYPE_SPRITE, "filename": "hall_overlay.p4", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P4},
+        {"id": 30008, "name": "PAL_ASSET_OVERLAY_HALL_MASK", "type": ASSET_TYPE_SPRITE, "filename": "hall_overlay_mask.p4", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+        {"id": 30009, "name": "PAL_ASSET_OVERLAY_TASK", "type": ASSET_TYPE_SPRITE, "filename": "task_overlay.p4", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P4},
+        {"id": 30010, "name": "PAL_ASSET_OVERLAY_TASK_MASK", "type": ASSET_TYPE_SPRITE, "filename": "task_overlay_mask.p4", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P4 | ASSET_FLAG_MASK},
+    ]))
+    asset_packages.append(write_asset_package("PALFBP.IDX", "PALFBP.DAT", [
+        {"id": 31001, "name": "PAL_ASSET_FBP_LOGO", "type": ASSET_TYPE_FBP, "filename": "logo.p2", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P2},
+        {"id": 31002, "name": "PAL_ASSET_FBP_DREAM", "type": ASSET_TYPE_FBP, "filename": "dream.p2", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P2},
+        {"id": 31003, "name": "PAL_ASSET_FBP_STORY_SCENE", "type": ASSET_TYPE_FBP, "filename": "story_scene.p2", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P2},
+        {"id": 31004, "name": "PAL_ASSET_FBP_STORY_SEQ", "type": ASSET_TYPE_FBP, "filename": "story_seq.p2", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P2},
+        {"id": 31005, "name": "PAL_ASSET_FBP_SPLASH_UP", "type": ASSET_TYPE_FBP, "filename": "splash_up.p2", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P2},
+        {"id": 31006, "name": "PAL_ASSET_FBP_SPLASH_DOWN", "type": ASSET_TYPE_FBP, "filename": "splash_down.p2", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P2},
+        {"id": 31007, "name": "PAL_ASSET_FBP_MENU_BG", "type": ASSET_TYPE_FBP, "filename": "menu_bg.p2", "width": SCREEN_W, "height": SCREEN_H, "flags": ASSET_FLAG_P2},
+    ]))
+    msg_assets = []
+    msg_assets.extend(build_dialog_page_assets("INTRO", 32000, story_pages))
+    msg_assets.extend(build_dialog_page_assets("NUDGE", 32100, nudge_pages))
+    msg_assets.extend(build_dialog_page_assets("HALL", 32200, hall_pages))
+    msg_assets.extend(build_dialog_page_assets("TASK", 32300, task_pages))
+    msg_assets.extend(build_dialog_page_assets("SERVE", 32400, serve_pages))
+    msg_assets.extend(build_dialog_page_assets("DRUNK", 32500, drunk_pages))
+    msg_assets.extend(build_dialog_page_assets("SHRIMP", 32600, shrimp_pages))
+    msg_assets.extend(build_dialog_page_assets("LINGER", 32700, linger_pages))
+    msg_assets.extend(build_dialog_page_assets("GRLEFT", 32730, [{
+        "top": 1,
+        "face": 59,
+        "speaker": "苗人：",
+        "lines": ["呵～累了，想早点休息"],
+        "frame_idx": 0,
+    }]))
+    msg_assets.extend(build_dialog_page_assets("GRRIGHTA", 32740, [{
+        "top": 1,
+        "face": 60,
+        "speaker": "苗人随从甲：",
+        "lines": ["呵．．累了，想早点睡"],
+        "frame_idx": 0,
+    }]))
+    msg_assets.extend(build_dialog_page_assets("GRRIGHTB", 32750, [{
+        "top": 1,
+        "face": 60,
+        "speaker": "苗人随从乙：",
+        "lines": ["喂！店小二，大爷们饿了", "快点把酒菜送上来"],
+        "frame_idx": 0,
+    }]))
+    msg_assets.extend(build_dialog_page_assets("KITCHA", 32760, [{
+        "top": 1,
+        "face": 55,
+        "speaker": "李大娘：",
+        "lines": ["门口那个乞丐赶走了没有？"],
+        "frame_idx": 0,
+    }]))
+    msg_assets.extend(build_dialog_page_assets("KITCHB", 32770, [{
+        "top": 1,
+        "face": 55,
+        "speaker": "李大娘：",
+        "lines": ["逍遥！快把桌上的酒菜端上楼去！"],
+        "frame_idx": 0,
+    }]))
+    asset_packages.append(write_asset_package("PALMSG.IDX", "PALMSG.DAT", msg_assets))
+    scr_assets = [
+        {"id": 29001, "name": "PAL_ASSET_SCR_SC1_PRELUDE", "type": ASSET_TYPE_SCRIPT, "filename": "sc1_prelude.scr", "width": len(scene1_enter_prelude), "height": 0, "flags": 0, "data": encode_script_sequence_blob(scene1_enter_prelude)},
+        {"id": 29002, "name": "PAL_ASSET_SCR_SC1_DIALOG0", "type": ASSET_TYPE_SCRIPT, "filename": "sc1_dialog0.scr", "width": len(scene1_enter_dialog0), "height": 0, "flags": 0, "data": encode_script_sequence_blob(scene1_enter_dialog0)},
+        {"id": 29003, "name": "PAL_ASSET_SCR_SC1_STAGE0", "type": ASSET_TYPE_SCRIPT, "filename": "sc1_stage0.scr", "width": len(scene1_enter_stage0), "height": 0, "flags": 0, "data": encode_script_sequence_blob(scene1_enter_stage0)},
+        {"id": 29004, "name": "PAL_ASSET_SCR_SC1_STAGE1", "type": ASSET_TYPE_SCRIPT, "filename": "sc1_stage1.scr", "width": len(scene1_enter_stage1), "height": 0, "flags": 0, "data": encode_script_sequence_blob(scene1_enter_stage1)},
+        {"id": 29005, "name": "PAL_ASSET_SCR_SC1_STAGE2", "type": ASSET_TYPE_SCRIPT, "filename": "sc1_stage2.scr", "width": len(scene1_enter_stage2), "height": 0, "flags": 0, "data": encode_script_sequence_blob(scene1_enter_stage2)},
+        {"id": 29006, "name": "PAL_ASSET_SCR_SC4_PRELUDE", "type": ASSET_TYPE_SCRIPT, "filename": "sc4_prelude.scr", "width": len(scene4_enter_prelude), "height": 0, "flags": 0, "data": encode_script_sequence_blob(scene4_enter_prelude)},
+    ]
+    for row in autoscript_objects:
+        scr_assets.append({
+            "id": 29100 + row["object_id"],
+            "name": f"PAL_ASSET_SCR_AUTO_OBJ{row['object_id']}",
+            "type": ASSET_TYPE_SCRIPT,
+            "filename": f"auto_{row['object_id']}.scr",
+            "width": len(row["instructions"]),
+            "height": row["auto_entry"],
+            "flags": 0,
+            "data": encode_script_sequence_blob(row["instructions"]),
+        })
+    asset_packages.append(write_asset_package("PALSCR.IDX", "PALSCR.DAT", scr_assets))
+    write_asset_ids_inc(asset_packages)
+    write_asset_report(asset_packages)
 
 
 if __name__ == "__main__":
