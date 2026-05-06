@@ -312,8 +312,9 @@ SIMPLIFIED_CHAR_MAP = str.maketrans({
     "雜": "杂",
     "藥": "药",
     "醫": "医",
+    "兩": "两",
     "嘍": "喽",
-    "囉": "啰",
+    "囉": "罗",
     "懷": "怀",
     "復": "复",
 })
@@ -1493,7 +1494,7 @@ def inferred_face_for_speaker(speaker: str | None) -> int:
         return 55
     if speaker == "苗人头领：":
         return 59
-    if speaker == "苗人喽啰：":
+    if speaker == "苗人喽罗：":
         return 60
     if speaker == "醉道士：":
         return 37

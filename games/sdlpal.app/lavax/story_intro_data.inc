@@ -860,7 +860,7 @@ void fill_story_serve_page(int step, struct PalDialogState *dialog)
         dialog->top = 1;
         dialog->face_id = 0;
         dialog->speaker = "李逍遥：";
-        dialog->line0 = "兩位大爷！酒菜送来了";
+        dialog->line0 = "两位大爷！酒菜送来了";
         dialog->line1 = 0;
         dialog->line2 = 0;
         dialog->line3 = 0;
@@ -887,7 +887,7 @@ void fill_story_serve_page(int step, struct PalDialogState *dialog)
         dialog->overlay_index = -1;
         dialog->top = 1;
         dialog->face_id = 60;
-        dialog->speaker = "苗人喽啰：";
+        dialog->speaker = "苗人喽罗：";
         dialog->line0 = "嗯～这是什么酒呀？";
         dialog->line1 = "一点味道也没有！";
         dialog->line2 = 0;
@@ -915,7 +915,7 @@ void fill_story_serve_page(int step, struct PalDialogState *dialog)
         dialog->overlay_index = -1;
         dialog->top = 1;
         dialog->face_id = 60;
-        dialog->speaker = "苗人喽啰：";
+        dialog->speaker = "苗人喽罗：";
         dialog->line0 = "拿走！拿走！我们喝惯烈酒";
         dialog->line1 = "才不要娘们喝的酒。";
         dialog->line2 = 0;
@@ -943,7 +943,7 @@ void fill_story_serve_page(int step, struct PalDialogState *dialog)
         dialog->overlay_index = -1;
         dialog->top = 1;
         dialog->face_id = 60;
-        dialog->speaker = "苗人喽啰：";
+        dialog->speaker = "苗人喽罗：";
         dialog->line0 = "不必了！咱们自己有带酒。";
         dialog->line1 = 0;
         dialog->line2 = 0;
@@ -971,7 +971,7 @@ void fill_story_serve_page(int step, struct PalDialogState *dialog)
         dialog->overlay_index = -1;
         dialog->top = 1;
         dialog->face_id = 60;
-        dialog->speaker = "苗人喽啰：";
+        dialog->speaker = "苗人喽罗：";
         dialog->line0 = "汉人的草药也不是什么病都能";
         dialog->line1 = "医的。还是咱们苗人的巫术比";
         dialog->line2 = "较厉害，咱们苗疆有个拜月教";
@@ -985,7 +985,7 @@ void fill_story_serve_page(int step, struct PalDialogState *dialog)
         dialog->overlay_index = -1;
         dialog->top = 1;
         dialog->face_id = 60;
-        dialog->speaker = "苗人喽啰：";
+        dialog->speaker = "苗人喽罗：";
         dialog->line0 = "汉人的草药也不是什么病都能";
         dialog->line1 = "医的。还是咱们苗人的巫术比";
         dialog->line2 = "较厉害，咱们苗疆有个拜月教";
@@ -1504,7 +1504,7 @@ void fill_story_linger_page(int step, struct PalDialogState *dialog)
         dialog->overlay_index = -1;
         dialog->top = 1;
         dialog->face_id = 60;
-        dialog->speaker = "苗人喽啰：";
+        dialog->speaker = "苗人喽罗：";
         dialog->line0 = "没事．．你可以走了";
         dialog->line1 = 0;
         dialog->line2 = 0;
@@ -1518,7 +1518,7 @@ void fill_story_linger_page(int step, struct PalDialogState *dialog)
         dialog->overlay_index = -1;
         dialog->top = 1;
         dialog->face_id = 60;
-        dialog->speaker = "苗人喽啰：";
+        dialog->speaker = "苗人喽罗：";
         dialog->line0 = "喂！店小二，大爷们饿了";
         dialog->line1 = "快点把酒菜送上来";
         dialog->line2 = 0;
@@ -1532,7 +1532,7 @@ void fill_story_linger_page(int step, struct PalDialogState *dialog)
         dialog->overlay_index = -1;
         dialog->top = 1;
         dialog->face_id = 60;
-        dialog->speaker = "苗人喽啰：";
+        dialog->speaker = "苗人喽罗：";
         dialog->line0 = "喂！店小二，大爷们饿了";
         dialog->line1 = "快点把酒菜送上来";
         dialog->line2 = 0;

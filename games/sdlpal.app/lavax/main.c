@@ -71,13 +71,23 @@
 #define PHASE_GUEST_ROOM_LEFT_DIALOG 15
 #define PHASE_GUEST_ROOM_RIGHT_DIALOG 16
 #define PHASE_KITCHEN_AUNT_DIALOG 17
+#define PHASE_SAVE_SLOT 18
+#define PHASE_SAVE_NOTICE 19
 #define CHUNK_BUF_KIND_NONE 0
 #define CHUNK_BUF_KIND_SPLASH_UP 1
 #define CHUNK_BUF_KIND_MENU_BG 2
 #define CHUNK_BUF_KIND_STORY_BRANCH 3
 #define LOAD_NOTICE_NONE 0
+
 #define LOAD_NOTICE_NO_SAVE 1
+
 #define LOAD_NOTICE_NO_COMPAT 2
+
+#define SAVE_NOTICE_NONE 0
+
+#define SAVE_NOTICE_OK 1
+
+#define SAVE_NOTICE_FAIL 2
 #define SAVE_SLOT_MAX 50
 #define STORY_HINT_BOX_Y 84
 #define SCREEN_BYTES (SCREEN_W * SCREEN_H / 2)
@@ -100,6 +110,7 @@
 #define MENU_FRAME_DELAY_MS (1000 / MENU_FPS)
 #define SPLASH_BG_FADEOUT_FRAMES (SPLASH_FPS * 3)
 #define SPLASH_WHITE_HOLD_FRAMES (SPLASH_FPS * 3)
+#define SPLASH_READY_HOLD_FRAMES (SPLASH_FPS * 3)
 #define STORY_NUDGE_IDLE_FRAMES 30
 #define CRANE_SMALL_W 10
 #define CRANE_SMALL_H 10
@@ -622,6 +633,8 @@ struct PalRuntime
 
 /* 客栈验证阶段先收束最小事件对象运行时状态。
  * 当前只覆盖显隐、朝向、位置和入退场运动，后续再补 trigger / auto script pc。 */
+#define NPC_PATH_MAX 32
+
 struct PalEventObject
 {
     int visible;
@@ -630,6 +643,10 @@ struct PalEventObject
     int y;
     int target_x;
     int target_y;
+    int path_wx[NPC_PATH_MAX];
+    int path_wy[NPC_PATH_MAX];
+    int path_len;
+    int path_idx;
     int motion_dir;
     int trigger_pc;
     int auto_pc;
@@ -823,10 +840,13 @@ int g_scene_pan_content_h;
 int g_logged_fallback_palmap;
 int g_splash_fadeout_frame;
 int g_splash_white_hold_frame;
+int g_splash_ready_hold_frame;
 int g_load_slot_sel;
 int g_load_slot_key_lock;
 int g_load_notice_code;
 int g_load_notice_key_lock;
+int g_save_notice_code;
+int g_save_notice_key_lock;
 int g_story_face_loaded_face_id;
 int g_inn_npc_cache_frame_idx[INN_OBJECT_COUNT];
 int g_chunk_buf_kind;
@@ -1396,8 +1416,14 @@ int save_header_supported(struct SaveHeader LAVAX_INREF header);
 int apply_compatible_save(struct SaveHeader LAVAX_INREF header);
 /* 读取指定记录槽位 */
 int load_selected_save_slot(int slot);
+/* 写入指定记录槽位 */
+int save_game(int slot);
+/* 读取 LavaX 扩展存档并完整恢复 */
+int load_game_full(int slot);
 /* 绘制旧档记录槽位菜单 */
 void draw_load_slot_screen();
+/* 绘制保存记录槽位菜单 */
+void draw_save_slot_screen();
 /* 计算旧档槽位选中项的当前高亮色 */
 int load_slot_selected_color();
 /* 判断旧档槽位页当前帧是否显示箭头 */
@@ -1432,6 +1458,10 @@ void update_drunk_story_segment_phase();
 void update_load_slot_phase();
 /* 更新旧档提示页 */
 void update_load_notice_phase();
+/* 更新保存记录槽位菜单 */
+void update_save_slot_phase();
+/* 更新保存提示页 */
+void update_save_notice_phase();
 /* 根据当前 phase 分发到对应更新函数 */
 void update_current_phase();
 /* 单页对白 source 映射到运行 phase */
@@ -2230,6 +2260,12 @@ long read_u32_le(LAVA_FILE_HANDLE fp)
 int read_u16_le(char *p)
 {
     return (p[0] & 255) | ((p[1] & 255) << 8);
+}
+
+void write_u16_le(char *p, int v)
+{
+    p[0] = v & 255;
+    p[1] = (v >> 8) & 255;
 }
 
 /* 从内存缓冲区读取 32 位小端序无符号整数 */
@@ -5391,6 +5427,325 @@ int hall_walkable_world(int world_x, int world_y)
     return get_packed_bit(mask, bit_index);
 }
 
+#define ASTAR_GRID_SIZE (HALL_MASK_W * HALL_MASK_H)
+#define ASTAR_NODE_NONE (-1)
+
+char g_astar_closed[ASTAR_GRID_SIZE];
+int g_astar_gscore[ASTAR_GRID_SIZE];
+int g_astar_parent[ASTAR_GRID_SIZE];
+int g_astar_open_id[ASTAR_GRID_SIZE];
+int g_astar_open_f[ASTAR_GRID_SIZE];
+int g_astar_bridge_x0;
+int g_astar_bridge_x1;
+int g_astar_bridge_y0;
+int g_astar_bridge_y1;
+int g_astar_bridge_ready;
+
+void world_to_mask(int wx, int wy, int *mx, int *my);
+
+void compute_astar_bridge()
+{
+    int ux;
+    int uy;
+    int dx;
+    int dy;
+
+    if (g_astar_bridge_ready)
+    {
+        return;
+    }
+    if (ensure_current_walk_mask_loaded() != 0)
+    {
+        return;
+    }
+
+    world_to_mask(INN_UPSTAIRS_STAIR_WORLD_X, INN_UPSTAIRS_STAIR_WORLD_Y, &ux, &uy);
+    world_to_mask(INN_DOWNSTAIRS_STAIR_WORLD_X, INN_DOWNSTAIRS_STAIR_WORLD_Y, &dx, &dy);
+
+    g_astar_bridge_x0 = ux < dx ? ux : dx;
+    g_astar_bridge_x1 = ux < dx ? dx : ux;
+    g_astar_bridge_y0 = uy < dy ? uy : dy;
+    g_astar_bridge_y1 = uy < dy ? dy : uy;
+    g_astar_bridge_ready = 1;
+}
+
+void world_to_mask(int wx, int wy, int *mx, int *my)
+{
+    int tile_x;
+    int tile_y;
+    int half;
+    int xr;
+    int yr;
+
+    tile_x = wx / 32;
+    tile_y = wy / 16;
+    xr = wx % 32;
+    yr = wy % 16;
+    half = 0;
+    if (xr + yr * 2 >= 16)
+    {
+        if (xr + yr * 2 >= 48)
+        {
+            tile_x = tile_x + 1;
+            tile_y = tile_y + 1;
+            half = 0;
+        }
+        else if (32 - xr + yr * 2 < 16)
+        {
+            half = 1;
+        }
+        else
+        {
+            tile_y = tile_y + 1;
+            half = 0;
+        }
+    }
+    *mx = (tile_x - HALL_TILE_MASK_MIN_X) * 2 + half;
+    *my = tile_y - HALL_TILE_MASK_MIN_Y;
+}
+
+void mask_to_world(int mx, int my, int *wx, int *wy)
+{
+    int tile_x;
+    int half;
+
+    tile_x = mx / 2 + HALL_TILE_MASK_MIN_X;
+    half = mx % 2;
+    *wx = tile_x * 32 + half * 16;
+    *wy = (my + HALL_TILE_MASK_MIN_Y) * 16;
+}
+
+int astar_mask_walkable(int mx, int my)
+{
+    char *mask;
+    long bit_index;
+
+    if (mx < 0 || mx >= HALL_MASK_W || my < 0 || my >= HALL_MASK_H)
+    {
+        return 0;
+    }
+    mask = g_scene_walk_mask_buf;
+    bit_index = (long)my * HALL_MASK_W + mx;
+    if (get_packed_bit(mask, bit_index))
+    {
+        return 1;
+    }
+
+    if (mx >= g_astar_bridge_x0 && mx <= g_astar_bridge_x1 &&
+        my >= g_astar_bridge_y0 && my <= g_astar_bridge_y1)
+    {
+        return 1;
+    }
+
+    return 0;
+}
+
+int astar_h(int ax, int ay, int bx, int by)
+{
+    int dx;
+    int dy;
+    dx = ax - bx;
+    if (dx < 0) dx = -dx;
+    dy = ay - by;
+    if (dy < 0) dy = -dy;
+    return dx + dy;
+}
+
+int hall_astar(int start_wx, int start_wy, int goal_wx, int goal_wy,
+    int *out_wx, int *out_wy)
+{
+    int sx;
+    int sy;
+    int gx;
+    int gy;
+    int si;
+    int gi;
+    int open_count;
+    int best_idx;
+    int best_f;
+    int ci;
+    int cg;
+    int cx;
+    int cy;
+    int d;
+    int nx;
+    int ny;
+    int ni;
+    int ng;
+    int nf;
+    int dx_list[4];
+    int dy_list[4];
+    int k;
+    int pcnt;
+    int pidx;
+
+    dx_list[0] = 1; dy_list[0] = 0;
+    dx_list[1] = -1; dy_list[1] = 0;
+    dx_list[2] = 0; dy_list[2] = 1;
+    dx_list[3] = 0; dy_list[3] = -1;
+
+    world_to_mask(start_wx, start_wy, &sx, &sy);
+    world_to_mask(goal_wx, goal_wy, &gx, &gy);
+
+    if (sx < 0 || sx >= HALL_MASK_W || sy < 0 || sy >= HALL_MASK_H)
+    {
+        return 0;
+    }
+    if (gx < 0 || gx >= HALL_MASK_W || gy < 0 || gy >= HALL_MASK_H)
+    {
+        return 0;
+    }
+
+    si = sy * HALL_MASK_W + sx;
+    gi = gy * HALL_MASK_W + gx;
+
+    if (si == gi)
+    {
+        return 0;
+    }
+
+    for (k = 0; k < ASTAR_GRID_SIZE; k++)
+    {
+        g_astar_closed[k] = 0;
+        g_astar_gscore[k] = 9999;
+        g_astar_parent[k] = ASTAR_NODE_NONE;
+    }
+
+    g_astar_gscore[si] = 0;
+    g_astar_open_id[0] = si;
+    g_astar_open_f[0] = astar_h(sx, sy, gx, gy);
+    open_count = 1;
+
+    while (open_count > 0)
+    {
+        best_idx = 0;
+        best_f = g_astar_open_f[0];
+        for (k = 1; k < open_count; k++)
+        {
+            if (g_astar_open_f[k] < best_f)
+            {
+                best_f = g_astar_open_f[k];
+                best_idx = k;
+            }
+        }
+
+        ci = g_astar_open_id[best_idx];
+        g_astar_open_id[best_idx] = g_astar_open_id[open_count - 1];
+        g_astar_open_f[best_idx] = g_astar_open_f[open_count - 1];
+        open_count = open_count - 1;
+
+        if (ci == gi)
+        {
+            pcnt = 0;
+            k = gi;
+            while (g_astar_parent[k] >= 0)
+            {
+                k = g_astar_parent[k];
+                pcnt = pcnt + 1;
+            }
+            if (pcnt == 0)
+            {
+                return 0;
+            }
+            if (pcnt > NPC_PATH_MAX)
+            {
+                pcnt = NPC_PATH_MAX;
+            }
+            k = gi;
+            pidx = pcnt;
+            while (pidx > 0 && g_astar_parent[k] >= 0)
+            {
+                pidx = pidx - 1;
+                out_wx[pidx] = 0;
+                out_wy[pidx] = 0;
+                mask_to_world(k % HALL_MASK_W, k / HALL_MASK_W,
+                    &out_wx[pidx], &out_wy[pidx]);
+                k = g_astar_parent[k];
+            }
+            return pcnt;
+        }
+
+        g_astar_closed[ci] = 1;
+        cg = g_astar_gscore[ci];
+        cx = ci % HALL_MASK_W;
+        cy = ci / HALL_MASK_W;
+
+        for (d = 0; d < 4; d++)
+        {
+            nx = cx + dx_list[d];
+            ny = cy + dy_list[d];
+            if (nx < 0 || nx >= HALL_MASK_W || ny < 0 || ny >= HALL_MASK_H)
+            {
+                continue;
+            }
+            ni = ny * HALL_MASK_W + nx;
+            if (g_astar_closed[ni])
+            {
+                continue;
+            }
+            if (!astar_mask_walkable(nx, ny))
+            {
+                continue;
+            }
+            ng = cg + 1;
+            if (ng < g_astar_gscore[ni])
+            {
+                g_astar_gscore[ni] = ng;
+                g_astar_parent[ni] = ci;
+                nf = ng + astar_h(nx, ny, gx, gy);
+                g_astar_open_id[open_count] = ni;
+                g_astar_open_f[open_count] = nf;
+                open_count = open_count + 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+void npc_compute_waypoint(int object_id)
+{
+    int wx_buf[NPC_PATH_MAX];
+    int wy_buf[NPC_PATH_MAX];
+    int result;
+    int k;
+    char line[128];
+
+    if (INN_OBJ(object_id).x == INN_OBJ(object_id).target_x &&
+        INN_OBJ(object_id).y == INN_OBJ(object_id).target_y)
+    {
+        INN_OBJ(object_id).path_len = 0;
+        return;
+    }
+
+    compute_astar_bridge();
+
+    result = hall_astar(INN_OBJ(object_id).x, INN_OBJ(object_id).y,
+        INN_OBJ(object_id).target_x, INN_OBJ(object_id).target_y,
+        wx_buf, wy_buf);
+
+    sprintf(line, "astar npc%d from=%d,%d to=%d,%d path=%d",
+        object_id, INN_OBJ(object_id).x, INN_OBJ(object_id).y,
+        INN_OBJ(object_id).target_x, INN_OBJ(object_id).target_y,
+        result);
+    log_line(line);
+
+    if (result > 0)
+    {
+        INN_OBJ(object_id).path_len = result;
+        INN_OBJ(object_id).path_idx = 0;
+        for (k = 0; k < result; k++)
+        {
+            INN_OBJ(object_id).path_wx[k] = wx_buf[k];
+            INN_OBJ(object_id).path_wy[k] = wy_buf[k];
+        }
+    }
+    else
+    {
+        INN_OBJ(object_id).path_len = 0;
+    }
+}
+
 /* 绘制房间背景大图（从预烘焙全景图裁剪视口区域） */
 void draw_room_pan_background()
 {
@@ -5747,6 +6102,11 @@ void draw_inn_walkable_overlay()
     int sy;
 
     if (inn_help_overlay_hidden())
+    {
+        return;
+    }
+
+    if (g_app.phase != PHASE_INN_HUB)
     {
         return;
     }
@@ -7221,6 +7581,10 @@ int inn_object_base_x(int object_id)
         {
             return INN_GUEST_ROOM_LEFT_DOOR_WORLD_X;
         }
+        if (story_flag(STORY_FLAG_SERVE_DONE) && !story_flag(STORY_FLAG_DRUNK_DONE))
+        {
+            return INN_GUEST_ROOM_LEFT_LEADER_WORLD_X;
+        }
         return INN_LEADER_WORLD_X;
     }
     if (object_id == INN_OBJECT_LACKEY)
@@ -7237,6 +7601,10 @@ int inn_object_base_x(int object_id)
         {
             return INN_GUEST_ROOM_RIGHT_DOOR_WORLD_X;
         }
+        if (story_flag(STORY_FLAG_SERVE_DONE) && !story_flag(STORY_FLAG_DRUNK_DONE))
+        {
+            return INN_GUEST_ROOM_RIGHT_LACKEY_WORLD_X;
+        }
         return INN_LACKEY_WORLD_X;
     }
     if (object_id == INN_OBJECT_FOOD_LACKEY)
@@ -7252,6 +7620,10 @@ int inn_object_base_x(int object_id)
         if (!story_flag(STORY_FLAG_TASK_DONE))
         {
             return INN_GUEST_ROOM_RIGHT_DOOR_WORLD_X;
+        }
+        if (story_flag(STORY_FLAG_SERVE_DONE) && !story_flag(STORY_FLAG_DRUNK_DONE))
+        {
+            return INN_GUEST_ROOM_RIGHT_FOOD_LACKEY_WORLD_X;
         }
         return INN_FOOD_LACKEY_WORLD_X;
     }
@@ -7300,6 +7672,10 @@ int inn_object_base_y(int object_id)
         {
             return INN_GUEST_ROOM_LEFT_DOOR_WORLD_Y;
         }
+        if (story_flag(STORY_FLAG_SERVE_DONE) && !story_flag(STORY_FLAG_DRUNK_DONE))
+        {
+            return INN_GUEST_ROOM_LEFT_LEADER_WORLD_Y;
+        }
         return INN_LEADER_WORLD_Y;
     }
     if (object_id == INN_OBJECT_LACKEY)
@@ -7316,6 +7692,10 @@ int inn_object_base_y(int object_id)
         {
             return INN_GUEST_ROOM_RIGHT_DOOR_WORLD_Y;
         }
+        if (story_flag(STORY_FLAG_SERVE_DONE) && !story_flag(STORY_FLAG_DRUNK_DONE))
+        {
+            return INN_GUEST_ROOM_RIGHT_LACKEY_WORLD_Y;
+        }
         return INN_LACKEY_WORLD_Y;
     }
     if (object_id == INN_OBJECT_FOOD_LACKEY)
@@ -7331,6 +7711,10 @@ int inn_object_base_y(int object_id)
         if (!story_flag(STORY_FLAG_TASK_DONE))
         {
             return INN_GUEST_ROOM_RIGHT_DOOR_WORLD_Y;
+        }
+        if (story_flag(STORY_FLAG_SERVE_DONE) && !story_flag(STORY_FLAG_DRUNK_DONE))
+        {
+            return INN_GUEST_ROOM_RIGHT_FOOD_LACKEY_WORLD_Y;
         }
         return INN_FOOD_LACKEY_WORLD_Y;
     }
@@ -7410,6 +7794,7 @@ void sync_inn_object_state(int object_id)
     INN_OBJ(object_id).auto_pc = 0;
     INN_OBJ(object_id).idle_trigger = 0;
     INN_OBJ(object_id).idle_auto = 0;
+    INN_OBJ(object_id).path_len = 0;
     spawned_from_entry = 0;
     if (!inn_object_visible(object_id))
     {
@@ -7617,15 +8002,27 @@ void update_inn_objects()
             }
             else
             {
-                INN_OBJ(i).target_x = inn_object_base_x(i);
-                INN_OBJ(i).target_y = inn_object_base_y(i);
+                int new_tx;
+                int new_ty;
+                new_tx = inn_object_base_x(i);
+                new_ty = inn_object_base_y(i);
+                if (new_tx != INN_OBJ(i).target_x || new_ty != INN_OBJ(i).target_y)
+                {
+                    INN_OBJ(i).target_x = new_tx;
+                    INN_OBJ(i).target_y = new_ty;
+                    INN_OBJ(i).path_len = 0;
+                }
             }
         }
         else if (inn_object_visible(i))
         {
-            inn_object_exit_target(i, &exit_x, &exit_y);
-            INN_OBJ(i).target_x = exit_x;
-            INN_OBJ(i).target_y = exit_y;
+            inn_object_exit_target(i, &new_tx, &new_ty);
+            if (new_tx != INN_OBJ(i).target_x || new_ty != INN_OBJ(i).target_y)
+            {
+                INN_OBJ(i).target_x = new_tx;
+                INN_OBJ(i).target_y = new_ty;
+                INN_OBJ(i).path_len = 0;
+            }
         }
         else
         {
@@ -7653,8 +8050,10 @@ void update_inn_objects()
                 INN_OBJ(i).direction = 2;
                 continue;
             }
-            if (desired_visible && !story_flag(STORY_FLAG_TASK_DONE) &&
+            if (desired_visible &&
                 (i == INN_OBJECT_LACKEY || i == INN_OBJECT_FOOD_LACKEY) &&
+                (!story_flag(STORY_FLAG_TASK_DONE) ||
+                 (story_flag(STORY_FLAG_SERVE_DONE) && !story_flag(STORY_FLAG_DRUNK_DONE))) &&
                 scene_transfer_trigger_hit(INN_OBJ(i).x, INN_OBJ(i).y,
                     INN_GUEST_ROOM_RIGHT_DOOR_WORLD_X, INN_GUEST_ROOM_RIGHT_DOOR_WORLD_Y))
             {
@@ -7699,43 +8098,98 @@ void update_inn_objects()
 
         move_x = 0;
         move_y = 0;
-        if (INN_OBJ(i).target_x > INN_OBJ(i).x)
+
+        if (INN_OBJ(i).path_len == 0)
         {
-            move_x = INN_WALK_SPEED;
-        }
-        else if (INN_OBJ(i).target_x < INN_OBJ(i).x)
-        {
-            move_x = -INN_WALK_SPEED;
-        }
-        if (INN_OBJ(i).target_y > INN_OBJ(i).y)
-        {
-            move_y = INN_WALK_RISE;
-        }
-        else if (INN_OBJ(i).target_y < INN_OBJ(i).y)
-        {
-            move_y = -INN_WALK_RISE;
+            npc_compute_waypoint(i);
         }
 
-        if (abs(INN_OBJ(i).target_x - INN_OBJ(i).x) < INN_WALK_SPEED)
+        if (INN_OBJ(i).path_len > 0 && INN_OBJ(i).path_idx < INN_OBJ(i).path_len)
         {
-            move_x = INN_OBJ(i).target_x - INN_OBJ(i).x;
+            int wpx;
+            int wpy;
+            wpx = INN_OBJ(i).path_wx[INN_OBJ(i).path_idx];
+            wpy = INN_OBJ(i).path_wy[INN_OBJ(i).path_idx];
+
+            if (abs(INN_OBJ(i).x - wpx) < INN_WALK_SPEED &&
+                abs(INN_OBJ(i).y - wpy) < INN_WALK_RISE)
+            {
+                INN_OBJ(i).path_idx = INN_OBJ(i).path_idx + 1;
+                if (INN_OBJ(i).path_idx < INN_OBJ(i).path_len)
+                {
+                    wpx = INN_OBJ(i).path_wx[INN_OBJ(i).path_idx];
+                    wpy = INN_OBJ(i).path_wy[INN_OBJ(i).path_idx];
+                }
+            }
+
+            if (INN_OBJ(i).path_idx < INN_OBJ(i).path_len)
+            {
+                if (wpx > INN_OBJ(i).x)
+                {
+                    move_x = INN_WALK_SPEED;
+                }
+                else if (wpx < INN_OBJ(i).x)
+                {
+                    move_x = -INN_WALK_SPEED;
+                }
+                if (wpy > INN_OBJ(i).y)
+                {
+                    move_y = INN_WALK_RISE;
+                }
+                else if (wpy < INN_OBJ(i).y)
+                {
+                    move_y = -INN_WALK_RISE;
+                }
+                if (abs(wpx - INN_OBJ(i).x) < INN_WALK_SPEED)
+                {
+                    move_x = wpx - INN_OBJ(i).x;
+                }
+                if (abs(wpy - INN_OBJ(i).y) < INN_WALK_RISE)
+                {
+                    move_y = wpy - INN_OBJ(i).y;
+                }
+            }
         }
-        if (abs(INN_OBJ(i).target_y - INN_OBJ(i).y) < INN_WALK_RISE)
+
+        if (move_x == 0 && move_y == 0)
         {
-            move_y = INN_OBJ(i).target_y - INN_OBJ(i).y;
+            if (INN_OBJ(i).target_x > INN_OBJ(i).x)
+            {
+                move_x = INN_WALK_SPEED;
+            }
+            else if (INN_OBJ(i).target_x < INN_OBJ(i).x)
+            {
+                move_x = -INN_WALK_SPEED;
+            }
+            if (INN_OBJ(i).target_y > INN_OBJ(i).y)
+            {
+                move_y = INN_WALK_RISE;
+            }
+            else if (INN_OBJ(i).target_y < INN_OBJ(i).y)
+            {
+                move_y = -INN_WALK_RISE;
+            }
+            if (abs(INN_OBJ(i).target_x - INN_OBJ(i).x) < INN_WALK_SPEED)
+            {
+                move_x = INN_OBJ(i).target_x - INN_OBJ(i).x;
+            }
+            if (abs(INN_OBJ(i).target_y - INN_OBJ(i).y) < INN_WALK_RISE)
+            {
+                move_y = INN_OBJ(i).target_y - INN_OBJ(i).y;
+            }
         }
 
         next_x = INN_OBJ(i).x + move_x;
         next_y = INN_OBJ(i).y + move_y;
-        if (hall_walkable_world(next_x, next_y))
+        if (INN_OBJ(i).path_len > 0 && INN_OBJ(i).path_idx < INN_OBJ(i).path_len)
         {
             INN_OBJ(i).x = next_x;
             INN_OBJ(i).y = next_y;
         }
-        else
+        else if (hall_walkable_world(next_x, next_y))
         {
-            INN_OBJ(i).x = INN_OBJ(i).target_x;
-            INN_OBJ(i).y = INN_OBJ(i).target_y;
+            INN_OBJ(i).x = next_x;
+            INN_OBJ(i).y = next_y;
         }
 
         if (move_x < 0 && move_y < 0)
@@ -9878,6 +10332,8 @@ void reset_story_progress()
     g_load_slot_key_lock = 0;
     g_load_notice_code = LOAD_NOTICE_NONE;
     g_load_notice_key_lock = 0;
+    g_save_notice_code = SAVE_NOTICE_NONE;
+    g_save_notice_key_lock = 0;
     g_inn_world_x = INN_ROOM_WORLD_X;
     g_inn_world_y = INN_ROOM_WORLD_Y;
     g_inn_actor_dir = 0;
@@ -10941,7 +11397,314 @@ int read_save_header(int slot, struct SaveHeader *header)
     return 0;
 }
 
-/* 当前旧档读入支持客栈与门外：scene 1/2/3 客栈，scene 4 客栈外。 */
+#define LAVAX_SAVE_MAGIC 0x5856 /* "VX" */
+#define LAVAX_SAVE_VERSION 1
+
+int g_save_counter[6];
+
+int get_save_counter(int slot)
+{
+    char filename[24];
+    LAVA_FILE_HANDLE fp;
+    struct SaveHeader header;
+
+    sprintf(filename, "SAVES/%d.rpg", slot);
+    fp = fopen(filename, "rb");
+    if (fp == 0)
+    {
+        return 0;
+    }
+    fclose(fp);
+    if (read_save_header(slot, &header) != 0)
+    {
+        return 0;
+    }
+    return header.saved_times;
+}
+
+int current_save_scene_num()
+{
+    if (g_inn_area == INN_AREA_OUTSIDE)
+    {
+        return 4;
+    }
+    if (g_inn_area == INN_AREA_HALL || g_inn_area == INN_AREA_STAIRS || g_inn_area == INN_AREA_CORRIDOR)
+    {
+        return 3;
+    }
+    if (g_inn_area == INN_AREA_AUNT_ROOM)
+    {
+        return 2;
+    }
+    return 1;
+}
+
+int save_game(int slot)
+{
+    char filename[24];
+    LAVA_FILE_HANDLE fp;
+    char buf[256];
+    int scene_idx;
+    int saved_times;
+    int view_x;
+    int view_y;
+    int scene_num;
+    int i;
+    int pos;
+
+    scene_idx = current_scene_idx();
+    if (scene_idx < 0)
+    {
+        return -1;
+    }
+    scene_num = current_save_scene_num();
+
+    saved_times = get_save_counter(slot) + 1;
+    view_x = g_inn_world_x - 160;
+    view_y = g_inn_world_y - 112;
+
+    MakeDir("SAVES");
+
+    sprintf(filename, "SAVES/%d.rpg", slot);
+    fp = fopen(filename, "wb");
+    if (fp == 0)
+    {
+        return -1;
+    }
+
+    for (i = 0; i < 256; i++)
+    {
+        buf[i] = 0;
+    }
+
+    write_u16_le(buf + 0, saved_times);
+    write_u16_le(buf + 2, view_x);
+    write_u16_le(buf + 4, view_y);
+    write_u16_le(buf + 6, g_runtime_party_count);
+    write_u16_le(buf + 8, scene_num);
+    write_u16_le(buf + 10, 0);
+
+    fwrite(buf, 1, 12, fp);
+
+    pos = 12;
+    write_u16_le(buf + 0, LAVAX_SAVE_MAGIC);
+    write_u16_le(buf + 2, LAVAX_SAVE_VERSION);
+    fwrite(buf, 1, 4, fp);
+    pos = 4;
+
+    write_u16_le(buf + 0, g_story_flags);
+    write_u16_le(buf + 2, g_task_items);
+    write_u16_le(buf + 4, g_task_cash);
+    write_u16_le(buf + 6, g_inn_area);
+    write_u16_le(buf + 8, g_inn_actor_dir);
+    write_u16_le(buf + 10, g_inn_actor_frame);
+    fwrite(buf, 1, 12, fp);
+
+    write_u16_le(buf + 0, g_app.menu_sel);
+    write_u16_le(buf + 2, g_inn_help_hidden);
+    fwrite(buf, 1, 4, fp);
+
+    for (i = 0; i < INN_OBJECT_COUNT; i++)
+    {
+        write_u16_le(buf + 0, INN_OBJ(i).visible);
+        write_u16_le(buf + 2, INN_OBJ(i).direction);
+        write_u16_le(buf + 4, INN_OBJ(i).x);
+        write_u16_le(buf + 6, INN_OBJ(i).y);
+        fwrite(buf, 1, 8, fp);
+    }
+
+    fclose(fp);
+
+    g_save_counter[slot] = saved_times;
+    return 0;
+}
+
+int read_lavax_extension(LAVA_FILE_HANDLE fp)
+{
+    char buf[256];
+    int magic;
+    int version;
+    int i;
+    int c;
+    int obj_visible;
+    int obj_dir;
+    int obj_x;
+    int obj_y;
+
+    for (i = 0; i < 4; i++)
+    {
+        c = getc(fp);
+        if (c < 0) return -1;
+        buf[i] = c;
+    }
+    magic = read_u16_le(buf);
+    version = read_u16_le(buf + 2);
+    if (magic != LAVAX_SAVE_MAGIC)
+    {
+        return -1;
+    }
+    if (version > LAVAX_SAVE_VERSION)
+    {
+        return -1;
+    }
+
+    for (i = 0; i < 12; i++)
+    {
+        c = getc(fp);
+        if (c < 0) return -1;
+        buf[i] = c;
+    }
+    g_story_flags = read_u16_le(buf + 0);
+    g_task_items = read_u16_le(buf + 2);
+    g_task_cash = read_u16_le(buf + 4);
+    g_inn_area = read_u16_le(buf + 6);
+    g_inn_actor_dir = read_u16_le(buf + 8);
+    g_inn_actor_frame = read_u16_le(buf + 10);
+
+    for (i = 0; i < 4; i++)
+    {
+        c = getc(fp);
+        if (c < 0) return -1;
+        buf[i] = c;
+    }
+    g_app.menu_sel = read_u16_le(buf + 0);
+    g_inn_help_hidden = read_u16_le(buf + 2);
+
+    for (i = 0; i < INN_OBJECT_COUNT; i++)
+    {
+        int j;
+        for (j = 0; j < 8; j++)
+        {
+            c = getc(fp);
+            if (c < 0) return -1;
+            buf[j] = c;
+        }
+        obj_visible = read_u16_le(buf + 0);
+        obj_dir = read_u16_le(buf + 2);
+        obj_x = read_u16_le(buf + 4);
+        obj_y = read_u16_le(buf + 6);
+        INN_OBJ(i).visible = obj_visible;
+        INN_OBJ(i).direction = obj_dir;
+        INN_OBJ(i).x = obj_x;
+        INN_OBJ(i).y = obj_y;
+    }
+
+    return 0;
+}
+
+int load_game_full(int slot)
+{
+    char filename[24];
+    LAVA_FILE_HANDLE fp;
+    struct SaveHeader header;
+    int scene_idx;
+    int result;
+
+    if (read_save_header(slot, &header) != 0)
+    {
+        return -1;
+    }
+
+    reset_story_progress();
+    g_app.branch_fade = 15;
+    g_inn_stair_auto_steps = 0;
+    g_inn_stair_auto_dir = 0;
+    g_inn_stair_trigger_lock = 0;
+    g_inn_stair_start_x = 0;
+    g_inn_stair_start_y = 0;
+    g_inn_stair_target_x = 0;
+    g_inn_stair_target_y = 0;
+    g_inn_auto_walk_active = 0;
+    g_inn_auto_walk_target_x = 0;
+    g_inn_auto_walk_target_y = 0;
+    g_inn_auto_walk_final_dir = 0;
+
+    scene_idx = pal_find_save_scene(header.scene_num, header.view_x, header.view_y);
+    if (scene_idx < 0)
+    {
+        return -2;
+    }
+
+    g_runtime_party_count = header.party_members;
+    if (g_runtime_party_count <= 0) g_runtime_party_count = 1;
+    if (g_runtime_party_count > 3) g_runtime_party_count = 3;
+    g_runtime_party_roles[0] = 0;
+    g_runtime_party_roles[1] = 0;
+    g_runtime_party_roles[2] = 0;
+
+    g_inn_world_x = header.view_x + 160;
+    g_inn_world_y = header.view_y + 112;
+
+    sprintf(filename, "SAVES/%d.rpg", slot);
+    fp = fopen(filename, "rb");
+    if (fp == 0)
+    {
+        return -1;
+    }
+    fseek(fp, 12, 0);
+    result = read_lavax_extension(fp);
+    fclose(fp);
+
+    if (result != 0)
+    {
+        if (header.scene_num == 1)
+        {
+            set_story_flag(STORY_FLAG_NUDGE_DONE, 1);
+        }
+        else if (header.scene_num == 2)
+        {
+            set_story_flag(STORY_FLAG_NUDGE_DONE, 1);
+        }
+        else if (header.scene_num == 3)
+        {
+            set_story_flag(STORY_FLAG_NUDGE_DONE, 1);
+            set_story_flag(STORY_FLAG_HALL_DONE, 1);
+            set_story_flag(STORY_FLAG_TASK_DONE, 1);
+            set_story_flag(STORY_FLAG_SERVE_PROMPT_DONE, 1);
+            set_story_flag(STORY_FLAG_SERVE_LEADER_DONE, 1);
+            set_story_flag(STORY_FLAG_SERVE_ROOM_DONE, 1);
+            set_story_flag(STORY_FLAG_SERVE_DONE, 1);
+            set_story_flag(STORY_FLAG_DRUNK_DONE, 1);
+            set_story_flag(STORY_FLAG_SHRIMP_DONE, 1);
+            set_story_flag(STORY_FLAG_LINGER_DONE, 1);
+        }
+        else if (header.scene_num == 4)
+        {
+            set_story_flag(STORY_FLAG_NUDGE_DONE, 1);
+            set_story_flag(STORY_FLAG_HALL_DONE, 1);
+            set_story_flag(STORY_FLAG_TASK_DONE, 1);
+            set_story_flag(STORY_FLAG_SERVE_PROMPT_DONE, 1);
+            set_story_flag(STORY_FLAG_SERVE_LEADER_DONE, 1);
+            set_story_flag(STORY_FLAG_SERVE_ROOM_DONE, 1);
+            set_story_flag(STORY_FLAG_SERVE_DONE, 1);
+            set_story_flag(STORY_FLAG_DRUNK_DONE, 1);
+            set_story_flag(STORY_FLAG_SHRIMP_DONE, 1);
+        }
+
+        g_inn_area = g_pal_scenes[scene_idx].area;
+    }
+
+    if (g_pal_scenes[scene_idx].walk_domain == PAL_SCENE_WALK_ROOM)
+    {
+        if (!room_walkable_world(g_inn_world_x, g_inn_world_y))
+        {
+            g_inn_world_x = g_pal_scenes[scene_idx].fallback_world_x;
+            g_inn_world_y = g_pal_scenes[scene_idx].fallback_world_y;
+        }
+    }
+    else
+    {
+        if (!hall_walkable_world(g_inn_world_x, g_inn_world_y))
+        {
+            g_inn_world_x = g_pal_scenes[scene_idx].fallback_world_x;
+            g_inn_world_y = g_pal_scenes[scene_idx].fallback_world_y;
+        }
+    }
+
+    sync_all_inn_objects();
+    enter_inn_hub();
+    return 0;
+}
 int save_header_supported(struct SaveHeader LAVAX_INREF header)
 {
     return pal_find_save_scene(header.scene_num, header.view_x, header.view_y) >= 0;
@@ -11074,19 +11837,18 @@ int apply_compatible_save(struct SaveHeader LAVAX_INREF header)
 /* 读取指定记录槽位：文件缺失返回 -1，不在当前支持范围内返回 -2。 */
 int load_selected_save_slot(int slot)
 {
-    struct SaveHeader header;
+    int result;
     char line[64];
-    if (read_save_header(slot, &header) != 0)
-    {
-        return -1;
-    }
-    if (!save_header_supported(header))
-    {
-        return -2;
-    }
-    sprintf(line, "load save: slot=%d scene=%d", header.slot, header.scene_num);
+
+    sprintf(line, "load save: slot=%d", slot);
     log_line(line);
-    return apply_compatible_save(header);
+
+    result = load_game_full(slot);
+    if (result == 0)
+    {
+        return 0;
+    }
+    return result;
 }
 
 /* 绘制旧档记录槽位菜单：按原版保留 5 个记录位，并显示各槽位的 saved_times。 */
@@ -11191,6 +11953,81 @@ void draw_load_slot_screen()
     SetFgColor(0);
 }
 
+void draw_save_slot_screen()
+{
+    struct SaveHeader header;
+    char times_line[16];
+    char *label;
+    int slot;
+    int times;
+    int y0;
+    int times_x;
+    int selected_color;
+
+    if (ensure_menu_bg_loaded() != 0)
+    {
+        clear_screen_buf(15);
+        WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+        return;
+    }
+    copy_packed_screen(g_chunk_buf);
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+
+    SetFgColor(0);
+    TextOut(8, 4, "选择记录位", 1);
+    TextOut(8, 16, "回车保存  B返回", 1);
+
+    selected_color = load_slot_selected_color();
+    for (slot = 1; slot <= 5; slot++)
+    {
+        y0 = 28 + (slot - 1) * 18;
+        SetFgColor(15);
+        Box(98, y0, 154, y0 + 14, 1, 1);
+        SetFgColor(12);
+        Line(99, y0 + 1, 153, y0 + 1, 1);
+        Line(99, y0 + 1, 99, y0 + 13, 1);
+        SetFgColor(8);
+        Line(99, y0 + 13, 153, y0 + 13, 1);
+        Line(153, y0 + 1, 153, y0 + 13, 1);
+        SetFgColor(0);
+        Box(98, y0, 154, y0 + 14, 0, 1);
+        SetFgColor(8);
+        Line(132, y0 + 2, 132, y0 + 12, 1);
+        if (slot == g_load_slot_sel)
+        {
+            if (load_slot_arrow_visible())
+            {
+                SetFgColor(selected_color);
+                TextOut(88, y0 + 2, ">", 1);
+            }
+        }
+
+        times = 0;
+        if (read_save_header(slot, &header) == 0)
+        {
+            times = header.saved_times;
+        }
+
+        if (slot == 1) label = "第一记";
+        else if (slot == 2) label = "第二记";
+        else if (slot == 3) label = "第三记";
+        else if (slot == 4) label = "第四记";
+        else label = "第五记";
+
+        if (slot == g_load_slot_sel) SetFgColor(selected_color);
+        else SetFgColor(0);
+        TextOut(102, y0 + 2, label, 1);
+
+        sprintf(times_line, "%d", times);
+        times_x = 150 - text_width_small(times_line);
+        if (times_x < 138) times_x = 138;
+        if (slot == g_load_slot_sel) SetFgColor(selected_color);
+        else SetFgColor(4);
+        TextOut(times_x, y0 + 2, times_line, 1);
+    }
+    SetFgColor(0);
+}
+
 /* 绘制旧档提示页：说明当前没有该记录，或该旧档超出当前客栈实现范围。 */
 void draw_load_notice_screen()
 {
@@ -11214,6 +12051,29 @@ void draw_load_notice_screen()
         TextOut(16, 44, "旧档超出当前范围", 1);
         TextOut(16, 58, "目前只支持客栈内", 1);
         TextOut(22, 72, "回车返回记录页", 1);
+    }
+}
+
+void draw_save_notice_screen()
+{
+    if (ensure_menu_bg_loaded() != 0)
+    {
+        clear_screen_buf(15);
+        WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+        return;
+    }
+    copy_packed_screen(g_chunk_buf);
+    WriteBlock(0, 0, SCREEN_W, SCREEN_H, 1, g_screen_buf);
+    SetFgColor(0);
+    if (g_save_notice_code == SAVE_NOTICE_OK)
+    {
+        TextOut(28, 44, "记录保存成功", 1);
+        TextOut(22, 72, "回车返回客栈", 1);
+    }
+    else
+    {
+        TextOut(28, 44, "记录保存失败", 1);
+        TextOut(22, 72, "回车返回客栈", 1);
     }
 }
 
@@ -11272,22 +12132,47 @@ void blit_packed_sprite_fade(char *src, int src_w, int src_h, int stride, int dx
     int y;
     int color;
 
-    for (y = 0; y < src_h; y++)
+    if (g_app.fade_level == 0)
     {
-        if (dy + y < 0 || dy + y >= SCREEN_H)
+        for (y = 0; y < src_h; y++)
         {
-            continue;
-        }
-        for (x = 0; x < src_w; x++)
-        {
-            if (dx + x < 0 || dx + x >= SCREEN_W)
+            if (dy + y < 0 || dy + y >= SCREEN_H)
             {
                 continue;
             }
-            color = get_packed_pixel(src, stride, x, y);
-            if (color != 0)
+            for (x = 0; x < src_w; x++)
             {
-                put_screen_pixel(dx + x, dy + y, apply_fade(color));
+                if (dx + x < 0 || dx + x >= SCREEN_W)
+                {
+                    continue;
+                }
+                color = get_packed_pixel(src, stride, x, y);
+                if (color != 0)
+                {
+                    put_screen_pixel(dx + x, dy + y, color);
+                }
+            }
+        }
+    }
+    else
+    {
+        for (y = 0; y < src_h; y++)
+        {
+            if (dy + y < 0 || dy + y >= SCREEN_H)
+            {
+                continue;
+            }
+            for (x = 0; x < src_w; x++)
+            {
+                if (dx + x < 0 || dx + x >= SCREEN_W)
+                {
+                    continue;
+                }
+                color = get_packed_pixel(src, stride, x, y);
+                if (color != 0)
+                {
+                    put_screen_pixel(dx + x, dy + y, apply_fade(color));
+                }
             }
         }
     }
@@ -11587,22 +12472,43 @@ void draw_scaled_split_fbp()
     }
     split_y = SCREEN_H - g_app.img_pos;
 
-    for (y = 0; y < SCREEN_H; y++)
+    if (g_app.fade_level == 0 && g_splash_fadeout_frame == 0)
     {
-        if (y < split_y)
+        for (y = 0; y < SCREEN_H; y++)
         {
-            srcbuf = g_chunk_buf;
-            src_row = (y + g_app.img_pos) * SCREEN_STRIDE;
+            if (y < split_y)
+            {
+                memcpy(&g_screen_buf[y * SCREEN_STRIDE],
+                       &g_chunk_buf[(y + g_app.img_pos) * SCREEN_STRIDE],
+                       SCREEN_STRIDE);
+            }
+            else
+            {
+                memcpy(&g_screen_buf[y * SCREEN_STRIDE],
+                       &g_fbp_down_buf[(y - split_y) * SCREEN_STRIDE],
+                       SCREEN_STRIDE);
+            }
         }
-        else
+    }
+    else
+    {
+        for (y = 0; y < SCREEN_H; y++)
         {
-            srcbuf = g_fbp_down_buf;
-            src_row = (y - split_y) * SCREEN_STRIDE;
-        }
-        dst_row = y * SCREEN_STRIDE;
-        for (x = 0; x < SCREEN_STRIDE; x++)
-        {
-            g_screen_buf[dst_row + x] = fade_table[srcbuf[src_row + x] & 255];
+            if (y < split_y)
+            {
+                srcbuf = g_chunk_buf;
+                src_row = (y + g_app.img_pos) * SCREEN_STRIDE;
+            }
+            else
+            {
+                srcbuf = g_fbp_down_buf;
+                src_row = (y - split_y) * SCREEN_STRIDE;
+            }
+            dst_row = y * SCREEN_STRIDE;
+            for (x = 0; x < SCREEN_STRIDE; x++)
+            {
+                g_screen_buf[dst_row + x] = fade_table[srcbuf[src_row + x] & 255];
+            }
         }
     }
 
@@ -11762,6 +12668,13 @@ int load_slot_selected_color()
     return 2;
 }
 
+void set_save_notice(int code)
+{
+    g_save_notice_code = code;
+    g_save_notice_key_lock = 1;
+    g_app.phase = PHASE_SAVE_NOTICE;
+}
+
 /* 旧档槽位页箭头闪烁：模拟原版菜单光标的明灭节奏。 */
 int load_slot_arrow_visible()
 {
@@ -11871,8 +12784,19 @@ void update_splash_phase()
 
     if (g_app.phase == PHASE_SPLASH && g_app.img_pos <= 1 && g_app.title_height >= TITLE_H && g_app.fade_level == 0)
     {
-        g_splash_fadeout_frame = 1;
-        g_splash_white_hold_frame = 0;
+        if (g_splash_ready_hold_frame == 0)
+        {
+            g_splash_ready_hold_frame = 1;
+        }
+        else if (g_splash_ready_hold_frame >= SPLASH_READY_HOLD_FRAMES)
+        {
+            g_splash_fadeout_frame = 1;
+            g_splash_white_hold_frame = 0;
+        }
+        else
+        {
+            g_splash_ready_hold_frame = g_splash_ready_hold_frame + 1;
+        }
     }
 }
 
@@ -12009,6 +12933,15 @@ void update_inn_hub_phase()
     else if (g_inn_stair_auto_steps <= 0 && player_near_downstairs_stair())
     {
         begin_inn_stair_auto(-1, INN_UPSTAIRS_STAIR_WORLD_X, INN_UPSTAIRS_STAIR_WORLD_Y);
+    }
+    if (!g_inn_help_toggle_lock && !g_story_hub_key_lock && CheckKey(KEY_SELECT) && CheckKey(KEY_ENTER))
+    {
+        g_load_slot_sel = 1;
+        g_load_slot_key_lock = 1;
+        g_inn_help_toggle_lock = 1;
+        g_story_hub_key_lock = 1;
+        g_app.phase = PHASE_SAVE_SLOT;
+        return;
     }
     if (g_inn_stair_auto_steps > 0 || g_inn_auto_walk_active || inn_nav_key_down())
     {
@@ -12235,6 +13168,69 @@ void update_load_notice_phase()
     }
 }
 
+void update_save_slot_phase()
+{
+    int result;
+
+    draw_save_slot_screen();
+    if (g_load_slot_key_lock)
+    {
+        if (!CheckKey(KEY_ENTER) && !CheckKey(KEY_UP) && !CheckKey(KEY_DOWN) && !CheckKey(KEY_B))
+        {
+            g_load_slot_key_lock = 0;
+        }
+        return;
+    }
+
+    if (CheckKey(KEY_UP))
+    {
+        g_load_slot_key_lock = 1;
+        g_load_slot_sel = g_load_slot_sel - 1;
+        if (g_load_slot_sel < 1) g_load_slot_sel = 5;
+        return;
+    }
+    if (CheckKey(KEY_DOWN))
+    {
+        g_load_slot_key_lock = 1;
+        g_load_slot_sel = g_load_slot_sel + 1;
+        if (g_load_slot_sel > 5) g_load_slot_sel = 1;
+        return;
+    }
+    if (CheckKey(KEY_B))
+    {
+        g_load_slot_key_lock = 1;
+        g_story_hub_key_lock = 1;
+        g_app.phase = PHASE_INN_HUB;
+        return;
+    }
+    if (CheckKey(KEY_ENTER))
+    {
+        g_load_slot_key_lock = 1;
+        result = save_game(g_load_slot_sel);
+        if (result == 0) set_save_notice(SAVE_NOTICE_OK);
+        else set_save_notice(SAVE_NOTICE_FAIL);
+    }
+}
+
+void update_save_notice_phase()
+{
+    draw_save_notice_screen();
+    if (g_save_notice_key_lock)
+    {
+        if (!CheckKey(KEY_ENTER))
+        {
+            g_save_notice_key_lock = 0;
+        }
+    }
+    else if (CheckKey(KEY_ENTER))
+    {
+        g_save_notice_key_lock = 1;
+        g_save_notice_code = SAVE_NOTICE_NONE;
+        g_story_hub_key_lock = 1;
+        g_app.phase = PHASE_INN_HUB;
+    }
+}
+
 /* 根据当前 phase 分发运行时更新逻辑，main() 只保留主循环骨架 */
 void update_current_phase()
 {
@@ -12272,6 +13268,14 @@ void update_current_phase()
     else if (g_app.phase == PHASE_LOAD_NOTICE)
     {
         update_load_notice_phase();
+    }
+    else if (g_app.phase == PHASE_SAVE_SLOT)
+    {
+        update_save_slot_phase();
+    }
+    else if (g_app.phase == PHASE_SAVE_NOTICE)
+    {
+        update_save_notice_phase();
     }
     else if ((source = current_phase_dialog_source()) >= 0)
     {
@@ -12336,6 +13340,8 @@ int main()
     g_load_slot_key_lock = 0;
     g_load_notice_code = LOAD_NOTICE_NONE;
     g_load_notice_key_lock = 0;
+    g_save_notice_code = SAVE_NOTICE_NONE;
+    g_save_notice_key_lock = 0;
     g_inn_actor_dir = 0;
     g_inn_actor_frame = 0;
     g_inn_actor_moving = 0;
